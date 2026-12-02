@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       # QNBS-v3: pnpm/setup instead of pnpm/action-setup, mirroring .github/actions/setup/action.yml (duplicated because this job predates the trust boundary it validates and can't use that composite).
       # QNBS-v3: v3 installs Node from .nvmrc unless detection is disabled; this gate keeps Node on actions/setup-node.
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.13.0
           install: false
@@ -143,7 +143,7 @@ jobs:
         run: pnpm run verify:vendor
 
       - name: OSV vulnerability scan
-        uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --config=src-tauri/osv-scanner.toml
@@ -159,7 +159,7 @@ jobs:
 
       - name: Dependency review (PRs only)
         if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
 
   # ----------------------------------------------------------
   # 0b. CHANGE DETECTION: path-scopes Rust gates so a docs/frontend-only PR
