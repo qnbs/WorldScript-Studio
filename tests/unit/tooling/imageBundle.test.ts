@@ -83,7 +83,9 @@ describe('checkBundleDompurify', () => {
   it('compares versions numerically', () => {
     // A string comparison would rank 3.10.0 below 3.5.0 and 3.5.10 below 3.5.9.
     expect(checkBundleDompurify([file(minified('3.10.0'))]).ok).toBe(true);
-    expect(checkBundleDompurify([file(minified('3.5.10'))]).ok).toBe(true);
     expect(checkBundleDompurify([file(minified('3.4.100'))]).ok).toBe(false);
+    // An explicit 3.5.9 floor pins the patch ordering: 3.5.10 passes it and 3.5.8 does not.
+    expect(checkBundleDompurify([file(minified('3.5.10'))], '3.5.9').ok).toBe(true);
+    expect(checkBundleDompurify([file(minified('3.5.8'))], '3.5.9').ok).toBe(false);
   });
 });
