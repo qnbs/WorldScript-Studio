@@ -1,6 +1,6 @@
 # osv-scanner ignore list for src-tauri/Cargo.lock + crates/Cargo.lock + pnpm-lock.yaml
 # All entries have been evaluated and accepted by the maintainer.
-# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164)
+# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163)
 
 # ─── GTK3 Rust bindings (Linux WebKit stack) ────────────────────────────────
 # webkit2gtk 2.0.2 (required by wry 0.55.x / Tauri 2.x for Linux) depends on
@@ -67,6 +67,19 @@ id = "RUSTSEC-2026-0372"
 ignoreUntil = "2027-01-31T00:00:00Z"
 reason = "zvariant_derive 5.12.0 / 4.2.0: unmaintained (macros provided by zbus 6.0); no CVE or fix. Same Linux-only Tauri plugin path and never-compiled keyring weak edge as RUSTSEC-2026-0370"
 
+# ─── chrono (lockfile-only optional edge) ────────────────────────────────────
+# RUSTSEC-2026-0543 is an "unmaintained" notice with no CVE, no CVSS and no fixed version.
+# src-tauri/Cargo.lock lists chrono 0.4.44 only as an optional dependency of serde_with 3.21.0
+# (tauri-utils -> serde_with). tauri-utils enables serde_with's default features only, never its
+# chrono feature, and `cargo tree -i chrono --target all -e all` finds no path on any target, so
+# no build compiles chrono. Drop this entry when chrono leaves the lockfile or a maintained
+# replacement ships; re-check if any crate enables serde_with's chrono feature.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = "2027-01-31T00:00:00Z"
+reason = "chrono 0.4.44: unmaintained notice, no CVE or fix. Lockfile-only optional edge of serde_with 3.21.0 (via tauri-utils, default features only); cargo tree finds no path to chrono on any target, so no build compiles it"
+
 # ─── unic-* Unicode data crates (retired) ────────────────────────────────────
 ## RUSTSEC-2025-0075, -0080, -0081, -0098 and -0100 (unic-* 0.9.0) were removed on
 ## 2026-11-11: no unic-* crate remains in src-tauri/Cargo.lock or crates/Cargo.lock, and
@@ -105,10 +118,10 @@ reason = "zvariant_derive 5.12.0 / 4.2.0: unmaintained (macros provided by zbus 
 # Every entry expires on 2027-01-31 at the latest (requalified 2026-11-11 with unchanged copies and
 # parents; next requalification by 2027-01-15); remove it as soon as a parent ships a fix.
 
-[[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = "2027-01-31T00:00:00Z"
-reason = "deepmerge >=4.2.0 <=4.3.1 (low, mergeObject prototype poisoning), no patched release. Resolved copy: 4.3.1 via @rollup/plugin-node-resolve (workbox-build <- vite-plugin-pwa, build time) and jest-config (@storybook/test-runner, test time). Both merge repository-owned configuration; not reachable from production roots in any lockfile importer."
+## GHSA-gcqx-w48m-w2h4 (deepmerge 4.3.1) was removed on 2026-12-07: the advisory was withdrawn
+## on 2026-11-16 (OSV and GitHub advisory records), and from then on every scan listed it as an
+## unused ignore (a warning; the scanner still exits 0 on it). deepmerge 4.3.1 remains in
+## pnpm-lock.yaml; if the advisory is ever re-published, the scan flags it again.
 
 [[IgnoredVulns]]
 id = "GHSA-mrhx-c7xc-m3w5"
@@ -124,6 +137,25 @@ reason = "glob >=9.0.0 <14.0.2 (medium, AbortSignal cancellation bypass lets tra
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = "2027-01-31T00:00:00Z"
 reason = "minimatch >=7.0.0 <11.0.1 (medium, DoS via globparts amplification from an attacker-chosen pattern), fixed only in 11.0.1. Resolved affected copies: 9.0.9 (glob 10.5.0) and 10.2.6 (@stryker-mutator/core, glob 11.1.0/13.0.6, test-exclude 7.0.2). minimatch 3.1.5 and 5.1.9 are outside the range and are not covered by this entry. Patterns come from repository-owned tool configuration; none of these parents is reachable from production roots."
+
+# Added 2026-12-07 (#1163), same terms as the entries above: the fix exists only in a new major
+# (glob 14.0.6, minimatch 11.0.8) outside every parent's declared range, and every affected copy is
+# development, test or build tooling that no workspace importer reaches from production roots.
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = "2027-01-31T00:00:00Z"
+reason = "glob <14.0.6 (medium, an absolute ignore pattern is silently bypassed when root/cwd is set), fixed only in 14.0.6. Resolved affected copies: 7.2.3 (nyc, rimraf, test-exclude), 10.5.0 (test-exclude), 11.1.0 (workbox-build), 13.0.6 (@jest/reporters, jest-config, jest-runtime, @joshwooding/vite-plugin-react-docgen-typescript). Ignore patterns come from repository-owned tool configuration; none of these parents is reachable from production roots."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = "2027-01-31T00:00:00Z"
+reason = "glob >=13.0.5 <14.0.6 (medium, ignore patterns lack the braceExpandMax limit applied to patterns), fixed only in 14.0.6. Resolved affected copy: 13.0.6 (@jest/reporters, jest-config, jest-runtime, @joshwooding/vite-plugin-react-docgen-typescript). Needs an attacker-chosen ignore pattern; patterns come from repository-owned tool configuration, and none of these parents is reachable from production roots."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = "2027-01-31T00:00:00Z"
+reason = "minimatch >=7.4.0 <11.0.8 (medium, minimatch.escape() output can match more or less than the literal input), fixed only in 11.0.8. Resolved affected copies: 9.0.9 (glob 10.5.0) and 10.2.6 (@stryker-mutator/core, glob 11.1.0/13.0.6, test-exclude 7.0.2). Escaped inputs are repository paths in tool configuration; none of these parents is reachable from production roots."
 
 # Historical note: the 2026-09-10 investigation found no patched release for
 # GHSA-vwc7-r8mq-g2x9 at that time. The 2026-09-19 `pnpm audit --json` output

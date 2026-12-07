@@ -1,5 +1,54 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-07 OSV gate restored: stale waiver removed, 12 advisories fixed, 4 waived (#1163).**
+The scheduled OSV scan had failed on `main` every day since 2026-11-18 (last checked: run
+47742114506), always on the same commit `495dc377`. The cause is new advisories, not the waiver file:
+the last passing run (44009545356, 2026-11-17) and the first failing one (44229817456, 2026-11-18)
+scanned the same packages and both listed the same unused ignore, but exited 0 and 1. With
+`--format=json` the job log does not name the advisories behind the failure. A local run of the
+pinned scanner (v2.7.0, release binary checked against its published SHA-256, same `--config` and
+three `--lockfile` arguments as CI, JSON output) reports 16 advisory IDs with no waiver, published
+between 2026-09-14 and 2026-12-06. Separately, `GHSA-gcqx-w48m-w2h4` (`deepmerge`) was withdrawn on
+2026-11-16 18:55:38 UTC (OSV and GitHub advisory records); its ignore has been unused since then (a
+scanner warning, exit 0) and is removed. `deepmerge` 4.3.1 stays in `pnpm-lock.yaml`, and a
+re-published advisory is flagged again. Fixed, each at a release that is at least 7 days old except
+`serde_json` (owner decision, below):
+
+| Package                           | From -> to                                               | Advisories                                                                            | Exposure                                                                                                                                    |
+| --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cross-spawn`                     | 7.0.6 -> 7.1.2 (override `>=7.1.1 <8`)                   | `GHSA-ghv9-86vm-4v8m` (critical), `GHSA-m6qr-m48x-3xhh`, `GHSA-w3gc-668g-rf8f` (high) | Windows batch/command spawning; production path `@ai-sdk/react` -> `@ai-sdk/mcp`                                                            |
+| `ws`                              | 8.22.0 -> 8.23.1 (override `>=8.23.0`)                   | `GHSA-37g9-w4hg-h9qr` (high)                                                          | Pong memory exhaustion; production path through `@google/genai`                                                                             |
+| `dompurify`                       | 3.4.17 -> 3.5.0 (direct `^3.5.0`, override `>=3.5.0 <4`) | `GHSA-hrxw-jjj6-2g2j` (high), `GHSA-qm7q-q8h9-jg8q`                                   | `SAFE_FOR_TEMPLATES` bypasses; the container check now requires 3.5.0                                                                       |
+| `terser`                          | 5.50.0 -> 5.51.4 (override `>=5.51.3 <6`)                | `GHSA-6jpm-p5cq-9q44`                                                                 | Build tooling; the app build minifies with esbuild, sourcemaps off                                                                          |
+| `url` (+ `form_urlencoded` 1.2.3) | 2.5.8 -> 2.5.9                                           | `RUSTSEC-2026-0592`                                                                   | Stack overflow in `Url::origin()` on nested `blob:` URLs; via Tauri                                                                         |
+| `cookie`                          | 0.18.1 -> 0.18.3                                         | `RUSTSEC-2026-0594` / `GHSA-8wcq-xq25-7fhm`                                           | Private-cookie nonce reuse after `fork`; via Tauri                                                                                          |
+| `serde_json`                      | 1.0.154 -> 1.0.157 (both Cargo lockfiles)                | `RUSTSEC-2026-0650`, `RUSTSEC-2026-0649`                                              | Stack overflow parsing untrusted JSON into `Value` (project files, LoRA helper output, Tauri IPC); first-party code does not use `RawValue` |
+
+`serde_json` 1.0.157 was published on 2026-12-07 03:08 UTC, inside the 7-day Dependabot cooldown
+for Cargo; 1.0.155 and 1.0.156 are just as recent. The owner chose the fix over a week of open
+exposure. The cooldown is a Dependabot PR-creation delay; pnpm's install-time `minimumReleaseAge`
+gate is unchanged and selected every npm version above. Each Cargo update is an exact
+`cargo update -p <crate> --precise <version>`.
+
+Four advisories have no compatible fix and get reviewed waivers with the existing 2027-01-31 expiry
+(next requalification by 2027-01-15). The npm ones join the fail-closed records in
+`tests/unit/security/osvNpmDependencyFloors.test.ts` (exact copies, parents, ranges, no production
+path):
+
+| Advisory                                                    | Copies and parents                                                                                                                                                      | Why no fix                                        | Risk                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GHSA-c6wh-w8c3-cv3g` (`glob` <14.0.6, medium)              | 7.2.3 (`nyc`, `rimraf`, `test-exclude`), 10.5.0 (`test-exclude`), 11.1.0 (`workbox-build`), 13.0.6 (`@jest/reporters`, `jest-config`, `jest-runtime`, Storybook docgen) | Fixed only in 14.0.6; no parent's range admits it | Low: ignore patterns are repository tool configuration                                                           |
+| `GHSA-qxr8-q827-836c` (`glob` >=13.0.5 <14.0.6, medium)     | 13.0.6, same parents                                                                                                                                                    | As above                                          | Low: needs an attacker-chosen ignore pattern                                                                     |
+| `GHSA-c859-jr93-m5j4` (`minimatch` >=7.4.0 <11.0.8, medium) | 9.0.9 (`glob`), 10.2.6 (`@stryker-mutator/core`, `glob`, `test-exclude`)                                                                                                | Fixed only in 11.0.8, a major for both copies     | Low: escaped inputs are repository paths                                                                         |
+| `RUSTSEC-2026-0543` (`chrono` unmaintained, no CVE)         | 0.4.44, optional dependency of `serde_with` 3.21.0 via `tauri-utils`                                                                                                    | No fixed version exists                           | None compiled: `serde_with`'s chrono feature is off and `cargo tree -i chrono --target all -e all` finds no path |
+
+After these changes the same local scan exits 0, with a JSON report and no unused ignore. Negative
+controls with the same binary and config: a lockfile with registry-resolved `lodash` 4.17.15 exits 1
+and reports all five of its advisories; a malformed config exits 127. That is lockfile evidence only;
+the shipped bundle and runtime reachability are not proven by it. The
+2026-11-05 entry below records the original 2026-11-30 expiry; the remaining waivers were
+requalified on 2026-11-11 to expire on 2027-01-31 (#1163, #1164).
+
 **2026-11-05 OSV residue (#1146, #1163, PR #1149) — ACCEPTED TIME-BOUNDED VULNERABILITIES, NOT FIXES.**
 After the bounded floors in this PR (`follow-redirects` >=1.16.2, `joi` >=18.3.1, Zod 4 >=4.6.6,
 `undici`, `fast-uri`, `qs`, `body-parser`, `serialize-javascript`, DOMPurify, `ip-address`), four
