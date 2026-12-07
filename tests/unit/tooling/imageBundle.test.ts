@@ -46,7 +46,12 @@ describe('checkBundleDompurify', () => {
     [
       'the DOMPurify build of the 1.29.2 image',
       [file(minified('3.4.16'))],
-      'DOMPurify 3.4.16 is older than the required 3.4.17',
+      'DOMPurify 3.4.16 is older than the required 3.5.0',
+    ],
+    [
+      'the DOMPurify build of the 1.29.7 image (no SAFE_FOR_TEMPLATES fixes)',
+      [file(minified('3.4.17'))],
+      'DOMPurify 3.4.17 is older than the required 3.5.0',
     ],
     ['a bundle without DOMPurify', [file('noop()')], 'no DOMPurify build found in the bundle'],
     [
@@ -63,20 +68,24 @@ describe('checkBundleDompurify', () => {
 
   it('accepts repeated copies of one fixed version (the requirement is one version, not one copy)', () => {
     const result = checkBundleDompurify([
-      file(minified('3.4.17')),
-      file(minified('3.4.17'), 'assets/other.js'),
+      file(minified('3.5.0')),
+      file(minified('3.5.0'), 'assets/other.js'),
     ]);
 
     expect(result).toEqual({
       ok: true,
-      versions: ['3.4.17'],
+      versions: ['3.5.0'],
       files: ['assets/other.js', 'assets/vendor.js'],
       errors: [],
     });
   });
 
   it('compares versions numerically', () => {
-    expect(checkBundleDompurify([file(minified('3.4.100'))]).ok).toBe(true);
-    expect(checkBundleDompurify([file(minified('3.4.9'))]).ok).toBe(false);
+    // A string comparison would rank 3.10.0 below 3.5.0 and 3.5.10 below 3.5.9.
+    expect(checkBundleDompurify([file(minified('3.10.0'))]).ok).toBe(true);
+    expect(checkBundleDompurify([file(minified('3.4.100'))]).ok).toBe(false);
+    // An explicit 3.5.9 floor pins the patch ordering: 3.5.10 passes it and 3.5.8 does not.
+    expect(checkBundleDompurify([file(minified('3.5.10'))], '3.5.9').ok).toBe(true);
+    expect(checkBundleDompurify([file(minified('3.5.8'))], '3.5.9').ok).toBe(false);
   });
 });

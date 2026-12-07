@@ -32,19 +32,24 @@ function referencesResolvedVersion(reference: string, versions: string[]): boole
   return versions.some((version) => reference === version || reference.startsWith(`${version}(`));
 }
 
-// The expiry every OSV waiver was requalified for on 2026-11-11 (#1163, #1164).
+// The expiry every OSV waiver was requalified for on 2026-11-11 (#1163, #1164); the 2026-12-07 additions share it.
 const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
-// The advisories requalified on 2026-11-11; any other ID needs its own review before it may be waived.
+// The reviewed advisories; any other ID needs its own review before it may be waived.
+// Requalified 2026-11-11, except the last four, which were reviewed and added on 2026-12-07 (#1163).
+// GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
 const REQUALIFIED_WAIVER_IDS = [
   'RUSTSEC-2024-0429',
   'RUSTSEC-2024-0370',
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
   'RUSTSEC-2026-0372',
-  'GHSA-gcqx-w48m-w2h4',
   'GHSA-mrhx-c7xc-m3w5',
   'GHSA-3g3m-2fjr-6pw4',
   'GHSA-g3hv-75wg-m249',
+  'RUSTSEC-2026-0543',
+  'GHSA-c6wh-w8c3-cv3g',
+  'GHSA-qxr8-q827-836c',
+  'GHSA-c859-jr93-m5j4',
 ];
 
 // Active `ignoreUntil` values of one [[IgnoredVulns]] block. OSV reads only uncommented keys, so a commented-out line must not satisfy the expiry check.
@@ -82,6 +87,12 @@ const fixedFloors = [
   { name: 'joi', minimumVersion: '18.3.1', major: '18', override: '>=18.3.1 <19' },
   { name: 'qs', minimumVersion: '6.16.1', major: '6', override: '>=6.16.1 <7' },
   { name: 'serialize-javascript', minimumVersion: '7.1.3', major: '7', override: '>=7.1.3 <8' },
+  // 2026-12-07 (#1163): GHSA-ghv9-86vm-4v8m / -m6qr-m48x-3xhh / -w3gc-668g-rf8f, -6jpm-p5cq-9q44,
+  // -37g9-w4hg-h9qr, -hrxw-jjj6-2g2j / -qm7q-q8h9-jg8q.
+  { name: 'cross-spawn', minimumVersion: '7.1.1', major: '7', override: '>=7.1.1 <8' },
+  { name: 'terser', minimumVersion: '5.51.3', major: '5', override: '>=5.51.3 <6' },
+  { name: 'ws', minimumVersion: '8.23.0', major: '8', override: '>=8.23.0 <9' },
+  { name: 'dompurify', minimumVersion: '3.5.0', major: '3', override: '>=3.5.0 <4' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
@@ -95,16 +106,6 @@ const waivedAdvisories: Array<
     unaffectedSamples: string[];
   }
 > = [
-  {
-    id: 'GHSA-gcqx-w48m-w2h4',
-    name: 'deepmerge',
-    introduced: '4.2.0',
-    lastAffected: '4.3.1',
-    reviewedCopies: ['4.3.1'],
-    reviewedParents: { '4.3.1': ['@rollup/plugin-node-resolve', 'jest-config'] },
-    affectedSamples: ['4.2.0', '4.3.1'],
-    unaffectedSamples: ['4.1.2', '4.3.2'],
-  },
   {
     id: 'GHSA-mrhx-c7xc-m3w5',
     name: 'zod',
@@ -146,6 +147,57 @@ const waivedAdvisories: Array<
     },
     affectedSamples: ['7.0.0', '9.0.9', '10.2.6', '11.0.0'],
     unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1', '11.0.4'],
+  },
+  // Reviewed 2026-12-07 (#1163): fixed only in a new major that no parent's range admits.
+  {
+    id: 'GHSA-c6wh-w8c3-cv3g',
+    name: 'glob',
+    introduced: '0.0.0',
+    fixed: '14.0.6',
+    reviewedCopies: ['7.2.3', '10.5.0', '11.1.0', '13.0.6'],
+    reviewedParents: {
+      '7.2.3': ['nyc', 'rimraf', 'test-exclude'],
+      '10.5.0': ['test-exclude'],
+      '11.1.0': ['workbox-build'],
+      '13.0.6': [
+        '@jest/reporters',
+        '@joshwooding/vite-plugin-react-docgen-typescript',
+        'jest-config',
+        'jest-runtime',
+      ],
+    },
+    affectedSamples: ['7.2.3', '10.5.0', '13.0.6', '14.0.5'],
+    unaffectedSamples: ['14.0.6', '14.1.0', '15.0.2'],
+  },
+  {
+    id: 'GHSA-qxr8-q827-836c',
+    name: 'glob',
+    introduced: '13.0.5',
+    fixed: '14.0.6',
+    reviewedCopies: ['13.0.6'],
+    reviewedParents: {
+      '13.0.6': [
+        '@jest/reporters',
+        '@joshwooding/vite-plugin-react-docgen-typescript',
+        'jest-config',
+        'jest-runtime',
+      ],
+    },
+    affectedSamples: ['13.0.5', '13.0.6', '14.0.5'],
+    unaffectedSamples: ['7.2.3', '11.1.0', '13.0.4', '14.0.6'],
+  },
+  {
+    id: 'GHSA-c859-jr93-m5j4',
+    name: 'minimatch',
+    introduced: '7.4.0',
+    fixed: '11.0.8',
+    reviewedCopies: ['10.2.6', '9.0.9'],
+    reviewedParents: {
+      '10.2.6': ['@stryker-mutator/core', 'glob', 'test-exclude'],
+      '9.0.9': ['glob'],
+    },
+    affectedSamples: ['7.4.0', '9.0.9', '10.2.6', '11.0.7'],
+    unaffectedSamples: ['3.1.5', '5.1.9', '7.3.0', '11.0.8'],
   },
 ];
 
@@ -271,7 +323,7 @@ describe('OSV npm dependency floors', () => {
 
   // #1233 review: every waiver, Rust ones included, carries exactly one active expiry.
   // #1233 review: the reviewed advisory set is pinned, so swapping, adding or removing an ID cannot keep a waiver green.
-  it('gives exactly the nine requalified advisories one active expiry each', () => {
+  it('gives exactly the twelve reviewed advisories one active expiry each', () => {
     const toml = readFileSync(resolve(projectRoot, 'src-tauri/osv-scanner.toml'), 'utf8');
     const blocks = toml.split('[[IgnoredVulns]]').slice(1);
     const ids = blocks.map((block) => {

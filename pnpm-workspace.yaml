@@ -48,7 +48,17 @@ minimumReleaseAgeExclude:
 #     GHSA-g7r4-m6w7-qqqr - Windows path traversal in the dev-server file handler (all fixed 0.28.1)
 # - joi: GHSA-q7cg-457f-vx79 - recursive link() schemas can cause an uncaught RangeError (fixed 18.2.1)
 # - dompurify: GHSA-c6gr-qvv4-5v3f / GHSA-cg2g-xh64-v4q7 / GHSA-mrv2-3pqr-j5jr -
-#     XHTML SVG href guards, shadow-root template scrubbing and detached-hook subtrees (fixed 3.4.17)
+#     XHTML SVG href guards, shadow-root template scrubbing and detached-hook subtrees (fixed 3.4.17);
+#     GHSA-hrxw-jjj6-2g2j (high) / GHSA-qm7q-q8h9-jg8q - SAFE_FOR_TEMPLATES bypasses through nested
+#     <form> and reassembled template expressions (fixed 3.5.0 / 3.4.18; floor 3.5.0 covers both)
+# - cross-spawn: GHSA-ghv9-86vm-4v8m (critical) / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f - Windows
+#     command and argument injection when spawning batch files or non-plain commands (fixed 7.1.0 /
+#     7.1.1). Bounded to 7.x (<8): every resolved copy's parent declares ^7, and 8.0.0 is a major.
+#     Production path @ai-sdk/react -> @ai-sdk/mcp -> cross-spawn, plus dev tooling
+# - terser: GHSA-6jpm-p5cq-9q44 - input sourcemap sourcesContent leak (fixed 5.51.3); build tooling
+#     via Vite, whose own build uses esbuild minify with sourcemaps off. Bounded to 5.x
+# - ws: GHSA-37g9-w4hg-h9qr (high) - memory exhaustion through unbounded automatic pong responses
+#     (fixed 8.23.0); production path through @google/genai, plus Storybook/Lighthouse tooling
 # - @babel/core: GHSA-4x5r-pxfx-6jf8 - build-time transpiler advisory (fixed 7.29.6). Bounded to the
 #     7.x line (<8): react-docgen@8.0.3 (via storybook/@storybook/react-vite) declares "@babel/core":
 #     "^7.28.0" and calls the synchronous loadPartialConfig(), removed in Babel 8 in favor of
@@ -84,14 +94,16 @@ overrides:
   basic-ftp: ">=6.2.4" # GHSA-c475-qrg2-pj4r (fixed 6.2.1) + GHSA-5pm8-86m8-9m6r (MLSD parser DoS, fixed 6.2.4); dev-only via @lhci/cli / lighthouse -> proxy-agent -> get-uri
   fast-uri: ">=3.1.9 <4"
   ip-address: ">=10.7.4 <11"
-  ws: ">=8.21.0"
+  ws: ">=8.23.0 <9"
+  cross-spawn: ">=7.1.1 <8"
+  terser: ">=5.51.3 <6"
   form-data: ">=4.0.6"
   brace-expansion: ">=5.0.12" # GHSA-6j4f-fj2g-mc7p + GHSA-qhr7-859c-m2p7 + GHSA-q2hr-2g5m-vwhr (fixed 5.0.10-5.0.12); dev-only
   # QNBS-v3: excludes the two exact unpatched releases (12.0.0, 13.0.0) a bare ">=11.1.1" floor would still permit; the resolved 14.0.1 already satisfies this.
   uuid: ">=11.1.1 <12.0.0 || >=12.0.1 <13.0.0 || >=13.0.1"
   qs: ">=6.16.1 <7"
   fflate: ">=0.8.3"
-  dompurify: ">=3.4.17 <4"
+  dompurify: ">=3.5.0 <4"
   "@babel/core": ">=7.29.6 <8"
   undici: ">=7.30.1 <8"
   puppeteer-core: ">=25.16.0 <26"
