@@ -91,7 +91,7 @@ const fixedFloors = [
   // -37g9-w4hg-h9qr, -hrxw-jjj6-2g2j / -qm7q-q8h9-jg8q.
   { name: 'cross-spawn', minimumVersion: '7.1.1', major: '7', override: '>=7.1.1 <8' },
   { name: 'terser', minimumVersion: '5.51.3', major: '5', override: '>=5.51.3 <6' },
-  { name: 'ws', minimumVersion: '8.23.0', major: '8', override: '>=8.23.0' },
+  { name: 'ws', minimumVersion: '8.23.0', major: '8', override: '>=8.23.0 <9' },
   { name: 'dompurify', minimumVersion: '3.5.0', major: '3', override: '>=3.5.0 <4' },
 ];
 

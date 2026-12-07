@@ -94,7 +94,7 @@ overrides:
   basic-ftp: ">=6.2.4" # GHSA-c475-qrg2-pj4r (fixed 6.2.1) + GHSA-5pm8-86m8-9m6r (MLSD parser DoS, fixed 6.2.4); dev-only via @lhci/cli / lighthouse -> proxy-agent -> get-uri
   fast-uri: ">=3.1.9 <4"
   ip-address: ">=10.7.4 <11"
-  ws: ">=8.23.0"
+  ws: ">=8.23.0 <9"
   cross-spawn: ">=7.1.1 <8"
   terser: ">=5.51.3 <6"
   form-data: ">=4.0.6"
