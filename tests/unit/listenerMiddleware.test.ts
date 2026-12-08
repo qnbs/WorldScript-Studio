@@ -396,6 +396,49 @@ describe('auto-save project listener', () => {
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalled();
   });
 
+  it('saves at least every five seconds while edits never pause (#1349)', async () => {
+    const store = makeFullStore();
+    // One settled edit first, so no burst left over from an earlier test is still open.
+    store.dispatch(projectActions.updateTitle('Settled'));
+    await vi.advanceTimersByTimeAsync(1500);
+    mockPersistProjectAutosaveSnapshot.mockClear();
+
+    for (let i = 0; i < 24; i++) {
+      store.dispatch(projectActions.updateTitle(`Draft ${i}`));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(3);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Draft 23' }),
+      store.getState().project.present.generation,
+    );
+  });
+
+  it('neither reports "saved" nor indexes while newer edits are still unsaved', async () => {
+    let finishSave: () => void = () => {};
+    mockPersistProjectAutosaveSnapshot.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+    store.dispatch(projectActions.updateTitle('Second'));
+    finishSave();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().status.saving).toBe('saving');
+    expect(mockIndexProject).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.getState().status.saving).toBe('saved');
+    expect(mockIndexProject).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches saving/saved/idle status cycle on success', async () => {
     const store = makeFullStore();
     store.dispatch(projectActions.updateTitle('Save Test'));
