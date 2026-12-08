@@ -30,6 +30,12 @@ jobs:
       matrix:
         build: [v1.29.7, tauri-2.13]
         scale: ['1', '2', '1.5']
+        # The exact application AppImage each leg must test: GitHub's asset digest for v1.29.7, and the #1340 artifact's.
+        include:
+          - build: v1.29.7
+            sha256: 908ffe25b650b874f9764819de5c2532597a1ac684e17456687c5d749f7e6795
+          - build: tauri-2.13
+            sha256: b9a58bc444123754f6e0937b5e92d871200c5be62642953dbdcf4c0f783f3c39
     env:
       REPS: '2'
     steps:
@@ -59,11 +65,15 @@ jobs:
           test -x "$vncdo"
           echo "VNCDO=$vncdo" >> "$GITHUB_ENV"
       - name: Extract the AppImage
+        env:
+          EXPECTED_SHA256: ${{ matrix.sha256 }}
         run: |
           set -euo pipefail
-          img="$(find art -name '*.AppImage' | head -1)"
-          test -n "$img"
-          sha256sum "$img"
+          # The CI bundle also carries linuxdeploy under appimage/tools/; only the application AppImage counts.
+          mapfile -t imgs < <(find art -name '*_amd64.AppImage' -not -path '*/tools/*')
+          test "${#imgs[@]}" -eq 1 || { printf 'candidate: %s\n' "${imgs[@]}"; echo "expected exactly one application AppImage"; exit 1; }
+          img="${imgs[0]}"
+          echo "$EXPECTED_SHA256  $img" | sha256sum -c -
           chmod +x "$img"
           mkdir "$RUNNER_TEMP/appimage"
           (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
