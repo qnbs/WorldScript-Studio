@@ -22,10 +22,20 @@ entry below. npm: `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0, `plugin-dialog
   1.0.4 (`RUSTSEC-2024-0370`) leaves the graph. The exact CI OSV invocation reported both waivers as
   unused, so both were removed from `src-tauri/osv-scanner.toml`. The scan of all three lockfiles is
   clean.
-- **Qualification (pending):** non-publishing `tauri-build.yml` builds for all four desktop targets;
-  distribution compatibility of the artifacts against v1.29.7 (glibc symbol versions, shared-library
-  needs, deb/rpm dependencies, macOS minimum version, Windows PE); a bounded native AppImage
-  regression and resource comparison against v1.29.7 and the pre-upgrade `main` build.
+- **Qualification:** non-publishing `tauri-build.yml` builds succeed for all four desktop targets
+  (Linux, Windows, macOS arm64 and Intel). Against v1.29.7 and the pre-upgrade `main` build the
+  artifacts keep glibc 2.34 as the highest symbol version, the same 15 shared libraries, the same deb
+  `Depends` and rpm `Requires`, and the same bundled WebKitGTK 2.50.4 in the AppImage. macOS keeps
+  minimum 11.0 on both architectures; the one added framework, `UniformTypeIdentifiers`, exists since
+  11.0. Windows keeps PE OS version 6.0; the one added import is the system DLL `msimg32.dll`. The
+  bounded native AppImage comparison (X11 at default size, HiDPI and software GL; 900 MiB cap, one run
+  each) showed no runaway memory and peaks at or below v1.29.7's. Wayland and other GPUs were not
+  covered (#1323). Run IDs are on #1340.
+- **Release collection:** Tauri 2.13's AppImage bundler leaves its linuxdeploy tools in
+  `bundle/appimage/tools/`. The collector's `*.AppImage` glob would have picked them up, and the asset
+  guard would then have refused the release. Installers are now taken only from directly inside
+  `bundle/<kind>/`, and `bundle.targets` lists the published formats instead of `"all"`, which now
+  also builds pacman.
 
 **2026-12-08 Tauri npm packages held with the Rust side (#1327 successor).** The
 `npm-minor-patch` group (Dependabot #1327) proposed `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0,
