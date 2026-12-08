@@ -91,6 +91,22 @@ export default defineConfig({
           }),
         ]
       : []),
+    // EVIDENCE ONLY (#607), never merged: emits a 10 MiB incompressible asset so the Bundle Report must flag growth over 5%.
+    {
+      name: 'evidence:bundle-growth-607',
+      apply: 'build',
+      generateBundle() {
+        const source = new Uint8Array(10 * 1024 * 1024);
+        let x = 0x2545f491;
+        for (let i = 0; i < source.length; i++) {
+          x ^= x << 13;
+          x ^= x >>> 17;
+          x ^= x << 5;
+          source[i] = x & 0xff;
+        }
+        this.emitFile({ type: 'asset', fileName: 'assets/evidence-607.bin', source });
+      },
+    },
     // QNBS-v3: Codecov docs require this plugin to run last; only enabled for the CI analysis build, never local `pnpm run build`/`analyze`.
     codecovBundleAuthNotice(codecovBundle),
     codecovVitePlugin(codecovBundle),
