@@ -9,13 +9,13 @@ on:
   push:
     branches:
       - 'evidence/wayland-*'
-    paths-ignore:
-      - 'evidence/wayland/calibrate.clicks'
-      - '.github/workflows/wayland-calibrate.yml'
-      - 'evidence/wayland/large.sh'
-      - 'evidence/wayland/fixture.py'
-      - 'evidence/wayland/check_text.py'
-      - '.github/workflows/wayland-large.yml'
+    # Only the matrix's own files start it, so new evidence files elsewhere never start or cancel it.
+    paths:
+      - 'evidence/wayland/scenario.sh'
+      - 'evidence/wayland/lib.sh'
+      - 'evidence/wayland/sway.conf'
+      - 'evidence/wayland/weston-smoke.sh'
+      - '.github/workflows/wayland-evidence.yml'
 
 permissions:
   contents: read
