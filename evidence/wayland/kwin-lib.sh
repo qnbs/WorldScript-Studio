@@ -7,6 +7,7 @@
 # shellcheck source=evidence/wayland/lib.sh
 . "$HERE/lib.sh"
 OFFX="${OFFX:-0}"; OFFY="${OFFY:-0}"
+PRIV=(sudo); [ "$LOCAL" = 1 ] && PRIV=()  # ss sees only the own processes without root; locally that is all of them
 KBUS="unix:path=$XDG_RUNTIME_DIR/kwin-bus"; KBUSD=""; KWINP=""
 eval "orig_$(declare -f fail)"
 fail() { kill "$KWINP" "$KBUSD" 2>/dev/null; orig_fail "$@"; }
@@ -60,8 +61,8 @@ def walk(n):
 ids = [n.get("app_id") or "" for n in walk(json.load(open(sys.argv[1])))]
 sys.exit(0 if "worldscript-studio" not in ids and any("kwin" in i.lower() for i in ids) else 1)' "$N/tree-$phase.json" \
     || fail "phase $phase: the app is a sway window or KWin's window is missing"
-  # ss needs root to attribute every socket; the result file stays the runner's.
-  peers=$(sudo python3 -I "$HERE/peers.py" "$CG/cgroup.procs" "$XDG_RUNTIME_DIR/wayland-kwin" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")
+  # ss needs root on CI to attribute every socket (PRIV); the result file stays the runner's.
+  peers=$("${PRIV[@]}" python3 -I "$HERE/peers.py" "$CG/cgroup.procs" "$XDG_RUNTIME_DIR/wayland-kwin" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")
   printf '%s\n' "$peers" > "$N/peers-$phase.txt"
   sed "s|$XDG_RUNTIME_DIR/||; s|^|$phase |" "$N/peers-$phase.txt" >> "$N/steps.txt"
   command grep -q "^app_on $XDG_RUNTIME_DIR/wayland-kwin: [^-]" "$N/peers-$phase.txt" || fail "phase $phase: no app process is connected to KWin"
@@ -72,5 +73,5 @@ sys.exit(0 if "worldscript-studio" not in ids and any("kwin" in i.lower() for i 
   for _ in $(seq 200); do [ -z "$(cat "$CG/cgroup.procs" 2>/dev/null)" ] && break; sleep 0.1; done
   left=$(cat "$CG/cgroup.procs" 2>/dev/null | wc -l)
   echo "$phase unit_peak_mb=$peak close_to_exit_s=$(( $(date +%s) - t0 )) procs_left_after_close=$left $(tr '\n' ' ' < "$CG/memory.events" 2>/dev/null)" >> "$N/steps.txt"
-  sudo systemctl stop "$UNIT.scope" 2>/dev/null; wait "$SAMPLER" 2>/dev/null; sleep 1
+  "${SYSCTL[@]}" stop "$UNIT.scope" 2>/dev/null; wait "$SAMPLER" 2>/dev/null; sleep 1
 }
