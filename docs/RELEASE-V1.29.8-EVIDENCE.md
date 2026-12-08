@@ -39,8 +39,9 @@ the release notes say so. The release toolchain itself is unchanged in kind (sta
   `bundle.targets` is now explicit so Tauri 2.13's new pacman target is not built, and the release
   collector takes installers only from directly inside `bundle/<kind>/` (#1340).
 - **Storage:** no format change and no migration.
-- **Not included (documented deferrals):** the memory growth in #1323 is not confirmed fixed (it is
-  not reproduced on X11; Wayland and other GPUs are untested), and #332 stays open; Node 26 (#569);
+- **Not included (documented deferrals):** the memory growth in #1323 is not confirmed fixed (not
+  reproduced on X11 or on software-rendered native Wayland; KDE Plasma with a GPU is untested), and
+  #332 stays open; Node 26 (#569);
   the Vite/Rolldown configuration work (#1331); OS code signing (#574); DuckDB (#716).
 
 ## State ladder
@@ -58,8 +59,11 @@ the release notes say so. The release toolchain itself is unchanged in kind (sta
 
 - **#1323 (memory growth after typing, CachyOS):** not reproduced in a bounded comparison of
   v1.29.7, the pre-upgrade build and the Tauri 2.13 candidate on X11 (default, HiDPI and software
-  GL). Wayland and the reporter's GPU were not covered; the issue stays open and a retest with 1.29.8
-  is requested there.
+  GL). On GitHub-hosted runners both AppImages also ran as native Wayland clients (headless sway with
+  XWayland disabled, scales 1, 2 and 1.5, two runs each; Weston as a second compositor): every run
+  kept all typed text, peaks matched within run-to-run noise and memory settled. That is software
+  rendering only; the reporter's KDE Plasma with a GPU was not covered, the issue stays open and a
+  retest with 1.29.8 is requested there.
 - **OS code signing:** Apple Developer ID, notarization and Windows Authenticode remain deferred by
   maintainer decision (#574).
 - **DuckDB analytics (#716):** still unavailable.
