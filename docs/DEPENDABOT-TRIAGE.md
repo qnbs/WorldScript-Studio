@@ -119,7 +119,11 @@ check, SPA routing, headers, caching, gzip). The `FROM` tag, its digest and the
 the next stable NGINX branch (the next even minor) is a manual PR, because Dependabot ignores NGINX
 minors so that it never proposes mainline: confirm on nginx.org that the branch is stable, check its
 advisories, and add the branch to `NGINX_FLOORS` in `scripts/smoke-container.mjs`. A Node builder
-minor or patch follows the npm row; Node majors move with the Node runtime policy (#569).
+minor or patch follows the npm row; Node majors move with the Node runtime policy (#569). These
+`ignore` rules shape routine version updates only. Check the target tag of every docker PR,
+including a security update, which can cross a minor or major boundary: an NGINX target must be a
+stable (even minor) release with its branch in `NGINX_FLOORS`, and a Node major waits for the
+runtime policy.
 
 ## OSV ignore-expiry review
 
