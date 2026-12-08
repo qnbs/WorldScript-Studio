@@ -12,6 +12,10 @@ on:
     paths-ignore:
       - 'evidence/wayland/calibrate.clicks'
       - '.github/workflows/wayland-calibrate.yml'
+      - 'evidence/wayland/large.sh'
+      - 'evidence/wayland/fixture.py'
+      - 'evidence/wayland/check_text.py'
+      - '.github/workflows/wayland-large.yml'
 
 permissions:
   contents: read
