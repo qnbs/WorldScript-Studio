@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   large:
-    name: large manuscript ${{ matrix.build }}
+    name: large manuscript ${{ matrix.build }} ${{ matrix.words }} words
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -33,25 +33,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [v1.29.7, tauri-2.13]
+        build: [v1.29.7, candidate]
+        words: ['25000', '100000']
         include:
           - build: v1.29.7
             sha256: 908ffe25b650b874f9764819de5c2532597a1ac684e17456687c5d749f7e6795
-          - build: tauri-2.13
-            sha256: b9a58bc444123754f6e0937b5e92d871200c5be62642953dbdcf4c0f783f3c39
+          - build: candidate
+            sha256: b8a47c928d09b7ef96730b71b8224dc2a50344e1915746ecbdb51ce67d79bb59
     env:
       REPS: '2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the Tauri 2.13 AppImage (#1340 exact head 0e578059)
-        if: matrix.build == 'tauri-2.13'
+      - name: Download the v1.29.8 candidate AppImage (c5a0d38c, non-publishing Tauri run 48083086681)
+        if: matrix.build == 'candidate'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tauri-bundle-ubuntu-22.04
           path: art
-          run-id: 48036980417
+          run-id: 48083086681
           github-token: ${{ github.token }}
       - name: Download the published v1.29.7 AppImage
         if: matrix.build == 'v1.29.7'
@@ -59,6 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v1.29.7 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
       - name: Install sway, wayvnc, grim, wl-clipboard and vncdotool
+        # A slow package mirror once held installs for 40+ minutes; fail fast and visibly instead of timing out the job.
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -85,6 +88,7 @@ jobs:
       - name: Run the large-manuscript scenario
         env:
           BUILD: ${{ matrix.build }}
+          WORDS: ${{ matrix.words }}
         run: |
           export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
           rc=0
@@ -95,7 +99,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wayland-large-${{ matrix.build }}
+          name: wayland-large-${{ matrix.build }}-${{ matrix.words }}w
           path: |
             ${{ runner.temp }}/out
             !${{ runner.temp }}/out/**/runtime
