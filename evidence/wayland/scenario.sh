@@ -35,6 +35,7 @@ def walk(n):
     for c in n.get("nodes",[])+n.get("floating_nodes",[]): yield from walk(c)
 print("windows=" + json.dumps(list(walk(t))))' "$N/tree-B.json" >> "$N/steps.txt"
 awk '{ if ($3 > pk[$2]) pk[$2] = $3; last[$2] = $3 } END { for (s in pk) printf "%s peak_mb=%d last_mb=%d\n", s, pk[s], last[s] }' "$N/mem.tsv" | sort >> "$N/steps.txt"
+thread_summary >> "$N/steps.txt"
 echo "config label=$LABEL scale=$SCALE mode=$MODE rep=$REP" >> "$N/steps.txt"
 kill "$VNCD" "$SWAY" 2>/dev/null; wait "$VNCD" "$SWAY" 2>/dev/null
 echo DONE >> "$N/steps.txt"
