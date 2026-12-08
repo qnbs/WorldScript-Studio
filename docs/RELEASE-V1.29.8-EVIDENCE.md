@@ -1,8 +1,10 @@
 # v1.29.8 release evidence
 
-**Status: PREPARED — version-preparation PR open; no tag exists.** The owner authorized one interim
-stable maintenance release on 2026-12-08. This record is filled in as each state is reached;
-nothing below a state that is not yet `REACHED` is claimed.
+**Status: in preparation (version-preparation PR #1343 open).** `PREPARED` is reached only when #1343 is merged and the
+resulting-main gates pass; its merge commit is the release candidate. Gate results for that exact SHA are collected on
+#1345 and written into this record by the post-release truth PR, as for v1.29.7, because any later change to this file
+would change the candidate. Nothing is tagged or published. The owner authorized one interim stable maintenance release
+on 2026-12-08 (#1345); that authorization keeps every release safeguard in force.
 
 ## Why 1.29.8
 
