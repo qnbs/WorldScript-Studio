@@ -29,22 +29,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [v1.29.8]
+        build: [candidate]
         include:
-          - build: v1.29.8
-            expect: runaway
-            sha256: ef20b5c111dbf1a4e8fe6e09f0951a09f872f80d5b57c0cd03b2f4654d735dc3
+          - build: candidate
+            expect: bounded
+            sha256: PIN_CANDIDATE
     env:
       REPS: '2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the published AppImage
-        if: matrix.build == 'v1.29.8'
+      - name: Download the candidate AppImage (non-publishing Tauri run on the candidate)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tauri-bundle-ubuntu-22.04
+          path: art
+          run-id: RUN_CANDIDATE
+          github-token: ${{ github.token }}
+      - name: Download and extract the published v1.29.8 AppImage (the build that has the defect)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v1.29.8 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
+        run: |
+          set -euo pipefail
+          gh release download v1.29.8 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir old
+          img="$(find old -name '*_amd64.AppImage' -print -quit)"
+          echo "ef20b5c111dbf1a4e8fe6e09f0951a09f872f80d5b57c0cd03b2f4654d735dc3  $img" | sha256sum -c -
+          chmod +x "$img"
+          mkdir "$RUNNER_TEMP/old-appimage"
+          (cd "$RUNNER_TEMP/old-appimage" && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
+          echo "OLDAPP=$RUNNER_TEMP/old-appimage/squashfs-root/AppRun" >> "$GITHUB_ENV"
       - name: Install sway, wayvnc, grim, wl-clipboard and vncdotool
         # A slow package mirror once held installs for 40+ minutes; fail fast and visibly instead of timing out the job.
         timeout-minutes: 10
