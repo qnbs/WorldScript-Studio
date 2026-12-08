@@ -36,7 +36,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
+# QNBS-v3 (#1313): probe the IPv4 loopback NGINX listens on (`listen 80`); in CI `localhost` resolved to ::1 and the probe got Connection refused.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost/ || exit 1
+  CMD wget -qO- http://127.0.0.1/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

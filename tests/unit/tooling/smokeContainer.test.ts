@@ -201,6 +201,12 @@ describe('Docker runner image pin (#1313)', () => {
     dockerfile,
   );
 
+  it('health-checks the IPv4 loopback that nginx.conf listens on', () => {
+    // `localhost` resolved to ::1 in CI, where NGINX does not listen, and the probe was refused.
+    expect(conf).toMatch(/^\s*listen 80;$/m);
+    expect(dockerfile).toMatch(/^\s*CMD wget -qO- http:\/\/127\.0\.0\.1\/ \|\| exit 1$/m);
+  });
+
   it('builds the web bundle with the root base the image serves (#1336)', () => {
     // NGINX serves dist at /; plain `build` uses the GitHub Pages base and every script 404s.
     expect(dockerfile).toMatch(/^RUN pnpm run build:edge$/m);
