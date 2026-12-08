@@ -1,5 +1,20 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-08 Tauri npm packages held with the Rust side (#1327 successor).** The
+`npm-minor-patch` group (Dependabot #1327) also moved `@tauri-apps/api` and `@tauri-apps/cli` to
+2.13.0, `@tauri-apps/plugin-dialog` to 2.9.0, `@tauri-apps/plugin-fs` to 2.8.0,
+`@tauri-apps/plugin-http` to 2.10.0 and `@tauri-apps/plugin-notification` to 2.8.1. The crates stay
+at `tauri` 2.12.5 and the matching plugin lines (`http` 2.8.3, `fs` 2.7.1, `dialog` 2.8.4), and
+`pnpm exec tauri build` refuses an npm package and crate whose major.minor differ (the Quality Gate's
+`tauri-plugin-versions` check rejects the same plugin mismatches). The matching crates need a newer
+compiler than the declared desktop floor of Rust 1.90 (#572): `tauri` 2.13.0 requires 1.92, and
+`tauri-plugin-http` 2.10.0, `tauri-plugin-fs` 2.8.0 and `tauri-plugin-dialog` 2.9.0 require 1.94.
+The Cargo group (Dependabot #1326) already fails the `cargo +1.90` MSRV check for that reason
+(`atk`, `gdk`, `cairo-rs` and others require 1.92). The successor therefore keeps every
+`@tauri-apps/*` package at its current version and takes the other 25 updates at the bot's exact
+versions. The Tauri line moves as one change, npm and Cargo together, after a decision to raise
+`rust-version`, and is qualified with a non-publishing Tauri build.
+
 **2026-12-07 OSV gate restored: stale waiver removed, 12 advisories fixed, 4 waived (#1163).**
 The scheduled OSV scan had failed on `main` every day since 2026-11-18 (last checked: run
 47742114506), always on the same commit `495dc377`. The cause is new advisories, not the waiver file:
