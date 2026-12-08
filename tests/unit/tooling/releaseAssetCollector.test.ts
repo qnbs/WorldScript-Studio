@@ -105,6 +105,24 @@ describe('the release collects only the bundles Tauri writes into bundle/<kind>/
     expect(result.guardArgs).toBe('scripts/release-assets-guard.mjs assets 9.9.9 release-assets');
   });
 
+  // The guard checks names only, so a same-named file elsewhere in an artifact must not stand in for a missing bundle output.
+  it('collects no installer from outside bundle/<kind>/', () => {
+    const deb = `${LINUX}/${BUNDLE}/deb/WorldScript Studio_9.9.9_amd64.deb`;
+    const strays = [
+      `${LINUX}/WorldScript Studio_9.9.9_amd64.deb`,
+      `${LINUX}/third-party/WorldScript Studio_9.9.9_amd64.deb`,
+      `${LINUX}/${BUNDLE}/WorldScript Studio_9.9.9_amd64.deb`,
+    ];
+    const result = runStep([...Object.keys(PUBLISHED).filter((file) => file !== deb), ...strays]);
+    expect(result.status).toBe(0);
+    expect(result.assets).not.toContain('WorldScript Studio_9.9.9_amd64.deb');
+    expect(result.assets).toEqual(
+      Object.values(PUBLISHED)
+        .filter((name) => name !== 'WorldScript Studio_9.9.9_amd64.deb')
+        .sort(),
+    );
+  });
+
   it('still refuses two legs that publish the same asset name', () => {
     const result = runStep([
       `${MAC}/${BUNDLE}/dmg/WorldScript Studio_9.9.9_aarch64.dmg`,
