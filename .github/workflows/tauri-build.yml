@@ -515,6 +515,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           test -d downloaded
           mkdir -p release-assets
+          # QNBS-v3 (#573): installers are taken only from directly inside bundle/<kind>/; deeper files are bundler scratch (Tauri 2.13's appimage/tools/), others strays.
           while IFS= read -r -d '' FILE; do
             NAME="$(basename "$FILE")"
             if [ -e "release-assets/$NAME" ]; then
@@ -522,7 +523,7 @@ jobs:
               exit 1
             fi
             cp -- "$FILE" "release-assets/$NAME"
-          done < <(find downloaded -type f \( \
+          done < <(find downloaded -type f -path '*/bundle/*/*' -not -path '*/bundle/*/*/*' \( \
             -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' \
             -o -name '*.msi' -o -name '*.exe' \
             -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' \
