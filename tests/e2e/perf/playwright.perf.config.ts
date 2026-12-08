@@ -25,6 +25,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm exec vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    // Playwright starts the server in the config's own directory by default; the build is at the repo root.
+    cwd: '../../..',
     url: 'http://127.0.0.1:4173/WorldScript-Studio/',
     reuseExistingServer: false,
     timeout: 120_000,
