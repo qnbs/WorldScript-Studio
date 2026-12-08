@@ -398,6 +398,35 @@ describe('auto-save project listener', () => {
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalled();
   });
 
+  it('keeps max-wait saves serialized and in order when a write is slow (#1349)', async () => {
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('Settled'));
+    await vi.advanceTimersByTimeAsync(1500);
+    mockPersistProjectAutosaveSnapshot.mockClear();
+    let finishFirst: () => void = () => {};
+    mockPersistProjectAutosaveSnapshot.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishFirst = resolve;
+      }),
+    );
+
+    // Twelve seconds without a pause: further max waits expire while the first write still runs.
+    for (let i = 0; i < 24; i++) {
+      store.dispatch(projectActions.updateTitle(`Draft ${i}`));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+
+    finishFirst();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(2);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Draft 23' }),
+      expect.anything(),
+    );
+  });
+
   it('saves at least every five seconds while edits never pause (#1349)', async () => {
     const store = makeFullStore();
     // One settled edit first, so no burst left over from an earlier test is still open.

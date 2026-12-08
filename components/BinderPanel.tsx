@@ -25,16 +25,15 @@ function sortBinderNodes(nodes: BinderNode[]): BinderNode[] {
   });
 }
 
-function binderDepth(node: BinderNode, byId: Map<string, BinderNode>): number {
-  if (!node.parentId) return 0;
-  let depth = 0;
-  let pid: string | null = node.parentId;
-  while (pid) {
-    depth++;
-    const parent = byId.get(pid);
-    pid = parent?.parentId ?? null;
+// QNBS-v3: imported or damaged data can hold a parent cycle; each ancestor counts once, so rendering always ends.
+export function binderDepth(node: BinderNode, byId: Map<string, BinderNode>): number {
+  const seen = new Set([node.id]);
+  let pid = node.parentId;
+  while (pid && !seen.has(pid)) {
+    seen.add(pid);
+    pid = byId.get(pid)?.parentId ?? null;
   }
-  return depth;
+  return seen.size - 1;
 }
 
 function projectStorageId(data: { id?: string } | undefined): string {
