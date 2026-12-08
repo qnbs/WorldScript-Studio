@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BinderPanel } from '../../components/BinderPanel';
+import { BinderPanel, binderDepth } from '../../components/BinderPanel';
 import type { BinderNode } from '../../types';
 
 // ---------------------------------------------------------------------------
@@ -107,5 +107,33 @@ describe('BinderPanel', () => {
     expect(root?.style.paddingLeft).toBe('8px');
     expect(child?.style.paddingLeft).toBe('20px');
     expect(grand?.style.paddingLeft).toBe('32px');
+  });
+});
+
+describe('binderDepth with a damaged parent chain', () => {
+  const node = (id: string, parentId: string): BinderNode => ({
+    id,
+    parentId,
+    type: 'folder',
+    title: id,
+    sortIndex: 0,
+  });
+
+  it('counts each ancestor once and ends on a cycle', () => {
+    const a = node('a', 'b');
+    const selfParent = node('self', 'self');
+    const belowCycle = node('c', 'a');
+    const byId = new Map([a, node('b', 'a'), selfParent, belowCycle].map((n) => [n.id, n]));
+    // Fail instead of hanging the whole run if the walk never ends.
+    let reads = 0;
+    const get = byId.get.bind(byId);
+    byId.get = (key) => {
+      if (++reads > 100) throw new Error('parent walk did not terminate');
+      return get(key);
+    };
+
+    expect(binderDepth(a, byId)).toBe(1);
+    expect(binderDepth(selfParent, byId)).toBe(0);
+    expect(binderDepth(belowCycle, byId)).toBe(2);
   });
 });
