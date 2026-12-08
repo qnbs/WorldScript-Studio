@@ -113,6 +113,11 @@ function headerFailures(label, response, expectation) {
   return failures;
 }
 
+/** The first script src of a document, whatever its path, to show what the image actually references. */
+export function firstScriptSrc(indexHtml) {
+  return /<script\b[^>]*\ssrc="([^"]*)"/.exec(String(indexHtml))?.[1] ?? null;
+}
+
 export function firstScriptAsset(indexHtml) {
   const match = /<script\b[^>]*\ssrc="(?:\.?\/)?(assets\/[^"]+\.js)"/.exec(String(indexHtml));
   return match ? `/${match[1]}` : null;
@@ -138,11 +143,16 @@ function serviceWorkerFailures(blocks, sw) {
   return [...failures, ...headerFailures('GET /sw.js', sw, expectation)];
 }
 
-function assetFailures(blocks, { asset, missing }, assetPath) {
+function assetFailures(blocks, responses, assetPath) {
+  const { asset, missing } = responses;
   const match = [...blocks.locations.keys()].find(
     (key) => key.startsWith('~') && key.includes('js'),
   );
-  if (!assetPath) return ['index.html: no assets/*.js script'];
+  if (!assetPath) {
+    return [
+      `index.html: no assets/*.js script (first script src: ${firstScriptSrc(responses.root.body) ?? 'none'})`,
+    ];
+  }
   if (!match) return ['nginx.conf: no regex location for static assets'];
   const failures = asset.status === 200 ? [] : [`GET ${assetPath}: status ${asset.status}`];
   failures.push(...headerFailures(`GET ${assetPath}`, asset, expectedFor(blocks, match)));
@@ -179,6 +189,31 @@ function docker(args) {
 // Docker health states after which polling cannot change the verdict.
 const FINAL_HEALTH = new Set(['healthy', 'unhealthy']);
 
+/** The verdict plus Docker's last probe result, so a failing HEALTHCHECK says why. */
+export function describeHealth(health, healthJson) {
+  let last = null;
+  try {
+    last = JSON.parse(healthJson)?.Log?.at(-1) ?? null;
+  } catch {
+    last = null;
+  }
+  const probe = last
+    ? `; last probe exit ${last.ExitCode}: ${JSON.stringify(
+        String(last.Output ?? '')
+          .trim()
+          .slice(0, 300),
+      )}`
+    : '; no probe result recorded';
+  return `HEALTHCHECK: container is ${health || 'unknown'}${probe}`;
+}
+
+function healthFailure(container, health) {
+  return describeHealth(
+    health,
+    docker(['inspect', '--format', '{{json .State.Health}}', container]).out,
+  );
+}
+
 async function waitForHealth(container, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -208,7 +243,7 @@ async function probeAll(base) {
 
 async function inspectContainer(container, conf) {
   const health = await waitForHealth(container, 120_000);
-  const failures = health === 'healthy' ? [] : [`HEALTHCHECK: container is ${health || 'unknown'}`];
+  const failures = health === 'healthy' ? [] : [healthFailure(container, health)];
   const syntax = docker(['exec', container, 'nginx', '-t']);
   if (syntax.status !== 0) failures.push(`nginx -t failed: ${syntax.out}`);
   const version = parseNginxVersion(docker(['exec', container, 'nginx', '-v']).out);

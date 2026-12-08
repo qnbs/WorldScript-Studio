@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
+  describeHealth,
   evaluateResponses,
   expectedFor,
   firstScriptAsset,
+  firstScriptSrc,
   headerMatches,
   MISSING_ASSET_PATH,
   nginxFloorFailure,
@@ -164,9 +166,31 @@ describe('smoke-container verdict (#1313)', () => {
     ).toBe(true);
   });
 
-  it('rejects an index.html without a script asset', () => {
-    expect(evaluateResponses(conf, passingResponses(), null)).toContain(
-      'index.html: no assets/*.js script',
+  it('rejects an index.html without a root script asset and names the src it found', () => {
+    const responses = passingResponses();
+    const pagesBase =
+      '<script type="module" src="/WorldScript-Studio/assets/index-abc.js"></script>';
+    const root = { ...responses.root, body: pagesBase };
+    expect(firstScriptAsset(pagesBase)).toBeNull();
+    expect(evaluateResponses(conf, { ...responses, root }, null)).toContain(
+      'index.html: no assets/*.js script (first script src: /WorldScript-Studio/assets/index-abc.js)',
+    );
+    expect(firstScriptSrc('<p>no script</p>')).toBeNull();
+  });
+
+  it('reports the last health probe of an unhealthy container', () => {
+    const log = JSON.stringify({
+      Status: 'unhealthy',
+      Log: [
+        { ExitCode: 1, Output: 'old' },
+        { ExitCode: 1, Output: "wget: can't connect to remote host: Connection refused\n" },
+      ],
+    });
+    expect(describeHealth('unhealthy', log)).toBe(
+      'HEALTHCHECK: container is unhealthy; last probe exit 1: "wget: can\'t connect to remote host: Connection refused"',
+    );
+    expect(describeHealth('', 'not json')).toBe(
+      'HEALTHCHECK: container is unknown; no probe result recorded',
     );
   });
 });
@@ -176,6 +200,12 @@ describe('Docker runner image pin (#1313)', () => {
   const from = /^FROM nginx:(\d+\.\d+\.\d+)-alpine(?:-slim)?@sha256:[0-9a-f]{64} AS runner\n/m.exec(
     dockerfile,
   );
+
+  it('builds the web bundle with the root base the image serves (#1336)', () => {
+    // NGINX serves dist at /; plain `build` uses the GitHub Pages base and every script 404s.
+    expect(dockerfile).toMatch(/^RUN pnpm run build:edge$/m);
+    expect(dockerfile).not.toMatch(/^RUN pnpm run build$/m);
+  });
 
   it('pins the runner to an exact, digest-pinned NGINX release at or above its security floor', () => {
     expect(from, 'FROM nginx:<x.y.z>-alpine[-slim]@sha256:… AS runner').not.toBeNull();

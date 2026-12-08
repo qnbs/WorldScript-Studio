@@ -19,7 +19,9 @@ export function expectedFor(
   locationMatch: string | null,
 ): Block | null;
 export function headerMatches(actual: string | null | undefined, expected: string): boolean;
+export function firstScriptSrc(indexHtml: string): string | null;
 export function firstScriptAsset(indexHtml: string): string | null;
+export function describeHealth(health: string, healthJson: string): string;
 export function evaluateResponses(
   conf: string,
   responses: {

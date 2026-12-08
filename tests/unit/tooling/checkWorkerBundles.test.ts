@@ -51,7 +51,7 @@ describe('worker bundle guard (#1272)', () => {
     ]);
   });
 
-  // postbuild runs after every `pnpm run build` (the CI build job, the Docker build, Tauri's beforeBuildCommand); postbuild:pages after build:pages.
+  // postbuild runs after every `pnpm run build` (the CI build job, Tauri's beforeBuildCommand); postbuild:pages after build:pages; build:edge (Vercel, the Docker image) runs the guard itself.
   it('runs after every production build', () => {
     const scripts = (
       JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
