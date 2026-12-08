@@ -314,7 +314,10 @@ export default defineConfig({
     // QNBS-v3: Rolldown code splitting optimization for Vite 8
     rolldownOptions: {
       output: {
-        codeSplitting: true,
+        codeSplitting: {
+          // QNBS-v3 (#1330): Rolldown 1.3 inlines zod into the entry; its JIT probe must stay in assets/zod-*.js, the only CSP exemption smoke:prod grants.
+          groups: [{ name: 'zod', test: /[\\/]node_modules[\\/]zod[\\/]/ }],
+        },
       },
     },
   },
