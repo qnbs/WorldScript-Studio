@@ -154,6 +154,15 @@ const escapeRegExpLiteral = (s: string): string => {
   return s.replace(/[\\^$*+?.()|[\]{}]/g, '\\$&');
 };
 
+type KnownEntity = { name: string; type: StoryCodexEntity['type']; id: string };
+
+// QNBS-v3: an empty name builds /\b\b/, which matches no characters at a word boundary and looped until memory ran out.
+const namedEntities = (characters: Character[], worlds: World[]): KnownEntity[] =>
+  [
+    ...characters.map(({ name, id }) => ({ name, type: 'character' as const, id })),
+    ...worlds.map(({ name, id }) => ({ name, type: 'world' as const, id })),
+  ].filter(({ name }) => typeof name === 'string' && name.trim() !== '');
+
 // QNBS-v3: Binder-Research in Codex einbeziehen — konsistente Story-Bible auch jenseits des Manuskripts.
 export const extractStoryCodex = (
   projectId: string,
@@ -190,23 +199,9 @@ export const extractStoryCodex = (
     });
   };
 
-  const knownEntities = [
-    ...characters.map((character) => ({
-      name: character.name,
-      type: 'character' as const,
-      id: character.id,
-    })),
-    ...worlds.map((world) => ({
-      name: world.name,
-      type: 'world' as const,
-      id: world.id,
-    })),
-  ];
+  const knownEntities = namedEntities(characters, worlds);
 
-  const knownNameIndex = new Map<
-    string,
-    { name: string; type: StoryCodexEntity['type']; id: string }
-  >();
+  const knownNameIndex = new Map<string, KnownEntity>();
 
   for (const entity of knownEntities) {
     knownNameIndex.set(entity.name.toLowerCase(), entity);
@@ -220,10 +215,8 @@ export const extractStoryCodex = (
 
     for (const known of knownEntities) {
       const regex = new RegExp(`\\b${escapeRegExpLiteral(known.name)}\\b`, 'gi');
-      let match: RegExpExecArray | null = regex.exec(source.text);
-      while (match) {
+      for (const match of source.text.matchAll(regex)) {
         addMention(known.name, known.type, source, match.index, known.id, true);
-        match = regex.exec(source.text);
       }
     }
 
