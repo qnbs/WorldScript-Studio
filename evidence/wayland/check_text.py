@@ -31,18 +31,20 @@ def strings(node):
             yield from strings(v)
 
 
-found = []
+found, files, longest = [], [], 0
 for p in profile.rglob('project.json'):
     if 'projects' not in p.parts:
         continue
+    files.append(p.stat().st_size)
     try:
         data = json.loads(p.read_text(encoding='utf-8'))
     except (OSError, ValueError) as e:
         print(f'text_check=UNREADABLE file={p.name} error={e.__class__.__name__}')
         sys.exit(2)
+    longest = max([longest] + [len(s) for s in strings(data)])
     found += [s for s in strings(data) if 'SYNTHSTART' in s]
 if not found:
-    print('text_check=MISSING (no stored string contains SYNTHSTART)')
+    print(f'text_check=MISSING (no stored string contains SYNTHSTART) project_json_files={len(files)} bytes={files} longest_stored_string_chars={longest}')
     sys.exit(2)
 stored = norm(max(found, key=len))
 expected = norm(open(fixture_file, encoding='utf-8').read() + suffix)

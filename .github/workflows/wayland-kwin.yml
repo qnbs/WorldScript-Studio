@@ -35,6 +35,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v1.29.7 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
       - name: Install sway, wayvnc, grim, KWin 6 and vncdotool
+        # A slow package mirror once held installs for 40+ minutes; fail fast and visibly instead of timing out the job.
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           sudo apt-get update
