@@ -57,7 +57,7 @@ export const listenerMiddleware = createListenerMiddleware();
 export { isAnalyticsPersistenceAllowed };
 
 // Listener categories in this file:
-//   1. Auto-Save        — project data + version control → IDB (debounced 1s)
+//   1. Auto-Save        — project data + version control → IDB (debounced 1s, at most 5s apart)
 //   2. Auto-Track       — Codex extraction (always-on; promoted from enableCodexAutoTracking flag)
 //   3. RAG Index        — incremental re-embedding on manuscript edits (debounced 3s)
 //   4. DuckDB Dual-Write — analytics tables updated on save (when enableDuckDbAnalytics)
@@ -92,7 +92,10 @@ function addDebouncedListener(
   predicate: (curr: RootState, prev: RootState) => boolean,
   delayMs: number,
   effect: (api: DebouncedEffectApi) => Promise<void>,
+  maxWaitMs = Number.POSITIVE_INFINITY,
 ): void {
+  // QNBS-v3 (#1349): when the pending burst began, so edits that never pause cannot postpone the effect forever.
+  let burstStartedAt: number | undefined;
   listenerMiddleware.startListening({
     predicate: (_action, curr, prev) => predicate(curr as RootState, prev as RootState),
     effect: async (_action, listenerApi) => {
@@ -101,7 +104,10 @@ function addDebouncedListener(
       // QNBS-v3: True debounce — cancel any concurrent instances so only the last burst's
       // invocation runs after the delay window. Without this, 50 rapid dispatches produce 50 saves.
       listenerApi.cancelActiveListeners();
-      await listenerApi.delay(delayMs);
+      burstStartedAt ??= performance.now();
+      const leftMs = burstStartedAt + maxWaitMs - performance.now();
+      await listenerApi.delay(Math.max(0, Math.min(delayMs, leftMs)));
+      burstStartedAt = undefined;
       // QNBS-v3: a debounce armed just before a factory reset began still fires after it -- blocks a new project/settings/codex write from starting once resetInProgress flips; project autosave re-checks again immediately before its own enqueue() since checkStorageHealth() is an await this gate already passed once.
       if (isFactoryResetInProgress()) return;
       await effect({
@@ -217,6 +223,7 @@ async function notifyAutosaveProjectFailure(
 }
 
 // --- 1a. Auto-Save: Project ---
+const PROJECT_AUTOSAVE_MAX_WAIT_MS = 5000;
 // QNBS-v3 (#553): projects this window has already told the user about a stale-writer refusal for; the refusal only clears on reload, which also resets this module state.
 const staleWriterNotifiedProjects = new Set<string>();
 
@@ -237,25 +244,24 @@ async function notifyStaleWriterOnce(
   ]);
   dispatch(statusActions.addNotification({ type: 'error', title, description }));
 }
+// QNBS-v3: the state autosave writes; it arms the save and tells whether newer edits have overtaken one.
+const persistedFields = (state: RootState): unknown[] => [
+  state.project?.present,
+  state.versionControl?.snapshots,
+  state.versionControl?.branches,
+  state.versionControl?.currentBranchId,
+];
+
+function persistedProjectChanged(curr: RootState, prev: RootState): boolean {
+  const before = persistedFields(prev);
+  return persistedFields(curr).some((value, index) => value !== before[index]);
+}
+
 addDebouncedListener(
-  (curr, prev) => {
-    const projectChanged = curr.project?.present !== prev.project?.present;
-    const vcChanged =
-      curr.versionControl?.snapshots !== prev.versionControl?.snapshots ||
-      curr.versionControl?.branches !== prev.versionControl?.branches ||
-      curr.versionControl?.currentBranchId !== prev.versionControl?.currentBranchId;
-    return projectChanged || vcChanged;
-  },
+  persistedProjectChanged,
   1000,
   async (api) => {
-    const armedState = api.getState();
-    const orig = api.getOriginalState();
-    const unchangedProject = armedState.project.present === orig.project.present;
-    const unchangedVc =
-      armedState.versionControl.snapshots === orig.versionControl.snapshots &&
-      armedState.versionControl.branches === orig.versionControl.branches &&
-      armedState.versionControl.currentBranchId === orig.versionControl.currentBranchId;
-    if (unchangedProject && unchangedVc) return;
+    if (!persistedProjectChanged(api.getState(), api.getOriginalState())) return;
 
     api.dispatch(statusActions.setSavingStatus('saving'));
 
@@ -290,17 +296,6 @@ addDebouncedListener(
         },
       };
 
-      try {
-        const serialized = JSON.stringify(enriched);
-        if (serialized.length > 5 * 1024 * 1024) {
-          logger.warn(
-            `Auto-save: Project size is ${(serialized.length / 1024 / 1024).toFixed(1)} MB. Consider exporting and archiving.`,
-          );
-        }
-      } catch {
-        /* non-critical */
-      }
-
       // QNBS-v3: re-checked here, not just at the top of addDebouncedListener -- checkStorageHealth() above is an await this shared guard already passed before, so a reset started during that gap would otherwise still reach enqueue() unblocked. No await sits between this check and enqueue() itself, so nothing can interleave between them.
       if (isFactoryResetInProgress()) {
         // QNBS-v3: this bails out after setSavingStatus('saving') above -- a reset that then fails and never reloads would otherwise leave the indicator spinning forever.
@@ -313,8 +308,14 @@ addDebouncedListener(
         persistProjectAutosaveSnapshot(enriched, editorEpoch),
       );
       if (projectSaveResult.superseded) return;
-
-      await runPostProjectSaveSideEffects(api, presentData, enriched);
+      // QNBS-v3 (#1349): newer edits are indexed by their own save; "idle" claims nothing and cannot stick.
+      if (!persistedProjectChanged(api.getState(), state)) {
+        await runPostProjectSaveSideEffects(api, presentData, enriched);
+      }
+      if (persistedProjectChanged(api.getState(), state)) {
+        api.dispatch(statusActions.setSavingStatus('idle'));
+        return;
+      }
 
       api.dispatch(statusActions.setSavingStatus('saved'));
       await api.delay(2000);
@@ -333,6 +334,7 @@ addDebouncedListener(
       api.dispatch(statusActions.setSavingStatus('idle'));
     }
   },
+  PROJECT_AUTOSAVE_MAX_WAIT_MS,
 );
 
 // --- 1b. Auto-Save: Settings ---

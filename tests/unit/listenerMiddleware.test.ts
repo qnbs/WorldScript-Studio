@@ -28,7 +28,9 @@ import {
 } from '../../features/project/thunks/projectManagementThunks';
 import settingsReducer, { settingsActions } from '../../features/settings/settingsSlice';
 import statusReducer, { statusActions } from '../../features/status/statusSlice';
-import versionControlReducer from '../../features/versionControl/versionControlSlice';
+import versionControlReducer, {
+  versionControlActions,
+} from '../../features/versionControl/versionControlSlice';
 import writerReducer, { writerActions } from '../../features/writer/writerSlice';
 import {
   _editorEpochForTest,
@@ -394,6 +396,82 @@ describe('auto-save project listener', () => {
     // Advance past debounce delay
     await vi.advanceTimersByTimeAsync(1500);
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalled();
+  });
+
+  it('saves at least every five seconds while edits never pause (#1349)', async () => {
+    const store = makeFullStore();
+    // One settled edit first, so no burst left over from an earlier test is still open.
+    store.dispatch(projectActions.updateTitle('Settled'));
+    await vi.advanceTimersByTimeAsync(1500);
+    mockPersistProjectAutosaveSnapshot.mockClear();
+
+    for (let i = 0; i < 24; i++) {
+      store.dispatch(projectActions.updateTitle(`Draft ${i}`));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(3);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Draft 23' }),
+      store.getState().project.present.generation,
+    );
+  });
+
+  it('neither reports "saved" nor indexes while newer edits are still unsaved', async () => {
+    let finishSave: () => void = () => {};
+    mockPersistProjectAutosaveSnapshot.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+    store.dispatch(projectActions.updateTitle('Second'));
+    finishSave();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().status.saving).toBe('idle');
+    expect(mockIndexProject).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.getState().status.saving).toBe('saved');
+    expect(mockIndexProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report "saved" for a version-control change that arrived during the write', async () => {
+    let finishSave: () => void = () => {};
+    mockPersistProjectAutosaveSnapshot.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+    store.dispatch(versionControlActions.createBranch({ name: 'Alternate ending' }));
+    finishSave();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().status.saving).toBe('idle');
+    expect(mockIndexProject).not.toHaveBeenCalled();
+  });
+
+  it('does not report "saved" when an edit arrives during the post-save work', async () => {
+    const store = makeFullStore();
+    const statuses: string[] = [];
+    store.subscribe(() => statuses.push(store.getState().status.saving));
+    mockIndexProject.mockImplementationOnce(() => {
+      store.dispatch(projectActions.updateTitle('Typed while indexing'));
+      return Promise.resolve();
+    });
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(mockIndexProject).toHaveBeenCalledTimes(1);
+    expect(statuses).not.toContain('saved');
   });
 
   it('dispatches saving/saved/idle status cycle on success', async () => {

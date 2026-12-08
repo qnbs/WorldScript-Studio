@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.8 -->
 
+- **Autosave: a save every five seconds at the latest:** While edits kept arriving less than a second apart, the project was never saved, so a crash lost everything since the last pause. A save now starts at most five seconds after such a burst begins, and the indicator no longer reads "saved" while newer edits are still unsaved. This narrows the loss window without removing it: edits since the last save began, and a save still running, can be lost in a crash (PR #1353; issue #1349). On very large projects each save still costs noticeable time (#1348).
+
 - **Fix: a nameless character or world froze the app:** After a character's or world's name was cleared, the next edit in the Manuscript view could freeze the app while memory grew until the system ran out. Story Codex now skips entries without a name and can no longer loop on them (PR #1351; issue #1352). v1.29.7 and v1.29.8 are affected; giving every character and world a name avoids it.
 
 - **Performance: large manuscript chapters:** Pasting or editing a very large chapter no longer builds one DOM node per word in the editor's highlight layer, and Story Codex no longer copies the whole chapter for every name it finds (PR #1351; issue #1348). In the Chromium measurement behind #1348, a pasted 100,000-word chapter blocked the main thread for 132 s, 115 s of it inserting those nodes. Highlighting looks the same; autosave, compression and search indexing are unchanged and still scale with the chapter.
