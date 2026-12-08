@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import process from 'node:process';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   checkAllWorkflowEvents,
   checkWorkflowSource,
+  expressionFindings,
+  normalizeExpression,
   resolveProjectRoot,
   TRUST_WORKFLOW,
 } from '../../../scripts/workflow-event-policy.mjs';
@@ -83,6 +85,17 @@ describe('expressions in scripts', () => {
       '      mode:\n        type: choice\n        options: [a]',
       expr('inputs.other'),
     ],
+    [
+      'a choice whose option is free text',
+      "      mode:\n        type: choice\n        options: ['$(id)', b]",
+      expr('inputs.mode'),
+    ],
+    ['an input named in another case', '      mode:\n        type: string', expr('INPUTS.Mode')],
+    [
+      'the whole inputs object',
+      '      mode:\n        type: choice\n        options: [a]',
+      expr('toJSON(inputs)'),
+    ],
   ])('rejects %s in run code', (_case, inputs, run) => {
     expect(messages('dispatch.yml', dispatchWorkflow({ inputs, run: `echo "${run}"` }))).toEqual([
       expect.stringMatching(
@@ -151,6 +164,12 @@ jobs:
     'github.event.comment.body',
     'github.event.commits[0].message',
     'github.event.workflow_run.head_branch',
+    "github['head_ref']",
+    "github.event['pull_request']['title']",
+    'GITHUB.EVENT.PULL_REQUEST.TITLE',
+    'github.event.pull_request.labels.*.name',
+    'github.ref_name',
+    'github.base_ref',
   ])('rejects untrusted event text %s in run code', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([
       expect.stringContaining('untrusted event text is expanded into run code'),
@@ -162,6 +181,10 @@ jobs:
     'github.event.pull_request.number',
     'github.event.before',
     'needs.build.result',
+    'secrets.GITHUB_TOKEN',
+    'steps.github.outputs.ref',
+    "github.repository == 'qnbs/github'",
+    'github.event.pull_request.labels[0].id',
   ])('accepts the non-textual context %s', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([]);
   });
@@ -178,8 +201,24 @@ jobs:
           script: core.info("${expr('github.event.pull_request.body')}")
 `;
     expect(messages('pr.yml', source)).toEqual([
-      expect.stringContaining('untrusted event text is expanded into github-script code'),
+      'job `work`, step 1: untrusted event text is expanded into github-script code; pass it through `env:` and read it from `process.env`',
     ]);
+  });
+
+  it.each([
+    ['toJSON(github.event.pull_request)', 'an event object with contributor text'],
+    ['github.event.pull_request.head', 'an event object with contributor text'],
+    ['toJSON(github.event)', 'the whole event payload'],
+    ['toJSON(github)', 'the whole github context'],
+    ['github[matrix.key]', 'a dynamically indexed github context'],
+  ])('rejects %s, which serializes contributor text', (expression, finding) => {
+    expect(expressionFindings(expression)).toEqual([finding]);
+  });
+
+  it('reads literal indexes as dot paths and string literals as data', () => {
+    expect(normalizeExpression("GitHub['Event'][\"Pull_Request\"].Title == 'Head_Ref'")).toBe(
+      "github.event.pull_request.title == ''",
+    );
   });
 
   it('reports a YAML parse error instead of passing the file', () => {
@@ -223,7 +262,9 @@ describe('checkAllWorkflowEvents', () => {
       '/pr/workspace',
     );
     expect(resolveProjectRoot({ WORKFLOW_EVENT_POLICY_ROOT: '' })).toBe(resolveProjectRoot({}));
-    expect(resolveProjectRoot({})).toBe(process.cwd());
+    expect(resolveProjectRoot({})).toBe(
+      resolve(fileURLToPath(new URL('../../../', import.meta.url))),
+    );
   });
 
   it('passes on this repository', () => {

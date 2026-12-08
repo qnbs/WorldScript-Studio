@@ -10,12 +10,61 @@ export const TRUST_WORKFLOW = 'reviewer-governance-trust.yml';
 
 // QNBS-v3 (#1325): GitHub validates these input types on dispatch, so their values cannot carry shell syntax; string, the default type, can.
 const CONSTRAINED_INPUT_TYPES = new Set(['choice', 'boolean', 'number', 'environment']);
+// QNBS-v3 (#1325): GitHub only checks that a choice is one of its options, which are free strings; a choice is constrained only when every option is a plain token.
+const PLAIN_OPTION = /^[A-Za-z0-9._/@+-]+$/;
 const EXPRESSION = /\$\{\{([\s\S]*?)\}\}/g;
-const INPUT_REFERENCE = /\b(?:github\.event\.)?inputs\s*(?:\.\s*([A-Za-z_][\w-]*)|\[)/g;
-const INPUT_BRACKET_NAME = /^\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/;
-// QNBS-v3 (#1325): event fields an outside contributor can set (branch names, titles, bodies, commit text), after GitHub Security Lab's untrusted-input list.
-const UNTRUSTED_CONTEXT =
-  /\bgithub\.(?:head_ref\b|event\.(?:pull_request|issue|comment|review|review_comment|discussion|discussion_comment|head_commit|commits|pages|workflow_run)\b[\w.*[\]'"-]*?\.(?:title|body|ref|label|message|name|email|page_name|head_branch|display_title)\b)/;
+// A literal bracket index, github['event'] or inputs["mode"], read as the dot path it equals.
+const LITERAL_INDEX = /\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/g;
+// A remaining string literal ('' escapes a quote) is data, not a context reference.
+const STRING_LITERAL = /'(?:[^']|'')*'/g;
+// A context path rooted at github or inputs, not a property of another context such as steps.github or secrets.GITHUB_TOKEN.
+const CONTEXT_PATH = /(?<![.\w-])(github|inputs)\b((?:\s*\.\s*[\w*-]+|\s*\[[^\]]*\])*)/g;
+const PATH_SEGMENT = /\.\s*([\w*-]+)|\[([^\]]*)\]/g;
+// QNBS-v3 (#1325): event payloads an outside contributor can fill, their free-text leaves and the objects that contain such leaves, after GitHub Security Lab's untrusted-input list.
+const UNTRUSTED_PAYLOADS = new Set([
+  'pull_request',
+  'issue',
+  'comment',
+  'review',
+  'review_comment',
+  'discussion',
+  'discussion_comment',
+  'head_commit',
+  'commits',
+  'pages',
+  'workflow_run',
+]);
+const FREE_TEXT_LEAVES = new Set([
+  'title',
+  'body',
+  'ref',
+  'label',
+  'message',
+  'name',
+  'email',
+  'page_name',
+  'head_branch',
+  'display_title',
+]);
+const TEXT_CONTAINERS = new Set([
+  ...UNTRUSTED_PAYLOADS,
+  'head',
+  'base',
+  'repo',
+  'user',
+  'author',
+  'committer',
+  'labels',
+  'milestone',
+  'assignee',
+  'assignees',
+  'requested_reviewers',
+  'pusher',
+  'sender',
+  '*',
+]);
+// Git ref names may contain $( and backticks; whoever pushes or dispatches chooses them.
+const REF_CONTEXTS = new Set(['head_ref', 'ref', 'ref_name', 'base_ref']);
 const GITHUB_SCRIPT = /^actions\/github-script@/;
 
 /** The checked repository: WORKFLOW_EVENT_POLICY_ROOT when the trusted base copy checks a PR workspace, else this script's checkout. */
@@ -44,11 +93,18 @@ export function checkPullRequestTargetScope(fileName, workflow, failures) {
 // A plain YAML mapping: not null, an array or a scalar.
 const isMapping = (value) => Object.prototype.toString.call(value) === '[object Object]';
 
-const inputTypeOf = (spec) => (typeof spec?.type === 'string' ? spec.type : 'string');
+const plainOptions = (spec) =>
+  Array.isArray(spec?.options) && spec.options.every((option) => PLAIN_OPTION.test(String(option)));
 
-// A name declared under both triggers is only as safe as its least constrained declaration.
+function inputTypeOf(spec) {
+  const type = typeof spec?.type === 'string' ? spec.type : 'string';
+  return type === 'choice' && !plainOptions(spec) ? 'choice with a free-text option' : type;
+}
+
+// A name declared under both triggers is only as safe as its least constrained declaration; GitHub compares input names case-insensitively.
 function mergeInputTypes(types, inputs) {
-  for (const [name, spec] of Object.entries(inputs ?? {})) {
+  for (const [rawName, spec] of Object.entries(inputs ?? {})) {
+    const name = rawName.toLowerCase();
     const type = inputTypeOf(spec);
     if (!types.has(name) || !CONSTRAINED_INPUT_TYPES.has(type)) types.set(name, type);
   }
@@ -73,28 +129,72 @@ function stepScripts(step) {
   return scripts;
 }
 
-/** The input name of one reference, or undefined for a dynamic index such as inputs[matrix.key]. */
-function referencedInputName(expression, match) {
-  if (match[1] !== undefined) return match[1];
-  const bracket = INPUT_BRACKET_NAME.exec(expression.slice(match.index + match[0].length - 1));
-  return bracket ? (bracket[1] ?? bracket[2]) : undefined;
+/** Context names are case-insensitive in GitHub expressions, a literal index equals a dot path, and string literals are data. */
+export function normalizeExpression(expression) {
+  return expression
+    .toLowerCase()
+    .replace(LITERAL_INDEX, (_match, single, double) => `.${single ?? double}`)
+    .replace(STRING_LITERAL, "''");
 }
 
-function unsafeInputNames(expression, inputTypes) {
-  return [...expression.matchAll(INPUT_REFERENCE)].flatMap((match) => {
-    const name = referencedInputName(expression, match);
-    if (name === undefined) return ['a dynamically indexed input'];
-    const type = inputTypes.get(name);
-    return CONSTRAINED_INPUT_TYPES.has(type) ? [] : [`input \`${name}\` (${type ?? 'undeclared'})`];
-  });
+/** The segments after the root: names, or { index } for what a bracket holds. */
+function pathSegments(rest) {
+  return [...rest.matchAll(PATH_SEGMENT)].map(([, name, index]) =>
+    name === undefined ? { index: index.trim() } : name,
+  );
 }
 
-function expressionFindings(text, inputTypes) {
-  return [...text.matchAll(EXPRESSION)].flatMap(([, expression]) => [
-    ...(UNTRUSTED_CONTEXT.test(expression) ? ['untrusted event text'] : []),
-    ...unsafeInputNames(expression, inputTypes),
-  ]);
+const isDynamic = (segment) => typeof segment === 'object' && !/^\d+$/.test(segment.index);
+const names = (segments) => segments.filter((segment) => typeof segment === 'string');
+
+function inputFinding(segments, inputTypes) {
+  const [first] = segments;
+  if (first === undefined) return 'the whole inputs object';
+  if (typeof first === 'object') return 'a dynamically indexed input';
+  const type = inputTypes.get(first);
+  return CONSTRAINED_INPUT_TYPES.has(type) ? null : `input \`${first}\` (${type ?? 'undeclared'})`;
 }
+
+function eventFinding(segments) {
+  const [payload] = names(segments);
+  if (payload === undefined) return 'the whole event payload';
+  if (!UNTRUSTED_PAYLOADS.has(payload)) return null;
+  const last = names(segments).at(-1);
+  if (FREE_TEXT_LEAVES.has(last)) return 'untrusted event text';
+  return TEXT_CONTAINERS.has(last) ? 'an event object with contributor text' : null;
+}
+
+function githubFinding(segments, inputTypes) {
+  if (segments.some(isDynamic)) return 'a dynamically indexed github context';
+  const [first, ...rest] = segments;
+  if (first === undefined) return 'the whole github context';
+  if (REF_CONTEXTS.has(first)) return 'untrusted event text';
+  if (first !== 'event') return null;
+  return rest[0] === 'inputs' ? inputFinding(rest.slice(1), inputTypes) : eventFinding(rest);
+}
+
+/** Every unsafe github or inputs reference in one ${{ }} expression. */
+export function expressionFindings(expression, inputTypes = new Map()) {
+  return [...normalizeExpression(expression).matchAll(CONTEXT_PATH)]
+    .map(([, root, rest]) => {
+      const segments = pathSegments(rest);
+      return root === 'inputs'
+        ? inputFinding(segments, inputTypes)
+        : githubFinding(segments, inputTypes);
+    })
+    .filter((finding) => finding !== null);
+}
+
+function scriptFindings(text, inputTypes) {
+  return [...text.matchAll(EXPRESSION)].flatMap(([, expression]) =>
+    expressionFindings(expression, inputTypes),
+  );
+}
+
+const REMEDY = {
+  run: 'pass it through `env:` and quote the shell variable',
+  'github-script': 'pass it through `env:` and read it from `process.env`',
+};
 
 function workflowSteps(workflow) {
   const jobs = isMapping(workflow?.jobs) ? workflow.jobs : {};
@@ -111,10 +211,10 @@ export function checkScriptExpressions(fileName, workflow, failures) {
   const inputTypes = declaredInputTypes(workflow);
   for (const { jobId, step, label } of workflowSteps(workflow)) {
     for (const { kind, text } of stepScripts(step)) {
-      for (const finding of new Set(expressionFindings(text, inputTypes))) {
+      for (const finding of new Set(scriptFindings(text, inputTypes))) {
         failures.push({
           file: fileName,
-          message: `job \`${jobId}\`, ${label}: ${finding} is expanded into ${kind} code; pass it through \`env:\` and quote the variable`,
+          message: `job \`${jobId}\`, ${label}: ${finding} is expanded into ${kind} code; ${REMEDY[kind]}`,
         });
       }
     }

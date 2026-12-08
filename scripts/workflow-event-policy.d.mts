@@ -7,6 +7,10 @@ export const TRUST_WORKFLOW: string;
 
 export function resolveProjectRoot(env?: Record<string, string | undefined>): string;
 
+export function normalizeExpression(expression: string): string;
+
+export function expressionFindings(expression: string, inputTypes?: Map<string, string>): string[];
+
 export function checkPullRequestTargetScope(
   fileName: string,
   workflow: unknown,
