@@ -6,9 +6,10 @@ authors = ["QNBS"]
 license = "MIT"
 repository = "https://github.com/QNBS/WorldScript-Studio"
 edition = "2021"
-# Declared floor for the desktop app (#572): the locked graph already needs 1.89 (notify-rust 4.18),
-# and the current Tauri plugin lines need 1.90. CI builds it with exactly this toolchain.
-rust-version = "1.90"
+# Declared floor for the desktop app (#572): the Tauri 2.13 line needs 1.94 (tauri-plugin-http 2.10,
+# -fs 2.8, -dialog 2.9 and -window-state 2.5.1 declare it; tauri 2.13 itself needs 1.92). CI checks
+# this floor in its MSRV job; release builds use the stable toolchain.
+rust-version = "1.94"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -17,7 +18,7 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.5.6", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 serde_json = "1.0"
@@ -25,7 +26,7 @@ serde = { version = "1.0", features = ["derive"] }
 base64 = "0.23"
 log = "0.4"
 # QNBS-v3 (T2): tray-icon enables the system-tray APIs (JS @tauri-apps/api/tray builds the tray).
-tauri = { version = "2.10.3", features = ["tray-icon"] }
+tauri = { version = "2.13.0", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-http = "2"
