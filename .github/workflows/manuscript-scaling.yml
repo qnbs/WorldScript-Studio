@@ -44,7 +44,10 @@ jobs:
         run: pnpm exec playwright install --with-deps "$BROWSER"
       # Unminified so the CPU profile names functions; still a production React build.
       - name: Build the production web app without minification
-        run: pnpm run build -- --minify false
+        run: |
+          pnpm run build --minify false
+          # Fail closed if minification stayed on: the CPU profile would then name nothing useful.
+          test "$(wc -l < "$(ls -S dist/assets/index-*.js | head -1)")" -gt 1000
       - name: Run the scaling scenario
         env:
           PERF_WORDS: ${{ matrix.words }}
