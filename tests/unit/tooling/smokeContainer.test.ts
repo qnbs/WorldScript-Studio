@@ -164,6 +164,14 @@ describe('smoke-container verdict (#1313)', () => {
       }),
       new RegExp(MISSING_ASSET_PATH),
     ],
+    [
+      'an asset 404 that carries the SPA document (error_page 404 /index.html)',
+      (r: ReturnType<typeof passingResponses>) => ({
+        ...r,
+        missing: { ...r.missing, status: 404, body: r.root.body },
+      }),
+      /status 404 and the SPA document, expected 404 without SPA fallback/,
+    ],
   ])('rejects %s', (_label, mutate, expected) => {
     const failures = evaluateResponses(conf, mutate(passingResponses()), '/assets/index-abc.js');
     expect(

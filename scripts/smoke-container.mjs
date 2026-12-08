@@ -184,9 +184,12 @@ function assetFailures(blocks, responses, assetPath) {
   if (asset.headers.get('content-encoding') !== 'gzip') {
     failures.push(`GET ${assetPath}: not gzip-encoded for Accept-Encoding: gzip`);
   }
-  if (missing.status !== 404) {
+  // A 404 status is not enough: `error_page 404 /index.html` would answer with the document itself.
+  const spaBody = missing.body === responses.root.body;
+  if (missing.status !== 404 || spaBody) {
+    const served = spaBody ? ' and the SPA document' : '';
     failures.push(
-      `GET ${MISSING_ASSET_PATH}: status ${missing.status}, expected 404 without SPA fallback`,
+      `GET ${MISSING_ASSET_PATH}: status ${missing.status}${served}, expected 404 without SPA fallback`,
     );
   }
   return failures;
