@@ -338,6 +338,20 @@ describe('ManuscriptEditor', () => {
     });
   });
 
+  describe('highlight mirror cost (#1348)', () => {
+    it('keeps the text between highlights in single nodes instead of one per word', () => {
+      const plain = 'quiet river stone '.repeat(200);
+      const content = `${plain}teh ${plain}@Alice ${plain}`;
+      mockActiveSection = { id: 'sec-1', title: 'Chapter One', content };
+      render(<ManuscriptEditor isFocusMode={false} />);
+      const mirror = screen.getByTestId('manuscript-editor-mirror');
+      expect(mirror.childNodes).toHaveLength(5);
+      expect(mirror.textContent).toBe(content);
+      expect(mirror.querySelector('.spell-error')?.textContent).toBe('teh');
+      expect(mirror.querySelector('.mention-pill-character')?.textContent).toBe('@Alice');
+    });
+  });
+
   // QNBS-v3 (#341): same overlay-textarea/mirror-div pattern and defect as ContextPanel — the real textarea must stay invisible-input-only, and the mirror must track its scroll position.
   describe('rendering fix (#341)', () => {
     it('passes variant="overlay" to the real textarea', () => {

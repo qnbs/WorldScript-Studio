@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { extractStoryCodex } from '../../services/codexService';
+import type { Character, World } from '../../types';
 
 // Mock dbService to avoid IndexedDB dependency
 vi.mock('../../services/dbService', () => ({
@@ -28,6 +29,59 @@ describe('extractStoryCodex', () => {
     // QNBS-v3: 2000ms guards against infinite loops; 100ms was too tight under full-suite load on low-end hardware.
     expect(elapsed).toBeLessThan(2000);
     expect(codex.projectId).toBe('test-project');
+  });
+
+  it('skips a character or world without a name instead of looping forever', () => {
+    // A regression never leaves the loop, so the guard throws before it can exhaust memory.
+    const realExec = RegExp.prototype.exec;
+    let calls = 0;
+    const guard = vi.spyOn(RegExp.prototype, 'exec').mockImplementation(function (
+      this: RegExp,
+      input: string,
+    ) {
+      calls += 1;
+      if (calls > 1000) throw new Error('codex extraction does not terminate');
+      return realExec.call(this, input);
+    });
+
+    try {
+      const codex = extractStoryCodex(
+        'test-project',
+        [makeSection('Alice crossed the bridge.')],
+        [{ id: 'c1', name: '' } as Character, { id: 'c2', name: 'Alice' } as Character],
+        [{ id: 'w1', name: '   ' } as World],
+      );
+
+      expect(codex.entities.map((e) => e.name)).toEqual(['Alice', 'Chapter']);
+      expect(codex.entities[0]?.mentionCount).toBe(1);
+    } finally {
+      guard.mockRestore();
+    }
+  });
+
+  it('reads a section once however many mentions it has', () => {
+    let reads = 0;
+    const section = {
+      id: 'section-1',
+      title: 'Chapter 1',
+      get content() {
+        reads += 1;
+        return 'Alice met Gandalf. '.repeat(50);
+      },
+    };
+
+    const codex = extractStoryCodex(
+      'test-project',
+      [section],
+      [{ id: 'c1', name: 'Alice' } as Character],
+      [],
+    );
+
+    expect(reads).toBe(1);
+    expect(codex.entities.find((e) => e.name === 'Alice')?.mentionCount).toBe(50);
+    expect(codex.entities.find((e) => e.name === 'Gandalf')?.mentions[1]?.excerpt).toContain(
+      'Alice met Gandalf.',
+    );
   });
 
   it('extracts proper nouns that are not stopwords', () => {
