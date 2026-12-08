@@ -13,12 +13,13 @@ const CONSTRAINED_INPUT_TYPES = new Set(['choice', 'boolean', 'number', 'environ
 // QNBS-v3 (#1325): GitHub only checks that a choice is one of its options, which are free strings; a choice is constrained only when every option is a plain token.
 const PLAIN_OPTION = /^[A-Za-z0-9._/@+-]+$/;
 // One ${{ }} expression; a single-quoted literal ('' escapes a quote) may contain }} without closing it.
-const EXPRESSION = /\$\{\{((?:'(?:[^']|'')*'|[^'}]|\}(?!\}))*)\}\}/g;
+// (?!') makes a run of quotes parse one way only: without it, '''' is one literal or two and matching is exponential.
+const EXPRESSION = /\$\{\{((?:'(?:[^']|'')*'(?!')|[^'}]|\}(?!\}))*)\}\}/g;
 const EXPRESSION_OPEN = /\$\{\{/;
 // A literal bracket index, github['event'] or inputs["mode"], read as the dot path it equals.
 const LITERAL_INDEX = /\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/g;
 // A remaining string literal ('' escapes a quote) is data, not a context reference.
-const STRING_LITERAL = /'(?:[^']|'')*'/g;
+const STRING_LITERAL = /'(?:[^']|'')*'(?!')/g;
 // A context path rooted at github or inputs, not a property of another context such as steps.github or secrets.GITHUB_TOKEN.
 const CONTEXT_PATH = /(?<![.\w-])(github|inputs)\b((?:\s*\.\s*[\w*-]+|\s*\[[^\]]*\])*)/g;
 const PATH_SEGMENT = /\.\s*([\w*-]+)|\[([^\]]*)\]/g;

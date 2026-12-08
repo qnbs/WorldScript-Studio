@@ -207,6 +207,17 @@ jobs:
     },
   );
 
+  it('reads a long run of quotes in linear time (CodeQL js/redos)', () => {
+    // The ambiguous pattern took 0.45 s at 24 quote pairs and doubled with every pair; 4000 would never end.
+    const started = performance.now();
+    const run = `echo "\${{ ${"''".repeat(4000)} x"`;
+    expect(messages('pr.yml', pullRequestWorkflow(run))).toEqual([
+      expect.stringContaining('an expression the checker cannot parse'),
+    ]);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(normalizeExpression("'a''b' == x")).toBe("'' == x");
+  });
+
   it('fails closed on an expression opener it cannot match to a close', () => {
     const run = `echo "${expr('github.sha')} \${{ github.event.pull_request.title"`;
     expect(messages('pr.yml', pullRequestWorkflow(run))).toEqual([
