@@ -230,8 +230,13 @@ an explicit `--outputFile.json=`. The no-`--retry` policy is unchanged.
 **Bundle Analysis.** `@codecov/vite-plugin` runs as the last plugin in `vite.config.ts`, gated by an
 explicit `CODECOV_BUNDLE_ANALYSIS=true` env var set only on the `build` job's existing `analyze`
 step — never on the plain `pnpm run build` step, and never merely because `CODECOV_TOKEN` happens to
-be present. This reuses the existing ANALYZE build (no third Vite build); the token is scoped to
-that one step, not the job or workflow. Configured bundle name is the stable `worldscript-studio-web`
+be present. This reuses the existing ANALYZE build (no third Vite build). The upload never sees
+`CODECOV_TOKEN` (#607): Codecov answered every token-authenticated bundle upload with
+`404 - Not Found`, so `main` never got a bundle baseline and every PR compared against nothing
+(+100%). `config/codecovBundleAnalysis.ts` instead turns on the plugin's GitHub OIDC mode when the
+runner offers an ID token, which it does only for jobs granted `id-token: write`; the `build` job
+already holds that permission for build provenance. Fork and Dependabot runs get no ID token and
+upload tokenless, as they always did. Configured bundle name is the stable `worldscript-studio-web`
 (no version/SHA/PR number, so Codecov tracks one bundle over time) — the plugin itself appends the
 output format, so the name actually visible on Codecov's dashboard is `worldscript-studio-web-esm`
 (this repo's build only ever emits `es` output). `uploadOverrides.sha` uses the PR's head SHA (not

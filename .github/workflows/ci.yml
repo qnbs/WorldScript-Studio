@@ -637,7 +637,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [quality]
-    # QNBS-v3: attestations + id-token needed for SLSA build provenance on main.
+    # QNBS-v3: attestations + id-token for SLSA build provenance on main; id-token also authenticates the Codecov bundle upload (#607).
     permissions:
       contents: read
       attestations: write
@@ -681,13 +681,12 @@ jobs:
       - name: Bundle chunk size budget
         run: pnpm run bundle:budget
 
-      # QNBS-v3: token scoped to this exact step only, never job/workflow-wide — Codecov Bundle Analysis needs it inside this one Vite build, nothing else does.
+      # QNBS-v3 (#607): no CODECOV_TOKEN here; the plugin authenticates with the job's GitHub OIDC token, or uploads tokenless where the job has none.
       - name: Bundle analysis (rollup visualizer + Codecov)
         run: pnpm run analyze
         env:
           NODE_ENV: production
           CODECOV_BUNDLE_ANALYSIS: 'true'
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
           # QNBS-v3: PR head SHA (not GitHub's synthetic merge commit) so Bundle Analysis attributes to the same commit reviewers see; falls back to github.sha on main pushes.
           CODECOV_BUNDLE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 

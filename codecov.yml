@@ -23,7 +23,8 @@ comment:
 ignore:
   - "tests/**"
 
-# Informational only: no historical WorldScript Studio bundle baseline exists yet, and the
+# Informational only: main has no bundle baseline yet, because Codecov refused every
+# token-authenticated bundle upload with 404 until the uploads moved to GitHub OIDC (#607), and the
 # existing `pnpm run bundle:budget` absolute ceilings remain the blocking gate. Revisit once
 # several main/PR uploads establish a real baseline.
 bundle_analysis:
