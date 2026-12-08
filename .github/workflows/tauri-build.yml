@@ -225,7 +225,7 @@ jobs:
           - os: macos-26-intel
             arch: x86_64
             job-timeout: 90
-            build-timeout: 75
+            build-timeout: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -264,7 +264,7 @@ jobs:
           cat third-party/*.third-party-notices.txt | sed -n '/^Licenses flagged/,/^------/p' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Tauri app
-        # QNBS-v3: below the Intel job limit, so an overrunning build should end as a failed step with its log kept; the job-level cancel left none.
+        # QNBS-v3: 60 on Intel leaves 30 of its 90 job minutes for the other steps (5-13 so far), so an overrunning build should fail as a step and keep its log.
         timeout-minutes: ${{ matrix.build-timeout || 45 }}
         shell: bash
         env:
