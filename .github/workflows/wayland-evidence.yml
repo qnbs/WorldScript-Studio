@@ -9,6 +9,9 @@ on:
   push:
     branches:
       - 'evidence/wayland-*'
+    paths-ignore:
+      - 'evidence/wayland/calibrate.clicks'
+      - '.github/workflows/wayland-calibrate.yml'
 
 permissions:
   contents: read
