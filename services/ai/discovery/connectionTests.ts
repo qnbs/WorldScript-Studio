@@ -122,13 +122,13 @@ export async function testAIConnection(
         return result;
       }
       case 'anthropic': {
-        // QNBS-v3 (ADR-0016): desktop bypasses CORS via localServerFetch's native path (Track A); web relays through api/claude-proxy (Track B) — except GitHub Pages, which can host neither Vercel nor Cloudflare Pages Functions and stays structurally unsupported.
+        // QNBS-v3 (ADR-0016): desktop bypasses CORS via localServerFetch's native path (Track A); web relays through api/claude-proxy (Track B) — except static hosts (GitHub Pages, the NGINX Docker image, #1336), which cannot run it.
         const isDesktop = isTauriRuntime();
         if (!isDesktop && !isServerlessProxyCapable()) {
           return {
             ok: false,
             error:
-              'Claude is not available on this deployment (no serverless proxy on GitHub Pages)',
+              'Claude is not available on this deployment: it is a static host without a serverless proxy (GitHub Pages, the Docker image)',
             kind: 'proxyUnavailableStaticHost',
           };
         }

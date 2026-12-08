@@ -38,15 +38,16 @@ workflow or dependency is added.
 
 ## Ecosystem inventory
 
-| Ecosystem      | `directory`  | Groups configured                                                                                                                                                                                                                                      | Notes                                                                                                                                                     |
-| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm            | `/`          | `react` (react/react-dom/@types; all update types, lockstep), `dev-tooling` (vitest/playwright/storybook/`@biomejs/*`/stryker; minor/patch), `npm-minor-patch` (every other package; minor/patch; excludes `vite`, `@huggingface/transformers`, `zod`) | Root workspace; `open-pull-requests-limit: 10`                                                                                                            |
-| cargo          | `/src-tauri` | `tauri-deps` (tauri*/wry/tao; minor/patch), `cargo-minor-patch` (everything else; minor/patch)                                                                                                                                                         | Tauri desktop backend, Rust floor 1.94; `open-pull-requests-limit: 5`                                                                                     |
-| cargo          | `/crates`    | `core-minor-patch` (minor/patch)                                                                                                                                                                                                                       | Rust Core workspace, floor 1.77.2; minor/major of the documented MSRV pins ignored (see "Grouped monthly version updates"); `open-pull-requests-limit: 5` |
-| github-actions | `/`          | `codeql-action` (`github/codeql-action*`; all update types, subpaths move together), `actions-minor-patch` (everything else; minor/patch)                                                                                                              | See incident above                                                                                                                                        |
+| Ecosystem      | `directory`  | Groups configured                                                                                                                                                                                                                                      | Notes                                                                                                                                                                                                                                                                                                                         |
+| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| npm            | `/`          | `react` (react/react-dom/@types; all update types, lockstep), `dev-tooling` (vitest/playwright/storybook/`@biomejs/*`/stryker; minor/patch), `npm-minor-patch` (every other package; minor/patch; excludes `vite`, `@huggingface/transformers`, `zod`) | Root workspace; `open-pull-requests-limit: 10`                                                                                                                                                                                                                                                                                |
+| cargo          | `/src-tauri` | `tauri-deps` (tauri*/wry/tao; minor/patch), `cargo-minor-patch` (everything else; minor/patch)                                                                                                                                                         | Tauri desktop backend, Rust floor 1.94; `open-pull-requests-limit: 5`                                                                                                                                                                                                                                                         |
+| cargo          | `/crates`    | `core-minor-patch` (minor/patch)                                                                                                                                                                                                                       | Rust Core workspace, floor 1.77.2; minor/major of the documented MSRV pins ignored (see "Grouped monthly version updates"); `open-pull-requests-limit: 5`                                                                                                                                                                     |
+| github-actions | `/`          | `codeql-action` (`github/codeql-action*`; all update types, subpaths move together), `actions-minor-patch` (everything else; minor/patch)                                                                                                              | See incident above                                                                                                                                                                                                                                                                                                            |
+| docker         | `/`          | none                                                                                                                                                                                                                                                   | Root `Dockerfile` base images (#1313). NGINX minor and major updates are ignored, so only patch releases on the stable branch are proposed; `scripts/smoke-container.mjs` enforces the per-branch security floor. Node builder majors are ignored and move with the Node runtime policy (#569); `open-pull-requests-limit: 3` |
 
-All four entries run **monthly** and share `cooldown: default-days: 7` (matches `.npmrc`'s
-`minimum-release-age=10080` for npm; applied uniformly to cargo/github-actions too so a freshly-cut
+All five entries run **monthly** and share `cooldown: default-days: 7` (matches `.npmrc`'s
+`minimum-release-age=10080` for npm; applied uniformly to cargo/github-actions/docker too so a freshly-cut
 release doesn't land in a PR before it's had a week to get pulled if broken).
 
 ---
@@ -111,6 +112,19 @@ record the hold in `AUDIT.md`, rather than dropping the whole group.
 Coverage, Storybook, Lighthouse where applicable) — not just the required-check subset. See
 [`PR-CI-MERGE-WORKFLOW.md`](PR-CI-MERGE-WORKFLOW.md) for the general "wait for advisory jobs too"
 rule; it applies to dependency PRs exactly as it does to feature PRs.
+
+**docker (`Dockerfile` base images):** a patch or digest update needs CI green including the
+container build check, whose smoke test runs the image (NGINX security floor, `nginx -t`, health
+check, SPA routing, headers, caching, gzip). The `FROM` tag, its digest and the
+`RUN test "$(nginx -v 2>&1)" = …` version must move together; the pin test fails otherwise. A move to
+the next stable NGINX branch (the next even minor) is a manual PR, because Dependabot ignores NGINX
+minors so that it never proposes mainline: confirm on nginx.org that the branch is stable, check its
+advisories, and add the branch to `NGINX_FLOORS` in `scripts/smoke-container.mjs`. A Node builder
+minor or patch follows the npm row; Node majors move with the Node runtime policy (#569). These
+`ignore` rules shape routine version updates only. Check the target tag of every docker PR,
+including a security update, which can cross a minor or major boundary: an NGINX target must be a
+stable (even minor) release with its branch in `NGINX_FLOORS`, and a Node major waits for the
+runtime policy.
 
 ## OSV ignore-expiry review
 
