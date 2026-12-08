@@ -1,6 +1,7 @@
 # v1.29.8 release evidence
 
-**Status: published and verified on 2026-12-08.** The signed tag `v1.29.8` names the qualified commit `c5a0d38c`.
+**Status: published and verified on 2026-12-08.** The signed tag `v1.29.8` names the qualified commit
+`c5a0d38c1dda46f06bf82ca3b3656d42c65de17a`.
 Gate results, the publication read-back, the upgrade from the published 1.29.7 packages and one disclosed gap (the
 container image is `linux/amd64` only, #1355) are recorded on #1345.
 
