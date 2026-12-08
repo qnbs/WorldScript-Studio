@@ -221,13 +221,19 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     const text = deferredContent;
     const characterMap = new Map(characters.map((c) => [c.name.toLowerCase(), c]));
     const worldMap = new Map(worlds.map((w) => [w.name.toLowerCase(), w]));
+    // QNBS-v3 (#1348): only highlights become nodes; one node per word made React's insertion quadratic and froze large chapters.
     const parts: ReactNode[] = [];
     let lastIndex = 0;
+    let highlights = 0;
+    // QNBS-v3: keys count highlights, not offsets, so typing before a highlight does not remount every later one.
+    const emit = (offset: number, length: number, node: (key: number) => ReactNode) => {
+      if (offset > lastIndex) parts.push(text.substring(lastIndex, offset));
+      parts.push(node(highlights++));
+      lastIndex = offset + length;
+    };
     const regex = /([@#][\w\s]+?)(?=[.,:;!?\s]|$)|(\b[\wÀ-ſ']+\b)/g;
 
     text.replace(regex, (match, mention, word, offset) => {
-      if (offset > lastIndex) parts.push(text.substring(lastIndex, offset));
-
       if (mention) {
         const symbol = mention[0];
         const name = mention.substring(1).toLowerCase();
@@ -240,13 +246,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
             symbol === '@'
               ? 'mention-pill mention-pill-character'
               : 'mention-pill mention-pill-world';
-          parts.push(
-            <span key={offset} className={className}>
+          emit(offset, match.length, (key) => (
+            <span key={key} className={className}>
               {mention}
-            </span>,
-          );
-        } else {
-          parts.push(mention);
+            </span>
+          ));
         }
       } else if (word) {
         const lowerWord = word.toLowerCase();
@@ -256,10 +260,10 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
         const isLtFlagged = Boolean(ltMatch && ltMatch.matchedText === word);
         const matchForClick = isLtFlagged ? ltMatch : undefined;
         if (isLtFlagged || (!ltAvailable && Object.hasOwn(currentTypos, lowerWord))) {
-          parts.push(
+          emit(offset, match.length, (key) => (
             // QNBS-v3: button replaces span[role=button] for native semantics; keyboard path derives position from bounding rect since no clientX/Y on KeyboardEvent.
             <button
-              key={offset}
+              key={key}
               type="button"
               className="spell-error bg-transparent border-0 p-0 font-[inherit] text-[inherit]"
               onClick={(e) => handleSpellErrorClick(e, word, matchForClick)}
@@ -277,14 +281,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
               }}
             >
               {word}
-            </button>,
-          );
-        } else {
-          parts.push(word);
+            </button>
+          ));
         }
       }
 
-      lastIndex = offset + match.length;
       return match;
     });
 
