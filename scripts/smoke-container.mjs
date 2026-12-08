@@ -266,6 +266,17 @@ async function probeAll(base) {
   return { responses, assetPath };
 }
 
+/** The probe verdict, or one finding when a probe cannot complete, so the findings collected before it still print. */
+export async function probeFindings(base, conf) {
+  try {
+    const { responses, assetPath } = await probeAll(base);
+    return { assetPath, failures: evaluateResponses(conf, responses, assetPath) };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { assetPath: null, failures: [`HTTP probes failed against ${base}: ${reason}`] };
+  }
+}
+
 async function inspectContainer(container, conf) {
   const health = await waitForHealth(container, 120_000);
   const failures = health === 'healthy' ? [] : [healthFailure(container, health)];
@@ -275,8 +286,9 @@ async function inspectContainer(container, conf) {
   const floor = nginxFloorFailure(version);
   if (floor) failures.push(floor);
   const port = docker(['port', container, '80/tcp']).out.split('\n')[0]?.split(':').pop();
-  const { responses, assetPath } = await probeAll(`http://127.0.0.1:${port}`);
-  failures.push(...evaluateResponses(conf, responses, assetPath));
+  const probed = await probeFindings(`http://127.0.0.1:${port}`, conf);
+  failures.push(...probed.failures);
+  const assetPath = probed.assetPath;
   console.log(`[smoke-container] NGINX ${version}, health ${health}, asset ${assetPath ?? '-'}`);
   return failures;
 }

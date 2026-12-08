@@ -19,8 +19,8 @@ RUN test "$(pnpm --version)" = "$(node -p "require('./package.json').packageMana
 
 # Copy source and build
 COPY . .
-# QNBS-v3 (#1336): NGINX serves dist at /, so build with the root base like Vercel; plain `build` uses the GitHub Pages base /WorldScript-Studio/ and every script 404s.
-RUN pnpm run build:edge
+# QNBS-v3 (#1336): NGINX serves dist at /, so build with the root base like Vercel (plain `build` uses the Pages base and every script 404s), but without the Claude relay NGINX cannot run.
+RUN VITE_SERVERLESS_PROXY=false pnpm run build:edge
 
 # ─── Stage 2: Serve ───────────────────────────────────────────────────────────
 # QNBS-v3 (#1313): SHA-pinned (Scorecard Pinned-Dependencies) stable NGINX outside every nginx.org advisory range; -slim drops the unused njs, xslt, image-filter and geoip modules with their libraries.

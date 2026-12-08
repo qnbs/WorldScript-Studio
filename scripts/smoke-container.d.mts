@@ -41,4 +41,8 @@ export function evaluateResponses(
   responses: DocumentResponses & { asset: ProbeResponse | null },
   assetPath: null,
 ): string[];
+export function probeFindings(
+  base: string,
+  conf: string,
+): Promise<{ assetPath: string | null; failures: string[] }>;
 export function main(image?: string): Promise<number>;

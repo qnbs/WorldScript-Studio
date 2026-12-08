@@ -14,6 +14,7 @@ import {
   type ProbeResponse,
   parseNginxConf,
   parseNginxVersion,
+  probeFindings,
   regexLocationFor,
   SPA_PROBE_PATH,
 } from '../../../scripts/smoke-container.mjs';
@@ -219,6 +220,15 @@ describe('smoke-container verdict (#1313)', () => {
     expect(firstScriptSrc('<p>no script</p>')).toBeNull();
   });
 
+  it('turns a probe that cannot connect into a finding instead of an exception', async () => {
+    // Port 1 is closed, like a container whose NGINX exited on a bad config.
+    const probed = await probeFindings('http://127.0.0.1:1', conf);
+    expect(probed.assetPath).toBeNull();
+    expect(probed.failures).toEqual([
+      expect.stringMatching(/^HTTP probes failed against http:\/\/127\.0\.0\.1:1: /),
+    ]);
+  });
+
   it('reports the last health probe of an unhealthy container', () => {
     const log = JSON.stringify({
       Status: 'unhealthy',
@@ -248,9 +258,10 @@ describe('Docker runner image pin (#1313)', () => {
     expect(dockerfile).toMatch(/^\s*CMD wget -qO- http:\/\/127\.0\.0\.1\/ \|\| exit 1$/m);
   });
 
-  it('builds the web bundle with the root base the image serves (#1336)', () => {
+  it('builds the web bundle with the root base the image serves and without the Claude relay (#1336)', () => {
     // NGINX serves dist at /; plain `build` uses the GitHub Pages base and every script 404s.
-    expect(dockerfile).toMatch(/^RUN pnpm run build:edge$/m);
+    // NGINX has no /api/claude-proxy, so the bundle must not offer Anthropic through it.
+    expect(dockerfile).toMatch(/^RUN VITE_SERVERLESS_PROXY=false pnpm run build:edge$/m);
     expect(dockerfile).not.toMatch(/^RUN pnpm run build$/m);
   });
 
