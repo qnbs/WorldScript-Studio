@@ -123,7 +123,8 @@ describe('binderDepth with a damaged parent chain', () => {
     const a = node('a', 'b');
     const selfParent = node('self', 'self');
     const belowCycle = node('c', 'a');
-    const byId = new Map([a, node('b', 'a'), selfParent, belowCycle].map((n) => [n.id, n]));
+    const orphan = node('o', 'missing');
+    const byId = new Map([a, node('b', 'a'), selfParent, belowCycle, orphan].map((n) => [n.id, n]));
     // Fail instead of hanging the whole run if the walk never ends.
     let reads = 0;
     const get = byId.get.bind(byId);
@@ -135,5 +136,7 @@ describe('binderDepth with a damaged parent chain', () => {
     expect(binderDepth(a, byId)).toBe(1);
     expect(binderDepth(selfParent, byId)).toBe(0);
     expect(binderDepth(belowCycle, byId)).toBe(2);
+    // A parent that no longer exists still counts as one level, as before.
+    expect(binderDepth(orphan, byId)).toBe(1);
   });
 });
