@@ -16,6 +16,11 @@ const codecovBundleSha = process.env['CODECOV_BUNDLE_SHA'] || undefined;
 const deployBase = resolveViteBase();
 const isTauri = isTauriBuild();
 
+// QNBS-v3 (#1330): keep zod's JIT probe in assets/zod-*.js, the only CSP exemption smoke:prod grants.
+function dedicatedVendorChunk(id: string): string | undefined {
+  return id.includes('/node_modules/zod/') ? 'zod' : undefined;
+}
+
 export default defineConfig({
   base: deployBase,
 
@@ -252,11 +257,6 @@ export default defineConfig({
           // Workspace packages (packages/*) are handled above.
           if (!id?.includes('node_modules')) return undefined;
 
-          // QNBS-v3 (#1330): keep zod's JIT probe in assets/zod-*.js, the only CSP exemption smoke:prod grants.
-          if (id.includes('/node_modules/zod/')) {
-            return 'zod';
-          }
-
           // React vendor
           if (id.includes('/react-dom/') || id.includes('/react/')) {
             return 'react-vendor';
@@ -312,7 +312,7 @@ export default defineConfig({
             return 'vendor-duckdb';
           }
 
-          return undefined;
+          return dedicatedVendorChunk(id);
         },
       },
     },
