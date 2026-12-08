@@ -680,7 +680,8 @@ describe('Tauri release workflow policy', () => {
     expect(plainBuildStep).not.toContain('CODECOV_BUNDLE_ANALYSIS');
     expect(plainBuildStep).not.toContain('CODECOV_TOKEN');
     expect(analysisStep).toContain("CODECOV_BUNDLE_ANALYSIS: 'true'");
-    expect(analysisStep).toContain(`CODECOV_TOKEN: \${{ secrets.CODECOV_TOKEN }}`);
+    // QNBS-v3 (#607): the Vite build and its plugins never see the upload token; the bundle upload authenticates with GitHub OIDC.
+    expect(analysisStep).not.toContain('CODECOV_TOKEN');
     // QNBS-v3: exactly one analyze/build invocation in this job — a second `vite build` would defeat the point of reusing the existing ANALYZE pass.
     expect((buildBlock.match(/run: pnpm run (build|analyze)\n/g) ?? []).length).toBe(2);
   });
