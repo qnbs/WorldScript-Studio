@@ -13,7 +13,8 @@ eval "orig_$(declare -f fail)"
 fail() { kill "$KWINP" "$KBUSD" 2>/dev/null; orig_fail "$@"; }
 kwin_stop() { kill "$KWINP" 2>/dev/null; wait "$KWINP" 2>/dev/null; kill "$KBUSD" 2>/dev/null; wait "$KBUSD" 2>/dev/null; }
 
-swaymsg 'for_window [app_id="(?i)kwin"] floating disable, fullscreen enable' > /dev/null || fail "sway rule for KWin"
+# Nested KWin 6.6 shows up in sway without an app_id; its title ("KDE Wayland Compositor WL-0 …") identifies it.
+swaymsg 'for_window [title="^KDE Wayland Compositor"] floating disable, fullscreen enable' > /dev/null || fail "sway rule for KWin"
 mkdir -p "$N/kwin-home/.config"
 dbus-daemon --session --address="$KBUS" --nofork --nopidfile > "$N/kwin-bus.log" 2>&1 &
 KBUSD=$!
@@ -58,9 +59,11 @@ stop_app() { # close through KWin, as a user would; record whether every process
 def walk(n):
     yield n
     for c in n.get("nodes", []) + n.get("floating_nodes", []): yield from walk(c)
-ids = [n.get("app_id") or "" for n in walk(json.load(open(sys.argv[1])))]
-sys.exit(0 if "worldscript-studio" not in ids and any("kwin" in i.lower() for i in ids) else 1)' "$N/tree-$phase.json" \
-    || fail "phase $phase: the app is a sway window or KWin's window is missing"
+wins = [n for n in walk(json.load(open(sys.argv[1]))) if n.get("shell")]
+app = any(n.get("app_id") == "worldscript-studio" for n in wins)
+kwin = [n for n in wins if (n.get("name") or "").startswith("KDE Wayland Compositor")]
+sys.exit(0 if not app and kwin and kwin[0].get("fullscreen_mode") == 1 else 1)' "$N/tree-$phase.json" \
+    || fail "phase $phase: the app is a sway window, or KWin's window is missing or not fullscreen"
   # ss needs root on CI to attribute every socket (PRIV); the result file stays the runner's.
   peers=$("${PRIV[@]}" python3 -I "$HERE/peers.py" "$CG/cgroup.procs" "$XDG_RUNTIME_DIR/wayland-kwin" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")
   printf '%s\n' "$peers" > "$N/peers-$phase.txt"
