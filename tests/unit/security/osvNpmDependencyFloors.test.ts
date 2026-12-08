@@ -215,7 +215,7 @@ describe('OSV npm dependency floors', () => {
     }
   });
 
-  it('keeps shipped AI SDK provider snapshots on the patched undici release', () => {
+  it('keeps shipped AI SDK provider snapshots off unpatched undici releases', () => {
     expect(packageManifest.dependencies?.['@ai-sdk/google']).toBeDefined();
     expect(packageManifest.dependencies?.['@ai-sdk/openai']).toBeDefined();
     const providers = Object.entries(lockfile.snapshots ?? {}).filter(([key]) =>
@@ -224,14 +224,20 @@ describe('OSV npm dependency floors', () => {
     const undiciVersions = resolvedVersions('undici');
     expect(providers.length).toBeGreaterThan(0);
     expect(undiciVersions.length).toBeGreaterThan(0);
-    expect(
-      providers.every(([, snapshot]) => {
-        const reference = snapshot.dependencies?.['undici'];
-        return (
-          typeof reference === 'string' && referencesResolvedVersion(reference, undiciVersions)
-        );
-      }),
-    ).toBe(true);
+    // QNBS-v3 (#1332): provider-utils 5.0.86 dropped undici; any undici a snapshot still lists, required or optional, must be a resolved, floor-checked release.
+    type Snapshot = NonNullable<Lockfile['snapshots']>[string];
+    const listsOnlyResolvedUndici = (snapshot: Snapshot) =>
+      [snapshot.dependencies?.['undici'], snapshot.optionalDependencies?.['undici']].every(
+        (reference) =>
+          reference === undefined ||
+          (typeof reference === 'string' && referencesResolvedVersion(reference, undiciVersions)),
+      );
+    const resolved = undiciVersions[0] ?? '';
+    expect(listsOnlyResolvedUndici({})).toBe(true);
+    expect(listsOnlyResolvedUndici({ optionalDependencies: { undici: resolved } })).toBe(true);
+    expect(listsOnlyResolvedUndici({ dependencies: { undici: '7.0.0' } })).toBe(false);
+    expect(listsOnlyResolvedUndici({ optionalDependencies: { undici: '7.0.0' } })).toBe(false);
+    expect(providers.every(([, snapshot]) => listsOnlyResolvedUndici(snapshot))).toBe(true);
   });
 
   it('patches the vulnerable Zod 4 line without overriding Zod 3 tooling peers', () => {
