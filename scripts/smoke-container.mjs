@@ -79,12 +79,26 @@ export function parseNginxConf(text) {
   return { server, locations: state.locations };
 }
 
-/** A location with its own add_header replaces the server's set, as NGINX inherits add_header only when a block has none. */
+/** Every response must carry the server-level headers plus its location's own, which win by name; NGINX drops the server set for a location with any add_header, so such a location has to repeat it. */
 export function expectedFor(blocks, locationMatch) {
   const block = locationMatch === null ? blocks.server : blocks.locations.get(locationMatch);
   if (!block) return null;
-  const headers = block.headers.size > 0 ? block.headers : blocks.server.headers;
-  return { headers, expires: block.expires };
+  return { headers: new Map([...blocks.server.headers, ...block.headers]), expires: block.expires };
+}
+
+function locationRegex(key) {
+  const regex = /^(~\*?)\s+(.+)$/.exec(key);
+  if (!regex) return null;
+  try {
+    return new RegExp(regex[2], regex[1] === '~*' ? 'i' : '');
+  } catch {
+    return null;
+  }
+}
+
+/** The location NGINX picks for a path among the regex ones: the first `~` or `~*` match in file order. */
+export function regexLocationFor(blocks, path) {
+  return [...blocks.locations.keys()].find((key) => locationRegex(key)?.test(path)) ?? null;
 }
 
 /** NGINX sends Cache-Control twice when expires and add_header both set it; fetch joins repeated headers with ", ". */
@@ -113,13 +127,26 @@ function headerFailures(label, response, expectation) {
   return failures;
 }
 
-/** The first script src of a document, whatever its path, to show what the image actually references. */
-export function firstScriptSrc(indexHtml) {
-  return /<script\b[^>]*\ssrc="([^"]*)"/.exec(String(indexHtml))?.[1] ?? null;
+// A script element's src in any HTML attribute quoting: double, single or none, with optional spaces around `=`.
+const SCRIPT_SRC = /<script\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+const ROOT_ASSET = /^(?:\.?\/)?(assets\/[^?#]+\.js)(?:[?#].*)?$/;
+
+function scriptSources(indexHtml) {
+  return [...String(indexHtml).matchAll(SCRIPT_SRC)].map(
+    ([, double, single, bare]) => double ?? single ?? bare,
+  );
 }
 
+/** The first script src of a document, whatever its path, to show what the image actually references. */
+export function firstScriptSrc(indexHtml) {
+  return scriptSources(indexHtml)[0] ?? null;
+}
+
+/** The first script the document loads from the root /assets/ folder, as an absolute path. */
 export function firstScriptAsset(indexHtml) {
-  const match = /<script\b[^>]*\ssrc="(?:\.?\/)?(assets\/[^"]+\.js)"/.exec(String(indexHtml));
+  const match = scriptSources(indexHtml)
+    .map((src) => ROOT_ASSET.exec(src))
+    .find(Boolean);
   return match ? `/${match[1]}` : null;
 }
 
@@ -145,15 +172,13 @@ function serviceWorkerFailures(blocks, sw) {
 
 function assetFailures(blocks, responses, assetPath) {
   const { asset, missing } = responses;
-  const match = [...blocks.locations.keys()].find(
-    (key) => key.startsWith('~') && key.includes('js'),
-  );
   if (!assetPath) {
     return [
       `index.html: no assets/*.js script (first script src: ${firstScriptSrc(responses.root.body) ?? 'none'})`,
     ];
   }
-  if (!match) return ['nginx.conf: no regex location for static assets'];
+  const match = regexLocationFor(blocks, assetPath);
+  if (!match) return [`nginx.conf: no regex location matches ${assetPath}`];
   const failures = asset.status === 200 ? [] : [`GET ${assetPath}: status ${asset.status}`];
   failures.push(...headerFailures(`GET ${assetPath}`, asset, expectedFor(blocks, match)));
   if (asset.headers.get('content-encoding') !== 'gzip') {

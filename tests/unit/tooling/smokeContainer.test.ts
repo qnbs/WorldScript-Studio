@@ -14,6 +14,7 @@ import {
   type ProbeResponse,
   parseNginxConf,
   parseNginxVersion,
+  regexLocationFor,
   SPA_PROBE_PATH,
 } from '../../../scripts/smoke-container.mjs';
 
@@ -21,7 +22,7 @@ import {
 const read = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const conf = read('nginx.conf');
 const blocks = parseNginxConf(conf);
-const ASSET_LOCATION = [...blocks.locations.keys()].find((key) => key.startsWith('~')) ?? '';
+const ASSET_LOCATION = regexLocationFor(blocks, '/assets/index-abc.js') ?? '';
 const CACHE_CONTROL_FROM_EXPIRES: Record<string, string> = {
   '1y': 'max-age=31536000',
   '-1': 'no-cache',
@@ -90,8 +91,12 @@ describe('smoke-container verdict (#1313)', () => {
     expect(ASSET_LOCATION).toMatch(/js/);
     expect(blocks.locations.get(ASSET_LOCATION)?.expires).toBe('1y');
     // A location with its own add_header does not inherit the server's set, so it must repeat it.
-    expect(expectedFor(blocks, ASSET_LOCATION)?.headers.get('content-security-policy')).toBe(
-      blocks.server.headers.get('content-security-policy'),
+    for (const location of [ASSET_LOCATION, '= /sw.js']) {
+      const own = blocks.locations.get(location)?.headers;
+      for (const [name, value] of blocks.server.headers) expect(own?.get(name)).toBe(value);
+    }
+    expect(expectedFor(blocks, ASSET_LOCATION)?.headers.get('cache-control')).toBe(
+      'public, immutable',
     );
   });
 
@@ -166,6 +171,42 @@ describe('smoke-container verdict (#1313)', () => {
     ).toBe(true);
   });
 
+  it('requires the server headers on a location that forgot to repeat one', () => {
+    // NGINX drops the server set for a location with its own add_header; this conf loses nosniff on assets.
+    const assetHeader = '        add_header X-Content-Type-Options "nosniff" always;\n';
+    const dropped = conf.replace(assetHeader, '');
+    expect(dropped).not.toBe(conf);
+    const responses = passingResponses();
+    const asset = without(responses.asset, 'x-content-type-options');
+    expect(evaluateResponses(dropped, { ...responses, asset }, '/assets/index-abc.js')).toContain(
+      'GET /assets/index-abc.js: x-content-type-options is null, expected "nosniff"',
+    );
+  });
+
+  it('picks the static-asset location the way NGINX does, by matching the regex', () => {
+    const decoy = conf.replace('server {', 'server {\n    location ~ ^/api/json-proxy/ {\n    }');
+    const parsed = parseNginxConf(decoy);
+    expect(regexLocationFor(parsed, '/assets/index-abc.js')).toBe(ASSET_LOCATION);
+    expect(regexLocationFor(parsed, '/assets/INDEX-ABC.JS')).toBe(ASSET_LOCATION);
+    expect(regexLocationFor(parsed, '/api/json-proxy/x')).toBe('~ ^/api/json-proxy/');
+    expect(regexLocationFor(parsed, '/index.html')).toBeNull();
+  });
+
+  it.each([
+    ['<script type="module" src="/assets/a.js"></script>', '/assets/a.js', '/assets/a.js'],
+    ["<script src='./assets/b.js'></script>", './assets/b.js', '/assets/b.js'],
+    ['<script defer src = assets/c.js></script>', 'assets/c.js', '/assets/c.js'],
+    [
+      '<script src="/sw-register.js"></script><script src="/assets/d.js?v=1"></script>',
+      '/sw-register.js',
+      '/assets/d.js',
+    ],
+    ['<script data-src="/assets/e.js"></script>', null, null],
+  ])('reads the script src of %s in any quoting', (html, src, asset) => {
+    expect(firstScriptSrc(html)).toBe(src);
+    expect(firstScriptAsset(html)).toBe(asset);
+  });
+
   it('rejects an index.html without a root script asset and names the src it found', () => {
     const responses = passingResponses();
     const pagesBase =
@@ -218,7 +259,7 @@ describe('Docker runner image pin (#1313)', () => {
     expect(nginxFloorFailure(from?.[1] ?? null)).toBeNull();
   });
 
-  it('asserts at build time that the digest is the tagged NGINX release', () => {
+  it('asserts at build time that the pinned digest runs the NGINX version of its tag', () => {
     const afterFrom = dockerfile.slice((from?.index ?? 0) + (from?.[0].length ?? 0));
     const assertion =
       /^RUN test "\$\(nginx -v 2>&1\)" = "nginx version: nginx\/(\d+\.\d+\.\d+)"$/m.exec(afterFrom);
