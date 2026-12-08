@@ -1,0 +1,102 @@
+# Evidence only (#1323, #332). It lives on an evidence branch and is never merged.
+# Runs the #1323 manuscript workflow as a native Wayland client on a GitHub-hosted runner: headless sway (pixman, XWayland
+# disabled) with wayvnc's virtual pointer and keyboard, plus a Weston smoke start. Builds: published v1.29.7 and the
+# qualified Tauri 2.13 AppImage from #1340. Software rendering only: these runners have no GPU.
+
+name: Wayland evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/wayland-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayland-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sway:
+    name: sway ${{ matrix.build }} scale ${{ matrix.scale }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [v1.29.7, tauri-2.13]
+        scale: ['1', '2', '1.5']
+    env:
+      REPS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the Tauri 2.13 AppImage (#1340 exact head 0e578059)
+        if: matrix.build == 'tauri-2.13'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tauri-bundle-ubuntu-22.04
+          path: art
+          run-id: 48036980417
+          github-token: ${{ github.token }}
+      - name: Download the published v1.29.7 AppImage
+        if: matrix.build == 'v1.29.7'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.29.7 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
+      - name: Install the compositors, wayvnc, grim and vncdotool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sway wayvnc grim weston dbus
+          pipx install vncdotool==1.2.0
+          echo "VNCDO=$HOME/.local/bin/vncdo" >> "$GITHUB_ENV"
+      - name: Extract the AppImage
+        run: |
+          set -euo pipefail
+          img="$(find art -name '*.AppImage' | head -1)"
+          test -n "$img"
+          sha256sum "$img"
+          chmod +x "$img"
+          mkdir app
+          (cd app && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
+          echo "APPRUN=$GITHUB_WORKSPACE/app/squashfs-root/AppRun" >> "$GITHUB_ENV"
+      - name: Record the environment
+        run: |
+          echo "kernel $(uname -r), $(nproc) CPUs, $(free -m | awk '/^Mem:/{print $2}') MiB"
+          echo "GPU device nodes: $(ls /dev/dri 2>&1)"
+          sway --version; weston --version; wayvnc --version 2>&1 | head -1
+          dpkg-query -W -f='${Package} ${Version}\n' sway weston wayvnc 'libwlroots*' libegl-mesa0 libgl1-mesa-dri libgtk-3-0t64 2>/dev/null | sort
+          echo "bundled in the AppImage:"; find app/squashfs-root/usr/lib -maxdepth 1 -regextype egrep -regex '.*/lib(webkit2gtk|javascriptcore|gtk-3|wayland).*' -printf '  %f\n' | sort
+          command grep -n "GDK_BACKEND" app/squashfs-root/apprun-hooks/*.sh || true
+      - name: Run the manuscript scenario on sway
+        env:
+          SCALE: ${{ matrix.scale }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          for r in $(seq "$REPS"); do evidence/wayland/scenario.sh "$BUILD" "$APPRUN" "$SCALE" "$r"; done
+          for f in "$OUT"/run-*/steps.txt; do echo "== ${f#"$OUT"/}"; cat "$f"; done
+      - name: Start the app under Weston
+        if: matrix.scale == '1'
+        env:
+          BUILD: ${{ matrix.build }}
+        run: |
+          export OUT="$RUNNER_TEMP/out"
+          evidence/wayland/weston-smoke.sh "$BUILD" "$APPRUN"
+          cat "$OUT/weston-$BUILD/summary.txt"
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wayland-${{ matrix.build }}-scale-${{ matrix.scale }}
+          path: |
+            ${{ runner.temp }}/out
+            !${{ runner.temp }}/out/**/runtime
+            !${{ runner.temp }}/out/**/profile
+          retention-days: 30
