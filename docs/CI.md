@@ -236,7 +236,9 @@ be present. This reuses the existing ANALYZE build (no third Vite build). The up
 (+100%). `config/codecovBundleAnalysis.ts` instead turns on the plugin's GitHub OIDC mode when the
 runner offers an ID token, which it does only for jobs granted `id-token: write`; the `build` job
 already holds that permission for build provenance. Fork and Dependabot runs get no ID token and
-upload tokenless, as they always did. Configured bundle name is the stable `worldscript-studio-web`
+upload tokenless, as they always did. The plugin's own log reads the same for both paths, so the
+build log adds `[codecov-bundle] upload authentication: github-oidc` (or `tokenless`) for each
+uploading build. Configured bundle name is the stable `worldscript-studio-web`
 (no version/SHA/PR number, so Codecov tracks one bundle over time) — the plugin itself appends the
 output format, so the name actually visible on Codecov's dashboard is `worldscript-studio-web-esm`
 (this repo's build only ever emits `es` output). `uploadOverrides.sha` uses the PR's head SHA (not

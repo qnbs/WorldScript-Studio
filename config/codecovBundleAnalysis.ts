@@ -10,6 +10,8 @@
  * plugin authenticates with GitHub OIDC; elsewhere it uploads tokenless. It is never handed CODECOV_TOKEN.
  */
 
+import type { Plugin } from 'vite';
+
 export const CODECOV_BUNDLE_NAME = 'worldscript-studio-web';
 
 export interface CodecovBundleOptions {
@@ -35,5 +37,25 @@ export function codecovBundleOptions(
     ...(env['ACTIONS_ID_TOKEN_REQUEST_URL']?.trim() ? { oidc: { useGitHubOIDC: true } } : {}),
     // The PR head SHA, not GitHub's merge commit, so the upload belongs to the commit reviewers see.
     ...(sha ? { uploadOverrides: { sha } } : {}),
+  };
+}
+
+export type CodecovBundleAuth = 'disabled' | 'github-oidc' | 'tokenless';
+
+export function codecovBundleAuth(options: CodecovBundleOptions): CodecovBundleAuth {
+  if (!options.enableBundleAnalysis) return 'disabled';
+  return options.oidc?.useGitHubOIDC ? 'github-oidc' : 'tokenless';
+}
+
+// The plugin's own log looks the same for both paths; this line shows which one a run's upload took.
+export function codecovBundleAuthNotice(options: CodecovBundleOptions): Plugin {
+  return {
+    name: 'worldscript:codecov-bundle-auth',
+    apply: 'build',
+    configResolved(config) {
+      const auth = codecovBundleAuth(options);
+      if (auth !== 'disabled')
+        config.logger.info(`[codecov-bundle] upload authentication: ${auth}`);
+    },
   };
 }
