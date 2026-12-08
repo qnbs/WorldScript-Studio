@@ -1,0 +1,59 @@
+# Evidence only (#1323, #332, manuscript audit). It lives on an evidence branch and is never merged.
+# Runs tests/e2e/perf/manuscript-scaling.spec.ts against the production web build on Chromium (with CPU
+# profiles), Firefox and WebKit, and uploads one JSON result per browser and chapter size.
+name: Manuscript scaling
+
+on:
+  push:
+    branches:
+      - 'evidence/manuscript-scaling*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manuscript-scaling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scale:
+    name: ${{ matrix.browser }} ${{ matrix.words }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            words: '1000,5000,25000,50000,100000'
+          - browser: firefox
+            words: '1000,25000,100000'
+          - browser: webkit
+            words: '1000,25000,100000'
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The apt mirror has stalled installs for 40+ minutes on these runners; a stalled install fails here
+      # instead of eating the job.
+      - name: Install the Playwright browser and its system packages
+        timeout-minutes: 20
+        run: pnpm exec playwright install --with-deps "$BROWSER"
+      # Unminified so the CPU profile names functions; still a production React build.
+      - name: Build the production web app without minification
+        run: pnpm run build -- --minify false
+      - name: Run the scaling scenario
+        env:
+          PERF_WORDS: ${{ matrix.words }}
+          PERF_OUT: ${{ runner.temp }}/perf
+        run: pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project "$BROWSER"
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manuscript-scaling-${{ matrix.browser }}
+          path: ${{ runner.temp }}/perf
+          if-no-files-found: warn

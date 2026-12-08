@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.8 -->
 
+- **Evidence only, never merged (manuscript audit, #1323, #332):** this branch carries a throwaway scaling scenario (`tests/e2e/perf/`) and its workflow, which measure paste, keystroke, typing and reload against the production web build in Chromium, Firefox and WebKit. Nothing on it ships.
+
 ## [1.29.8] — 2026-12-08
 
 - **Release status:** 1.29.8 is an interim maintenance release after 1.29.7. The container image serves the app again: the 1.29.7 image showed a blank page, and the image now runs the stable NGINX 1.30.8. The desktop app moves to the Tauri 2.13 line with updated Linux GTK and WebKit bindings, which removes two Rust advisories, and security updates close the advisories the restored dependency scan reported. The installers keep the system requirements of 1.29.7; building the desktop app from source now needs Rust 1.94 or newer. The memory growth after typing reported in #1323 is not confirmed fixed. It was not reproduced on X11, nor in automated native Wayland sessions on headless test compositors with software rendering, where 1.29.8's desktop build and 1.29.7 behaved the same and kept every typed character. KDE Plasma with a graphics card has not been tested, so reports from 1.29.8 are welcome there.
