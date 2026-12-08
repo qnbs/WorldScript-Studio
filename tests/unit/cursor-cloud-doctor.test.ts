@@ -18,6 +18,7 @@ describe('cursor-cloud-doctor.mjs', () => {
     expect(summary['worktreeClean']).toEqual(expect.any(Boolean));
     expect(summary['gitTransport']).toEqual(expect.any(String));
     expect(summary['ghApi']).toEqual('offline-skipped');
-    expect(JSON.stringify(summary)).not.toMatch(/Bearer |ghp_|gho_/i);
+    // Every GitHub token prefix, including installation tokens (ghs_) of either format.
+    expect(JSON.stringify(summary)).not.toMatch(/Bearer |\b(?:gh[pousr]_|github_pat_)/i);
   });
 });

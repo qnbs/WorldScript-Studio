@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.8 -->
 
+- **Security: secret scanning for stateless GitHub App tokens:** GitHub App installation tokens, including the Actions `GITHUB_TOKEN`, now use a stateless format of about 520 characters that gitleaks' default rule (8.30.1) does not detect. `.gitleaks.toml` adds a rule with GitHub's documented pattern, which treats the token as opaque; every default rule stays active. A regression test pins the rule against synthetic tokens of 40 to 4,096 characters and malformed values.
+
 ## [1.29.8] — 2026-12-08
 
 - **Release status:** 1.29.8 is an interim maintenance release after 1.29.7. The container image serves the app again: the 1.29.7 image showed a blank page, and the image now runs the stable NGINX 1.30.8. The desktop app moves to the Tauri 2.13 line with updated Linux GTK and WebKit bindings, which removes two Rust advisories, and security updates close the advisories the restored dependency scan reported. The installers keep the system requirements of 1.29.7; building the desktop app from source now needs Rust 1.94 or newer. The memory growth after typing reported in #1323 is not confirmed fixed. It was not reproduced on X11, nor in automated native Wayland sessions on headless test compositors with software rendering, where 1.29.8's desktop build and 1.29.7 behaved the same and kept every typed character. KDE Plasma with a graphics card has not been tested, so reports from 1.29.8 are welcome there.
