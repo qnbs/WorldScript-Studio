@@ -17,7 +17,11 @@ SWAY=$!
 for _ in $(seq 100); do ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock >/dev/null 2>&1 && ls "$XDG_RUNTIME_DIR"/wayland-[0-9] >/dev/null 2>&1 && break; sleep 0.1; done
 SWAYSOCK="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' | head -1)"; export SWAYSOCK
 WAYLAND_DISPLAY="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-[0-9]' -printf '%f\n' | head -1)"; export WAYLAND_DISPLAY
-fail() { echo "HARNESS FAILURE: $1" >> "$N/steps.txt"; kill "${VNCD:-}" "$SWAY" 2>/dev/null; exit 3; }
+fail() {
+  echo "HARNESS FAILURE: $1" >> "$N/steps.txt"
+  [ -n "${UNIT:-}" ] && sudo systemctl stop "$UNIT.scope" 2>/dev/null
+  kill "${VNCD:-}" "$SWAY" 2>/dev/null; exit 3
+}
 for _ in $(seq 50); do swaymsg -t get_outputs > "$N/outputs.json" 2>/dev/null && command grep -q HEADLESS-1 "$N/outputs.json" && break; sleep 0.1; done
 python3 -I -c 'import json,sys
 o = [x for x in json.load(open(sys.argv[1])) if x["name"] == "HEADLESS-1"][0]
@@ -74,6 +78,13 @@ stop_app() { # close through the compositor, as a user would; record whether eve
   local phase="$1" peak t0 left
   peak=$(( $(cat "$CG/memory.peak" 2>/dev/null || echo 0) / 1048576 ))
   swaymsg -t get_tree > "$N/tree-$phase.json"
+  # A phase only counts if the app really ran as a native Wayland (xdg_shell) window.
+  python3 -I -c 'import json,sys
+def walk(n):
+    yield n
+    for c in n.get("nodes", []) + n.get("floating_nodes", []): yield from walk(c)
+sys.exit(0 if any(n.get("app_id") == "worldscript-studio" and n.get("shell") == "xdg_shell" for n in walk(json.load(open(sys.argv[1])))) else 1)' \
+    "$N/tree-$phase.json" || fail "no native Wayland window of worldscript-studio in phase $phase"
   swaymsg '[app_id=".*"] kill' > /dev/null 2>&1; t0=$(date +%s)
   for _ in $(seq 200); do [ -z "$(cat "$CG/cgroup.procs" 2>/dev/null)" ] && break; sleep 0.1; done
   left=$(cat "$CG/cgroup.procs" 2>/dev/null | wc -l)
