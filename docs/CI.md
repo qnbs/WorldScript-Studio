@@ -422,19 +422,27 @@ needs the maintainer.
 
 - a workflow other than `reviewer-governance-trust.yml` declares `pull_request_target`;
 - a `run:` script or `actions/github-script` code expands a free-text value with `${{ }}`. Free text
-  means a `workflow_dispatch` or `workflow_call` input of type `string` (or no type), an undeclared
-  or dynamically indexed input, or contributor-controlled event text such as `github.head_ref`,
-  titles, bodies, branch names and commit messages. Pass such values through `env:` and quote the
-  shell variable. `choice`, `boolean`, `number` and `environment` inputs are accepted because GitHub
-  constrains their values.
+  means a `workflow_dispatch` or `workflow_call` input of type `string` (or no type), a `choice`
+  input with an option that is not a plain token (GitHub only checks that a value is one of the
+  options), an undeclared or dynamically indexed input, or contributor-controlled event text:
+  `github.head_ref`, `github.ref`, `github.ref_name` and `github.base_ref`, titles, bodies, branch
+  names and commit messages, and any whole object that contains them (`toJSON(inputs)`,
+  `toJSON(github.event.pull_request)`). Context names are matched case-insensitively and literal
+  indexes such as `github['head_ref']` as the dot path they equal. In a `run:` script, pass such a
+  value through `env:` and quote the shell variable; in `actions/github-script`, which runs
+  JavaScript rather than a shell, pass it through `env:` and read it from `process.env`. `choice`
+  inputs with plain-token options, `boolean`, `number` and `environment` inputs are accepted
+  because GitHub constrains their values.
 
 This is defense in depth. The trusted `scripts/workflow-policy-check.mjs` cannot be changed by a
 pull request (see `docs/REVIEWER-GOVERNANCE.md`), so these checks live in their own script and
 step. Like the reviewer configuration gate, the step runs the base branch's copy of the script
 against the pull request's workspace (`WORKFLOW_EVENT_POLICY_ROOT`), so a pull request cannot
 weaken the check that judges it; the pull request's own copy runs only while the base has none.
-A pull request could still remove the step from `ci.yml`, so event policy `26474` stays the
-control that actually blocks `pull_request_target` elsewhere.
+A pull request could still remove the step from `ci.yml`, because the immutable trusted checker
+cannot require it. What blocks `pull_request_target` in every other workflow is GitHub's default
+restriction for public repositories (enforced since 2026-12-02); event policy `26474` only exempts
+`reviewer-governance-trust.yml` from it.
 
 **Upload artifacts:** Coverage, Playwright, and Lighthouse reports use `if-no-files-found: warn`, so missing folders after aborts do not turn the workflow additionally red — logs of the failing steps remain the source of truth.
 
