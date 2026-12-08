@@ -170,9 +170,14 @@ jobs:
     'github.event.pull_request.labels.*.name',
     'github.ref_name',
     'github.base_ref',
-  ])('rejects untrusted event text %s in run code', (context) => {
+    'github.event.pull_request.head.repo.description',
+    'github.event.pull_request.head.repo.default_branch',
+    'github.event.pull_request.head.repo.homepage',
+    'github.event.check_suite.head_branch',
+    'github.event.ref',
+  ])('rejects untrusted event data %s in run code', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([
-      expect.stringContaining('untrusted event text is expanded into run code'),
+      expect.stringContaining('untrusted event data is expanded into run code'),
     ]);
   });
 
@@ -185,6 +190,10 @@ jobs:
     'steps.github.outputs.ref',
     "github.repository == 'qnbs/github'",
     'github.event.pull_request.labels[0].id',
+    'github.event.pull_request.head.repo.full_name',
+    'github.event.pull_request.user.login',
+    'github.event.pull_request.head.repo.fork',
+    'github.event.workflow_run.id',
   ])('accepts the non-textual context %s', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([]);
   });
@@ -201,13 +210,13 @@ jobs:
           script: core.info("${expr('github.event.pull_request.body')}")
 `;
     expect(messages('pr.yml', source)).toEqual([
-      'job `work`, step 1: untrusted event text is expanded into github-script code; pass it through `env:` and read it from `process.env`',
+      'job `work`, step 1: untrusted event data is expanded into github-script code; pass it through `env:` and read it from `process.env`',
     ]);
   });
 
   it.each([
-    ['toJSON(github.event.pull_request)', 'an event object with contributor text'],
-    ['github.event.pull_request.head', 'an event object with contributor text'],
+    ['toJSON(github.event.pull_request)', 'untrusted event data'],
+    ['github.event.pull_request.head', 'untrusted event data'],
     ['toJSON(github.event)', 'the whole event payload'],
     ['toJSON(github)', 'the whole github context'],
     ['github[matrix.key]', 'a dynamically indexed github context'],

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// QNBS-v3 (#1325): defense in depth beside Actions event policy 26474: pull_request_target only in the trust workflow, and no free-text input or untrusted event text expanded into script code.
+// QNBS-v3 (#1325): defense in depth beside GitHub's default pull_request_target restriction: that event only in the trust workflow, and no free-text input or untrusted event data expanded into script code.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -20,7 +20,7 @@ const STRING_LITERAL = /'(?:[^']|'')*'/g;
 // A context path rooted at github or inputs, not a property of another context such as steps.github or secrets.GITHUB_TOKEN.
 const CONTEXT_PATH = /(?<![.\w-])(github|inputs)\b((?:\s*\.\s*[\w*-]+|\s*\[[^\]]*\])*)/g;
 const PATH_SEGMENT = /\.\s*([\w*-]+)|\[([^\]]*)\]/g;
-// QNBS-v3 (#1325): event payloads an outside contributor can fill, their free-text leaves and the objects that contain such leaves, after GitHub Security Lab's untrusted-input list.
+// QNBS-v3 (#1325): event payloads an outside contributor can fill (GitHub Security Lab's untrusted-input list); inside them only the allow-listed fields below may reach script code.
 const UNTRUSTED_PAYLOADS = new Set([
   'pull_request',
   'issue',
@@ -33,38 +33,62 @@ const UNTRUSTED_PAYLOADS = new Set([
   'commits',
   'pages',
   'workflow_run',
-]);
-const FREE_TEXT_LEAVES = new Set([
-  'title',
-  'body',
-  'ref',
-  'label',
-  'message',
-  'name',
-  'email',
-  'page_name',
-  'head_branch',
-  'display_title',
-]);
-const TEXT_CONTAINERS = new Set([
-  ...UNTRUSTED_PAYLOADS,
-  'head',
-  'base',
-  'repo',
-  'user',
-  'author',
-  'committer',
-  'labels',
-  'milestone',
-  'assignee',
-  'assignees',
-  'requested_reviewers',
+  'check_suite',
+  'check_run',
   'pusher',
-  'sender',
-  '*',
+]);
+// QNBS-v3 (#1325): numbers, ids, hashes, timestamps, booleans, enums and GitHub-restricted names (login, owner/repo); every other field, such as a title, body, branch, label, description or default_branch, fails closed.
+const SAFE_EVENT_FIELDS = new Set([
+  'number',
+  'id',
+  'node_id',
+  'sha',
+  'head_sha',
+  'before',
+  'after',
+  'login',
+  'full_name',
+  'html_url',
+  'url',
+  'created_at',
+  'updated_at',
+  'closed_at',
+  'merged_at',
+  'pushed_at',
+  'timestamp',
+  'merged',
+  'draft',
+  'locked',
+  'fork',
+  'private',
+  'distinct',
+  'site_admin',
+  'maintainer_can_modify',
+  'state',
+  'status',
+  'conclusion',
+  'event',
+  'type',
+  'author_association',
+  'mergeable',
+  'mergeable_state',
+  'rebaseable',
+  'additions',
+  'deletions',
+  'changed_files',
+  'commits',
+  'comments',
+  'review_comments',
+  'run_id',
+  'run_number',
+  'run_attempt',
+  'workflow_id',
+  'check_suite_id',
+  'size',
 ]);
 // Git ref names may contain $( and backticks; whoever pushes or dispatches chooses them.
 const REF_CONTEXTS = new Set(['head_ref', 'ref', 'ref_name', 'base_ref']);
+const UNTRUSTED_EVENT_DATA = 'untrusted event data';
 const GITHUB_SCRIPT = /^actions\/github-script@/;
 
 /** The checked repository: WORKFLOW_EVENT_POLICY_ROOT when the trusted base copy checks a PR workspace, else this script's checkout. */
@@ -155,20 +179,20 @@ function inputFinding(segments, inputTypes) {
   return CONSTRAINED_INPUT_TYPES.has(type) ? null : `input \`${first}\` (${type ?? 'undeclared'})`;
 }
 
+/** A path into a contributor-controlled payload passes only when it ends at an allow-listed field. */
 function eventFinding(segments) {
-  const [payload] = names(segments);
+  const [payload, ...fields] = names(segments);
   if (payload === undefined) return 'the whole event payload';
+  if (REF_CONTEXTS.has(payload)) return UNTRUSTED_EVENT_DATA;
   if (!UNTRUSTED_PAYLOADS.has(payload)) return null;
-  const last = names(segments).at(-1);
-  if (FREE_TEXT_LEAVES.has(last)) return 'untrusted event text';
-  return TEXT_CONTAINERS.has(last) ? 'an event object with contributor text' : null;
+  return SAFE_EVENT_FIELDS.has(fields.at(-1)) ? null : UNTRUSTED_EVENT_DATA;
 }
 
 function githubFinding(segments, inputTypes) {
   if (segments.some(isDynamic)) return 'a dynamically indexed github context';
   const [first, ...rest] = segments;
   if (first === undefined) return 'the whole github context';
-  if (REF_CONTEXTS.has(first)) return 'untrusted event text';
+  if (REF_CONTEXTS.has(first)) return UNTRUSTED_EVENT_DATA;
   if (first !== 'event') return null;
   return rest[0] === 'inputs' ? inputFinding(rest.slice(1), inputTypes) : eventFinding(rest);
 }
@@ -260,7 +284,7 @@ export function main() {
     return;
   }
   console.log(
-    '[workflow-event-policy] OK: pull_request_target only in the trust workflow; no free-text input or untrusted event text in script code.',
+    '[workflow-event-policy] OK: pull_request_target only in the trust workflow; no free-text input or untrusted event data in script code.',
   );
 }
 
