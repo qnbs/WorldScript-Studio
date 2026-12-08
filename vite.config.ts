@@ -16,11 +16,6 @@ const codecovBundleSha = process.env['CODECOV_BUNDLE_SHA'] || undefined;
 const deployBase = resolveViteBase();
 const isTauri = isTauriBuild();
 
-// QNBS-v3 (#1330): keep zod's JIT probe in assets/zod-*.js, the only CSP exemption smoke:prod grants.
-function dedicatedVendorChunk(id: string): string | undefined {
-  return id.includes('/node_modules/zod/') ? 'zod' : undefined;
-}
-
 export default defineConfig({
   base: deployBase,
 
@@ -312,14 +307,17 @@ export default defineConfig({
             return 'vendor-duckdb';
           }
 
-          return dedicatedVendorChunk(id);
+          return undefined;
         },
       },
     },
     // QNBS-v3: Rolldown code splitting optimization for Vite 8
     rolldownOptions: {
       output: {
-        codeSplitting: true,
+        codeSplitting: {
+          // QNBS-v3 (#1330): Rolldown 1.3 inlines zod into the entry; its JIT probe must stay in assets/zod-*.js, the only CSP exemption smoke:prod grants.
+          groups: [{ name: 'zod', test: /[\\/]node_modules[\\/]zod[\\/]/ }],
+        },
       },
     },
   },
