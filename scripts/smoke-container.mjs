@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+// QNBS-v3 (#1313): run the built image and prove what it serves: config syntax, the NGINX security floor, health check, SPA routing, the nginx.conf headers, caching, the service worker and gzip.
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// QNBS-v3 (#1313): oldest release per branch outside every nginx.org advisory range as of 2026-12-08; older branches fail, newer ones postdate those advisories.
+export const NGINX_FLOORS = Object.freeze({ '1.30': '1.30.8', 1.31: '1.31.10' });
+export const SPA_PROBE_PATH = '/worldscript-smoke/deep/route';
+export const MISSING_ASSET_PATH = '/assets/worldscript-smoke-missing.js';
+// The Cache-Control value NGINX derives from each `expires` value used in nginx.conf.
+const EXPIRES_CACHE_CONTROL = Object.freeze({ '1y': 'max-age=31536000', '-1': 'no-cache' });
+
+export function parseNginxVersion(output) {
+  const match = /nginx\/(\d+)\.(\d+)\.(\d+)/.exec(String(output));
+  return match ? match.slice(1, 4).join('.') : null;
+}
+
+export function compareVersions(left, right) {
+  const a = left.split('.').map(Number);
+  const b = right.split('.').map(Number);
+  const index = a.findIndex((part, i) => part !== b[i]);
+  if (index === -1) return 0;
+  return a[index] < b[index] ? -1 : 1;
+}
+
+/** null when the version meets the floor of its branch, otherwise the reason it does not. */
+export function nginxFloorFailure(version) {
+  if (!/^\d+\.\d+\.\d+$/.test(String(version))) return `unreadable NGINX version ${version}`;
+  const branch = version.split('.').slice(0, 2).join('.');
+  const floor = NGINX_FLOORS[branch];
+  if (floor) {
+    return compareVersions(version, floor) < 0 ? `NGINX ${version} is below ${floor}` : null;
+  }
+  const newest = Object.keys(NGINX_FLOORS).sort(compareVersions).at(-1) ?? '0.0';
+  return compareVersions(`${branch}.0`, `${newest}.0`) > 0
+    ? null
+    : `NGINX ${version} is on a branch without a security floor (${Object.keys(NGINX_FLOORS).join(', ')})`;
+}
+
+function unquote(value) {
+  return /^".*"$/.test(value) ? value.slice(1, -1) : value;
+}
+
+const LOCATION = /^location\s+(.+?)\s*\{$/;
+const ADD_HEADER = /^add_header\s+(\S+)\s+(".*?"|\S+)(?:\s+always)?\s*;$/;
+const EXPIRES = /^expires\s+(\S+)\s*;$/;
+
+/** add_header and expires per block: the server and each `location <match>`. */
+export function parseNginxConf(text) {
+  const server = { headers: new Map(), expires: null };
+  const locations = new Map();
+  let current = server;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.replace(/#.*$/, '').trim();
+    const location = LOCATION.exec(line);
+    if (location) {
+      current = { headers: new Map(), expires: null };
+      locations.set(location[1], current);
+    } else if (line === '}') {
+      current = server;
+    } else {
+      const header = ADD_HEADER.exec(line);
+      if (header) current.headers.set(header[1].toLowerCase(), unquote(header[2]));
+      const expires = EXPIRES.exec(line);
+      if (expires) current.expires = expires[1];
+    }
+  }
+  return { server, locations };
+}
+
+/** A location with its own add_header replaces the server's set, as NGINX inherits add_header only when a block has none. */
+export function expectedFor(blocks, locationMatch) {
+  const block = locationMatch === null ? blocks.server : blocks.locations.get(locationMatch);
+  if (!block) return null;
+  const headers = block.headers.size > 0 ? block.headers : blocks.server.headers;
+  return { headers, expires: block.expires };
+}
+
+/** NGINX sends Cache-Control twice when expires and add_header both set it; fetch joins repeated headers with ", ". */
+export function headerMatches(actual, expected) {
+  if (typeof actual !== 'string') return false;
+  return `, ${actual}, `.includes(`, ${expected}, `);
+}
+
+function headerFailures(label, response, expectation) {
+  const failures = [];
+  for (const [name, value] of expectation.headers) {
+    const actual = response.headers.get(name);
+    if (!headerMatches(actual, value)) {
+      failures.push(
+        `${label}: ${name} is ${JSON.stringify(actual)}, expected ${JSON.stringify(value)}`,
+      );
+    }
+  }
+  if (expectation.expires === null) return failures;
+  const directive = EXPIRES_CACHE_CONTROL[expectation.expires];
+  if (directive === undefined) {
+    failures.push(`${label}: no expected Cache-Control for expires ${expectation.expires}`);
+  } else if (!headerMatches(response.headers.get('cache-control'), directive)) {
+    failures.push(`${label}: cache-control lacks ${directive} from expires ${expectation.expires}`);
+  }
+  return failures;
+}
+
+export function firstScriptAsset(indexHtml) {
+  const match = /<script\b[^>]*\ssrc="(?:\.?\/)?(assets\/[^"]+\.js)"/.exec(String(indexHtml));
+  return match ? `/${match[1]}` : null;
+}
+
+function documentFailures(blocks, { root, spa }) {
+  const failures = [];
+  if (root.status !== 200) failures.push(`GET /: status ${root.status}`);
+  if (!String(root.headers.get('content-type')).startsWith('text/html')) {
+    failures.push('GET /: content-type is not text/html');
+  }
+  failures.push(...headerFailures('GET /', root, expectedFor(blocks, null)));
+  if (spa.status !== 200 || spa.body !== root.body) {
+    failures.push(`GET ${SPA_PROBE_PATH}: no SPA fallback to index.html (status ${spa.status})`);
+  }
+  return failures;
+}
+
+function serviceWorkerFailures(blocks, sw) {
+  const expectation = expectedFor(blocks, '= /sw.js');
+  if (!expectation) return ['nginx.conf: no `location = /sw.js` block'];
+  const failures = sw.status === 200 ? [] : [`GET /sw.js: status ${sw.status}`];
+  return [...failures, ...headerFailures('GET /sw.js', sw, expectation)];
+}
+
+function assetFailures(blocks, { asset, missing }, assetPath) {
+  const match = [...blocks.locations.keys()].find(
+    (key) => key.startsWith('~') && key.includes('js'),
+  );
+  if (!assetPath) return ['index.html: no assets/*.js script'];
+  if (!match) return ['nginx.conf: no regex location for static assets'];
+  const failures = asset.status === 200 ? [] : [`GET ${assetPath}: status ${asset.status}`];
+  failures.push(...headerFailures(`GET ${assetPath}`, asset, expectedFor(blocks, match)));
+  if (asset.headers.get('content-encoding') !== 'gzip') {
+    failures.push(`GET ${assetPath}: not gzip-encoded for Accept-Encoding: gzip`);
+  }
+  if (missing.status !== 404) {
+    failures.push(
+      `GET ${MISSING_ASSET_PATH}: status ${missing.status}, expected 404 without SPA fallback`,
+    );
+  }
+  return failures;
+}
+
+/** Pure verdict over the fetched responses ({ status, headers: Headers, body } each) against nginx.conf. */
+export function evaluateResponses(conf, responses, assetPath) {
+  const blocks = parseNginxConf(conf);
+  const parserFailure =
+    blocks.server.headers.size === 0 ? ['nginx.conf: no server-level add_header was parsed'] : [];
+  return [
+    ...parserFailure,
+    ...documentFailures(blocks, responses),
+    ...serviceWorkerFailures(blocks, responses.sw),
+    ...assetFailures(blocks, responses, assetPath),
+  ];
+}
+
+function docker(args) {
+  const result = spawnSync('docker', args, { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  return { status: result.status, out: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() };
+}
+
+async function waitForHealth(container, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const state = docker(['inspect', '--format', '{{.State.Health.Status}}', container]).out;
+    if (state === 'healthy' || state === 'unhealthy' || Date.now() > deadline) return state;
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+}
+
+async function probe(base, path, headers = {}) {
+  const response = await fetch(`${base}${path}`, { headers, redirect: 'manual' });
+  return { status: response.status, headers: response.headers, body: await response.text() };
+}
+
+async function probeAll(base) {
+  const root = await probe(base, '/');
+  const assetPath = firstScriptAsset(root.body);
+  const responses = {
+    root,
+    spa: await probe(base, SPA_PROBE_PATH),
+    sw: await probe(base, '/sw.js'),
+    asset: assetPath ? await probe(base, assetPath, { 'accept-encoding': 'gzip' }) : null,
+    missing: await probe(base, MISSING_ASSET_PATH),
+  };
+  return { responses, assetPath };
+}
+
+async function inspectContainer(container, conf) {
+  const health = await waitForHealth(container, 120_000);
+  const failures = health === 'healthy' ? [] : [`HEALTHCHECK: container is ${health || 'unknown'}`];
+  const syntax = docker(['exec', container, 'nginx', '-t']);
+  if (syntax.status !== 0) failures.push(`nginx -t failed: ${syntax.out}`);
+  const version = parseNginxVersion(docker(['exec', container, 'nginx', '-v']).out);
+  const floor = nginxFloorFailure(version);
+  if (floor) failures.push(floor);
+  const port = docker(['port', container, '80/tcp']).out.split('\n')[0]?.split(':').pop();
+  const { responses, assetPath } = await probeAll(`http://127.0.0.1:${port}`);
+  failures.push(...evaluateResponses(conf, responses, assetPath));
+  console.log(`[smoke-container] NGINX ${version}, health ${health}, asset ${assetPath ?? '-'}`);
+  return failures;
+}
+
+export async function main(image = process.argv[2]) {
+  if (!image) {
+    console.error('usage: node scripts/smoke-container.mjs <image-id>');
+    return 2;
+  }
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const conf = readFileSync(resolve(root, 'nginx.conf'), 'utf8');
+  const started = docker(['run', '-d', '-p', '127.0.0.1::80', image]);
+  if (started.status !== 0) throw new Error(`docker run failed: ${started.out}`);
+  const container = started.out.split('\n').at(-1) ?? '';
+  let failures;
+  try {
+    failures = await inspectContainer(container, conf);
+  } finally {
+    docker(['rm', '-f', container]);
+  }
+  for (const failure of failures) console.error(`  - ${failure}`);
+  console.log(
+    failures.length === 0
+      ? '[smoke-container] PASS: config, NGINX floor, health, routing, headers, caching, service worker and gzip'
+      : `[smoke-container] FAIL: ${failures.length} finding(s)`,
+  );
+  return failures.length === 0 ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  process.exitCode = await main();
+}

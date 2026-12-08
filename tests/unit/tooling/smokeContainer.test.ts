@@ -1,0 +1,222 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import {
+  evaluateResponses,
+  expectedFor,
+  firstScriptAsset,
+  headerMatches,
+  MISSING_ASSET_PATH,
+  nginxFloorFailure,
+  type ProbeResponse,
+  parseNginxConf,
+  parseNginxVersion,
+  SPA_PROBE_PATH,
+} from '../../../scripts/smoke-container.mjs';
+
+// A Windows checkout with core.autocrlf=true has CRLF line endings; compare on LF.
+const read = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+const conf = read('nginx.conf');
+const blocks = parseNginxConf(conf);
+const ASSET_LOCATION = [...blocks.locations.keys()].find((key) => key.startsWith('~')) ?? '';
+const CACHE_CONTROL_FROM_EXPIRES: Record<string, string> = {
+  '1y': 'max-age=31536000',
+  '-1': 'no-cache',
+};
+const INDEX =
+  '<!doctype html><script type="module" crossorigin src="/assets/index-abc.js"></script>';
+
+/** What a correct server sends for one block: its add_header set plus the Cache-Control of its expires. */
+function responseFor(
+  locationMatch: string | null,
+  extra: Record<string, string> = {},
+  body = INDEX,
+) {
+  const expectation = expectedFor(blocks, locationMatch);
+  const headers = new Headers(extra);
+  for (const [name, value] of expectation?.headers ?? []) headers.append(name, value);
+  const expires = expectation?.expires;
+  if (expires) headers.append('cache-control', CACHE_CONTROL_FROM_EXPIRES[expires] ?? '');
+  return { status: 200, headers, body } satisfies ProbeResponse;
+}
+
+function passingResponses() {
+  return {
+    root: responseFor(null, { 'content-type': 'text/html' }),
+    spa: responseFor(null, { 'content-type': 'text/html' }),
+    sw: responseFor('= /sw.js', {}, 'self.addEventListener'),
+    asset: responseFor(ASSET_LOCATION, { 'content-encoding': 'gzip' }, 'export{}'),
+    missing: { status: 404, headers: new Headers(), body: '' },
+  };
+}
+
+const without = (response: ProbeResponse, name: string) => {
+  const headers = new Headers(response.headers as Headers);
+  headers.delete(name);
+  return { ...response, headers };
+};
+
+describe('smoke-container verdict (#1313)', () => {
+  it('reads the NGINX version from nginx -v output', () => {
+    expect(parseNginxVersion('nginx version: nginx/1.30.8')).toBe('1.30.8');
+    expect(parseNginxVersion('nginx: [emerg] something')).toBeNull();
+  });
+
+  it.each([
+    ['1.30.8', true],
+    ['1.31.10', true],
+    ['1.31.11', true],
+    ['1.32.0', true],
+    ['1.30.7', false],
+    ['1.31.9', false],
+    ['1.29.9', false],
+    ['1.27.5', false],
+  ])('applies the per-branch security floor to NGINX %s', (version, passes) => {
+    expect(nginxFloorFailure(version) === null).toBe(passes);
+  });
+
+  it('fails closed on an unreadable version', () => {
+    expect(nginxFloorFailure(null)).toMatch(/unreadable/);
+    expect(nginxFloorFailure('1.30')).toMatch(/unreadable/);
+  });
+
+  it('parses the server and location header sets of the real nginx.conf', () => {
+    expect(blocks.server.headers.get('content-security-policy')).toMatch(/^default-src 'self'/);
+    expect(blocks.server.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(blocks.locations.get('= /sw.js')?.expires).toBe('-1');
+    expect(ASSET_LOCATION).toMatch(/js/);
+    expect(blocks.locations.get(ASSET_LOCATION)?.expires).toBe('1y');
+    // A location with its own add_header does not inherit the server's set, so it must repeat it.
+    expect(expectedFor(blocks, ASSET_LOCATION)?.headers.get('content-security-policy')).toBe(
+      blocks.server.headers.get('content-security-policy'),
+    );
+  });
+
+  it('matches a header value inside a joined repeated header and nowhere else', () => {
+    expect(headerMatches('max-age=31536000, public, immutable', 'public, immutable')).toBe(true);
+    expect(headerMatches('no-cache, no-store, no-cache, must-revalidate', 'no-cache')).toBe(true);
+    expect(headerMatches('public, immutable-ish', 'public, immutable')).toBe(false);
+    expect(headerMatches(null, 'nosniff')).toBe(false);
+  });
+
+  it.each([
+    ['<script src="/assets/a.js">', '/assets/a.js'],
+    ['<script type="module" src="./assets/b.js">', '/assets/b.js'],
+    ['<script src="assets/c.js">', '/assets/c.js'],
+    ['<link href="/assets/d.css">', null],
+  ])('finds the first script asset in %s', (html, expected) => {
+    expect(firstScriptAsset(html)).toBe(expected);
+  });
+
+  it('passes responses that match nginx.conf', () => {
+    expect(evaluateResponses(conf, passingResponses(), '/assets/index-abc.js')).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a missing CSP on the document',
+      (r: ReturnType<typeof passingResponses>) => ({
+        ...r,
+        root: without(r.root, 'content-security-policy'),
+      }),
+      /GET \/: content-security-policy/,
+    ],
+    [
+      'no SPA fallback',
+      (r: ReturnType<typeof passingResponses>) => ({ ...r, spa: { ...r.spa, status: 404 } }),
+      new RegExp(SPA_PROBE_PATH),
+    ],
+    [
+      'a cacheable service worker',
+      (r: ReturnType<typeof passingResponses>) => ({ ...r, sw: without(r.sw, 'cache-control') }),
+      /GET \/sw\.js: cache-control/,
+    ],
+    [
+      'an uncompressed asset',
+      (r: ReturnType<typeof passingResponses>) => ({
+        ...r,
+        asset: without(r.asset, 'content-encoding'),
+      }),
+      /not gzip-encoded/,
+    ],
+    [
+      'a missing immutable asset cache',
+      (r: ReturnType<typeof passingResponses>) => ({
+        ...r,
+        asset: without(r.asset, 'cache-control'),
+      }),
+      /cache-control/,
+    ],
+    [
+      'an asset 404 served as the SPA',
+      (r: ReturnType<typeof passingResponses>) => ({
+        ...r,
+        missing: { ...r.missing, status: 200 },
+      }),
+      new RegExp(MISSING_ASSET_PATH),
+    ],
+  ])('rejects %s', (_label, mutate, expected) => {
+    const failures = evaluateResponses(conf, mutate(passingResponses()), '/assets/index-abc.js');
+    expect(
+      failures.some((failure) => expected.test(failure)),
+      failures.join('\n'),
+    ).toBe(true);
+  });
+
+  it('rejects an index.html without a script asset', () => {
+    expect(evaluateResponses(conf, passingResponses(), null)).toContain(
+      'index.html: no assets/*.js script',
+    );
+  });
+});
+
+describe('Docker runner image pin (#1313)', () => {
+  const dockerfile = read('Dockerfile');
+  const from = /^FROM nginx:(\d+\.\d+\.\d+)-alpine(?:-slim)?@sha256:[0-9a-f]{64} AS runner\n/m.exec(
+    dockerfile,
+  );
+
+  it('pins the runner to an exact, digest-pinned NGINX release at or above its security floor', () => {
+    expect(from, 'FROM nginx:<x.y.z>-alpine[-slim]@sha256:… AS runner').not.toBeNull();
+    expect(nginxFloorFailure(from?.[1] ?? null)).toBeNull();
+  });
+
+  it('asserts at build time that the digest is the tagged NGINX release', () => {
+    const afterFrom = dockerfile.slice((from?.index ?? 0) + (from?.[0].length ?? 0));
+    const assertion =
+      /^RUN test "\$\(nginx -v 2>&1\)" = "nginx version: nginx\/(\d+\.\d+\.\d+)"$/m.exec(afterFrom);
+    expect(
+      assertion,
+      'RUN test "$(nginx -v 2>&1)" = "nginx version: nginx/<x.y.z>"',
+    ).not.toBeNull();
+    expect(assertion?.[1]).toBe(from?.[1]);
+    // Nothing but comments may come between FROM and the assertion, so no step can swap the binary it checks.
+    expect(afterFrom.slice(0, assertion?.index ?? 0)).toMatch(/^(?:[ \t]*(?:#.*)?\n)*$/);
+  });
+
+  it('runs the smoke test on the built image unconditionally after the bundle check', () => {
+    interface Step {
+      run?: string;
+      env?: Record<string, string>;
+      if?: string;
+      'continue-on-error'?: boolean;
+    }
+    const workflow = parse(read('.github/workflows/docker-build-check.yml')) as {
+      jobs: { 'build-check': { steps: Step[] } };
+    };
+    const steps = workflow.jobs['build-check'].steps;
+    const bundle = steps.findIndex((step) => step.run?.includes('scripts/check-image-bundle.mjs'));
+    const smoke = steps.findIndex((step) => step.run?.includes('scripts/smoke-container.mjs'));
+    expect(bundle).toBeGreaterThanOrEqual(0);
+    expect(smoke).toBeGreaterThan(bundle);
+    const step = steps[smoke];
+    expect(step?.run?.trim()).toBe('node scripts/smoke-container.mjs "$IMAGE_ID"');
+    expect(Object.keys(step?.env ?? {})).toEqual(['IMAGE_ID']);
+    expect(step?.env?.['IMAGE_ID']).toMatch(
+      /^\$\{\{ steps\.image-check-build\.outputs\.imageid \}\}$/,
+    );
+    expect(step?.if).toBeUndefined();
+    expect(step?.['continue-on-error']).toBeUndefined();
+  });
+});

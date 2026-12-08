@@ -22,8 +22,10 @@ COPY . .
 RUN pnpm run build
 
 # ─── Stage 2: Serve ───────────────────────────────────────────────────────────
-# QNBS-v3: SHA-pinned to prevent supply-chain attacks (Scorecard Pinned-Dependencies).
-FROM nginx:1.27-alpine@sha256:62223d644fa234c3a1cc785ee14242ec47a77364226f1c811d2f669f96dc2ac8 AS runner
+# QNBS-v3 (#1313): SHA-pinned (Scorecard Pinned-Dependencies) stable NGINX outside every nginx.org advisory range; -slim drops the unused njs, xslt, image-filter and geoip modules with their libraries.
+FROM nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900 AS runner
+# QNBS-v3 (#1313): the digest, not the tag, decides what runs; fail the build unless it is the tagged NGINX release.
+RUN test "$(nginx -v 2>&1)" = "nginx version: nginx/1.30.8"
 
 # Remove default nginx site; replace with SPA config
 RUN rm -rf /usr/share/nginx/html/*
