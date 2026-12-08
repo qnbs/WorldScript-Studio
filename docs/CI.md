@@ -392,6 +392,49 @@ longer runs a root `prepare` command. `pnpm-workspace.yaml` sets `verifyDepsBefo
 - `security` job (PR dependency review): additional `pull-requests: read` so `dependency-review-action` can read changed manifests.
 - `build` job (main, non-PR): `attestations: write` + `id-token: write` for SLSA provenance signing.
 - `deploy` job: `pages: write`, `id-token: write` (OIDC for Pages)
+- `pr-size` job: `pull-requests: write`, used only to create or edit its own size comment, found by
+  its owned comment ID. Fork PRs get a read-only token, and a failed comment never fails the job.
+  `scripts/workflow-policy-check.mjs` allows write scopes only for the jobs in its allowlist.
+
+### Repository Actions settings (outside the workflow files)
+
+These settings live in the repository's Actions configuration, not in the workflow files. They
+were changed one at a time, and each change was qualified on its own (#1325):
+
+| Setting                        | Value                                                                                                                                                                                            | Why                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions event policy `26474`   | `allow-pull-request-target-reviewer-governance-trust-only`: rule `restrict_action_events`, `allowed_events: ["pull_request_target"]`, only for `.github/workflows/reviewer-governance-trust.yml` | GitHub blocks `pull_request_target` in public repositories by default since 2026-12-02. The required Reviewer Governance Trust Boundary check needs it, and no other workflow may use it. |
+| Default `GITHUB_TOKEN` scope   | `read` (was `write`)                                                                                                                                                                             | Every workflow declares its own top-level `permissions:` block (enforced by `workflow-policy-check.mjs`); the read-only default is the fail-safe for any future workflow without one.     |
+| Actions may approve PR reviews | off (was on)                                                                                                                                                                                     | No workflow approves pull requests. An approval from `github-actions[bot]` must never count toward the required review.                                                                   |
+
+To inspect them, use `gh api -H 'X-GitHub-Api-Version: 2026-03-10'
+repos/qnbs/WorldScript-Studio/actions/policies/26474` (the list endpoint returns the policy with
+`conditions: null`; read the single policy) and `gh api
+repos/qnbs/WorldScript-Studio/actions/permissions/workflow`. To roll back, delete the policy with
+the same header and `-X DELETE`, and restore the token settings with `gh api -X PUT
+repos/qnbs/WorldScript-Studio/actions/permissions/workflow -f default_workflow_permissions=write
+-F can_approve_pull_request_reviews=true`. Each of these is a repository-administration action that
+needs the maintainer.
+
+### Workflow event and script-expression checks
+
+`scripts/workflow-event-policy.mjs` runs in the Workflow Policy Gate. It fails when:
+
+- a workflow other than `reviewer-governance-trust.yml` declares `pull_request_target`;
+- a `run:` script or `actions/github-script` code expands a free-text value with `${{ }}`. Free text
+  means a `workflow_dispatch` or `workflow_call` input of type `string` (or no type), an undeclared
+  or dynamically indexed input, or contributor-controlled event text such as `github.head_ref`,
+  titles, bodies, branch names and commit messages. Pass such values through `env:` and quote the
+  shell variable. `choice`, `boolean`, `number` and `environment` inputs are accepted because GitHub
+  constrains their values.
+
+This is defense in depth. The trusted `scripts/workflow-policy-check.mjs` cannot be changed by a
+pull request (see `docs/REVIEWER-GOVERNANCE.md`), so these checks live in their own script and
+step. Like the reviewer configuration gate, the step runs the base branch's copy of the script
+against the pull request's workspace (`WORKFLOW_EVENT_POLICY_ROOT`), so a pull request cannot
+weaken the check that judges it; the pull request's own copy runs only while the base has none.
+A pull request could still remove the step from `ci.yml`, so event policy `26474` stays the
+control that actually blocks `pull_request_target` elsewhere.
 
 **Upload artifacts:** Coverage, Playwright, and Lighthouse reports use `if-no-files-found: warn`, so missing folders after aborts do not turn the workflow additionally red — logs of the failing steps remain the source of truth.
 
