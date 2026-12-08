@@ -29,7 +29,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["appimage", "deb", "rpm", "msi", "nsis", "app", "dmg"],
     "createUpdaterArtifacts": true,
     "category": "Productivity",
     "publisher": "QNBS",

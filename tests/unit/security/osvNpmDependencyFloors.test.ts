@@ -37,9 +37,8 @@ const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
 // The reviewed advisories; any other ID needs its own review before it may be waived.
 // Requalified 2026-11-11, except the last four, which were reviewed and added on 2026-12-07 (#1163).
 // GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
+// RUSTSEC-2024-0429 (glib) and RUSTSEC-2024-0370 (proc-macro-error) left it on 2026-12-08: the Tauri 2.13 line removed both crates' affected versions (#573).
 const REQUALIFIED_WAIVER_IDS = [
-  'RUSTSEC-2024-0429',
-  'RUSTSEC-2024-0370',
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
   'RUSTSEC-2026-0372',
@@ -329,7 +328,7 @@ describe('OSV npm dependency floors', () => {
 
   // #1233 review: every waiver, Rust ones included, carries exactly one active expiry.
   // #1233 review: the reviewed advisory set is pinned, so swapping, adding or removing an ID cannot keep a waiver green.
-  it('gives exactly the twelve reviewed advisories one active expiry each', () => {
+  it(`gives exactly the ${REQUALIFIED_WAIVER_IDS.length} reviewed advisories one active expiry each`, () => {
     const toml = readFileSync(resolve(projectRoot, 'src-tauri/osv-scanner.toml'), 'utf8');
     const blocks = toml.split('[[IgnoredVulns]]').slice(1);
     const ids = blocks.map((block) => {
