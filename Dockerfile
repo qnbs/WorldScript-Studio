@@ -19,11 +19,14 @@ RUN test "$(pnpm --version)" = "$(node -p "require('./package.json').packageMana
 
 # Copy source and build
 COPY . .
-RUN pnpm run build
+# QNBS-v3 (#1336): NGINX serves dist at /, so build with the root base like Vercel (plain `build` uses the Pages base and every script 404s), but without the Claude relay NGINX cannot run.
+RUN VITE_SERVERLESS_PROXY=false pnpm run build:edge
 
 # ─── Stage 2: Serve ───────────────────────────────────────────────────────────
-# QNBS-v3: SHA-pinned to prevent supply-chain attacks (Scorecard Pinned-Dependencies).
-FROM nginx:1.27-alpine@sha256:62223d644fa234c3a1cc785ee14242ec47a77364226f1c811d2f669f96dc2ac8 AS runner
+# QNBS-v3 (#1313): SHA-pinned (Scorecard Pinned-Dependencies) stable NGINX outside every nginx.org advisory range; -slim drops the unused njs, xslt, image-filter and geoip modules with their libraries.
+FROM nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900 AS runner
+# QNBS-v3 (#1313): the digest, not the tag, decides what runs; fail the build unless it runs the tag's NGINX version.
+RUN test "$(nginx -v 2>&1)" = "nginx version: nginx/1.30.8"
 
 # Remove default nginx site; replace with SPA config
 RUN rm -rf /usr/share/nginx/html/*
@@ -33,7 +36,8 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
+# QNBS-v3 (#1313): probe the IPv4 loopback NGINX listens on (`listen 80`); in CI `localhost` resolved to ::1 and the probe got Connection refused.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost/ || exit 1
+  CMD wget -qO- http://127.0.0.1/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

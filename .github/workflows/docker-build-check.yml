@@ -4,7 +4,8 @@
 # the same Dockerfile without registry credentials on every pull request, on every push to main
 # (so every release candidate SHA has a build), and on manual dispatch for the pre-tag release
 # rehearsal. It never logs in and never pushes. It loads the image only into the runner's local
-# Docker to read the web bundle and check the DOMPurify version the image serves.
+# Docker to read the web bundle and check the DOMPurify version the image serves, then runs it on
+# loopback to check the NGINX release, config, health check and served headers (#1313).
 # scripts/docker-build-parity.mjs keeps the build inputs and the check steps equal to docker.yml;
 # scripts/release-container-precheck.mjs requires a green run of this job for the exact commit
 # before a v* tag is pushed.
@@ -75,6 +76,12 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/check-image-bundle.mjs "$RUNNER_TEMP/image-html" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # QNBS-v3 (#1313): run the image on loopback only and check nginx -t, the NGINX security floor, the health check, SPA routing, the nginx.conf headers, caching, the service worker and gzip.
+      - name: Smoke-test the built image
+        env:
+          IMAGE_ID: ${{ steps.image-check-build.outputs.imageid }}
+        run: node scripts/smoke-container.mjs "$IMAGE_ID"
 
       - name: Record the built image
         env:
