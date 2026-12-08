@@ -194,29 +194,35 @@ describe('Docker runner image pin (#1313)', () => {
     // Nothing but comments may come between FROM and the assertion, so no step can swap the binary it checks.
     expect(afterFrom.slice(0, assertion?.index ?? 0)).toMatch(/^(?:[ \t]*(?:#.*)?\n)*$/);
   });
+});
 
-  it('runs the smoke test on the built image unconditionally after the bundle check', () => {
-    interface Step {
-      run?: string;
-      env?: Record<string, string>;
-      if?: string;
-      'continue-on-error'?: boolean;
-    }
-    const workflow = parse(read('.github/workflows/docker-build-check.yml')) as {
-      jobs: { 'build-check': { steps: Step[] } };
-    };
-    const steps = workflow.jobs['build-check'].steps;
-    const bundle = steps.findIndex((step) => step.run?.includes('scripts/check-image-bundle.mjs'));
-    const smoke = steps.findIndex((step) => step.run?.includes('scripts/smoke-container.mjs'));
-    expect(bundle).toBeGreaterThanOrEqual(0);
-    expect(smoke).toBeGreaterThan(bundle);
-    const step = steps[smoke];
-    expect(step?.run?.trim()).toBe('node scripts/smoke-container.mjs "$IMAGE_ID"');
-    expect(Object.keys(step?.env ?? {})).toEqual(['IMAGE_ID']);
-    expect(step?.env?.['IMAGE_ID']).toMatch(
+describe('docker-build-check smoke step (#1313)', () => {
+  interface Step {
+    name?: string;
+    run?: string;
+    env?: Record<string, string>;
+  }
+  const workflow = parse(read('.github/workflows/docker-build-check.yml')) as {
+    jobs: { 'build-check': { steps: Step[] } };
+  };
+  const steps = workflow.jobs['build-check'].steps;
+  const indexOf = (script: string) => steps.findIndex((step) => step.run?.includes(script));
+  const smoke = steps[indexOf('scripts/smoke-container.mjs')];
+
+  it('smoke-tests the image after the bundle check', () => {
+    expect(indexOf('scripts/check-image-bundle.mjs')).toBeGreaterThanOrEqual(0);
+    expect(indexOf('scripts/smoke-container.mjs')).toBeGreaterThan(
+      indexOf('scripts/check-image-bundle.mjs'),
+    );
+  });
+
+  it('passes only the built image id and runs unconditionally', () => {
+    // No if:, continue-on-error, shell or other key, like the canonical steps in docker-build-parity.mjs.
+    expect(Object.keys(smoke ?? {}).sort()).toEqual(['env', 'name', 'run']);
+    expect(smoke?.run).toBe('node scripts/smoke-container.mjs "$IMAGE_ID"');
+    expect(Object.keys(smoke?.env ?? {})).toEqual(['IMAGE_ID']);
+    expect(smoke?.env?.['IMAGE_ID']).toMatch(
       /^\$\{\{ steps\.image-check-build\.outputs\.imageid \}\}$/,
     );
-    expect(step?.if).toBeUndefined();
-    expect(step?.['continue-on-error']).toBeUndefined();
   });
 });

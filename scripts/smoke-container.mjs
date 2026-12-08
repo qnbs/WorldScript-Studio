@@ -48,27 +48,35 @@ const LOCATION = /^location\s+(.+?)\s*\{$/;
 const ADD_HEADER = /^add_header\s+(\S+)\s+(".*?"|\S+)(?:\s+always)?\s*;$/;
 const EXPIRES = /^expires\s+(\S+)\s*;$/;
 
+const newBlock = () => ({ headers: new Map(), expires: null });
+
+function applyDirective(block, line) {
+  const header = ADD_HEADER.exec(line);
+  if (header) block.headers.set(header[1].toLowerCase(), unquote(header[2]));
+  const expires = EXPIRES.exec(line);
+  if (expires) block.expires = expires[1];
+}
+
+/** One config line: open a location block, close it, or record a directive in the open block. */
+function parseLine(state, raw) {
+  const line = raw.replace(/#.*$/, '').trim();
+  const location = LOCATION.exec(line);
+  if (location) {
+    state.current = newBlock();
+    state.locations.set(location[1], state.current);
+  } else if (line === '}') {
+    state.current = state.server;
+  } else {
+    applyDirective(state.current, line);
+  }
+}
+
 /** add_header and expires per block: the server and each `location <match>`. */
 export function parseNginxConf(text) {
-  const server = { headers: new Map(), expires: null };
-  const locations = new Map();
-  let current = server;
-  for (const raw of String(text).split('\n')) {
-    const line = raw.replace(/#.*$/, '').trim();
-    const location = LOCATION.exec(line);
-    if (location) {
-      current = { headers: new Map(), expires: null };
-      locations.set(location[1], current);
-    } else if (line === '}') {
-      current = server;
-    } else {
-      const header = ADD_HEADER.exec(line);
-      if (header) current.headers.set(header[1].toLowerCase(), unquote(header[2]));
-      const expires = EXPIRES.exec(line);
-      if (expires) current.expires = expires[1];
-    }
-  }
-  return { server, locations };
+  const server = newBlock();
+  const state = { server, locations: new Map(), current: server };
+  for (const raw of String(text).split('\n')) parseLine(state, raw);
+  return { server, locations: state.locations };
 }
 
 /** A location with its own add_header replaces the server's set, as NGINX inherits add_header only when a block has none. */
@@ -168,11 +176,14 @@ function docker(args) {
   return { status: result.status, out: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() };
 }
 
+// Docker health states after which polling cannot change the verdict.
+const FINAL_HEALTH = new Set(['healthy', 'unhealthy']);
+
 async function waitForHealth(container, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const state = docker(['inspect', '--format', '{{.State.Health.Status}}', container]).out;
-    if (state === 'healthy' || state === 'unhealthy' || Date.now() > deadline) return state;
+    if (FINAL_HEALTH.has(state) || Date.now() > deadline) return state;
     await new Promise((done) => setTimeout(done, 2000));
   }
 }
