@@ -244,25 +244,24 @@ async function notifyStaleWriterOnce(
   ]);
   dispatch(statusActions.addNotification({ type: 'error', title, description }));
 }
+// QNBS-v3: the state autosave writes; it arms the save and tells whether newer edits have overtaken one.
+const persistedFields = (state: RootState): unknown[] => [
+  state.project?.present,
+  state.versionControl?.snapshots,
+  state.versionControl?.branches,
+  state.versionControl?.currentBranchId,
+];
+
+function persistedProjectChanged(curr: RootState, prev: RootState): boolean {
+  const before = persistedFields(prev);
+  return persistedFields(curr).some((value, index) => value !== before[index]);
+}
+
 addDebouncedListener(
-  (curr, prev) => {
-    const projectChanged = curr.project?.present !== prev.project?.present;
-    const vcChanged =
-      curr.versionControl?.snapshots !== prev.versionControl?.snapshots ||
-      curr.versionControl?.branches !== prev.versionControl?.branches ||
-      curr.versionControl?.currentBranchId !== prev.versionControl?.currentBranchId;
-    return projectChanged || vcChanged;
-  },
+  persistedProjectChanged,
   1000,
   async (api) => {
-    const armedState = api.getState();
-    const orig = api.getOriginalState();
-    const unchangedProject = armedState.project.present === orig.project.present;
-    const unchangedVc =
-      armedState.versionControl.snapshots === orig.versionControl.snapshots &&
-      armedState.versionControl.branches === orig.versionControl.branches &&
-      armedState.versionControl.currentBranchId === orig.versionControl.currentBranchId;
-    if (unchangedProject && unchangedVc) return;
+    if (!persistedProjectChanged(api.getState(), api.getOriginalState())) return;
 
     api.dispatch(statusActions.setSavingStatus('saving'));
 
@@ -309,10 +308,14 @@ addDebouncedListener(
         persistProjectAutosaveSnapshot(enriched, editorEpoch),
       );
       if (projectSaveResult.superseded) return;
-      // QNBS-v3 (#1349): newer edits arrived while saving; their own save reports "saved" and indexes, once.
-      if (api.getState().project.present !== state.project.present) return;
-
-      await runPostProjectSaveSideEffects(api, presentData, enriched);
+      // QNBS-v3 (#1349): newer edits are indexed by their own save; "idle" claims nothing and cannot stick.
+      if (!persistedProjectChanged(api.getState(), state)) {
+        await runPostProjectSaveSideEffects(api, presentData, enriched);
+      }
+      if (persistedProjectChanged(api.getState(), state)) {
+        api.dispatch(statusActions.setSavingStatus('idle'));
+        return;
+      }
 
       api.dispatch(statusActions.setSavingStatus('saved'));
       await api.delay(2000);

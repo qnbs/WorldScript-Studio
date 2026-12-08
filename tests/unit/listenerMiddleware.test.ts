@@ -28,7 +28,9 @@ import {
 } from '../../features/project/thunks/projectManagementThunks';
 import settingsReducer, { settingsActions } from '../../features/settings/settingsSlice';
 import statusReducer, { statusActions } from '../../features/status/statusSlice';
-import versionControlReducer from '../../features/versionControl/versionControlSlice';
+import versionControlReducer, {
+  versionControlActions,
+} from '../../features/versionControl/versionControlSlice';
 import writerReducer, { writerActions } from '../../features/writer/writerSlice';
 import {
   _editorEpochForTest,
@@ -431,12 +433,45 @@ describe('auto-save project listener', () => {
     finishSave();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(store.getState().status.saving).toBe('saving');
+    expect(store.getState().status.saving).toBe('idle');
     expect(mockIndexProject).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(store.getState().status.saving).toBe('saved');
     expect(mockIndexProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report "saved" for a version-control change that arrived during the write', async () => {
+    let finishSave: () => void = () => {};
+    mockPersistProjectAutosaveSnapshot.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+    store.dispatch(versionControlActions.createBranch({ name: 'Alternate ending' }));
+    finishSave();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.getState().status.saving).toBe('idle');
+    expect(mockIndexProject).not.toHaveBeenCalled();
+  });
+
+  it('does not report "saved" when an edit arrives during the post-save work', async () => {
+    const store = makeFullStore();
+    const statuses: string[] = [];
+    store.subscribe(() => statuses.push(store.getState().status.saving));
+    mockIndexProject.mockImplementationOnce(() => {
+      store.dispatch(projectActions.updateTitle('Typed while indexing'));
+      return Promise.resolve();
+    });
+    store.dispatch(projectActions.updateTitle('First'));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(mockIndexProject).toHaveBeenCalledTimes(1);
+    expect(statuses).not.toContain('saved');
   });
 
   it('dispatches saving/saved/idle status cycle on success', async () => {
