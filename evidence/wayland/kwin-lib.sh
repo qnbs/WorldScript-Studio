@@ -1,6 +1,6 @@
 # Evidence only (#1323, #332), never merged: the lib.sh session with upstream KWin 6 nested in it (native packages
-# of the runner, e.g. Ubuntu 26.04). sway stays the headless host (wayvnc input, grim capture); KWin runs fullscreen
-# inside it with its own session bus, and the app connects to KWin's socket instead of sway's.
+# of the runner, e.g. Ubuntu 26.04). sway stays the headless host (wayvnc input, grim capture); KWin's borderless tiled
+# window covers its whole output with its own session bus, and the app connects to KWin's socket instead of sway's.
 # Fails closed unless the app is connected to KWin's socket, has no connection to sway's, and is not a sway window.
 # OFFX/OFFY shift every recorded click to the app window's position inside KWin.
 # shellcheck shell=bash
@@ -13,8 +13,6 @@ eval "orig_$(declare -f fail)"
 fail() { kill "$KWINP" "$KBUSD" 2>/dev/null; orig_fail "$@"; }
 kwin_stop() { kill "$KWINP" 2>/dev/null; wait "$KWINP" 2>/dev/null; kill "$KBUSD" 2>/dev/null; wait "$KBUSD" 2>/dev/null; }
 
-# Nested KWin 6.6 shows up in sway without an app_id; its title ("KDE Wayland Compositor WL-0 …") identifies it.
-swaymsg 'for_window [title="^KDE Wayland Compositor"] floating disable, fullscreen enable' > /dev/null || fail "sway rule for KWin"
 mkdir -p "$N/kwin-home/.config"
 dbus-daemon --session --address="$KBUS" --nofork --nopidfile > "$N/kwin-bus.log" 2>&1 &
 KBUSD=$!
@@ -61,9 +59,13 @@ def walk(n):
     for c in n.get("nodes", []) + n.get("floating_nodes", []): yield from walk(c)
 wins = [n for n in walk(json.load(open(sys.argv[1]))) if n.get("shell")]
 app = any(n.get("app_id") == "worldscript-studio" for n in wins)
+# Nested KWin 6.6 has no app_id in sway; its title ("KDE Wayland Compositor WL-0 ...") identifies it. Clicks map 1:1
+# only while its borderless window covers the whole output (sway does not apply a fullscreen rule to it).
+out = [n for n in walk(json.load(open(sys.argv[1]))) if n.get("type") == "output" and not n["name"].startswith("__")]
 kwin = [n for n in wins if (n.get("name") or "").startswith("KDE Wayland Compositor")]
-sys.exit(0 if not app and kwin and kwin[0].get("fullscreen_mode") == 1 else 1)' "$N/tree-$phase.json" \
-    || fail "phase $phase: the app is a sway window, or KWin's window is missing or not fullscreen"
+ok = not app and len(out) == 1 and len(kwin) == 1 and kwin[0].get("border") == "none" and kwin[0]["rect"] == out[0]["rect"] == kwin[0]["window_rect"] | {"x": 0, "y": 0} and kwin[0]["window_rect"]["x"] == kwin[0]["window_rect"]["y"] == 0
+sys.exit(0 if ok else 1)' "$N/tree-$phase.json" \
+    || fail "phase $phase: the app is a sway window, or KWin's window is missing or does not cover the whole output"
   # ss needs root on CI to attribute every socket (PRIV); the result file stays the runner's.
   peers=$("${PRIV[@]}" python3 -I "$HERE/peers.py" "$CG/cgroup.procs" "$XDG_RUNTIME_DIR/wayland-kwin" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")
   printf '%s\n' "$peers" > "$N/peers-$phase.txt"

@@ -59,7 +59,8 @@ jobs:
       - name: Click and capture inside KWin
         run: |
           export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
-          NEST=kwin CLICKS="$(cat evidence/wayland/kwin.clicks)" evidence/wayland/calibrate.sh kwin-v1.29.7 "$APPRUN"
+          # Run 48099803791 measured the app inside KWin 18 px lower than in sway (KWin's 36 px title bar): OFFY=18.
+          NEST=kwin OFFY=18 CLICKS="$(cat evidence/wayland/kwin.clicks)" evidence/wayland/calibrate.sh kwin-v1.29.7 "$APPRUN"
           rc=$?
           cat "$OUT"/calibrate-*/steps.txt
           echo "--- KWin windows"; command grep -h "WSW" "$OUT"/calibrate-*/kwin.log || true
