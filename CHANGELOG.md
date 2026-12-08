@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<!-- release-candidate: v1.29.8 -->
+
+## [1.29.8] — 2026-12-08
+
+- **Release status:** 1.29.8 is an interim maintenance release after 1.29.7. The container image serves the app again: the 1.29.7 image showed a blank page, and the image now runs the stable NGINX 1.30.8. The desktop app moves to the Tauri 2.13 line with updated Linux GTK and WebKit bindings, which removes two Rust advisories, and security updates close the advisories the restored dependency scan reported. The installers keep the system requirements of 1.29.7; building the desktop app from source now needs Rust 1.94 or newer. The memory growth after typing reported in #1323 is not confirmed fixed: it was not reproduced on X11, and Wayland has not been tested yet, so reports from 1.29.8 are welcome there.
+
 - **CI: Codecov bundle uploads:** The web build's bundle-size upload now authenticates with GitHub OIDC instead of `CODECOV_TOKEN` (PR #1342; issue #607). Codecov answered every token-authenticated bundle upload with `404 - Not Found`, so `main` never had a bundle baseline and every pull request's Bundle Report counted the whole bundle as new (+131 MB, 100%) even when no file changed. Fork and Dependabot runs, which get no ID token, keep uploading tokenless as before. The 5% warning threshold and the informational status are unchanged.
 
 - **Security: workflow event policy:** A new Workflow Policy Gate step fails when a workflow other than the reviewer governance trust workflow declares `pull_request_target`, or when `run:` or `actions/github-script` code expands free text with `${{ }}`: string inputs, `choice` inputs with free-text options, branch names, titles, bodies, commit messages, or whole objects that contain them (PR #1335; issue #1325). Once the check is on `main`, pull requests are judged by the base branch's copy; this PR's own run, whose base has none yet, falls back to the PR's copy. On `main` it found one case, the free-text `per_job_concurrency` input in `mutation.yml`, which now reaches the shell through `env:`. `docs/CI.md` documents the repository Actions settings from the #1325 incident and how to inspect and roll back each.
