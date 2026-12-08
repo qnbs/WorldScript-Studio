@@ -63,17 +63,18 @@ jobs:
           test -n "$img"
           sha256sum "$img"
           chmod +x "$img"
-          mkdir app
-          (cd app && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
-          echo "APPRUN=$GITHUB_WORKSPACE/app/squashfs-root/AppRun" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/appimage"
+          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
+          echo "APPROOT=$RUNNER_TEMP/appimage/squashfs-root" >> "$GITHUB_ENV"
+          echo "APPRUN=$RUNNER_TEMP/appimage/squashfs-root/AppRun" >> "$GITHUB_ENV"
       - name: Record the environment
         run: |
           echo "kernel $(uname -r), $(nproc) CPUs, $(free -m | awk '/^Mem:/{print $2}') MiB"
           echo "GPU device nodes: $(ls /dev/dri 2>&1)"
           sway --version; weston --version; wayvnc --version 2>&1 | head -1
           dpkg-query -W -f='${Package} ${Version}\n' sway weston wayvnc 'libwlroots*' libegl-mesa0 libgl1-mesa-dri libgtk-3-0t64 2>/dev/null | sort
-          echo "bundled in the AppImage:"; find app/squashfs-root/usr/lib -maxdepth 1 -regextype egrep -regex '.*/lib(webkit2gtk|javascriptcore|gtk-3|wayland).*' -printf '  %f\n' | sort
-          command grep -n "GDK_BACKEND" app/squashfs-root/apprun-hooks/*.sh || true
+          echo "bundled in the AppImage:"; find "$APPROOT/usr/lib" -maxdepth 1 -regextype egrep -regex '.*/lib(webkit2gtk|javascriptcore|gtk-3|wayland).*' -printf '  %f\n' | sort
+          command grep -n "GDK_BACKEND" "$APPROOT"/apprun-hooks/*.sh || true
       - name: Run the manuscript scenario on sway
         env:
           SCALE: ${{ matrix.scale }}
