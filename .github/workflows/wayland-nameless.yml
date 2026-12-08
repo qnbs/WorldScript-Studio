@@ -1,0 +1,94 @@
+# Evidence only (#1352), never merged.
+
+name: Wayland unnamed entries
+
+on:
+  push:
+    branches:
+      - 'evidence/wayland-nameless-*'
+    paths:
+      - 'evidence/wayland/nameless.sh'
+      - 'evidence/wayland/seed_nameless.py'
+      - '.github/workflows/wayland-nameless.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayland-nameless-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nameless:
+    name: unnamed entries ${{ matrix.build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [v1.29.8]
+        include:
+          - build: v1.29.8
+            expect: runaway
+            sha256: ef20b5c111dbf1a4e8fe6e09f0951a09f872f80d5b57c0cd03b2f4654d735dc3
+    env:
+      REPS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the published AppImage
+        if: matrix.build == 'v1.29.8'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.29.8 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
+      - name: Install sway, wayvnc, grim, wl-clipboard and vncdotool
+        # A slow package mirror once held installs for 40+ minutes; fail fast and visibly instead of timing out the job.
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sway wayvnc grim wl-clipboard dbus
+          pipx install vncdotool==1.2.0
+          vncdo="$(pipx environment --value PIPX_BIN_DIR)/vncdo"
+          test -x "$vncdo"
+          echo "VNCDO=$vncdo" >> "$GITHUB_ENV"
+      - name: Extract the AppImage
+        env:
+          EXPECTED_SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          # The CI bundle also carries linuxdeploy under appimage/tools/; only the application AppImage counts.
+          mapfile -t imgs < <(find art -name '*_amd64.AppImage' -not -path '*/tools/*')
+          test "${#imgs[@]}" -eq 1 || { printf 'candidate: %s\n' "${imgs[@]}"; echo "expected exactly one application AppImage"; exit 1; }
+          img="${imgs[0]}"
+          echo "$EXPECTED_SHA256  $img" | sha256sum -c -
+          chmod +x "$img"
+          mkdir "$RUNNER_TEMP/appimage"
+          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$img" --appimage-extract > /dev/null)
+          echo "APPROOT=$RUNNER_TEMP/appimage/squashfs-root" >> "$GITHUB_ENV"
+          echo "APPRUN=$RUNNER_TEMP/appimage/squashfs-root/AppRun" >> "$GITHUB_ENV"
+      - name: Run the unnamed-entries scenario
+        env:
+          BUILD: ${{ matrix.build }}
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          rc=0
+          for r in $(seq "$REPS"); do evidence/wayland/nameless.sh "$BUILD" "$APPRUN" "$r" || rc=$?; done
+          for f in "$OUT"/nameless-*/steps.txt; do echo "== ${f#"$OUT"/}"; cat "$f"; done
+          exit "$rc"
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wayland-nameless-${{ matrix.build }}
+          path: |
+            ${{ runner.temp }}/out
+            !${{ runner.temp }}/out/**/runtime
+            !${{ runner.temp }}/out/**/profile
+            !${{ runner.temp }}/out/**/fixture.txt
+          retention-days: 30
