@@ -48,8 +48,13 @@ describe('extractStoryCodex', () => {
       const codex = extractStoryCodex(
         'test-project',
         [makeSection('Alice crossed the bridge.')],
-        [{ id: 'c1', name: '' } as Character, { id: 'c2', name: 'Alice' } as Character],
-        [{ id: 'w1', name: '   ' } as World],
+        [
+          { id: 'c1', name: '' } as Character,
+          { id: 'c2', name: 'Alice' } as Character,
+          // Incomplete project data: no name field at all.
+          { id: 'c3' } as Character,
+        ],
+        [{ id: 'w1', name: '   ' } as World, { id: 'w2' } as World],
       );
 
       expect(codex.entities.map((e) => e.name)).toEqual(['Alice', 'Chapter']);
