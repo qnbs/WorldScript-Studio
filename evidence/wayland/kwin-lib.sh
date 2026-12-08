@@ -13,6 +13,10 @@ eval "orig_$(declare -f fail)"
 fail() { kill "$KWINP" "$KBUSD" 2>/dev/null; orig_fail "$@"; }
 kwin_stop() { kill "$KWINP" 2>/dev/null; wait "$KWINP" 2>/dev/null; kill "$KBUSD" 2>/dev/null; wait "$KBUSD" 2>/dev/null; }
 
+# Nested KWin 6.6 has no usable app_id, so sway.conf's floating rule for app windows catches it too (run 48127869072:
+# floating, 1280x800 at 160,100). This later rule tiles it again; tiled and borderless it covers the whole output, which
+# stop_app checks. sway never applied a fullscreen rule to it (run 48099803791), so none is requested.
+swaymsg 'for_window [title="^KDE Wayland Compositor"] floating disable' > /dev/null || fail "sway rule for KWin"
 mkdir -p "$N/kwin-home/.config"
 dbus-daemon --session --address="$KBUS" --nofork --nopidfile > "$N/kwin-bus.log" 2>&1 &
 KBUSD=$!

@@ -40,10 +40,26 @@ echo -n "control (L1 data vs L2 text, must FAIL): " >> "$N/steps.txt"; check Z; 
 # Phase L2: restart with a cold cache, open the manuscript, type one character at the very end, watch.
 start_app L2
 step L2-boot; sleep 40; endstep; shot l2-boot
-step L2-open; vnc C 263 285; sleep 6; endstep; shot l2-open
+# Run 48099803690 typed into a manuscript view that was still loading 6 s after the click (l2-open.png: spinner), so
+# the keystroke never reached the editor. Wait until the app is idle: under 20 % of one core in two 5 s windows in a row.
+wait_idle() { # $1 = max seconds; prints the seconds waited, -1 = not idle within $1
+  local t0 prev now quiet=0 el
+  t0=$(date +%s); prev=$(awk '/^usage_usec/{print $2}' "$CG/cpu.stat")
+  while :; do
+    sleep 5; now=$(awk '/^usage_usec/{print $2}' "$CG/cpu.stat"); el=$(( $(date +%s) - t0 ))
+    if [ $(( now - prev )) -lt 1000000 ]; then quiet=$(( quiet + 1 )); else quiet=0; fi
+    prev=$now
+    if [ "$quiet" -ge 2 ]; then echo "$el"; return; fi
+    if [ "$el" -ge "$1" ]; then echo -1; return; fi
+  done
+}
+step L2-open; vnc C 263 285; IDLE=$(wait_idle 300); endstep; shot l2-open
+echo "L2 open_idle_after_s=$IDLE (-1 = still busy after 300 s; the keystroke is then typed anyway)" >> "$N/steps.txt"
 step L2-type; vnc C 900 600 pause 1 key ctrl-end pause 1 type Z; sleep 10; endstep; shot l2-typed
 step L2-watch-60s; sleep 50; endstep; shot l2-60s
 step L2-watch-180s; sleep 120; endstep; shot l2-180s
+# Read the file while the app still runs: separates "not saved yet" from "lost when the window closed".
+echo -n "before close L2: " >> "$N/steps.txt"; check Z || true
 stop_app L2
 echo -n "after L2: " >> "$N/steps.txt"; check Z; L2=$?
 
