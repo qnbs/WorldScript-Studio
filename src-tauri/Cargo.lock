@@ -5782,7 +5782,7 @@ dependencies = [
 
 [[package]]
 name = "worldscript-studio"
-version = "1.29.8"
+version = "1.29.9"
 dependencies = [
  "base64 0.23.1",
  "log",
