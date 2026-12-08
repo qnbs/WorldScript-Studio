@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.8 -->
 
-- **Autosave: a save every five seconds at the latest:** While edits kept arriving less than a second apart, the project was never saved, so a crash lost everything since the last pause. It is now saved at most five seconds after such a burst begins, and the indicator no longer reads "saved" while newer edits are still unsaved (issue #1349). On very large projects each save still costs noticeable time (#1348).
+- **Autosave: a save every five seconds at the latest:** While edits kept arriving less than a second apart, the project was never saved, so a crash lost everything since the last pause. It is now saved at most five seconds after such a burst begins, and the indicator no longer reads "saved" while newer edits are still unsaved (PR #1353; issue #1349). On very large projects each save still costs noticeable time (#1348).
 
 - **Security: secret scanning for stateless GitHub App tokens:** GitHub App installation tokens, including the Actions `GITHUB_TOKEN`, now use a stateless format of about 520 characters that gitleaks' default rule (8.30.1) does not detect. `.gitleaks.toml` adds a rule with GitHub's documented pattern, which treats the token as opaque; every default rule stays active. A regression test pins the rule against synthetic tokens of 40 to 4,096 characters and malformed values (PR #1346; issue #1347).
 
