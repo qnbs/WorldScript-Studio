@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+// QNBS-v3 (#1325): defense in depth beside Actions event policy 26474: pull_request_target only in the trust workflow, and no free-text input or untrusted event text expanded into script code.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseDocument } from 'yaml';
+
+export const TRUST_WORKFLOW = 'reviewer-governance-trust.yml';
+
+// QNBS-v3 (#1325): GitHub validates these input types on dispatch, so their values cannot carry shell syntax; string, the default type, can.
+const CONSTRAINED_INPUT_TYPES = new Set(['choice', 'boolean', 'number', 'environment']);
+const EXPRESSION = /\$\{\{([\s\S]*?)\}\}/g;
+const INPUT_REFERENCE = /\b(?:github\.event\.)?inputs\s*(?:\.\s*([A-Za-z_][\w-]*)|\[)/g;
+const INPUT_BRACKET_NAME = /^\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/;
+// QNBS-v3 (#1325): event fields an outside contributor can set (branch names, titles, bodies, commit text), after GitHub Security Lab's untrusted-input list.
+const UNTRUSTED_CONTEXT =
+  /\bgithub\.(?:head_ref\b|event\.(?:pull_request|issue|comment|review|review_comment|discussion|discussion_comment|head_commit|commits|pages|workflow_run)\b[\w.*[\]'"-]*?\.(?:title|body|ref|label|message|name|email|page_name|head_branch|display_title)\b)/;
+const GITHUB_SCRIPT = /^actions\/github-script@/;
+
+/** The checked repository: WORKFLOW_EVENT_POLICY_ROOT when the trusted base copy checks a PR workspace, else this script's checkout. */
+export function resolveProjectRoot(env = process.env) {
+  return env.WORKFLOW_EVENT_POLICY_ROOT || resolve(fileURLToPath(new URL('..', import.meta.url)));
+}
+
+function triggerNames(on) {
+  if (typeof on === 'string') return [on];
+  if (Array.isArray(on)) return on.map(String);
+  return on && typeof on === 'object' ? Object.keys(on) : [];
+}
+
+// YAML 1.1 readers turn a bare `on:` key into true; accept both spellings.
+const workflowTriggers = (workflow) => workflow?.on ?? workflow?.true;
+
+export function checkPullRequestTargetScope(fileName, workflow, failures) {
+  if (fileName === TRUST_WORKFLOW) return;
+  if (!triggerNames(workflowTriggers(workflow)).includes('pull_request_target')) return;
+  failures.push({
+    file: fileName,
+    message: `\`pull_request_target\` is reserved for ${TRUST_WORKFLOW} (Actions event policy 26474); use \`pull_request\``,
+  });
+}
+
+// A plain YAML mapping: not null, an array or a scalar.
+const isMapping = (value) => Object.prototype.toString.call(value) === '[object Object]';
+
+const inputTypeOf = (spec) => (typeof spec?.type === 'string' ? spec.type : 'string');
+
+// A name declared under both triggers is only as safe as its least constrained declaration.
+function mergeInputTypes(types, inputs) {
+  for (const [name, spec] of Object.entries(inputs ?? {})) {
+    const type = inputTypeOf(spec);
+    if (!types.has(name) || !CONSTRAINED_INPUT_TYPES.has(type)) types.set(name, type);
+  }
+}
+
+function declaredInputTypes(workflow) {
+  const on = workflowTriggers(workflow);
+  const types = new Map();
+  if (!isMapping(on)) return types;
+  for (const trigger of ['workflow_dispatch', 'workflow_call']) {
+    const inputs = on[trigger]?.inputs;
+    if (isMapping(inputs)) mergeInputTypes(types, inputs);
+  }
+  return types;
+}
+
+function stepScripts(step) {
+  const scripts = [];
+  if (typeof step?.run === 'string') scripts.push({ kind: 'run', text: step.run });
+  const script = GITHUB_SCRIPT.test(String(step?.uses ?? '')) ? step.with?.script : undefined;
+  if (typeof script === 'string') scripts.push({ kind: 'github-script', text: script });
+  return scripts;
+}
+
+/** The input name of one reference, or undefined for a dynamic index such as inputs[matrix.key]. */
+function referencedInputName(expression, match) {
+  if (match[1] !== undefined) return match[1];
+  const bracket = INPUT_BRACKET_NAME.exec(expression.slice(match.index + match[0].length - 1));
+  return bracket ? (bracket[1] ?? bracket[2]) : undefined;
+}
+
+function unsafeInputNames(expression, inputTypes) {
+  return [...expression.matchAll(INPUT_REFERENCE)].flatMap((match) => {
+    const name = referencedInputName(expression, match);
+    if (name === undefined) return ['a dynamically indexed input'];
+    const type = inputTypes.get(name);
+    return CONSTRAINED_INPUT_TYPES.has(type) ? [] : [`input \`${name}\` (${type ?? 'undeclared'})`];
+  });
+}
+
+function expressionFindings(text, inputTypes) {
+  return [...text.matchAll(EXPRESSION)].flatMap(([, expression]) => [
+    ...(UNTRUSTED_CONTEXT.test(expression) ? ['untrusted event text'] : []),
+    ...unsafeInputNames(expression, inputTypes),
+  ]);
+}
+
+function workflowSteps(workflow) {
+  const jobs = isMapping(workflow?.jobs) ? workflow.jobs : {};
+  return Object.entries(jobs).flatMap(([jobId, job]) =>
+    (Array.isArray(job?.steps) ? job.steps : []).map((step, index) => ({
+      jobId,
+      step,
+      label: step?.name ?? step?.id ?? `step ${index + 1}`,
+    })),
+  );
+}
+
+export function checkScriptExpressions(fileName, workflow, failures) {
+  const inputTypes = declaredInputTypes(workflow);
+  for (const { jobId, step, label } of workflowSteps(workflow)) {
+    for (const { kind, text } of stepScripts(step)) {
+      for (const finding of new Set(expressionFindings(text, inputTypes))) {
+        failures.push({
+          file: fileName,
+          message: `job \`${jobId}\`, ${label}: ${finding} is expanded into ${kind} code; pass it through \`env:\` and quote the variable`,
+        });
+      }
+    }
+  }
+}
+
+export function checkWorkflowSource(fileName, source) {
+  const doc = parseDocument(source, { uniqueKeys: true });
+  if (doc.errors.length > 0) {
+    return doc.errors.map((error) => ({
+      file: fileName,
+      message: `YAML parse error: ${error.message}`,
+    }));
+  }
+  const workflow = doc.toJS({ maxAliasCount: 100 });
+  const failures = [];
+  checkPullRequestTargetScope(fileName, workflow, failures);
+  checkScriptExpressions(fileName, workflow, failures);
+  return failures;
+}
+
+export function checkAllWorkflowEvents(root = resolveProjectRoot()) {
+  const directory = join(root, '.github', 'workflows');
+  if (!existsSync(directory))
+    return [{ file: '.github/workflows', message: 'workflow directory not found' }];
+  const files = readdirSync(directory)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .sort();
+  if (files.length === 0)
+    return [{ file: '.github/workflows', message: 'no workflow files found' }];
+  return files.flatMap((name) =>
+    checkWorkflowSource(name, readFileSync(join(directory, name), 'utf8')),
+  );
+}
+
+export function main() {
+  const root = resolveProjectRoot();
+  const failures = checkAllWorkflowEvents(root);
+  if (failures.length > 0) {
+    console.error(`[workflow-event-policy] ${failures.length} finding(s) in ${root}:`);
+    for (const { file, message } of failures) console.error(`  - ${file}: ${message}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    '[workflow-event-policy] OK: pull_request_target only in the trust workflow; no free-text input or untrusted event text in script code.',
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

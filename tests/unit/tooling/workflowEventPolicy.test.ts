@@ -1,0 +1,232 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  checkAllWorkflowEvents,
+  checkWorkflowSource,
+  resolveProjectRoot,
+  TRUST_WORKFLOW,
+} from '../../../scripts/workflow-event-policy.mjs';
+
+// QNBS-v3: `\$` keeps the literal GitHub expression opener out of JS template interpolation.
+const expr = (expression: string) => `\${{ ${expression} }}`;
+
+const dispatchWorkflow = ({ inputs, run }: { inputs: string; run: string }) => `
+on:
+  workflow_dispatch:
+    inputs:
+${inputs}
+permissions: read-all
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Use input
+        run: |
+          ${run}
+`;
+
+const pullRequestWorkflow = (run: string) => `
+on: pull_request
+permissions: read-all
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ${JSON.stringify(run)}
+`;
+
+const messages = (fileName: string, source: string) =>
+  checkWorkflowSource(fileName, source).map((failure) => failure.message);
+
+describe('pull_request_target scope', () => {
+  it.each([
+    ['map', 'on:\n  pull_request_target:\n    types: [opened]\njobs: {}\n'],
+    ['list', 'on: [push, pull_request_target]\njobs: {}\n'],
+    ['scalar', 'on: pull_request_target\njobs: {}\n'],
+  ])('rejects the %s form outside the trust workflow', (_form, source) => {
+    expect(messages('labeler.yml', source)).toEqual([
+      expect.stringContaining(
+        '`pull_request_target` is reserved for reviewer-governance-trust.yml',
+      ),
+    ]);
+  });
+
+  it('allows it in the trust workflow and leaves pull_request alone', () => {
+    expect(
+      messages(TRUST_WORKFLOW, 'on:\n  pull_request_target:\n    types: [opened]\njobs: {}\n'),
+    ).toEqual([]);
+    expect(messages('ci.yml', 'on: [push, pull_request]\njobs: {}\n')).toEqual([]);
+  });
+});
+
+describe('expressions in scripts', () => {
+  it.each([
+    ['an untyped input', "      mode:\n        default: 'a'", expr('inputs.mode')],
+    ['a string input', '      mode:\n        type: string', expr('inputs.mode')],
+    [
+      'a string input via github.event.inputs',
+      '      mode:\n        type: string',
+      expr("github.event.inputs.mode || 'a'"),
+    ],
+    ['a bracketed string input', '      mode:\n        type: string', expr("inputs['mode']")],
+    [
+      'a dynamically indexed input',
+      '      mode:\n        type: choice\n        options: [a]',
+      expr('inputs[matrix.key]'),
+    ],
+    [
+      'an undeclared input',
+      '      mode:\n        type: choice\n        options: [a]',
+      expr('inputs.other'),
+    ],
+  ])('rejects %s in run code', (_case, inputs, run) => {
+    expect(messages('dispatch.yml', dispatchWorkflow({ inputs, run: `echo "${run}"` }))).toEqual([
+      expect.stringMatching(
+        /job `work`, Use input: .* is expanded into run code; pass it through `env:`/,
+      ),
+    ]);
+  });
+
+  it.each([
+    ['choice', '      mode:\n        type: choice\n        options: [a, b]'],
+    ['boolean', '      mode:\n        type: boolean'],
+    ['number', '      mode:\n        type: number'],
+    ['environment', '      mode:\n        type: environment'],
+  ])('accepts a %s input, whose values GitHub constrains', (_type, inputs) => {
+    expect(
+      messages('dispatch.yml', dispatchWorkflow({ inputs, run: `echo "${expr('inputs.mode')}"` })),
+    ).toEqual([]);
+  });
+
+  it('accepts a string input passed through env and expanded by the shell', () => {
+    const source = `
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: string
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          MODE: ${expr('inputs.mode')}
+        run: echo "$MODE"
+`;
+    expect(messages('dispatch.yml', source)).toEqual([]);
+  });
+
+  it('treats a name declared as choice and as string as the less constrained string', () => {
+    const source = `
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [a]
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${expr('inputs.mode')}"
+`;
+    expect(messages('reusable.yml', source)).toEqual([
+      expect.stringContaining('input `mode` (string)'),
+    ]);
+  });
+
+  it.each([
+    'github.head_ref',
+    'github.event.pull_request.title',
+    'github.event.pull_request.head.ref',
+    'github.event.pull_request.head.repo.name',
+    'github.event.comment.body',
+    'github.event.commits[0].message',
+    'github.event.workflow_run.head_branch',
+  ])('rejects untrusted event text %s in run code', (context) => {
+    expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([
+      expect.stringContaining('untrusted event text is expanded into run code'),
+    ]);
+  });
+
+  it.each([
+    'github.event.pull_request.base.sha',
+    'github.event.pull_request.number',
+    'github.event.before',
+    'needs.build.result',
+  ])('accepts the non-textual context %s', (context) => {
+    expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([]);
+  });
+
+  it('checks actions/github-script code, not only run steps', () => {
+    const source = `
+on: pull_request
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@0123456789abcdef0123456789abcdef01234567
+        with:
+          script: core.info("${expr('github.event.pull_request.body')}")
+`;
+    expect(messages('pr.yml', source)).toEqual([
+      expect.stringContaining('untrusted event text is expanded into github-script code'),
+    ]);
+  });
+
+  it('reports a YAML parse error instead of passing the file', () => {
+    expect(messages('broken.yml', 'on: [push\njobs: {}\n')).toEqual([
+      expect.stringContaining('YAML parse error'),
+    ]);
+  });
+});
+
+describe('checkAllWorkflowEvents', () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  it('fails closed when the workflow directory is missing or empty', () => {
+    const root = mkdtempSync(join(tmpdir(), 'wep-'));
+    roots.push(root);
+    expect(checkAllWorkflowEvents(root)).toEqual([
+      { file: '.github/workflows', message: 'workflow directory not found' },
+    ]);
+    mkdirSync(join(root, '.github', 'workflows'), { recursive: true });
+    expect(checkAllWorkflowEvents(root)).toEqual([
+      { file: '.github/workflows', message: 'no workflow files found' },
+    ]);
+  });
+
+  it('reads every .yml and .yaml file in the directory', () => {
+    const root = mkdtempSync(join(tmpdir(), 'wep-'));
+    roots.push(root);
+    const directory = join(root, '.github', 'workflows');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, 'a.yaml'), 'on: pull_request_target\njobs: {}\n');
+    writeFileSync(join(directory, 'b.yml'), 'on: push\njobs: {}\n');
+    writeFileSync(join(directory, 'notes.md'), 'on: pull_request_target\n');
+    expect(checkAllWorkflowEvents(root).map((failure) => failure.file)).toEqual(['a.yaml']);
+  });
+
+  it('checks WORKFLOW_EVENT_POLICY_ROOT when the trusted base copy runs against a PR workspace', () => {
+    expect(resolveProjectRoot({ WORKFLOW_EVENT_POLICY_ROOT: '/pr/workspace' })).toBe(
+      '/pr/workspace',
+    );
+    expect(resolveProjectRoot({ WORKFLOW_EVENT_POLICY_ROOT: '' })).toBe(resolveProjectRoot({}));
+    expect(resolveProjectRoot({})).toBe(process.cwd());
+  });
+
+  it('passes on this repository', () => {
+    expect(checkAllWorkflowEvents()).toEqual([]);
+  });
+});
