@@ -518,10 +518,10 @@ jobs:
       # QNBS-v3: real build at the declared rust-version so a lockfile bump cannot silently raise the desktop floor.
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
-          toolchain: '1.90'
-      - name: MSRV (Rust 1.90) compile check
+          toolchain: '1.94'
+      - name: MSRV (Rust 1.94) compile check
         working-directory: src-tauri
-        run: cargo +1.90 check --locked --all-targets
+        run: cargo +1.94 check --locked --all-targets
 
   # ----------------------------------------------------------
   # 1c. CORE-RUST: worldscript-project crate Gate (fmt/check/clippy/test), path-scoped via `changes`

@@ -1,5 +1,42 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-08 Tauri 2.13 line, npm and Cargo together, with desktop MSRV 1.94 (#573, #572).** The
+owner authorized raising the `src-tauri` floor from Rust 1.90 to at least 1.94, or the lowest version
+the synchronized Tauri set needs, as a deliberate toolchain modernization. That lifts the hold in the
+entry below. npm: `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0, `plugin-dialog` 2.9.0, `plugin-fs`
+2.8.0, `plugin-http` 2.10.0, `plugin-notification` 2.8.1. Cargo: `tauri` 2.13.0, `tauri-build` 2.8.0,
+`tauri-plugin-http` 2.10.0, `-fs` 2.8.0, `-dialog` 2.9.0, `-notification` 2.8.1, `-log` 2.10.2 and
+`-window-state` 2.5.1, each pinned with `cargo update --precise`.
+
+- **Floor:** `cargo metadata --locked` on the new graph finds no declared `rust-version` above 1.94
+  (`tauri-plugin-http`, `-fs`, `-dialog`, `-window-state`); `tauri`, `wry` and `webkit2gtk` declare
+  1.92. `rust-version = "1.94"` is therefore the lowest floor the set allows. The CI MSRV job checks
+  `cargo +1.94 check --locked --all-targets`; release builds keep the stable toolchain.
+- **Release age:** the resolver first pulled six transitive crates younger than seven days
+  (`block-buffer` 0.12.2, `muda` 0.22.2, `webkit2gtk`/`-sys` 3.1.0, `javascriptcore-rs`/`-sys`
+  2.1.0). They were pinned back to `block-buffer` 0.12.1, `muda` 0.22.0, `webkit2gtk`/`-sys` 3.0.0
+  and `javascriptcore-rs`/`-sys` 2.0.0. All 83 new crate versions were published on or before
+  2026-11-30.
+- **Security:** the Linux stack moves from gtk-rs 0.18 to 0.19 with `glib` 0.22.11 and `webkit2gtk`
+  3.0. That fixes `RUSTSEC-2024-0429` / `GHSA-wrw7-89jp-8q8g` (`glib` 0.18.5), and `proc-macro-error`
+  1.0.4 (`RUSTSEC-2024-0370`) leaves the graph. The exact CI OSV invocation reported both waivers as
+  unused, so both were removed from `src-tauri/osv-scanner.toml`. The scan of all three lockfiles is
+  clean.
+- **Qualification:** non-publishing `tauri-build.yml` builds succeed for all four desktop targets
+  (Linux, Windows, macOS arm64 and Intel). Against v1.29.7 and the pre-upgrade `main` build the
+  artifacts keep glibc 2.34 as the highest symbol version, the same 15 shared libraries, the same deb
+  `Depends` and rpm `Requires`, and the same bundled WebKitGTK 2.50.4 in the AppImage. macOS keeps
+  minimum 11.0 on both architectures; the one added framework, `UniformTypeIdentifiers`, exists since
+  11.0. Windows keeps PE OS version 6.0; the one added import is the system DLL `msimg32.dll`. The
+  bounded native AppImage comparison (X11 at default size, HiDPI and software GL; 900 MiB cap, one run
+  each) showed no runaway memory and peaks at or below v1.29.7's. Wayland and other GPUs were not
+  covered (#1323). Run IDs are on #1340.
+- **Release collection:** Tauri 2.13's AppImage bundler leaves its linuxdeploy tools in
+  `bundle/appimage/tools/`. The collector's `*.AppImage` glob would have picked them up, and the asset
+  guard would then have refused the release. Installers are now taken only from directly inside
+  `bundle/<kind>/`, and `bundle.targets` lists the published formats instead of `"all"`, which now
+  also builds pacman.
+
 **2026-12-08 Tauri npm packages held with the Rust side (#1327 successor).** The
 `npm-minor-patch` group (Dependabot #1327) proposed `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0,
 `@tauri-apps/plugin-dialog` 2.9.0, `@tauri-apps/plugin-fs` 2.8.0, `@tauri-apps/plugin-http` 2.10.0
