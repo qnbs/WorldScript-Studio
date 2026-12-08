@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Dependencies (tooling):** Update the dev-tooling group (PR #1329; Dependabot source PR #1319): `@biomejs/biome` 2.6.5 → 2.6.9, `@playwright/test` 1.64.1 → 1.65.1, Storybook 10.6.5 → 10.6.9 (core, addon-a11y, builder-vite, react, react-vite), `@storybook/test-runner` 0.26.0 → 0.26.1, `vitest` and `@vitest/coverage-v8` 5.1.0 → 5.1.2. The `playwright` and `playwright-core` overrides in `pnpm-workspace.yaml` move to 1.65.1 as well; the Dependabot PR alone would have run the 1.65 runner on the 1.64.1 core. Playwright 1.65 brings Chromium 159 and changes some core behavior: actions wait until an element is no longer `inert`, accessible names leave out text the browser does not render, and cookies are matched per RFC 6265. The E2E, accessibility and visual regression suites run against it.
+
 - **Dependencies (CI):** Update the `github/codeql-action` group from 4.39.3 to 4.39.5 (`init`, `autobuild`, `analyze`, `upload-sarif`) in `codeql.yml` and `scorecard.yml` (PR #1328; Dependabot source PR #1315). Patch release; all four subpaths move to the same pinned commit together, as `docs/DEPENDABOT-TRIAGE.md` requires. `codeql.yml` also drops a `paths-ignore` input that `init` has never defined: every run ignored it with an "Unexpected input" warning, so the scanned paths stay the same.
 
 - **Dependencies:** Update `@types/react` from 19.3.0 to 19.3.3, a development-only type package; the lockfile's peer references follow (PR #1316). That Dependabot PR was merged directly instead of through a successor PR, so its entry is recorded here.
