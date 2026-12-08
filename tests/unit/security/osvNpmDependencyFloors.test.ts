@@ -328,7 +328,7 @@ describe('OSV npm dependency floors', () => {
 
   // #1233 review: every waiver, Rust ones included, carries exactly one active expiry.
   // #1233 review: the reviewed advisory set is pinned, so swapping, adding or removing an ID cannot keep a waiver green.
-  it('gives exactly the twelve reviewed advisories one active expiry each', () => {
+  it(`gives exactly the ${REQUALIFIED_WAIVER_IDS.length} reviewed advisories one active expiry each`, () => {
     const toml = readFileSync(resolve(projectRoot, 'src-tauri/osv-scanner.toml'), 'utf8');
     const blocks = toml.split('[[IgnoredVulns]]').slice(1);
     const ids = blocks.map((block) => {
