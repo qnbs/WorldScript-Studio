@@ -1,10 +1,9 @@
 # v1.29.8 release evidence
 
-**Status: in preparation (version-preparation PR #1343 open).** `PREPARED` is reached only when #1343 is merged and the
-resulting-main gates pass; its merge commit is the release candidate. Gate results for that exact SHA are collected on
-#1345 and written into this record by the post-release truth PR, as for v1.29.7, because any later change to this file
-would change the candidate. Nothing is tagged or published. The owner authorized one interim stable maintenance release
-on 2026-12-08 (#1345); that authorization keeps every release safeguard in force.
+**Status: published and verified on 2026-12-08.** The signed tag `v1.29.8` names the qualified commit
+`c5a0d38c1dda46f06bf82ca3b3656d42c65de17a`.
+Gate results, the publication read-back, the upgrade from the published 1.29.7 packages and one disclosed gap (the
+container image is `linux/amd64` only, #1355) are recorded on #1345.
 
 ## Why 1.29.8
 
@@ -46,14 +45,14 @@ the release notes say so. The release toolchain itself is unchanged in kind (sta
 
 ## State ladder
 
-| State       | Required evidence                                                                                               | Status  |
-| ----------- | --------------------------------------------------------------------------------------------------------------- | ------- |
-| `PREPARED`  | Signed version-preparation PR merged; version metadata synchronized; resulting-main gates complete              | pending |
-| `CANDIDATE` | Exact protected main SHA frozen after push CI/CD, CodeQL, Pages, Production, build check and retention          | pending |
-| `QUALIFIED` | Container precheck, fresh exact-candidate OSV, 4-leg packaging, arch checks, release rehearsal, upgrade checks  | pending |
-| `TAGGED`    | Signed annotated `v1.29.8` tag verified against the qualified SHA                                               | pending |
-| `PUBLISHED` | All three tag workflows succeed: Tauri (desktop assets), Docker (GHCR image) and tag CI/CD                      | pending |
-| `VERIFIED`  | Release inventory, `latest.json` and signatures, checksums, both macOS architectures, GHCR image serves the app | pending |
+| State       | Required evidence                                                                                               | Status |
+| ----------- | --------------------------------------------------------------------------------------------------------------- | ------ |
+| `PREPARED`  | Signed version-preparation PR merged; version metadata synchronized; resulting-main gates complete              | done   |
+| `CANDIDATE` | Exact protected main SHA frozen after push CI/CD, CodeQL, Pages, Production, build check and retention          | done   |
+| `QUALIFIED` | Container precheck, fresh exact-candidate OSV, 4-leg packaging, arch checks, release rehearsal, upgrade checks  | done   |
+| `TAGGED`    | Signed annotated `v1.29.8` tag verified against the qualified SHA                                               | done   |
+| `PUBLISHED` | All three tag workflows succeed: Tauri (desktop assets), Docker (GHCR image) and tag CI/CD                      | done   |
+| `VERIFIED`  | Release inventory, `latest.json` and signatures, checksums, both macOS architectures, GHCR image serves the app | done   |
 
 ## Known limitations
 

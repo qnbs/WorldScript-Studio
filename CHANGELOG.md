@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!-- release-candidate: v1.29.8 -->
+<!-- release-candidate: v1.29.9 -->
+
+## [1.29.9] — 2026-12-09
+
+- **Release status:** 1.29.9 is a stability and data-integrity maintenance release after 1.29.8. Clearing a character's or world's name no longer freezes the app and exhausts memory on the next manuscript edit; this affected 1.29.7 and 1.29.8, so updating is recommended. Pasting and editing very large chapters is far faster, a save now starts at most five seconds into uninterrupted editing, and a damaged binder hierarchy no longer hangs the app. No storage format change, no migration and no dependency change.
 
 - **Fix: a damaged binder hierarchy froze the app:** If imported or damaged project data made a binder item its own ancestor, showing the binder never finished. Such items are now listed and the app stays responsive (PR #1354).
 
