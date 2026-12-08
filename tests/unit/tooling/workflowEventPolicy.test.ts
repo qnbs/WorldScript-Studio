@@ -175,6 +175,9 @@ jobs:
     'github.event.pull_request.head.repo.homepage',
     'github.event.check_suite.head_branch',
     'github.event.ref',
+    "join(github.event.*.body, '')",
+    "join(github.*.pull_request.title, '')",
+    "format('}}', github.event.pull_request.title)",
   ])('rejects untrusted event data %s in run code', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([
       expect.stringContaining('untrusted event data is expanded into run code'),
@@ -185,9 +188,7 @@ jobs:
     'github.event.pull_request.base.sha',
     'github.event.pull_request.number',
     'github.event.before',
-    'needs.build.result',
     'secrets.GITHUB_TOKEN',
-    'steps.github.outputs.ref',
     "github.repository == 'qnbs/github'",
     'github.event.pull_request.labels[0].id',
     'github.event.pull_request.head.repo.full_name',
@@ -196,6 +197,21 @@ jobs:
     'github.event.workflow_run.id',
   ])('accepts the non-textual context %s', (context) => {
     expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([]);
+  });
+
+  it.each(['needs.build.result', 'steps.github.outputs.ref'])(
+    'leaves %s alone: step and job outputs are outside this check (docs/CI.md)',
+    (context) => {
+      // steps.github is a step id, not the github context; what a step writes to its outputs is not inspected.
+      expect(messages('pr.yml', pullRequestWorkflow(`echo "${expr(context)}"`))).toEqual([]);
+    },
+  );
+
+  it('fails closed on an expression opener it cannot match to a close', () => {
+    const run = `echo "${expr('github.sha')} \${{ github.event.pull_request.title"`;
+    expect(messages('pr.yml', pullRequestWorkflow(run))).toEqual([
+      'job `work`, step 1: an expression the checker cannot parse is expanded into run code; pass it through `env:` and quote the shell variable',
+    ]);
   });
 
   it('checks actions/github-script code, not only run steps', () => {

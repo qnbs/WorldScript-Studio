@@ -12,7 +12,9 @@ export const TRUST_WORKFLOW = 'reviewer-governance-trust.yml';
 const CONSTRAINED_INPUT_TYPES = new Set(['choice', 'boolean', 'number', 'environment']);
 // QNBS-v3 (#1325): GitHub only checks that a choice is one of its options, which are free strings; a choice is constrained only when every option is a plain token.
 const PLAIN_OPTION = /^[A-Za-z0-9._/@+-]+$/;
-const EXPRESSION = /\$\{\{([\s\S]*?)\}\}/g;
+// One ${{ }} expression; a single-quoted literal ('' escapes a quote) may contain }} without closing it.
+const EXPRESSION = /\$\{\{((?:'(?:[^']|'')*'|[^'}]|\}(?!\}))*)\}\}/g;
+const EXPRESSION_OPEN = /\$\{\{/;
 // A literal bracket index, github['event'] or inputs["mode"], read as the dot path it equals.
 const LITERAL_INDEX = /\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/g;
 // A remaining string literal ('' escapes a quote) is data, not a context reference.
@@ -183,7 +185,8 @@ function inputFinding(segments, inputTypes) {
 function eventFinding(segments) {
   const [payload, ...fields] = names(segments);
   if (payload === undefined) return 'the whole event payload';
-  if (REF_CONTEXTS.has(payload)) return UNTRUSTED_EVENT_DATA;
+  // A wildcard at the payload level, github.event.*.body, reaches every payload.
+  if (payload === '*' || REF_CONTEXTS.has(payload)) return UNTRUSTED_EVENT_DATA;
   if (!UNTRUSTED_PAYLOADS.has(payload)) return null;
   return SAFE_EVENT_FIELDS.has(fields.at(-1)) ? null : UNTRUSTED_EVENT_DATA;
 }
@@ -192,7 +195,8 @@ function githubFinding(segments, inputTypes) {
   if (segments.some(isDynamic)) return 'a dynamically indexed github context';
   const [first, ...rest] = segments;
   if (first === undefined) return 'the whole github context';
-  if (REF_CONTEXTS.has(first)) return UNTRUSTED_EVENT_DATA;
+  // github.*.pull_request.title filters through every github property, the event payload included.
+  if (first === '*' || REF_CONTEXTS.has(first)) return UNTRUSTED_EVENT_DATA;
   if (first !== 'event') return null;
   return rest[0] === 'inputs' ? inputFinding(rest.slice(1), inputTypes) : eventFinding(rest);
 }
@@ -210,9 +214,12 @@ export function expressionFindings(expression, inputTypes = new Map()) {
 }
 
 function scriptFindings(text, inputTypes) {
-  return [...text.matchAll(EXPRESSION)].flatMap(([, expression]) =>
+  const findings = [...text.matchAll(EXPRESSION)].flatMap(([, expression]) =>
     expressionFindings(expression, inputTypes),
   );
+  // Fail closed: an opener left after every complete expression is one this scanner cannot read.
+  const unread = EXPRESSION_OPEN.test(text.replace(EXPRESSION, ''));
+  return unread ? [...findings, 'an expression the checker cannot parse'] : findings;
 }
 
 const REMEDY = {
