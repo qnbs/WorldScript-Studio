@@ -55,7 +55,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends sway wayvnc grim weston dbus
           pipx install vncdotool==1.2.0
-          echo "VNCDO=$HOME/.local/bin/vncdo" >> "$GITHUB_ENV"
+          vncdo="$(pipx environment --value PIPX_BIN_DIR)/vncdo"
+          test -x "$vncdo"
+          echo "VNCDO=$vncdo" >> "$GITHUB_ENV"
       - name: Extract the AppImage
         run: |
           set -euo pipefail
@@ -81,8 +83,10 @@ jobs:
           BUILD: ${{ matrix.build }}
         run: |
           export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
-          for r in $(seq "$REPS"); do evidence/wayland/scenario.sh "$BUILD" "$APPRUN" "$SCALE" "$r"; done
+          rc=0
+          for r in $(seq "$REPS"); do evidence/wayland/scenario.sh "$BUILD" "$APPRUN" "$SCALE" "$r" || rc=1; done
           for f in "$OUT"/run-*/steps.txt; do echo "== ${f#"$OUT"/}"; cat "$f"; done
+          exit "$rc"
       - name: Start the app under Weston
         if: matrix.scale == '1'
         env:

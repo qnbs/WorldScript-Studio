@@ -9,17 +9,26 @@ export XDG_RUNTIME_DIR="$N/runtime"; unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 # Every scale keeps a 1600x1000 logical output, the layout the X11 probe's clicks were recorded on (1280x800 window at 160,100).
 case "$SCALE" in 1) MODE=1600x1000;; 2) MODE=3200x2000;; 1.5) MODE=2400x1500;; *) echo "bad scale"; exit 2;; esac
 
+# The output mode and scale go into the config so they apply when HEADLESS-1 is created; they are verified below.
+{ cat "$HERE/sway.conf"; echo "output HEADLESS-1 mode --custom $MODE scale $SCALE"; } > "$N/sway.conf"
 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$HERE/sway.conf" > "$N/sway.log" 2>&1 &
+  sway -c "$N/sway.conf" > "$N/sway.log" 2>&1 &
 SWAY=$!
 for _ in $(seq 100); do ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock >/dev/null 2>&1 && ls "$XDG_RUNTIME_DIR"/wayland-[0-9] >/dev/null 2>&1 && break; sleep 0.1; done
 SWAYSOCK="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' | head -1)"; export SWAYSOCK
 WAYLAND_DISPLAY="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-[0-9]' -printf '%f\n' | head -1)"; export WAYLAND_DISPLAY
-swaymsg output HEADLESS-1 mode --custom "$MODE" scale "$SCALE" > /dev/null
-swaymsg -t get_outputs > "$N/outputs.json"
+fail() { echo "HARNESS FAILURE: $1" >> "$N/steps.txt"; kill "${VNCD:-}" "$SWAY" 2>/dev/null; exit 3; }
+for _ in $(seq 50); do swaymsg -t get_outputs > "$N/outputs.json" 2>/dev/null && command grep -q HEADLESS-1 "$N/outputs.json" && break; sleep 0.1; done
+python3 -I -c 'import json,sys
+o = [x for x in json.load(open(sys.argv[1])) if x["name"] == "HEADLESS-1"][0]
+m = o["current_mode"]; w, h = map(int, sys.argv[2].split("x"))
+print("output %dx%d scale %s" % (m["width"], m["height"], o["scale"]))
+sys.exit(0 if (m["width"], m["height"]) == (w, h) and abs(o["scale"] - float(sys.argv[3])) < 1e-6 else 1)' "$N/outputs.json" "$MODE" "$SCALE" >> "$N/steps.txt" \
+  || fail "output mode/scale not applied (wanted $MODE scale $SCALE)"
 wayvnc --output=HEADLESS-1 127.0.0.1 5900 > "$N/wayvnc.log" 2>&1 &
 VNCD=$!
 for _ in $(seq 100); do (exec 3<>/dev/tcp/127.0.0.1/5900) 2>/dev/null && break; sleep 0.1; done
+(exec 3<>/dev/tcp/127.0.0.1/5900) 2>/dev/null || fail "wayvnc is not listening"
 
 # One VNC connection per call, so wayvnc's virtual pointer and keyboard stay attached for the whole sequence.
 # "C x y" clicks a recorded logical point; the VNC framebuffer is the output in physical pixels, so it is scaled here.
@@ -99,3 +108,5 @@ awk '{ if ($3 > pk[$2]) pk[$2] = $3; last[$2] = $3 } END { for (s in pk) printf 
 echo "config label=$LABEL scale=$SCALE mode=$MODE rep=$REP" >> "$N/steps.txt"
 kill "$VNCD" "$SWAY" 2>/dev/null; wait "$VNCD" "$SWAY" 2>/dev/null
 echo DONE >> "$N/steps.txt"
+# Green must mean the input really reached the app.
+if command grep -q "vncdo failed" "$N/steps.txt"; then exit 4; fi
