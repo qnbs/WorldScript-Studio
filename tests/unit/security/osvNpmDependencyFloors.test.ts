@@ -215,7 +215,7 @@ describe('OSV npm dependency floors', () => {
     }
   });
 
-  it('keeps shipped AI SDK provider snapshots on the patched undici release', () => {
+  it('keeps shipped AI SDK provider snapshots off unpatched undici releases', () => {
     expect(packageManifest.dependencies?.['@ai-sdk/google']).toBeDefined();
     expect(packageManifest.dependencies?.['@ai-sdk/openai']).toBeDefined();
     const providers = Object.entries(lockfile.snapshots ?? {}).filter(([key]) =>
@@ -224,11 +224,13 @@ describe('OSV npm dependency floors', () => {
     const undiciVersions = resolvedVersions('undici');
     expect(providers.length).toBeGreaterThan(0);
     expect(undiciVersions.length).toBeGreaterThan(0);
+    // QNBS-v3 (#1332): provider-utils 5.0.86 dropped undici; a snapshot that still lists it must point at a resolved, floor-checked release.
     expect(
       providers.every(([, snapshot]) => {
         const reference = snapshot.dependencies?.['undici'];
         return (
-          typeof reference === 'string' && referencesResolvedVersion(reference, undiciVersions)
+          reference === undefined ||
+          (typeof reference === 'string' && referencesResolvedVersion(reference, undiciVersions))
         );
       }),
     ).toBe(true);

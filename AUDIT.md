@@ -1,9 +1,11 @@
 # WorldScript Studio — Codebase Audit Report
 
 **2026-12-08 Tauri npm packages held with the Rust side (#1327 successor).** The
-`npm-minor-patch` group (Dependabot #1327) also moved `@tauri-apps/api` and `@tauri-apps/cli` to
-2.13.0, `@tauri-apps/plugin-dialog` to 2.9.0, `@tauri-apps/plugin-fs` to 2.8.0,
-`@tauri-apps/plugin-http` to 2.10.0 and `@tauri-apps/plugin-notification` to 2.8.1. The crates stay
+`npm-minor-patch` group (Dependabot #1327) proposed `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0,
+`@tauri-apps/plugin-dialog` 2.9.0, `@tauri-apps/plugin-fs` 2.8.0, `@tauri-apps/plugin-http` 2.10.0
+and `@tauri-apps/plugin-notification` 2.8.1. None of these ships: they stay at `@tauri-apps/api`
+and `@tauri-apps/cli` 2.12.4, `plugin-dialog` 2.8.4, `plugin-fs` 2.7.1, `plugin-http` 2.8.3 and
+`plugin-notification` 2.8.0, matching the crates. The crates stay
 at `tauri` 2.12.5 and the matching plugin lines (`http` 2.8.3, `fs` 2.7.1, `dialog` 2.8.4), and
 `pnpm exec tauri build` refuses an npm package and crate whose major.minor differ (the Quality Gate's
 `tauri-plugin-versions` check rejects the same plugin mismatches). The matching crates need a newer
