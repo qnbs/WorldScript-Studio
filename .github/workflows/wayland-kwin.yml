@@ -1,0 +1,74 @@
+# Evidence only (#1323, #332). It lives on an evidence branch and is never merged.
+# Upstream KWin 6 from the Ubuntu 26.04 runner's own packages, nested in the headless sway session: calibrates the
+# app's position inside KWin and proves the app runs as a native Wayland client of KWin (evidence/wayland/kwin-lib.sh).
+
+name: Wayland KWin
+
+on:
+  push:
+    branches:
+      - 'evidence/wayland-*'
+    paths:
+      - 'evidence/wayland/kwin-lib.sh'
+      - 'evidence/wayland/kwin.clicks'
+      - 'evidence/wayland/peers.py'
+      - '.github/workflows/wayland-kwin.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayland-kwin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kwin:
+    name: KWin calibrate v1.29.7
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the published v1.29.7 AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.29.7 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage' --dir art
+      - name: Install sway, wayvnc, grim, KWin 6 and vncdotool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends sway wayvnc grim wl-clipboard dbus pipx kwin-wayland breeze
+          dpkg-query -W -f='${Package} ${Version}\n' sway 'libwlroots*' wayvnc 'kwin*' breeze libgl1-mesa-dri libgtk-3-0t64 2>/dev/null | sort
+          pipx install vncdotool==1.2.0
+          vncdo="$(pipx environment --value PIPX_BIN_DIR)/vncdo"
+          test -x "$vncdo"
+          echo "VNCDO=$vncdo" >> "$GITHUB_ENV"
+      - name: Extract the pinned AppImage
+        run: |
+          set -euo pipefail
+          mapfile -t imgs < <(find art -name '*_amd64.AppImage')
+          test "${#imgs[@]}" -eq 1
+          echo "908ffe25b650b874f9764819de5c2532597a1ac684e17456687c5d749f7e6795  ${imgs[0]}" | sha256sum -c -
+          chmod +x "${imgs[0]}"
+          mkdir "$RUNNER_TEMP/appimage"
+          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/${imgs[0]}" --appimage-extract > /dev/null)
+          echo "APPRUN=$RUNNER_TEMP/appimage/squashfs-root/AppRun" >> "$GITHUB_ENV"
+      - name: Click and capture inside KWin
+        run: |
+          export OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          NEST=kwin CLICKS="$(cat evidence/wayland/kwin.clicks)" evidence/wayland/calibrate.sh kwin-v1.29.7 "$APPRUN"
+          rc=$?
+          cat "$OUT"/calibrate-*/steps.txt
+          echo "--- KWin windows"; command grep -h "WSW" "$OUT"/calibrate-*/kwin.log || true
+          exit "$rc"
+      - name: Upload the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wayland-kwin-calibrate
+          path: |
+            ${{ runner.temp }}/out
+            !${{ runner.temp }}/out/**/runtime
+            !${{ runner.temp }}/out/**/profile
+          retention-days: 7
