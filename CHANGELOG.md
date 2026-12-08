@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Dependencies (CI):** Update the `github/codeql-action` group from 4.39.3 to 4.39.5 (`init`, `autobuild`, `analyze`, `upload-sarif`) in `codeql.yml` and `scorecard.yml` (PR #1328; Dependabot source PR #1315). Patch release; all four subpaths move to the same pinned commit together, as `docs/DEPENDABOT-TRIAGE.md` requires. `codeql.yml` also drops a `paths-ignore` input that `init` has never defined: every run ignored it with an "Unexpected input" warning, so the scanned paths stay the same.
+
+- **Dependencies:** Update `@types/react` from 19.3.0 to 19.3.3, a development-only type package; the lockfile's peer references follow (PR #1316). That Dependabot PR was merged directly instead of through a successor PR, so its entry is recorded here.
+
 - **Security: dependency advisories:** `cross-spawn` 7.1.2 closes a critical and two high Windows command-injection advisories on the AI SDK's MCP client path; `ws` 8.23.1 closes a high memory-exhaustion advisory; DOMPurify 3.5.0 closes two template-mode sanitizer bypasses, and the container check now requires it; `terser` 5.51.4 closes a build-time sourcemap leak. In the desktop app, `url` 2.5.9, `cookie` 0.18.3 and `serde_json` 1.0.157 close a crash on nested `blob:` URLs, a cookie nonce reuse after `fork`, and a crash on deeply nested JSON such as a crafted project file. The daily dependency scan has been red since 2026-11-18; with these changes, a local scan with the same scanner version and configuration passes. A waiver for a withdrawn `deepmerge` advisory is removed; four advisories without a compatible fix (`glob` and `minimatch` in development tooling, and `chrono`, which no build compiles) are waived until 2027-01-31 (#1163) (PR #1324).
 
 - **Background worker lifecycle:** Stopping the worker bus while it is still starting now cancels that start, so it cannot become active again after the stop. A later explicit start still works. Pool registration that finishes after shutdown is discarded, and a failed initialization releases its partially installed bus (#552) (PR #1292).
