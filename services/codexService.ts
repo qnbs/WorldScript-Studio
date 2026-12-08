@@ -169,7 +169,7 @@ export const extractStoryCodex = (
   const addMention = (
     entityName: string,
     type: StoryCodexEntity['type'],
-    section: StorySection,
+    source: { section: StorySection; text: string },
     index: number,
     nameId?: string,
     known = false,
@@ -183,9 +183,9 @@ export const extractStoryCodex = (
     const entity = entityMap.get(key)!;
     entity.mentionCount += 1;
     entity.mentions.push({
-      sectionId: section.id,
-      sectionTitle: section.title,
-      excerpt: getExcerpt(`${section.title}\n${section.content}`, index),
+      sectionId: source.section.id,
+      sectionTitle: source.section.title,
+      excerpt: getExcerpt(source.text, index),
       count: 1,
     });
   };
@@ -215,26 +215,27 @@ export const extractStoryCodex = (
   const sectionsToScan = [...manuscript, ...extraSections];
 
   for (const section of sectionsToScan) {
-    const text = `${section.title}\n${section.content}`;
+    // QNBS-v3 (#1348): built once and reused for excerpts; rebuilding it per mention copied the whole chapter every time.
+    const source = { section, text: `${section.title}\n${section.content}` };
 
     for (const known of knownEntities) {
       const regex = new RegExp(`\\b${escapeRegExpLiteral(known.name)}\\b`, 'gi');
-      let match: RegExpExecArray | null = regex.exec(text);
+      let match: RegExpExecArray | null = regex.exec(source.text);
       while (match) {
-        addMention(known.name, known.type, section, match.index, known.id, true);
-        match = regex.exec(text);
+        addMention(known.name, known.type, source, match.index, known.id, true);
+        match = regex.exec(source.text);
       }
     }
 
     const properNounRegex = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})\b/g;
-    for (const match of text.matchAll(properNounRegex)) {
+    for (const match of source.text.matchAll(properNounRegex)) {
       const candidate = normalizeCandidate(match[1] ?? '');
       const normalized = candidate.toLowerCase();
       if (STOPWORDS.has(candidate) || normalized.length < 3) continue;
       if (knownNameIndex.has(normalized)) continue;
       if (entityMap.has(normalized) && entityMap.get(normalized)!.known) continue;
 
-      addMention(candidate, 'unknown', section, match.index, undefined, false);
+      addMention(candidate, 'unknown', source, match.index, undefined, false);
     }
   }
 
