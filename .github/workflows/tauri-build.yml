@@ -102,7 +102,7 @@ jobs:
 
       # Same pinned scanner, config and lockfiles as the CI Security Audit; any finding or scanner error fails this step.
       - name: OSV vulnerability scan (all three lockfiles)
-        uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --config=src-tauri/osv-scanner.toml
@@ -569,7 +569,7 @@ jobs:
 
       - name: Stage GitHub Release as a draft
         id: stage_release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: release-assets/*
           body_path: release-notes.md
