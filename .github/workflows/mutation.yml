@@ -204,6 +204,9 @@ jobs:
       - name: Build combined summary
         env:
           SELECTOR: ${{ github.event.inputs.module || 'all' }}
+          # QNBS-v3 (#1325): dispatch inputs reach the shell only as quoted variables, never as ${{ }} text in the script.
+          MODE_INPUT: ${{ github.event.inputs.mode || 'incremental' }}
+          CONCURRENCY_INPUT: ${{ github.event.inputs.per_job_concurrency || '2' }}
         run: |
           set -o pipefail
           if [ "${{ needs.stryker.result }}" != "success" ]; then
@@ -213,6 +216,8 @@ jobs:
           if [ "${{ needs.stryker.result }}" != "success" ]; then
             exit 1
           fi
-          echo "> Mode: \`${{ github.event.inputs.mode || 'incremental' }}\` | Concurrency: \`${{ github.event.inputs.per_job_concurrency || '2' }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "> Threshold: break ≥ 75 | low ≥ 70 | high ≥ 85" >> "$GITHUB_STEP_SUMMARY"
-          echo "> Individual HTML/JSON reports are available as artifacts." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "> Mode: \`${MODE_INPUT}\` | Concurrency: \`${CONCURRENCY_INPUT}\`"
+            echo "> Threshold: break ≥ 75 | low ≥ 70 | high ≥ 85"
+            echo "> Individual HTML/JSON reports are available as artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
