@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Dependencies (CI):** Update the `github/codeql-action` group from 4.39.3 to 4.39.5 (`init`, `autobuild`, `analyze`, `upload-sarif`) in `codeql.yml` and `scorecard.yml` (PR #1328; Dependabot source PR #1315). Patch release; all four subpaths move to the same pinned commit together, as `docs/DEPENDABOT-TRIAGE.md` requires.
+- **Dependencies (CI):** Update the `github/codeql-action` group from 4.39.3 to 4.39.5 (`init`, `autobuild`, `analyze`, `upload-sarif`) in `codeql.yml` and `scorecard.yml` (PR #1328; Dependabot source PR #1315). Patch release; all four subpaths move to the same pinned commit together, as `docs/DEPENDABOT-TRIAGE.md` requires. `codeql.yml` also drops a `paths-ignore` input that `init` has never defined: every run ignored it with an "Unexpected input" warning, so the scanned paths stay the same.
 
 - **Dependencies:** Update `@types/react` from 19.3.0 to 19.3.3, a development-only type package; the lockfile's peer references follow (PR #1316). That Dependabot PR was merged directly instead of through a successor PR, so its entry is recorded here.
 
