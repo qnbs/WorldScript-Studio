@@ -426,16 +426,23 @@ needs the maintainer.
   input with an option that is not a plain token (GitHub only checks that a value is one of the
   options), an undeclared or dynamically indexed input, the branch contexts `github.head_ref`,
   `github.ref`, `github.ref_name`, `github.base_ref` and `github.event.ref`, whole objects
-  (`toJSON(inputs)`, `toJSON(github.event.pull_request)`), or any field of a payload an outside
-  contributor fills (pull request, issue, comment, review, discussion, commits, workflow run, check
-  suite or run, pusher) that is not on an allow-list of numbers, ids, hashes, timestamps, booleans,
-  enums and GitHub-restricted names such as `login` and `full_name`. Titles, bodies, branch names,
-  labels, descriptions and any field the list does not know fail closed. Context names are matched case-insensitively and literal
-  indexes such as `github['head_ref']` as the dot path they equal. In a `run:` script, pass such a
-  value through `env:` and quote the shell variable; in `actions/github-script`, which runs
-  JavaScript rather than a shell, pass it through `env:` and read it from `process.env`. `choice`
-  inputs with plain-token options, `boolean`, `number` and `environment` inputs are accepted
-  because GitHub constrains their values.
+  (`toJSON(inputs)`, `toJSON(github.event.pull_request)`), wildcards that reach the event
+  (`github.*`, `github.event.*`), or any field of a payload an outside contributor fills that is not
+  on an allow-list of numbers, ids, hashes, timestamps, booleans, enums and GitHub-restricted names
+  such as `login` and `full_name`. Those payloads are `pull_request`, `issue`, `comment`, `review`,
+  `review_comment`, `discussion`, `discussion_comment`, `head_commit`, `commits`, `pages`,
+  `workflow_run`, `check_suite`, `check_run` and `pusher`. Titles, bodies, branch names, labels,
+  descriptions and any field the list does not know fail closed.
+- an expression cannot be read: a `${{` without a matching `}}`. A `}}` inside a quoted string does
+  not end an expression.
+
+Context names are matched case-insensitively, and literal indexes such as `github['head_ref']` are
+read as the dot path they equal. In a `run:` script, pass a free-text value through `env:` and quote
+the shell variable; in `actions/github-script`, which runs JavaScript rather than a shell, pass it
+through `env:` and read it from `process.env`. `choice` inputs with plain-token options, `boolean`,
+`number` and `environment` inputs are accepted because GitHub constrains their values. Step and job
+outputs (`steps.*`, `needs.*`), `env` and `vars` are not inspected: a step that copies contributor
+text into an output must be treated as free text wherever that output is used.
 
 This is defense in depth. The trusted `scripts/workflow-policy-check.mjs` cannot be changed by a
 pull request (see `docs/REVIEWER-GOVERNANCE.md`), so these checks live in their own script and
