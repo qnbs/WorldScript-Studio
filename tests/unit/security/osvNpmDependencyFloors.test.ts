@@ -37,9 +37,8 @@ const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
 // The reviewed advisories; any other ID needs its own review before it may be waived.
 // Requalified 2026-11-11, except the last four, which were reviewed and added on 2026-12-07 (#1163).
 // GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
+// RUSTSEC-2024-0429 (glib) and RUSTSEC-2024-0370 (proc-macro-error) left it on 2026-12-08: the Tauri 2.13 line removed both crates' affected versions (#573).
 const REQUALIFIED_WAIVER_IDS = [
-  'RUSTSEC-2024-0429',
-  'RUSTSEC-2024-0370',
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
   'RUSTSEC-2026-0372',

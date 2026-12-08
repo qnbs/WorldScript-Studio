@@ -1,35 +1,15 @@
 # osv-scanner ignore list for src-tauri/Cargo.lock + crates/Cargo.lock + pnpm-lock.yaml
 # All entries have been evaluated and accepted by the maintainer.
-# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163)
+# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163) / 2026-12-08 (glib and proc-macro-error retired with the Tauri 2.13 line, #573)
 
 # ─── GTK3 Rust bindings (Linux WebKit stack) ────────────────────────────────
-# webkit2gtk 2.0.2 (required by wry 0.55.x / Tauri 2.x for Linux) depends on
-# the 0.18.x series of GTK3 Rust bindings. These crates are marked "unmaintained"
-# in the advisory DB because they were superseded by the gtk4 crate series.
-# No patched 0.18.x version exists and upgrading to 0.19+ would require a major
-# breaking change in Tauri's Linux WebView stack (webkit2gtk → webkit2gtk-4.1).
-# These crates only affect Linux desktop builds; the PWA is unaffected.
-
 ## RUSTSEC-2024-0411..0420 were removed on 2026-09-20 after the exact CI
 ## OSV invocation reported them as unused ignores against all three lockfiles.
-## The GTK3 crates remain in Cargo.lock, but the current scanner no longer
-## matches those advisory IDs. RUSTSEC-2024-0429 below remains active.
-
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2024-0429"
-ignoreUntil = "2027-01-31T00:00:00Z"
-reason = "glib 0.18.5 (CVSS 6.9, GHSA-wrw7-89jp-8q8g): memory safety issue in GTK3 glib Rust binding; only exploitable on Linux desktop via WebKit process; glib 0.22.x fixes it but requires webkit2gtk 4.1+ which Tauri 2.x does not yet support on this platform. Track upstream: https://github.com/tauri-apps/wry/issues"
-
-# ─── proc-macro-error ────────────────────────────────────────────────────────
-# Build-time only procedural macro helper; no runtime footprint.
-# The 1.0.4 release is the final version; the crate is archived on crates.io.
-# No CVE score — advisory classification is "unmaintained".
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2024-0370"
-ignoreUntil = "2027-01-31T00:00:00Z"
-reason = "proc-macro-error 1.0.4: unmaintained build-time proc-macro helper; no runtime exposure; no newer version exists"
+## RUSTSEC-2024-0429 (glib 0.18.5, unsound VariantStrIter) and RUSTSEC-2024-0370
+## (proc-macro-error 1.0.4, unmaintained) were removed on 2026-12-08 with the
+## Tauri 2.13 line (#573): it moves the Linux stack to gtk-rs 0.19 / glib 0.22.11
+## and webkit2gtk 3.0, and proc-macro-error left src-tauri/Cargo.lock. The exact CI
+## invocation then reported both as unused ignores.
 
 ## RUSTSEC-2024-0436 (paste 1.0.15) was removed on 2026-10-20: paste came only
 ## through the Candle subtree, which left src-tauri/Cargo.lock with the
