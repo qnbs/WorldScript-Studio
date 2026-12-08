@@ -424,10 +424,13 @@ needs the maintainer.
 - a `run:` script or `actions/github-script` code expands a free-text value with `${{ }}`. Free text
   means a `workflow_dispatch` or `workflow_call` input of type `string` (or no type), a `choice`
   input with an option that is not a plain token (GitHub only checks that a value is one of the
-  options), an undeclared or dynamically indexed input, or contributor-controlled event text:
-  `github.head_ref`, `github.ref`, `github.ref_name` and `github.base_ref`, titles, bodies, branch
-  names and commit messages, and any whole object that contains them (`toJSON(inputs)`,
-  `toJSON(github.event.pull_request)`). Context names are matched case-insensitively and literal
+  options), an undeclared or dynamically indexed input, the branch contexts `github.head_ref`,
+  `github.ref`, `github.ref_name`, `github.base_ref` and `github.event.ref`, whole objects
+  (`toJSON(inputs)`, `toJSON(github.event.pull_request)`), or any field of a payload an outside
+  contributor fills (pull request, issue, comment, review, discussion, commits, workflow run, check
+  suite or run, pusher) that is not on an allow-list of numbers, ids, hashes, timestamps, booleans,
+  enums and GitHub-restricted names such as `login` and `full_name`. Titles, bodies, branch names,
+  labels, descriptions and any field the list does not know fail closed. Context names are matched case-insensitively and literal
   indexes such as `github['head_ref']` as the dot path they equal. In a `run:` script, pass such a
   value through `env:` and quote the shell variable; in `actions/github-script`, which runs
   JavaScript rather than a shell, pass it through `env:` and read it from `process.env`. `choice`
