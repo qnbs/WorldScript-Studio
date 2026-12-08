@@ -102,6 +102,18 @@ jobs:
             echo "::notice::base reviewer checker is absent (bootstrap); using the PR copy this one time."
             node scripts/check-reviewer-config.mjs
           fi
+      # QNBS-v3 (#1325): PRs run the trusted base copy against the PR workspace, like the reviewer gate; the PR copy runs only while the base has none.
+      - name: Workflow event policy gate (pull_request_target scope, script expressions)
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -n "${TRUSTED_BASE_WORKSPACE:-}" ] \
+             && [ -f "$TRUSTED_BASE_WORKSPACE/scripts/workflow-event-policy.mjs" ]; then
+            WORKFLOW_EVENT_POLICY_ROOT="$GITHUB_WORKSPACE" \
+              node "$TRUSTED_BASE_WORKSPACE/scripts/workflow-event-policy.mjs"
+          else
+            echo "::notice::base event-policy checker is absent (bootstrap) or this is not a PR; using this checkout's copy."
+            node scripts/workflow-event-policy.mjs
+          fi
 
   # ----------------------------------------------------------
   # 0. SECURITY: pnpm audit + gitleaks + dependency review
