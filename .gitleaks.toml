@@ -33,3 +33,19 @@ regexes = [
   '''^apt-cef-harness-deps-v1$''',
   '''^apt-tauri-linux-deps-v1$''',
 ]
+
+# ─── Added detection: stateless GitHub App installation tokens ──────────────
+#
+# GitHub App installation tokens, including the GITHUB_TOKEN of GitHub Actions, moved to a stateless
+# format in 2026 (GitHub changelog, 2026-10-02: "Stateless GitHub App installation tokens rolled out").
+# They keep the `ghs_` prefix but are about 520 characters long, vary in length, and contain `_`, `.`
+# and `-`. gitleaks' default `github-app-token` rule (8.30.1, the latest release) still expects exactly
+# 36 alphanumerics after the prefix and misses them (gitleaks/gitleaks#2192). This rule uses the
+# detection pattern GitHub documents for both formats and treats the token as opaque: it assumes no
+# internal structure and no maximum length. It only adds detection; every default rule stays active.
+# Remove it once a gitleaks release detects the stateless format with its default rule.
+[[rules]]
+id = "github-app-installation-token-stateless"
+description = "GitHub App installation token in either format, including the stateless one of about 520 characters"
+regex = '''ghs_[A-Za-z0-9._-]{36,}'''
+keywords = ["ghs_"]
