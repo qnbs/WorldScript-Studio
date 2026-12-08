@@ -421,7 +421,8 @@ needs the maintainer.
 `scripts/workflow-event-policy.mjs` runs in the Workflow Policy Gate. It fails when:
 
 - a workflow other than `reviewer-governance-trust.yml` declares `pull_request_target`;
-- a `run:` script or `actions/github-script` code expands a free-text value with `${{ }}`. Free text
+- a `run:` script or `actions/github-script` code (the action reference and its `script` input in
+  any letter case, as GitHub resolves them) expands a free-text value with `${{ }}`. Free text
   means a `workflow_dispatch` or `workflow_call` input of type `string` (or no type), a `choice`
   input with an option that is not a plain token (GitHub only checks that a value is one of the
   options), an undeclared or dynamically indexed input, the branch contexts `github.head_ref`,

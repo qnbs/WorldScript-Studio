@@ -92,7 +92,8 @@ const SAFE_EVENT_FIELDS = new Set([
 // Git ref names may contain $( and backticks; whoever pushes or dispatches chooses them.
 const REF_CONTEXTS = new Set(['head_ref', 'ref', 'ref_name', 'base_ref']);
 const UNTRUSTED_EVENT_DATA = 'untrusted event data';
-const GITHUB_SCRIPT = /^actions\/github-script@/;
+// GitHub resolves a `uses:` owner/repo case-insensitively, and the runner hands `with:` keys to the action upper-cased.
+const GITHUB_SCRIPT = /^actions\/github-script@/i;
 
 /** The checked repository: WORKFLOW_EVENT_POLICY_ROOT when the trusted base copy checks a PR workspace, else this script's checkout. */
 export function resolveProjectRoot(env = process.env) {
@@ -151,8 +152,11 @@ function declaredInputTypes(workflow) {
 function stepScripts(step) {
   const scripts = [];
   if (typeof step?.run === 'string') scripts.push({ kind: 'run', text: step.run });
-  const script = GITHUB_SCRIPT.test(String(step?.uses ?? '')) ? step.with?.script : undefined;
-  if (typeof script === 'string') scripts.push({ kind: 'github-script', text: script });
+  if (!GITHUB_SCRIPT.test(String(step?.uses ?? '').trim()) || !isMapping(step.with)) return scripts;
+  for (const [input, value] of Object.entries(step.with)) {
+    if (input.toLowerCase() === 'script' && typeof value === 'string')
+      scripts.push({ kind: 'github-script', text: value });
+  }
   return scripts;
 }
 

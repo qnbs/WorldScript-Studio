@@ -241,6 +241,28 @@ jobs:
     ]);
   });
 
+  // GitHub runs these spellings as actions/github-script with its `script` input, so the checker must read them too.
+  it.each([
+    ['Actions/GitHub-Script', 'script'],
+    ['ACTIONS/GITHUB-SCRIPT', 'script'],
+    ['actions/github-script', 'Script'],
+    ['actions/github-script', 'SCRIPT'],
+  ])('checks the script of `uses: %s` with the input spelled %s', (action, input) => {
+    const source = `
+on: pull_request
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ${action}@0123456789abcdef0123456789abcdef01234567
+        with:
+          ${input}: core.info("${expr('github.event.pull_request.body')}")
+`;
+    expect(messages('pr.yml', source)).toEqual([
+      'job `work`, step 1: untrusted event data is expanded into github-script code; pass it through `env:` and read it from `process.env`',
+    ]);
+  });
+
   it.each([
     ['toJSON(github.event.pull_request)', 'untrusted event data'],
     ['github.event.pull_request.head', 'untrusted event data'],
