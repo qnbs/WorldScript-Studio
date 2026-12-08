@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { CODECOV_BUNDLE_NAME, codecovBundleOptions } from '../../config/codecovBundleAnalysis';
 
@@ -28,13 +29,15 @@ describe('codecovBundleOptions (#607)', () => {
 
   // Every token-authenticated upload got 404 from get-pre-signed-url; the build and its plugins never need the secret.
   it('never hands the plugin an upload token', () => {
+    // A fresh random sentinel per run: the assertion follows this exact value, and the source holds no credential-shaped literal.
+    const sentinel = randomUUID();
     const options = codecovBundleOptions({
       CODECOV_BUNDLE_ANALYSIS: 'true',
-      CODECOV_TOKEN: 'not-a-real-token',
+      CODECOV_TOKEN: sentinel,
       ACTIONS_ID_TOKEN_REQUEST_URL: OIDC_URL,
     });
     expect(options).not.toHaveProperty('uploadToken');
-    expect(JSON.stringify(options)).not.toContain('not-a-real-token');
+    expect(JSON.stringify(options)).not.toContain(sentinel);
   });
 
   it('attributes the upload to the PR head SHA when one is given', () => {
