@@ -156,3 +156,21 @@ updates:
           - 'patch'
         patterns:
           - '*'
+
+  # Container base images in the root Dockerfile. Without this entry the NGINX runner stayed on the
+  # April 2025 1.27.5 image while nginx.org published 37 advisories (#1313). The runner follows the
+  # stable NGINX branch: Dependabot proposes its patch releases only, because a minor step would reach
+  # mainline (odd minor); moving to the next stable branch is a deliberate change (see
+  # docs/DEPENDABOT-TRIAGE.md). Node builder majors move with the Node runtime policy (#569).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: 'node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'nginx'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']

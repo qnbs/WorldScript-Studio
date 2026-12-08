@@ -7,7 +7,9 @@ import { GITHUB_PAGES_BASE } from '../config/resolveViteBase';
 
 /**
  * True when the current web build is served from a host that can run a serverless function
- * (Vercel, Cloudflare Pages, or local dev), false on the static-only GitHub Pages mirror.
+ * (Vercel, Cloudflare Pages, or local dev), false on the static-only GitHub Pages mirror and on a
+ * static host that serves the root base, which the build marks with `VITE_SERVERLESS_PROXY=false`
+ * (the Docker image: NGINX serves `/` and has no `/api/claude-proxy`, #1336).
  *
  * Signal: `import.meta.env.BASE_URL` is Vite's build-time-injected base path — already this
  * codebase's canonical GitHub-Pages-vs-edge marker (see config/resolveViteBase.ts, which computes
@@ -15,5 +17,6 @@ import { GITHUB_PAGES_BASE } from '../config/resolveViteBase';
  * the '/WorldScript-Studio/' subpath; Vercel, Cloudflare Pages, and custom domains serve from '/'.
  */
 export function isServerlessProxyCapable(): boolean {
+  if (import.meta.env.VITE_SERVERLESS_PROXY === 'false') return false;
   return import.meta.env.BASE_URL !== GITHUB_PAGES_BASE;
 }
