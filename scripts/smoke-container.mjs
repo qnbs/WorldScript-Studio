@@ -268,13 +268,16 @@ async function probeAll(base) {
 
 /** The probe verdict, or one finding when a probe cannot complete, so the findings collected before it still print. */
 export async function probeFindings(base, conf) {
+  let probed;
   try {
-    const { responses, assetPath } = await probeAll(base);
-    return { assetPath, failures: evaluateResponses(conf, responses, assetPath) };
+    probed = await probeAll(base);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return { assetPath: null, failures: [`HTTP probes failed against ${base}: ${reason}`] };
   }
+  // Outside the try: an error in the verdict itself must surface as an error, not as a probe failure.
+  const { responses, assetPath } = probed;
+  return { assetPath, failures: evaluateResponses(conf, responses, assetPath) };
 }
 
 async function inspectContainer(container, conf) {
