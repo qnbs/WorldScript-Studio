@@ -211,7 +211,8 @@ jobs:
         )
       }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # QNBS-v3: only Intel macOS gets more than 45 minutes; its build step took 7-32 minutes in recent runs and one run hit the job limit unfinished (#1356).
+    timeout-minutes: ${{ matrix.job-timeout || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -223,6 +224,8 @@ jobs:
             arch: arm64
           - os: macos-26-intel
             arch: x86_64
+            job-timeout: 90
+            build-timeout: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -261,6 +264,8 @@ jobs:
           cat third-party/*.third-party-notices.txt | sed -n '/^Licenses flagged/,/^------/p' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Tauri app
+        # QNBS-v3: 60 on Intel leaves 30 of its 90 job minutes for the other steps (5-13 so far), so an overrunning build should fail as a step and keep its log.
+        timeout-minutes: ${{ matrix.build-timeout || 45 }}
         shell: bash
         env:
           NOTICES_FILE: ${{ steps.third_party.outputs.notices_file }}
