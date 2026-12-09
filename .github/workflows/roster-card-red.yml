@@ -1,0 +1,30 @@
+name: Roster card layout, red proof (evidence)
+
+# Evidence-only workflow on an evidence branch: runs the new roster layout tests against the code
+# WITHOUT the fix, to show that they fail for the right reason. Never merged to main.
+on:
+  push:
+    branches: [evidence/roster-card-red]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run the roster layout tests
+        run: pnpm exec playwright test tests/e2e/characters.spec.ts tests/e2e/world.spec.ts --project=chromium --grep "fills its roster cell" --reporter=list
+        env:
+          CI: 'true'
+          PLAYWRIGHT_SKIP_VRT: 'true'
