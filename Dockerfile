@@ -1,6 +1,6 @@
 # ─── Stage 1: Build ───────────────────────────────────────────────────────────
 # QNBS-v3: SHA-pinned to prevent supply-chain attacks (Scorecard Pinned-Dependencies); exact Node patch at or above the security floor in tests/unit/tooling/nodeRuntimePins.test.ts (#1245).
-FROM node:22.23.5-alpine3.24@sha256:d6e6d1cae4ed0cda2dc336db1bbea6457c2b5d2a8bcd9ac1d80b909fe1c4f638 AS builder
+FROM node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS builder
 # QNBS-v3: the digest, not the tag, decides what runs; fail the build unless it is the tagged Node patch (#1245).
 RUN test "$(node -p 'process.versions.node')" = "22.23.5"
 
