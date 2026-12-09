@@ -37,6 +37,7 @@ jobs:
           done
           node scripts/pwa-assets/capture-screenshots.mjs \
             --base-url http://127.0.0.1:4173/WorldScript-Studio/ --out "$PWD/shots"
+          node scripts/pwa-assets/probe-characters.mjs "$PWD/shots" || true
 
       - name: Upload screenshots
         if: always()
