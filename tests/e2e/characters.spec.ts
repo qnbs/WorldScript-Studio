@@ -119,4 +119,32 @@ test.describe('Character CRUD (CI-only)', () => {
     await expect(page.getByText('Alpha Char')).toBeVisible();
     await expect(page.getByText('Beta Char')).toBeVisible();
   });
+
+  // Regression: a roster card is a <button>, which sizes to its content inside a block wrapper. Without a
+  // portrait the only in-flow content is a 64px icon, so the card collapsed to a 66px tile and hid the name.
+  test('a character without a portrait fills its roster cell', async ({ page }) => {
+    await clickNavItem(page, /Characters/i);
+    await page
+      .getByRole('button', { name: /Add Manually/i })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByRole('button', { name: /Add Manually/i }).click();
+    const nameInput = page.getByRole('dialog').getByRole('textbox', { name: /^Name$/i });
+    await expect(nameInput).toBeVisible({ timeout: 8000 });
+    await nameInput.clear();
+    await nameInput.fill('Imara Quill');
+    await page.waitForTimeout(900);
+    await page.keyboard.press('Escape');
+
+    const card = page.getByRole('button', { name: /Imara Quill/i });
+    await expect(card).toBeVisible({ timeout: 8000 });
+    const cardBox = await card.boundingBox();
+    const cellBox = await card.locator('xpath=..').boundingBox();
+    expect(cardBox, 'card has a layout box').not.toBeNull();
+    expect(cellBox, 'grid cell has a layout box').not.toBeNull();
+    // The card must span its grid cell (allow subpixel rounding), not shrink to its icon.
+    expect(cardBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (cellBox?.width ?? Number.POSITIVE_INFINITY) - 2,
+    );
+    expect(cardBox?.width ?? 0).toBeGreaterThan(120);
+  });
 });

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **Character and world cards no longer collapse without a picture:** a roster card for a character without a portrait, or a world without an ambiance image, shrank to a 66 px tile that hid its name, because the card is a button and only its icon gave it a width. Cards now span their grid cell, and two end-to-end checks measure the card against its cell (PR #1362).
 - **Autosave test pins the five-second maximum:** the never-pausing edit test now fails if the forced save moves away from five seconds, and the listener overview no longer says autosave writes to IndexedDB only (PR #1359).
 - **Docs: v1.29.9 release record and a release badge that stays current:** the evidence record states what was verified after publication, the README badge reads the latest release from GitHub instead of a hardcoded version, and the 1.29.9 autosave heading no longer promises more than its text (issue #1356).
 
