@@ -129,7 +129,8 @@ try {
         });
         await page.waitForTimeout(300);
         const target = path.join(outDir, shot.file);
-        await page.screenshot({ path: target, type: 'png' });
+        // scale 'device' (Playwright's default, stated here on purpose) keeps one picture pixel per device pixel: 720x1280 on the phone profile.
+        await page.screenshot({ path: target, type: 'png', scale: 'device' });
         console.log(`[pwa-screenshots] ${shot.file} ${fs.statSync(target).size} bytes`);
       } catch (error) {
         failures += 1;

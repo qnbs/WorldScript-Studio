@@ -61,6 +61,9 @@ describe('Vercel ignored build step (previews on demand)', () => {
       'patches/some-dep@1.0.0.patch',
       'scripts/vercel-ignore-build.mjs',
       'scripts/resolve-deploy-base.mjs',
+      'scripts/sync-deploy-base.mjs',
+      // Shared rewrite rule that sync-deploy-base.mjs applies to the public assets of an edge build.
+      'scripts/deploy-base-patch.mjs',
       'config/resolveViteBase.ts',
     ]) {
       expect(decideBuild({ env: preview, changedFiles: ['README.md', file] })).toEqual({
