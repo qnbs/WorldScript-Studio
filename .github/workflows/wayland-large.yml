@@ -39,7 +39,7 @@ jobs:
           - build: v1.29.8
             sha256: ef20b5c111dbf1a4e8fe6e09f0951a09f872f80d5b57c0cd03b2f4654d735dc3
           - build: candidate
-            sha256: PIN_CANDIDATE
+            sha256: b4e8876cb39074a61f04f1183713670843037d1f7371af641a2e17ee0bde39c7
     env:
       REPS: '2'
     steps:
@@ -52,7 +52,7 @@ jobs:
         with:
           name: tauri-bundle-ubuntu-22.04
           path: art
-          run-id: RUN_CANDIDATE
+          run-id: 48188199826
           github-token: ${{ github.token }}
       - name: Download the published v1.29.8 AppImage
         if: matrix.build == 'v1.29.8'
