@@ -221,6 +221,7 @@ jobs:
       - name: Download the published v1.29.9 package
         env:
           GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
         run: gh release download v1.29.9 --repo "$GITHUB_REPOSITORY" --pattern "*_1.29.9_${ARCH}.dmg" --dir cand
       - name: Download the published v1.29.8 package
         env:
