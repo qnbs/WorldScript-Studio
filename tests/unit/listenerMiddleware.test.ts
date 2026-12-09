@@ -434,10 +434,20 @@ describe('auto-save project listener', () => {
     await vi.advanceTimersByTimeAsync(1500);
     mockPersistProjectAutosaveSnapshot.mockClear();
 
-    for (let i = 0; i < 24; i++) {
-      store.dispatch(projectActions.updateTitle(`Draft ${i}`));
-      await vi.advanceTimersByTimeAsync(500);
-    }
+    const typeEveryHalfSecond = async (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        store.dispatch(projectActions.updateTitle(`Draft ${i}`));
+        await vi.advanceTimersByTimeAsync(500);
+      }
+    };
+    // QNBS-v3: pins the interval itself; a count after 12 s alone also passes with a 5.9 s max wait.
+    await typeEveryHalfSecond(0, 9);
+    store.dispatch(projectActions.updateTitle('Draft 9'));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(mockPersistProjectAutosaveSnapshot).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+    await typeEveryHalfSecond(10, 24);
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(2);
 
     await vi.advanceTimersByTimeAsync(1000);

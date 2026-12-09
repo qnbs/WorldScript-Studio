@@ -57,7 +57,7 @@ export const listenerMiddleware = createListenerMiddleware();
 export { isAnalyticsPersistenceAllowed };
 
 // Listener categories in this file:
-//   1. Auto-Save        — project data + version control → IDB (debounced 1s, at most 5s apart)
+//   1. Auto-Save        — project data + version control → storageService: IDB, or files on desktop (debounced 1s, at most 5s apart)
 //   2. Auto-Track       — Codex extraction (always-on; promoted from enableCodexAutoTracking flag)
 //   3. RAG Index        — incremental re-embedding on manuscript edits (debounced 3s)
 //   4. DuckDB Dual-Write — analytics tables updated on save (when enableDuckDbAnalytics)
