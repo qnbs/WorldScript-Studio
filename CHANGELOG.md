@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **Evidence only, never merged (v1.29.9 readback):** this branch carries one throwaway workflow that pulls the published GHCR image by digest and runs the repository container smoke test against it. Nothing on it ships.
+
 ## [1.29.9] — 2026-12-09
 
 - **Release status:** 1.29.9 is a stability and data-integrity maintenance release after 1.29.8. Clearing a character's or world's name no longer freezes the app and exhausts memory on the next manuscript edit; this affected 1.29.7 and 1.29.8, so updating is recommended. Pasting and editing very large chapters is far faster, a save now starts at most five seconds into uninterrupted editing, and a damaged binder hierarchy no longer hangs the app. No storage format change, no migration and no dependency change.

@@ -1,0 +1,56 @@
+# Throwaway evidence workflow for the v1.29.9 readback. It lives only on an evidence branch and is never merged.
+# It pulls the image the v1.29.9 tag published to GHCR, by digest, on an amd64 runner, checks that the
+# 1.29.9, 1.29 and latest tags name that digest, and runs the repository's own container smoke test against it.
+name: GHCR runtime evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/ghcr-runtime-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-runtime-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Published image on ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The image is published for linux/amd64 only, as every release before it (docker.yml platforms).
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/qnbs/worldscript-studio
+      DIGEST: sha256:a0ab2e644b9501375d487d161e52d71df03e1c5eb39dfce5b7bf02e8961610b6
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.23.5
+      - name: Pull the published image by digest and check its tags and architecture
+        run: |
+          set -euo pipefail
+          for t in 1.29.9 1.29 latest; do
+            d="$(docker buildx imagetools inspect "$IMAGE:$t" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+            test "$d" = "$DIGEST" || { echo "::error::$IMAGE:$t is $d, not $DIGEST"; exit 1; }
+          done
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker pull "$IMAGE@$DIGEST"
+          arch="$(docker image inspect "$IMAGE@$DIGEST" --format '{{.Architecture}}')"
+          test "$arch" = "$ARCH" || { echo "::error::pulled $arch on an $ARCH runner"; exit 1; }
+          echo "1.29.9, 1.29 and latest name $DIGEST; this runner pulled its $arch image" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the container smoke test against the published image
+        run: |
+          set -euo pipefail
+          node scripts/smoke-container.mjs "$IMAGE@$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
