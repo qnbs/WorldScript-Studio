@@ -39,6 +39,14 @@ try {
     report[target.name] = bucket;
     const context = await browser.newContext({ locale: 'en-US' });
     const page = await context.newPage();
+    const swLogs = [];
+    const pageErrors = [];
+    page.on('console', (message) => {
+      const text = message.text();
+      if (/\[SW\]|service ?worker|precache/i.test(text))
+        swLogs.push(`${message.type()}: ${text.slice(0, 220)}`);
+    });
+    page.on('pageerror', (error) => pageErrors.push(String(error).slice(0, 220)));
     await page.goto(target.url, { waitUntil: 'domcontentloaded' });
     await Promise.race([
       page.locator('#sidebar').waitFor({ state: 'visible', timeout: 30000 }),
@@ -144,14 +152,40 @@ try {
     );
 
     // Offline behaviour must be unchanged: once the service worker is ready, an offline reload still boots the shell.
-    const swReady = await page.evaluate(() =>
-      Promise.race([
-        navigator.serviceWorker?.ready.then(() => true),
-        new Promise((r) => setTimeout(() => r(false), 30000)),
-      ]),
+    // Diagnose first: registration state over time, caches, and the app's own [SW] log lines.
+    const timeline = [];
+    let activated = false;
+    for (let second = 0; second <= 90 && !activated; second += 5) {
+      const snapshot = await page.evaluate(async () => {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        return {
+          controller: navigator.serviceWorker.controller?.scriptURL ?? null,
+          registrations: registrations.map((r) => ({
+            scope: r.scope,
+            installing: r.installing?.state ?? null,
+            waiting: r.waiting?.state ?? null,
+            active: r.active?.state ?? null,
+          })),
+          caches: await caches.keys(),
+        };
+      });
+      timeline.push({ second, ...snapshot });
+      activated = snapshot.registrations.some((r) => r.active === 'activated');
+      if (!activated) await page.waitForTimeout(5000);
+    }
+    bucket.serviceWorkerTimeline = timeline;
+    bucket.swLogs = swLogs.slice(0, 40);
+    bucket.pageErrors = pageErrors.slice(0, 10);
+    console.log(`[${target.name}] sw timeline last: ${JSON.stringify(timeline.at(-1))}`);
+    console.log(`[${target.name}] sw logs: ${JSON.stringify(swLogs.slice(0, 12))}`);
+    console.log(`[${target.name}] page errors: ${JSON.stringify(pageErrors.slice(0, 5))}`);
+    check(
+      bucket,
+      'service worker activates',
+      activated,
+      JSON.stringify(timeline.at(-1)?.registrations),
     );
-    check(bucket, 'service worker becomes ready', swReady === true, String(swReady));
-    if (swReady === true) {
+    if (activated) {
       await context.setOffline(true);
       try {
         await page.reload({ waitUntil: 'domcontentloaded' });
