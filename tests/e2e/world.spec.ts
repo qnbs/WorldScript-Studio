@@ -56,4 +56,30 @@ test.describe('World Building CRUD (CI-only)', () => {
     await expect(page.getByText('Valdoria')).toBeVisible();
     await expect(page.getByText('Mistreach')).toBeVisible();
   });
+
+  // Regression: same collapse as the character roster — the world card is a <button> that shrank to its icon.
+  test('a world without an ambiance image fills its roster cell', async ({ page }) => {
+    await clickNavItem(page, /World Building/i);
+    await page
+      .getByRole('button', { name: /Add Manually/i })
+      .waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByRole('button', { name: /Add Manually/i }).click();
+    const nameInput = page.getByRole('dialog').getByRole('textbox', { name: /^Name$/i });
+    await expect(nameInput).toBeVisible({ timeout: 8000 });
+    await nameInput.clear();
+    await nameInput.fill('Thornwick');
+    await page.waitForTimeout(900);
+    await page.keyboard.press('Escape');
+
+    const card = page.getByRole('button', { name: /Thornwick/i });
+    await expect(card).toBeVisible({ timeout: 8000 });
+    const cardBox = await card.boundingBox();
+    const cellBox = await card.locator('xpath=..').boundingBox();
+    expect(cardBox, 'card has a layout box').not.toBeNull();
+    expect(cellBox, 'grid cell has a layout box').not.toBeNull();
+    expect(cardBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (cellBox?.width ?? Number.POSITIVE_INFINITY) - 2,
+    );
+    expect(cardBox?.width ?? 0).toBeGreaterThan(120);
+  });
 });

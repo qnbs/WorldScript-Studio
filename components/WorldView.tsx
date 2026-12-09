@@ -634,7 +634,7 @@ const WorldCard: FC<{ world: World; animationIndex: number }> = React.memo(
       <Card
         as="button"
         onClick={() => handleSelect(world)}
-        className="group text-left relative overflow-hidden transition-all duration-300 hover:-translate-y-1 animate-in"
+        className="group block w-full text-left relative overflow-hidden transition-all duration-300 hover:-translate-y-1 animate-in"
         style={{ '--index': animationIndex } as React.CSSProperties}
       >
         {/* QNBS-v3: atlas-completeness ring — at-a-glance signal of how developed a world is */}
