@@ -76,6 +76,8 @@ export default defineConfig({
           '**/duckdb/**',
           // QNBS-v3 (#1272): worker bundles load on demand (DuckDB, inference, WebLLM, plugins); precaching them would add megabytes to every install.
           '**/worker-*',
+          // Install-dialog screenshots are fetched by the browser from the network when it shows the install prompt; they are never needed offline.
+          '**/screenshots/**',
         ],
       },
       // Manifest bereits in public/manifest.json eingebunden

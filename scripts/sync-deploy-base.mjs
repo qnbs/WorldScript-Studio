@@ -6,11 +6,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GITHUB_PAGES_BASE, rewriteDeployBase } from './deploy-base-patch.mjs';
 import { deployBase } from './resolve-deploy-base.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const GITHUB_PAGES_BASE = '/WorldScript-Studio/';
 
 if (deployBase === GITHUB_PAGES_BASE) {
   console.log('[sync-deploy-base] GitHub Pages base — no public patches');
@@ -23,7 +23,7 @@ for (const rel of files) {
   const file = path.join(root, rel);
   try {
     const text = fs.readFileSync(file, 'utf8');
-    const patched = text.split(GITHUB_PAGES_BASE).join(deployBase);
+    const patched = rewriteDeployBase(text, deployBase);
     if (patched === text) {
       console.warn(`[sync-deploy-base] WARNING: ${rel} — pattern not found, skipping`);
       continue;
