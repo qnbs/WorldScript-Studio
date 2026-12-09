@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
-- **PWA install assets, first part:** a dedicated monochrome icon for themed launcher icons, tooling that captures install screenshots from a synthetic project in the real production build, and a test that keeps that project importable. The manifest itself is wired up in the next commits of this change.
+- **PWA install metadata:** the manifest now carries six real screenshots (three wide, three narrow) captured from the production build with an invented project, plus a dedicated monochrome icon for themed launcher icons; the empty `iarc_rating_id` is gone and the screenshots stay out of the offline precache. A new manifest test pins every declared image to its real size and type and checks that paths survive the root-deployment rewrite. `related_applications` is deliberately not declared, because the desktop builds are direct downloads with no store id to point at.
 - **Autosave test pins the five-second maximum:** the never-pausing edit test now fails if the forced save moves away from five seconds, and the listener overview no longer says autosave writes to IndexedDB only (PR #1359).
 - **Docs: v1.29.9 release record and a release badge that stays current:** the evidence record states what was verified after publication, the README badge reads the latest release from GitHub instead of a hardcoded version, and the 1.29.9 autosave heading no longer promises more than its text (issue #1356).
 

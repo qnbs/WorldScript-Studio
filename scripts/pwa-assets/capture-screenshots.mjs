@@ -31,7 +31,7 @@ const baseUrl = argument('base-url', 'http://127.0.0.1:4173/WorldScript-Studio/'
 const outDir = path.resolve(argument('out', path.join(root, 'tests/e2e/results/pwa-shots')));
 const projectFile = path.join(root, 'scripts/pwa-assets/screenshot-project.json');
 
-/** @type {{ name: string, viewport: {width:number,height:number}, scale: number, isMobile: boolean, shots: {file:string, url:string, ready: RegExp}[] }[]} */
+/** @type {{ name: string, viewport: {width:number,height:number}, scale: number, isMobile: boolean, shots: {file:string, url:string, ready: RegExp, settleMs?: number}[] }[]} */
 const formFactors = [
   {
     name: 'wide',
@@ -40,8 +40,13 @@ const formFactors = [
     isMobile: false,
     shots: [
       { file: 'wide-manuscript.png', url: '?view=manuscript', ready: /Chapter 1/ },
-      { file: 'wide-characters.png', url: '?view=characters', ready: /Mara Ellory/ },
       { file: 'wide-plot-board.png', url: '#/board', ready: /Chapter 1/ },
+      { file: 'wide-dashboard.png', url: '?view=dashboard', ready: /Lantern Tide/ },
+      {
+        url: '?view=characters',
+        ready: /Mara Ellory/,
+        settleMs: 5000,
+      },
     ],
   },
   {
@@ -51,8 +56,8 @@ const formFactors = [
     isMobile: true,
     shots: [
       { file: 'narrow-manuscript.png', url: '?view=manuscript', ready: /Chapter 1/ },
-      { file: 'narrow-characters.png', url: '?view=characters', ready: /Mara Ellory/ },
       { file: 'narrow-dashboard.png', url: '?view=dashboard', ready: /Lantern Tide/ },
+      { file: 'narrow-plot-board.png', url: '#/board', ready: /Chapter 1/ },
     ],
   },
 ];
@@ -93,12 +98,24 @@ try {
       localStorage.setItem('worldscript-language', 'en');
     });
     const page = await context.newPage();
-    await page.goto(baseUrl);
-    await page.getByTestId('welcome-portal').waitFor({ state: 'visible', timeout: 30000 });
-    await page.locator('input[type="file"][accept=".json"]').setInputFiles(projectFile);
-    await waitForShell(page);
-    // Autosave settles within five seconds; the later URL navigations reload from storage.
-    await page.waitForTimeout(7000);
+    try {
+      await page.goto(baseUrl);
+      await page.getByTestId('welcome-portal').waitFor({ state: 'visible', timeout: 30000 });
+      // The import input lives on the portal's "open existing project" view.
+      await page
+        .getByRole('button', { name: /open (an )?existing project|open project/i })
+        .first()
+        .click();
+      await page.locator('input[type="file"][accept=".json"]').setInputFiles(projectFile);
+      await waitForShell(page);
+      // Autosave settles within five seconds; the later URL navigations reload from storage.
+      await page.waitForTimeout(7000);
+    } catch (error) {
+      await page
+        .screenshot({ path: path.join(outDir, `failed-import-${form.name}.png`), type: 'png' })
+        .catch(() => {});
+      throw error;
+    }
 
     for (const shot of form.shots) {
       try {
@@ -106,8 +123,16 @@ try {
         await waitForShell(page);
         await dismissOverlays(page);
         await page.getByText(shot.ready).first().waitFor({ state: 'visible', timeout: 20000 });
-        await page.waitForTimeout(1200);
+        await page.waitForTimeout(shot.settleMs ?? 1200);
         await dismissOverlays(page);
+        // A reload can restore a scroll position; every picture starts at the top of its view.
+        await page.evaluate(() => {
+          window.scrollTo(0, 0);
+          for (const el of document.querySelectorAll('*')) {
+            if (el.scrollTop > 0) el.scrollTop = 0;
+          }
+        });
+        await page.waitForTimeout(300);
         const target = path.join(outDir, shot.file);
         await page.screenshot({ path: target, type: 'png' });
         console.log(`[pwa-screenshots] ${shot.file} ${fs.statSync(target).size} bytes`);

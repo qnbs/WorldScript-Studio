@@ -37,6 +37,57 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "icon-monochrome-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ],
+
+  "screenshots": [
+    {
+      "src": "screenshots/wide-manuscript.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Manuscript editor with chapter navigator, distraction-free writing area and inspector"
+    },
+    {
+      "src": "screenshots/wide-plot-board.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Scene board that arranges chapters into three acts"
+    },
+    {
+      "src": "screenshots/wide-dashboard.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Project dashboard with word count, characters, worlds and writing momentum"
+    },
+    {
+      "src": "screenshots/narrow-manuscript.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Manuscript editor on a phone with the chapter text and bottom navigation"
+    },
+    {
+      "src": "screenshots/narrow-dashboard.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Project dashboard on a phone with a Jump Back In button"
+    },
+    {
+      "src": "screenshots/narrow-plot-board.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Scene board on a phone showing the first act"
     }
   ],
 
@@ -115,6 +166,5 @@
   "categories": ["productivity", "utilities", "entertainment", "education"],
   "lang": "en",
   "dir": "ltr",
-  "prefer_related_applications": false,
-  "iarc_rating_id": ""
+  "prefer_related_applications": false
 }

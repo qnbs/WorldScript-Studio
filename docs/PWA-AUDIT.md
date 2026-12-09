@@ -184,6 +184,23 @@ mobile installed PWA     = touch/mobile shell
 
 Installation is never required for project safety or core writing.
 
+### 5.1 Install metadata and assets
+
+What `public/manifest.json` declares for the install experience, and the evidence behind each entry:
+
+| Field                              | State                                  | Basis                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orientation`                      | `any`                                  | No orientation lock: the editor must stay usable in portrait and landscape, and a lock would trade writing comfort for a catalogue signal. A catalogue that only counts `portrait` or `landscape` as a preferred orientation will not count `any`.                                                                                                      |
+| `icons` purpose `any` / `maskable` | 192, 512 PNG plus the SVG              | Unchanged. The maskable entry reuses `icon-512.png`.                                                                                                                                                                                                                                                                                                    |
+| `icons` purpose `monochrome`       | `icon-monochrome-512.png`              | Same W monogram as `favicon.svg`, alpha channel only, so a launcher can tint it. Source: `scripts/pwa-assets/icon-monochrome.svg`; render with `node scripts/pwa-assets/render-monochrome-icon.mjs`.                                                                                                                                                    |
+| `screenshots`                      | 3 wide (1280x720), 3 narrow (720x1280) | Captured from the production build with an invented project, never from user data. Paths are relative to the manifest, so one file serves GitHub Pages (`/WorldScript-Studio/`), Vercel and Docker (`/`). Excluded from the service-worker precache (`vite.config.ts`), because browsers fetch them from the network when they show the install dialog. |
+| `related_applications`             | not declared                           | The registry of platforms is made of stores. The desktop builds are direct downloads from GitHub Releases, which has no registered platform and no store id; declaring one would invent an association. `prefer_related_applications` stays `false`. The official desktop downloads are linked from the README and the release page.                    |
+| `file_handlers`                    | not declared yet                       | Tracked in #481. It is added together with the `launchQueue` consumer and the shared import validation, never as a declaration alone.                                                                                                                                                                                                                   |
+
+`tests/unit/pwaManifest.test.ts` pins this contract: every declared image exists at exactly the declared size, type and form factor, labels are present, relative paths survive the root-deployment rewrite of `scripts/sync-deploy-base.mjs`, and empty placeholder metadata cannot come back. Where a browser ignores a field (for example screenshots outside Chromium's richer install dialog), the product behaves exactly as before.
+
+Regenerating the screenshots: build the app, serve it with `vite preview`, run `node scripts/pwa-assets/capture-screenshots.mjs --base-url <served url> --out <dir>`, then `pngquant --quality=70-90 --strip --force` and copy the six files named in the manifest into `public/screenshots/`. The capture imports `scripts/pwa-assets/screenshot-project.json` through the real welcome-portal import; `tests/unit/pwaScreenshotProject.test.ts` keeps that project importable.
+
 ---
 
 ## 6. Offline-first correctness
