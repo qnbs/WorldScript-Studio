@@ -1,0 +1,159 @@
+{
+  "title": "The Lantern Tide",
+  "logline": "When the tide stops returning to a harbour city, a ferry clerk must light the last lantern and decide what the sea gets to keep.",
+  "characters": [
+    {
+      "id": "c-mara",
+      "name": "Mara Ellory",
+      "backstory": "Raised by her grandmother in the lower town, Mara learned to read tide tables before she could read books. When the ferry stopped running she inherited a locked trunk of letters and a promise she did not make.",
+      "motivation": "To light the last harbour lantern and learn what happened to the drowned city.",
+      "appearance": "Slight and weathered, with salt-stiff dark hair and her grandmother's brass compass on a cord.",
+      "personalityTraits": "Observant, stubborn, quietly funny",
+      "flaws": "Counts things when anxious; trusts maps more than people",
+      "notes": "Narrator of the main thread.",
+      "characterArc": "From an observer of the tide to the person who decides what the sea keeps.",
+      "relationships": "Granddaughter of Odile Ellory; wary ally of Tobias Venn."
+    },
+    {
+      "id": "c-tobias",
+      "name": "Tobias Venn",
+      "backstory": "A former surveyor who lost his licence after charting the lower harbour a second time and publishing the discrepancy.",
+      "motivation": "To prove the water is moving and to finish the map he was forbidden to complete.",
+      "appearance": "Tall, stooped, ink on every cuff.",
+      "personalityTraits": "Precise, dry, loyal once convinced",
+      "flaws": "Hoards information; mistakes secrecy for safety",
+      "notes": "Keeps the map room above the net loft.",
+      "characterArc": "From guarding the map to sharing it.",
+      "relationships": "Employer and reluctant mentor to Mara."
+    },
+    {
+      "id": "c-isolde",
+      "name": "Isolde Quay",
+      "backstory": "Customs inspector with a ledger that does not add up and a family tradition of looking away.",
+      "motivation": "To keep Saltmere's lights burning on her own terms.",
+      "appearance": "Immaculate coat, grey gloves, a pen she never lends.",
+      "personalityTraits": "Composed, strategic, secretly sentimental",
+      "flaws": "Manipulates the people she protects",
+      "notes": "Antagonist-ally; revealed in act two.",
+      "characterArc": "From manager of secrets to the one who finally tells them.",
+      "relationships": "Old rival of the harbourmaster; handler of Mara's route."
+    },
+    {
+      "id": "c-harbourmaster",
+      "name": "The Harbourmaster",
+      "backstory": "Has tended the chain and the winch for longer than the town has kept records.",
+      "motivation": "To keep the bargain that holds the sea back from the quay.",
+      "appearance": "Broad hands, rope-coloured eyes, always wet to the elbow.",
+      "personalityTraits": "Patient, literal, unsettling",
+      "flaws": "Answers only the question asked",
+      "notes": "Never gives a name.",
+      "characterArc": "Static; the story changes around him.",
+      "relationships": "Keeper of the lantern's price."
+    }
+  ],
+  "worlds": [
+    {
+      "id": "w-saltmere",
+      "name": "Saltmere",
+      "description": "A harbour city that rebuilt itself above its own drowned streets. The sea withdraws every seventh evening, and the lower town goes down to meet it.",
+      "geography": "A crescent bay closed by a long stone mole. The old city lies beneath the harbour floor, its bridges still standing in the silt.",
+      "magicSystem": "Lanterns lit with a price. Each flame holds back the water for as long as the bargain is kept.",
+      "culture": "Dock families keep ledgers of favours instead of coin. Every child learns the forty-one lamp positions.",
+      "notes": "Tide table follows a seven-day rhythm, not the moon.",
+      "timeline": [
+        {
+          "id": "t1",
+          "era": "The Drowning",
+          "year": 1,
+          "title": "The bridges go under",
+          "description": "The old city is lost in a single night; the first lantern is lit."
+        },
+        {
+          "id": "t2",
+          "era": "The Ledger Years",
+          "year": 212,
+          "title": "The ferry guild is founded",
+          "description": "Trade moves to the surface and the lower town is sealed."
+        },
+        {
+          "id": "t3",
+          "era": "Now",
+          "year": 388,
+          "title": "The forty-second lamp fails",
+          "description": "The ferry stops running."
+        }
+      ],
+      "locations": [
+        {
+          "id": "l1",
+          "name": "The Long Mole",
+          "description": "A stone arm closing the bay, lit by forty-one lamps.",
+          "type": "other"
+        },
+        {
+          "id": "l2",
+          "name": "Customs House",
+          "description": "Isolde's office, ledger room and roof.",
+          "type": "castle"
+        },
+        {
+          "id": "l3",
+          "name": "The Net Loft",
+          "description": "Tobias keeps the map room above the old nets.",
+          "type": "village"
+        },
+        {
+          "id": "l4",
+          "name": "Lantern Temple",
+          "description": "Where the keys are kept and the bargains recorded.",
+          "type": "temple"
+        }
+      ]
+    }
+  ],
+  "outline": [
+    {
+      "id": "o1",
+      "title": "Act I — The dark lamp",
+      "description": "Mara meets the harbourmaster and learns the ferry will not run until the forty-second lamp is lit."
+    },
+    {
+      "id": "o2",
+      "title": "Act II — The old quay",
+      "description": "With Tobias's map she follows the falling tide to the drowned city."
+    },
+    {
+      "id": "o3",
+      "title": "Act III — The price",
+      "description": "Isolde forces the choice: a bargain kept, or the sea let in."
+    }
+  ],
+  "manuscript": [
+    {
+      "id": "s1",
+      "title": "Chapter 1 — The Dark Lamp",
+      "content": "The lamps along Saltmere harbour were lit by hand, one at a time, and Mara Ellory had counted every one of them on her way down the stairs. Forty-one. The forty-second, the one at the end of the long mole, had been dark for a week.\n\nShe stopped where the stones began to glisten. Beyond the last bollard the tide was pulling out faster than any almanac allowed, drawing the sea back from the pilings like a cloth from a table. Somewhere under that retreating water, her grandmother had always said, the old city kept its own lights burning.\n\n\"You are late,\" said the harbourmaster, without turning around. He was winding a brass handle that had no business turning anything, and the chain it pulled came up out of the dark water wet, heavy and humming.\n\n\"The ferry did not run,\" Mara said.\n\n\"The ferry will not run again until the lantern is lit.\" He finally looked at her, and his eyes were the colour of old rope. \"Did she tell you what it costs?\"",
+      "status": "first-draft",
+      "act": 1
+    },
+    {
+      "id": "s2",
+      "title": "Chapter 2 — The Map Room",
+      "content": "Tobias Venn kept the map room the way other men keep a grudge: carefully, and in the dark. When Mara found him he was pinning a chart of the lower harbour to the table with four mismatched stones, and he did not look up until she had read it twice.\n\n\"Those soundings are wrong,\" she said.\n\n\"Those soundings are twenty years old. The water has moved since then.\" He tapped a faded cross near the edge of the paper. \"The old quay was here. If the tide keeps falling you will be able to walk to it by morning.\"\n\nMara studied the cross. It sat exactly where her grandmother's letters had said the first lantern was hung, back when Saltmere was a city of bridges and the sea had not yet learned to take things back.\n\n\"And the people who go down there?\"\n\nTobias shrugged, and the stones on the chart shifted a hair. \"They come back changed, or they come back late. Mostly late.\"",
+      "status": "first-draft",
+      "act": 1
+    },
+    {
+      "id": "s3",
+      "title": "Chapter 3 — The Empty Harbour",
+      "content": "By dusk the harbour had emptied. Fishing boats leaned on their keels in the mud, and children from the lower town walked out between them with buckets, picking up whatever the sea had left behind: glass floats, a dented kettle, a clock that still ticked.\n\nIsolde Quay watched from the roof of the customs house, her coat buttoned to the chin. She had arranged the evening carefully. The lantern keeper's key, the unlit lamp, the borrowed boat waiting at the foot of the mole. Everything except the girl who was supposed to carry it all.\n\n\"She will come,\" Isolde said to nobody. \"People like her always come.\"\n\nBelow her, a small light moved along the water's edge, steady and unhurried, and for a moment she was not sure whether it was a lamp or a reflection of one.",
+      "status": "outline",
+      "act": 2
+    }
+  ],
+  "projectGoals": {
+    "totalWordCount": 60000,
+    "targetDate": null
+  },
+  "writingHistory": []
+}

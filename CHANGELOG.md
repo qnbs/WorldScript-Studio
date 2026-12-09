@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **PWA install assets, first part:** a dedicated monochrome icon for themed launcher icons, tooling that captures install screenshots from a synthetic project in the real production build, and a test that keeps that project importable. The manifest itself is wired up in the next commits of this change.
 - **Autosave test pins the five-second maximum:** the never-pausing edit test now fails if the forced save moves away from five seconds, and the listener overview no longer says autosave writes to IndexedDB only (PR #1359).
 - **Docs: v1.29.9 release record and a release badge that stays current:** the evidence record states what was verified after publication, the README badge reads the latest release from GitHub instead of a hardcoded version, and the 1.29.9 autosave heading no longer promises more than its text (issue #1356).
 
