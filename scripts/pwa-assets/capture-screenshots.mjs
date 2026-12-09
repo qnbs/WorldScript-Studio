@@ -93,12 +93,24 @@ try {
       localStorage.setItem('worldscript-language', 'en');
     });
     const page = await context.newPage();
-    await page.goto(baseUrl);
-    await page.getByTestId('welcome-portal').waitFor({ state: 'visible', timeout: 30000 });
-    await page.locator('input[type="file"][accept=".json"]').setInputFiles(projectFile);
-    await waitForShell(page);
-    // Autosave settles within five seconds; the later URL navigations reload from storage.
-    await page.waitForTimeout(7000);
+    try {
+      await page.goto(baseUrl);
+      await page.getByTestId('welcome-portal').waitFor({ state: 'visible', timeout: 30000 });
+      // The import input lives on the portal's "open existing project" view.
+      await page
+        .getByRole('button', { name: /open (an )?existing project|open project/i })
+        .first()
+        .click();
+      await page.locator('input[type="file"][accept=".json"]').setInputFiles(projectFile);
+      await waitForShell(page);
+      // Autosave settles within five seconds; the later URL navigations reload from storage.
+      await page.waitForTimeout(7000);
+    } catch (error) {
+      await page
+        .screenshot({ path: path.join(outDir, `failed-import-${form.name}.png`), type: 'png' })
+        .catch(() => {});
+      throw error;
+    }
 
     for (const shot of form.shots) {
       try {
