@@ -1,10 +1,9 @@
 # v1.29.9 release evidence
 
-**Status: in preparation (version-preparation PR open).** `PREPARED` is reached only when that PR is merged and the
-resulting-main gates pass; its merge commit is the release candidate. Gate results for that exact SHA are collected on
-#1356 and written into this record by the post-release truth PR, because any later change to this
-file would change the candidate. Nothing is tagged or published. The owner authorized preparing and publishing v1.29.9
-on 2026-12-08 once the bounded scope is complete and every applicable release gate passes.
+**Status: VERIFIED (2026-12-09).** Signed annotated tag `v1.29.9` (tag object `f19ac7a4`) on
+`80f81900ec1b91fc742da7ec1ed0b5980a3390d7`, published 2026-12-09 01:27 UTC. The owner authorized preparing and
+publishing v1.29.9 on 2026-12-08 once the bounded scope was complete and every applicable release gate passed. The
+detailed gate records are on #1356.
 
 ## Why 1.29.9
 
@@ -33,14 +32,38 @@ dependency set or the Rust source since 1.29.8. System requirements are unchange
 
 ## State ladder
 
-| State       | Required evidence                                                                                                                                                  | Status  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `PREPARED`  | Signed version-preparation PR merged; version metadata synchronized; resulting-main gates complete                                                                 | pending |
-| `CANDIDATE` | Exact protected main SHA frozen after push CI/CD, CodeQL, Pages, Production, build check and retention                                                             | pending |
-| `QUALIFIED` | Container precheck, fresh exact-candidate OSV, 4-leg packaging, arch checks, release rehearsal, upgrade checks, packaged unnamed-entry and large-chapter scenarios | pending |
-| `TAGGED`    | Signed annotated `v1.29.9` tag verified against the qualified SHA                                                                                                  | pending |
-| `PUBLISHED` | All three tag workflows succeed: Tauri (desktop assets), Docker (GHCR image) and tag CI/CD                                                                         | pending |
-| `VERIFIED`  | Release inventory, `latest.json` and signatures, checksums, both macOS architectures, GHCR image serves the app, upgrade from the published 1.29.8 packages        | pending |
+| State       | Evidence                                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `PREPARED`  | Version-preparation PR #1357 merged as `ec3a95b7`                                                                                   |
+| `CANDIDATE` | `80f81900`: CI/CD 48188133319, CodeQL 48188133194, build check 48188133218, Pages and Vercel serving 1.29.9, retention dry run      |
+| `QUALIFIED` | OSV 48188209364, gate proofs 48188216272 and 48188275521, packaging 48188199826, packaged scenarios and upgrade checks below        |
+| `TAGGED`    | Signed annotated tag on the qualified SHA                                                                                           |
+| `PUBLISHED` | CI/CD 48199238676, Docker 48199238544 and Tauri 48199238546 succeeded on the first attempt                                          |
+| `VERIFIED`  | 25 assets, updater manifest and signatures, macOS architectures, GHCR image, upgrade from the published 1.29.8 packages (see below) |
+
+The first candidate, `ec3a95b7`, was withdrawn before tagging: its Intel macOS build leg hit the 45-minute job limit
+with no job log. #1358 raised the limit for that leg only; the successful tag-run leg took 37 minutes.
+
+## Packaged-application evidence
+
+- **Unnamed character and world** (AppImage, Wayland compositor, two runs, 48193945605): the published 1.29.8 reached
+  2,621 and 2,747 MB and had to be killed; 1.29.9 opened the same profile below 800 MB, stored the typed text and kept
+  both entries.
+- **100,000-word chapter** (two runs, 48193945719): 1.29.8 stored the pasted text after 320 s and lost a character
+  typed after reopening in one run; 1.29.9 stored it after 10 s and kept that character in both runs. Peak memory while pasting was higher in
+  1.29.9 (1,282 to 1,530 MB against 1,114 to 1,284 MB).
+- **Upgrade from the published 1.29.8 packages** (48194492082 with candidate packages, 48207574173 with published
+  ones): DEB, RPM, NSIS, MSI and both macOS architectures. The MSI path checks identity and a data marker without
+  launching the app. Data is what a first start creates plus marker files, not a user-authored project.
+
+## Published artifacts
+
+- **Release:** 25 assets, each SHA-256 equal to its API digest. `latest.json` names 1.29.9 with seven platform
+  entries; the seven minisign signatures verify against the shipped key and are bound to 1.29.9.
+- **macOS updater payloads:** `com.worldscript.studio` 1.29.9, thin arm64 and thin x86_64.
+- **GHCR:** `1.29.9`, `1.29` and `latest` are
+  `sha256:a0ab2e644b9501375d487d161e52d71df03e1c5eb39dfce5b7bf02e8961610b6`; the container smoke test passed against
+  it (48205684528). `1.29.8` is unchanged.
 
 ## Known limitations
 
