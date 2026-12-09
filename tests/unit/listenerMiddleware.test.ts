@@ -442,8 +442,10 @@ describe('auto-save project listener', () => {
     };
     // QNBS-v3: pins the interval itself; a count after 12 s alone also passes with a 5.9 s max wait.
     await typeEveryHalfSecond(0, 9);
+    store.dispatch(projectActions.updateTitle('Draft 9'));
+    await vi.advanceTimersByTimeAsync(499);
     expect(mockPersistProjectAutosaveSnapshot).not.toHaveBeenCalled();
-    await typeEveryHalfSecond(9, 10);
+    await vi.advanceTimersByTimeAsync(1);
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
     await typeEveryHalfSecond(10, 24);
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(2);
