@@ -2,6 +2,7 @@
 /**
  * Renders scripts/pwa-assets/icon-monochrome.svg to public/icon-monochrome-512.png with Chromium
  * (the SVG uses a mask that simpler rasterizers ignore). Output: 512x512 PNG with alpha.
+ * Prerequisite (once per machine): pnpm exec playwright install chromium
  * Usage: node scripts/pwa-assets/render-monochrome-icon.mjs
  */
 import fs from 'node:fs';

@@ -14,6 +14,26 @@ describe('PWA screenshot project', () => {
   });
 
   it('contains only invented content: no email, URL or absolute path', () => {
-    expect(text).not.toMatch(/@[\w-]+\.\w{2,}|https?:\/\/|\/home\/|[A-Z]:\\/);
+    const forbidden: [string, RegExp][] = [
+      ['email address', /[\w.+-]+@[\w-]+\.[\w.-]+/],
+      ['URL with a scheme', /\b[a-z][a-z0-9+.-]*:\/\//i],
+      ['web address', /\bwww\./i],
+      ['Windows drive or UNC path', /[A-Za-z]:[\\/]|\\\\[\w.-]+\\/],
+      ['Unix absolute path', /(?:^|[\s"'(=])\/[\w.~-]+(?:\/[\w.~-]+)+/],
+    ];
+    for (const [label, pattern] of forbidden) {
+      expect(text, label).not.toMatch(pattern);
+    }
+  });
+
+  it('is captured as exactly the screenshots the manifest declares', () => {
+    // Static check on the capture script's shot list: scope is the file names it writes, not its behaviour.
+    const script = readFileSync('scripts/pwa-assets/capture-screenshots.mjs', 'utf8');
+    const captured = [...script.matchAll(/file:\s*'([^']+)'/g)].map((m) => m[1]).sort();
+    const manifest = JSON.parse(readFileSync('public/manifest.json', 'utf8')) as {
+      screenshots: { src: string }[];
+    };
+    const declared = manifest.screenshots.map((s) => s.src.replace(/^screenshots\//, '')).sort();
+    expect(captured).toEqual(declared);
   });
 });

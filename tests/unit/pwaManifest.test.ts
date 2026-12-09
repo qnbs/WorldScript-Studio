@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { rewriteDeployBase } from '../../scripts/deploy-base-patch.mjs';
 
 interface ManifestIcon {
   src: string;
@@ -104,6 +105,8 @@ describe('PWA manifest screenshots', () => {
       expect(
         Math.max(size.width, size.height) / Math.min(size.width, size.height),
       ).toBeLessThanOrEqual(2.3);
+      // Only the two values browsers know: anything else would silently count as narrow.
+      expect(['wide', 'narrow']).toContain(shot.form_factor);
       if (shot.form_factor === 'wide') expect(size.width).toBeGreaterThan(size.height);
       else expect(size.height).toBeGreaterThan(size.width);
     }
@@ -124,8 +127,12 @@ describe('PWA manifest screenshots', () => {
 
 describe('PWA manifest deployment parity', () => {
   it('uses image paths relative to the manifest, so one file serves a subpath and a root deployment', () => {
+    const manifestUrl = new URL('https://example.test/app/manifest.json');
     for (const asset of [...manifest.icons, ...(manifest.screenshots ?? [])]) {
       expect(asset.src, asset.src).not.toMatch(/^(\/|[a-z]+:)/i);
+      // A parent segment would leave the folder the manifest is served from.
+      expect(asset.src, asset.src).not.toContain('..');
+      expect(new URL(asset.src, manifestUrl).pathname.startsWith('/app/'), asset.src).toBe(true);
     }
   });
 
@@ -140,8 +147,9 @@ describe('PWA manifest deployment parity', () => {
     for (const url of urls) expect(url?.startsWith(manifest.scope), String(url)).toBe(true);
   });
 
-  it('stays valid after the root-deployment rewrite of scripts/sync-deploy-base.mjs', () => {
-    const rooted = JSON.parse(manifestText.split('/WorldScript-Studio/').join('/')) as Manifest;
+  it('stays valid after the root-deployment rewrite that scripts/sync-deploy-base.mjs applies', () => {
+    // Same function the script calls, so a change to the rewrite rule is caught here.
+    const rooted = JSON.parse(rewriteDeployBase(manifestText, '/')) as Manifest;
     expect(rooted.id).toBe('/');
     expect(rooted.scope).toBe('/');
     expect(rooted.start_url.startsWith('/')).toBe(true);
