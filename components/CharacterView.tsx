@@ -607,7 +607,7 @@ const CharacterCard: FC<{ character: Character; animationIndex: number }> = Reac
       <Card
         as="button"
         onClick={() => handleSelect(character)}
-        className="group text-left relative overflow-hidden transition-all duration-300 hover:-translate-y-1 animate-in"
+        className="group block w-full text-left relative overflow-hidden transition-all duration-300 hover:-translate-y-1 animate-in"
         style={{ '--index': animationIndex } as React.CSSProperties}
       >
         {/* QNBS-v3: dossier-completeness ring — at-a-glance signal of how developed a character is */}
