@@ -34,7 +34,7 @@ dependency set or the Rust source since 1.29.8. System requirements are unchange
 
 | State       | Evidence                                                                                                                            |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `PREPARED`  | Version-preparation PR #1357 merged as `ec3a95b7`                                                                                   |
+| `PREPARED`  | #1357 merged as `ec3a95b7`; its CI/CD 48171506938, CodeQL 48171507372 and build check 48171507032 passed                            |
 | `CANDIDATE` | `80f81900`: CI/CD 48188133319, CodeQL 48188133194, build check 48188133218, Pages and Vercel serving 1.29.9, retention dry run      |
 | `QUALIFIED` | OSV 48188209364, gate proofs 48188216272 and 48188275521, packaging 48188199826, packaged scenarios and upgrade checks below        |
 | `TAGGED`    | Signed annotated tag on the qualified SHA                                                                                           |
