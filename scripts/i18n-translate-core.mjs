@@ -29,19 +29,19 @@ export class TranslationError extends Error {
 /** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
 export const FATAL_KINDS = new Set(['quota', 'auth', 'budget']);
 
-const TOKEN = /\{\{(\p{L}[\p{L}\p{N}]*)\}\}/gu;
-
 /** Short stable fingerprint of an English source string. */
 export function sourceFingerprint(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
 }
 
-/** Sorted `{{token}}` multiset of a string, joined for comparison. */
+const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
+
+/**
+ * Sorted multiset of every `{{...}}` group in a string, joined for comparison. Raw groups are
+ * compared so a malformed token in a result (`{{123}}`, `{{ name }}`) is a mismatch, not ignored.
+ */
 export function placeholderSignature(text) {
-  return [...text.matchAll(TOKEN)]
-    .map((m) => m[1])
-    .sort()
-    .join(',');
+  return (text.match(ANY_DOUBLE_BRACE) ?? []).sort().join(',');
 }
 
 /**

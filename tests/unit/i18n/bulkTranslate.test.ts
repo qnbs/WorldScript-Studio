@@ -78,6 +78,10 @@ describe('result validation', () => {
     expect(rejectionReason('Hello {{name}}', 'Xin chào {{tên}}')).toMatch(/placeholders changed/);
     expect(rejectionReason('Hello {{name}}', 'Xin chào')).toMatch(/placeholders changed/);
     expect(rejectionReason('{{a}} {{a}}', '{{a}}')).toMatch(/placeholders changed/);
+    expect(rejectionReason('Hello {{name}}', 'Chào {{name}} {{123}}')).toMatch(
+      /placeholders changed/,
+    );
+    expect(rejectionReason('Hello {{name}}', 'Chào {{ name }}')).toMatch(/placeholders changed/);
     expect(rejectionReason('Hello {{name}}', 'Xin chào <span translate="no">{{name}}</span>')).toBe(
       'leftover protection markup',
     );
