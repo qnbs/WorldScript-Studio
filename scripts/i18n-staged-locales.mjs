@@ -26,6 +26,31 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Errors for one string value: empty, single-brace tokens, or a different placeholder multiset. */
+function stringValueErrors(where, key, refValue, value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return [`${where}: "${key}" must be a non-empty string`];
+  }
+  const errors = [];
+  if (SINGLE_BRACE.test(value)) {
+    errors.push(`${where}: "${key}" has a single-brace placeholder (use {{...}})`);
+  }
+  const expected = placeholderTokens(refValue).join(',');
+  const actual = placeholderTokens(value).join(',');
+  if (expected !== actual) {
+    errors.push(`${where}: "${key}" placeholders [${actual}] differ from English [${expected}]`);
+  }
+  return errors;
+}
+
+/** Errors for one staged entry compared with the English value under the same key. */
+function entryErrors(where, refData, key, value) {
+  if (!Object.hasOwn(refData, key)) return [`${where}: extra key "${key}" (not in English)`];
+  const refValue = refData[key];
+  if (typeof refValue === 'string') return stringValueErrors(where, key, refValue, value);
+  return typeof value === typeof refValue ? [] : [`${where}: "${key}" has the wrong type`];
+}
+
 /**
  * Compares one staged module against its English source. Returns a list of human-readable errors
  * (empty when the module is valid).
@@ -33,34 +58,32 @@ function isPlainObject(value) {
 export function validateStagedModule(code, moduleName, refData, stagedData) {
   const where = `locales/${code}/${moduleName}.json`;
   if (!isPlainObject(stagedData)) return [`${where}: top level must be a JSON object`];
-  const errors = [];
-  for (const key of Object.keys(refData)) {
-    if (!Object.hasOwn(stagedData, key)) errors.push(`${where}: missing key "${key}"`);
+  const missing = Object.keys(refData)
+    .filter((key) => !Object.hasOwn(stagedData, key))
+    .map((key) => `${where}: missing key "${key}"`);
+  const invalid = Object.entries(stagedData).flatMap(([key, value]) =>
+    entryErrors(where, refData, key, value),
+  );
+  return [...missing, ...invalid];
+}
+
+/** Module name for a directory entry, or null when it is not a `<english-module>.json` file. */
+function moduleNameOf(entry, modules) {
+  if (!entry.isFile() || !entry.name.endsWith('.json')) return null;
+  const name = entry.name.slice(0, -5);
+  return modules.has(name) ? name : null;
+}
+
+/** Parses the English and staged copies of one module; returns `{ error }` when either is invalid. */
+function readModulePair(localesDir, code, fileName) {
+  try {
+    return {
+      refData: JSON.parse(readFileSync(join(localesDir, REF_LANG, fileName), 'utf8')),
+      stagedData: JSON.parse(readFileSync(join(localesDir, code, fileName), 'utf8')),
+    };
+  } catch (error) {
+    return { error: `locales/${code}/${fileName}: invalid JSON (${error.message})` };
   }
-  for (const [key, value] of Object.entries(stagedData)) {
-    if (!Object.hasOwn(refData, key)) {
-      errors.push(`${where}: extra key "${key}" (not in ${REF_LANG}/${moduleName}.json)`);
-      continue;
-    }
-    const refValue = refData[key];
-    if (typeof refValue !== 'string') {
-      if (typeof value !== typeof refValue) errors.push(`${where}: "${key}" has the wrong type`);
-      continue;
-    }
-    if (typeof value !== 'string' || value.trim() === '') {
-      errors.push(`${where}: "${key}" must be a non-empty string`);
-      continue;
-    }
-    if (SINGLE_BRACE.test(value)) {
-      errors.push(`${where}: "${key}" has a single-brace placeholder (use {{...}})`);
-    }
-    const expected = placeholderTokens(refValue).join(',');
-    const actual = placeholderTokens(value).join(',');
-    if (expected !== actual) {
-      errors.push(`${where}: "${key}" placeholders [${actual}] differ from English [${expected}]`);
-    }
-  }
-  return errors;
 }
 
 /** Validates one staged folder; unknown or unreadable entries fail closed. */
@@ -69,22 +92,14 @@ export function validateStagedLocale(code, localesDir = LOCALES_DIR) {
   const errors = [];
   const present = [];
   for (const entry of readdirSync(join(localesDir, code), { withFileTypes: true })) {
-    const moduleName = entry.name.endsWith('.json') ? entry.name.slice(0, -5) : null;
-    if (!entry.isFile() || moduleName === null || !modules.has(moduleName)) {
-      errors.push(`locales/${code}/${entry.name}: not an English module file`);
-      continue;
+    const moduleName = moduleNameOf(entry, modules);
+    const pair = moduleName ? readModulePair(localesDir, code, entry.name) : null;
+    if (!pair) errors.push(`locales/${code}/${entry.name}: not an English module file`);
+    else if (pair.error) errors.push(pair.error);
+    else {
+      present.push(moduleName);
+      errors.push(...validateStagedModule(code, moduleName, pair.refData, pair.stagedData));
     }
-    let refData;
-    let stagedData;
-    try {
-      refData = JSON.parse(readFileSync(join(localesDir, REF_LANG, entry.name), 'utf8'));
-      stagedData = JSON.parse(readFileSync(join(localesDir, code, entry.name), 'utf8'));
-    } catch (error) {
-      errors.push(`locales/${code}/${entry.name}: invalid JSON (${error.message})`);
-      continue;
-    }
-    present.push(moduleName);
-    errors.push(...validateStagedModule(code, moduleName, refData, stagedData));
   }
   return { code, modules: present.sort(), total: modules.size, errors };
 }
