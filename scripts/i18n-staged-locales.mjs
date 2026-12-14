@@ -17,6 +17,14 @@ const DOUBLE_BRACE = /\{\{(\p{L}[\p{L}\p{N}]*)\}\}/gu;
 // QNBS-v3: same token rule as tests/unit/i18nPlaceholders.test.ts; the runtime renders a lone `{name}` literally.
 const SINGLE_BRACE = /(?<!\{)\{\p{L}[\p{L}\p{N}]*\}(?!\})/u;
 
+const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
+const VALID_TOKEN = /^\{\{\p{L}[\p{L}\p{N}]*\}\}$/u;
+
+/** `{{...}}` groups that are not valid tokens (e.g. `{{123}}`, `{{ name }}`); the multiset check ignores them. */
+function malformedTokens(value) {
+  return (value.match(ANY_DOUBLE_BRACE) ?? []).filter((token) => !VALID_TOKEN.test(token));
+}
+
 /** Sorted multiset of `{{token}}` names in a string. */
 function placeholderTokens(value) {
   return [...value.matchAll(DOUBLE_BRACE)].map((m) => m[1]).sort();
@@ -41,7 +49,7 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Errors for one string value: empty, single-brace tokens, or a different placeholder multiset. */
+/** Errors for one string value: empty, single-brace or malformed tokens, or a different placeholder multiset. */
 function stringValueErrors(where, key, refValue, value) {
   if (typeof value !== 'string' || value.trim() === '') {
     return [`${where}: "${key}" must be a non-empty string`];
@@ -49,6 +57,10 @@ function stringValueErrors(where, key, refValue, value) {
   const errors = [];
   if (SINGLE_BRACE.test(value)) {
     errors.push(`${where}: "${key}" has a single-brace placeholder (use {{...}})`);
+  }
+  const malformed = malformedTokens(value);
+  if (malformed.length > 0) {
+    errors.push(`${where}: "${key}" has malformed placeholder(s) ${malformed.join(' ')}`);
   }
   const expected = placeholderTokens(refValue).join(',');
   const actual = placeholderTokens(value).join(',');

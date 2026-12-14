@@ -104,6 +104,16 @@ describe('staged module validation', () => {
       'placeholders',
     ],
     ['single brace', { ...EN_PORTAL, 'portal.greeting': 'Chào {name} {{name}}' }, 'single-brace'],
+    [
+      'malformed placeholder',
+      { ...EN_PORTAL, 'portal.greeting': 'Chào {{name}} {{123}}' },
+      'malformed placeholder(s) {{123}}',
+    ],
+    [
+      'spaced placeholder',
+      { ...EN_PORTAL, 'portal.greeting': 'Chào {{name}} {{ name }}' },
+      'malformed placeholder(s) {{ name }}',
+    ],
     ['empty value', { ...EN_PORTAL, 'portal.title': '  ' }, 'non-empty string'],
     ['non-string value', { ...EN_PORTAL, 'portal.title': 3 }, 'non-empty string'],
   ])('rejects a %s', (_label, staged, message) => {
