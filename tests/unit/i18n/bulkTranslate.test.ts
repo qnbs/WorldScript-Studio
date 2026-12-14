@@ -1,0 +1,367 @@
+// Bulk translator (#1377): provider-independent core and Azure adapter, against mocked endpoints only.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createAzureTranslator,
+  protectText,
+  restoreText,
+} from '../../../scripts/i18n-translate-azure.mjs';
+import {
+  type Checkpoint,
+  type CheckpointEntry,
+  createBudget,
+  normalizeResult,
+  planModule,
+  readCheckpoint,
+  rejectionReason,
+  sourceFingerprint,
+  TranslationError,
+  type Translator,
+  translateModule,
+  translateWithRetry,
+  writeJsonAtomic,
+} from '../../../scripts/i18n-translate-core.mjs';
+
+const EN = {
+  title: 'Settings',
+  greeting: 'Hello {{name}}',
+  count: '{{count}} scenes',
+  brand: 'WorldScript Studio',
+  save: 'Save',
+};
+const EMPTY: Checkpoint = { entries: {}, legacy: new Set() };
+const noSleep = { retries: 2, baseDelayMs: 0, sleep: async () => {} };
+
+/** Fake provider: prefixes "vi:" and keeps placeholders, unless a hook overrides a text. */
+function fakeTranslator(override: (text: string) => string | Error | undefined = () => undefined) {
+  const calls: string[][] = [];
+  const translator: Translator = {
+    async translateBatch(texts) {
+      calls.push(texts);
+      return texts.map((text) => {
+        const result = override(text);
+        if (result instanceof Error) throw result;
+        return result ?? `vi:${text}`;
+      });
+    },
+  };
+  return { translator, calls };
+}
+
+async function run(
+  opts: Partial<Parameters<typeof translateModule>[0]> & { translator: Translator | null },
+) {
+  const saved: Array<{
+    values: Record<string, unknown>;
+    entries: Record<string, CheckpointEntry>;
+  }> = [];
+  const report = await translateModule({
+    en: EN,
+    existing: {},
+    checkpoint: EMPTY,
+    budget: createBudget(10_000),
+    memory: new Map(),
+    lang: 'vi',
+    retry: noSleep,
+    persist: (values, entries) => saved.push({ values, entries }),
+    ...opts,
+  });
+  return { report, last: saved.at(-1), saved };
+}
+
+describe('result validation', () => {
+  it('rejects empty results, changed placeholders and leftover protection markup', () => {
+    expect(rejectionReason('Hello {{name}}', 'Xin chào {{name}}')).toBeNull();
+    expect(rejectionReason('Hello {{name}}', '  ')).toBe('empty translation');
+    expect(rejectionReason('Hello {{name}}', 'Xin chào {{tên}}')).toMatch(/placeholders changed/);
+    expect(rejectionReason('Hello {{name}}', 'Xin chào')).toMatch(/placeholders changed/);
+    expect(rejectionReason('{{a}} {{a}}', '{{a}}')).toMatch(/placeholders changed/);
+    expect(rejectionReason('Hello {{name}}', 'Xin chào <span translate="no">{{name}}</span>')).toBe(
+      'leftover protection markup',
+    );
+  });
+});
+
+describe('result normalisation', () => {
+  it('restores the typographic ellipsis and drops a full stop the label never had', () => {
+    expect(normalizeResult('Export Project…', 'Xuất dự án...')).toBe('Xuất dự án…');
+    expect(normalizeResult('Help', 'Trợ giúp.')).toBe('Trợ giúp');
+    expect(normalizeResult('Done.', 'Xong.')).toBe('Xong.');
+    expect(normalizeResult('Loading', 'Đang tải...')).toBe('Đang tải...');
+    expect(normalizeResult('Wait...', 'Chờ...')).toBe('Chờ...');
+  });
+});
+
+describe('translateModule', () => {
+  it('translates every key, keeps English key order and records fingerprints', async () => {
+    const { translator } = fakeTranslator();
+    const { report, last } = await run({ translator });
+    expect(report.translated).toBe(5);
+    expect(report.failed).toEqual([]);
+    expect(Object.keys(last?.values ?? {})).toEqual(Object.keys(EN));
+    expect(last?.entries['greeting']).toEqual({
+      source: sourceFingerprint(EN.greeting),
+      origin: 'mt',
+    });
+  });
+
+  it('never records a failed batch as done, keeps the old value and retries it next run', async () => {
+    const network = new TranslationError('transient', 'socket hang up');
+    const { translator } = fakeTranslator(() => network);
+    const first = await run({ translator, existing: { title: 'Settings' } });
+    expect(first.report.failed).toHaveLength(5);
+    expect(first.last?.entries).toEqual({});
+    expect(first.last?.values['title']).toBe('Settings');
+    const retry = fakeTranslator();
+    const second = await run({ translator: retry.translator, existing: first.last?.values ?? {} });
+    expect(second.report.translated).toBe(5);
+  });
+
+  it('rejects malformed results per key and accepts the rest of the batch', async () => {
+    const { translator } = fakeTranslator((text) =>
+      text === EN.greeting ? 'Xin chào' : undefined,
+    );
+    const { report, last } = await run({ translator });
+    expect(report.failed).toEqual([
+      { key: 'greeting', reason: expect.stringMatching(/placeholders changed/) },
+    ]);
+    expect(last?.entries['greeting']).toBeUndefined();
+    expect(last?.values['greeting']).toBeUndefined();
+    expect(report.translated).toBe(4);
+  });
+
+  it('treats a wrong result count as a failed batch', async () => {
+    const translator: Translator = { translateBatch: async () => ['only one'] };
+    const { report } = await run({ translator });
+    expect(report.failed).toHaveLength(5);
+    expect(report.failed[0]?.reason).toMatch(/^malformed/);
+  });
+
+  it('retranslates machine output whose English source changed, but keeps fresh entries', async () => {
+    const entries: Record<string, CheckpointEntry> = {
+      title: { source: sourceFingerprint('Old settings'), origin: 'mt' },
+      save: { source: sourceFingerprint('Save'), origin: 'mt' },
+    };
+    const { translator, calls } = fakeTranslator();
+    const { report } = await run({
+      translator,
+      existing: { title: 'Cài đặt cũ', save: 'Lưu' },
+      checkpoint: { entries, legacy: new Set() },
+      en: { title: 'Settings', save: 'Save' },
+    });
+    expect(calls.flat()).toEqual(['Settings']);
+    expect(report.kept).toBe(1);
+  });
+
+  it('never overwrites curated values and reports them stale when English changes', async () => {
+    const { translator, calls } = fakeTranslator();
+    const first = await run({ translator, en: { save: 'Save' }, existing: { save: 'Lưu' } });
+    expect(calls).toEqual([]);
+    expect(first.last?.entries['save']?.origin).toBe('curated');
+    const second = await run({
+      translator,
+      en: { save: 'Save all' },
+      existing: { save: 'Lưu' },
+      checkpoint: { entries: first.last?.entries ?? {}, legacy: new Set() },
+    });
+    expect(calls).toEqual([]);
+    expect(second.report.stale).toEqual(['save']);
+    expect(second.last?.values['save']).toBe('Lưu');
+  });
+
+  it('keeps an accepted identical translation (brand term) instead of resending it', async () => {
+    const { translator, calls } = fakeTranslator((text) =>
+      text === EN.brand ? EN.brand : undefined,
+    );
+    const first = await run({ translator });
+    const before = calls.length;
+    await run({
+      translator,
+      existing: first.last?.values ?? {},
+      checkpoint: { entries: first.last?.entries ?? {}, legacy: new Set() },
+    });
+    expect(calls.length).toBe(before);
+  });
+
+  it('uses glossary and translation memory before the provider and sends duplicates once', async () => {
+    const { translator, calls } = fakeTranslator();
+    const memory = new Map([['Save', 'Lưu']]);
+    const en = { a: 'Settings', b: 'Settings', c: 'Save', d: 'Manuscript' };
+    const { report } = await run({ translator, en, memory, glossary: { Manuscript: 'Bản thảo' } });
+    expect(calls).toEqual([['Settings']]);
+    expect(report).toMatchObject({ translated: 2, glossary: 1, memory: 1 });
+  });
+
+  it('stops before overspending the character budget and leaves the rest untouched', async () => {
+    const { translator, calls } = fakeTranslator();
+    const { report, last } = await run({
+      translator,
+      budget: createBudget(12),
+      batch: { maxItems: 1 },
+    });
+    expect(report.stopped).toBe('budget');
+    expect(calls).toEqual([['Settings']]);
+    expect(report.notAttempted).toBe(4);
+    expect(Object.keys(last?.entries ?? {})).toEqual(['title']);
+  });
+
+  it('fails closed on quota exhaustion after persisting accepted work', async () => {
+    let n = 0;
+    const translator: Translator = {
+      async translateBatch(texts) {
+        n++;
+        if (n > 1) throw new TranslationError('quota', 'quota exceeded');
+        return texts.map((t) => `vi:${t}`);
+      },
+    };
+    const { report, saved } = await run({ translator, batch: { maxItems: 2 } });
+    expect(report.stopped).toBe('quota');
+    expect(n).toBe(2);
+    expect(Object.keys(saved.at(-1)?.entries ?? {})).toEqual(['title', 'greeting']);
+    expect(report.notAttempted).toBe(1);
+  });
+
+  it('dry run sends nothing and estimates the characters to send', async () => {
+    const { report } = await run({ translator: null, dryRun: true });
+    const expected = Object.values(EN).reduce((sum, text) => sum + text.length, 0);
+    expect(report.pendingChars).toBe(expected);
+  });
+});
+
+describe('translateWithRetry', () => {
+  it('retries rate limits with Retry-After, then succeeds', async () => {
+    const sleep = vi.fn(async () => {});
+    let n = 0;
+    const translator: Translator = {
+      async translateBatch(texts) {
+        n++;
+        if (n === 1) throw new TranslationError('rate-limit', '429', { retryAfterMs: 7000 });
+        return texts;
+      },
+    };
+    await expect(translateWithRetry(translator, ['a'], 'vi', { sleep })).resolves.toEqual(['a']);
+    expect(sleep).toHaveBeenCalledWith(7000);
+  });
+
+  it('does not retry auth or quota errors and gives up after the retry bound', async () => {
+    const auth = {
+      translateBatch: vi.fn(async () => Promise.reject(new TranslationError('auth', '401'))),
+    };
+    await expect(translateWithRetry(auth, ['a'], 'vi', noSleep)).rejects.toThrow('401');
+    expect(auth.translateBatch).toHaveBeenCalledTimes(1);
+    const flaky = {
+      translateBatch: vi.fn(async () => Promise.reject(new TranslationError('transient', '503'))),
+    };
+    await expect(translateWithRetry(flaky, ['a'], 'vi', noSleep)).rejects.toThrow('503');
+    expect(flaky.translateBatch).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('checkpoint persistence', () => {
+  let dir = '';
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes atomically and reads v2 and legacy v1 checkpoints', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const file = join(dir, 'cp.json');
+    writeJsonAtomic(file, { version: 2, entries: { a: { source: 'x', origin: 'mt' } } });
+    expect(readCheckpoint(file).entries['a']?.origin).toBe('mt');
+    expect(readFileSync(file, 'utf8').endsWith('\n')).toBe(true);
+    writeFileSync(file, JSON.stringify({ done: ['a', 'b'] }));
+    const legacy = readCheckpoint(file);
+    expect(legacy.entries).toEqual({});
+    expect([...legacy.legacy]).toEqual(['a', 'b']);
+    expect(readCheckpoint(join(dir, 'missing.json')).entries).toEqual({});
+  });
+
+  it('refuses an unreadable checkpoint instead of silently starting over', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const file = join(dir, 'cp.json');
+    writeFileSync(file, '{"version":2,');
+    expect(() => readCheckpoint(file)).toThrow(/unreadable checkpoint/);
+  });
+
+  it('treats legacy "done" keys whose value is still English as untranslated', () => {
+    const plan = planModule({
+      en: { a: 'Save', b: 'Cancel' },
+      existing: { a: 'Save', b: 'Hủy' },
+      checkpoint: { entries: {}, legacy: new Set(['a', 'b']) },
+    });
+    expect(plan).toEqual({ translate: ['a'], keep: ['b'], stale: [] });
+  });
+});
+
+describe('Azure adapter (mocked fetch)', () => {
+  const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+  const make = (fetchImpl: typeof fetch) =>
+    createAzureTranslator({ key: 'test-key', region: 'global', fetchImpl });
+
+  it('protects placeholders and HTML, maps zh, and restores the result', async () => {
+    const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const sent = JSON.parse(String(init?.body)) as Array<{ Text: string }>;
+      return ok(
+        sent.map((s) => ({ translations: [{ text: s.Text.replace('Hello', 'Xin chào') }] })),
+      );
+    });
+    const result = await make(fetchImpl as unknown as typeof fetch).translateBatch(
+      ['Hello {{name}} & <b>'],
+      'zh',
+    );
+    expect(result).toEqual(['Xin chào {{name}} & <b>']);
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(String(url)).toContain('to=zh-Hans');
+    expect(String(url)).toContain('textType=html');
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(headers['Ocp-Apim-Subscription-Key']).toBe('test-key');
+    expect(protectText('{{a}} <x>')).toBe('<span translate="no">{{a}}</span> &lt;x&gt;');
+    expect(restoreText('<span translate="no"> {{a}} </span> &lt;x&gt;')).toBe('{{a}} <x>');
+  });
+
+  it('maps HTTP failures to error kinds without leaking the key', async () => {
+    const reply = (status: number, code: number, headers: Record<string, string> = {}) =>
+      make(
+        (async () =>
+          new Response(JSON.stringify({ error: { code, message: 'denied' } }), {
+            status,
+            headers,
+          })) as unknown as typeof fetch,
+      );
+    const kinds = async (t: Translator) =>
+      t.translateBatch(['a'], 'vi').catch((e: TranslationError) => e);
+    expect(await kinds(reply(401, 401000))).toMatchObject({ kind: 'auth', retryable: false });
+    expect(await kinds(reply(403, 403001))).toMatchObject({ kind: 'quota', retryable: false });
+    expect(await kinds(reply(429, 429001, { 'retry-after': '3' }))).toMatchObject({
+      kind: 'rate-limit',
+      retryAfterMs: 3000,
+    });
+    expect(await kinds(reply(503, 503000))).toMatchObject({ kind: 'transient', retryable: true });
+    const error = await kinds(reply(400, 400036));
+    expect(error).toMatchObject({ kind: 'request' });
+    expect(String((error as Error).message)).not.toContain('test-key');
+  });
+
+  it('rejects malformed bodies and network errors as typed failures', async () => {
+    const bad = make((async () => ok({ unexpected: true })) as unknown as typeof fetch);
+    await expect(bad.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'malformed' });
+    const notJson = make(
+      (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch,
+    );
+    await expect(notJson.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'malformed' });
+    const down = make((async () =>
+      Promise.reject(new Error('ECONNRESET'))) as unknown as typeof fetch);
+    await expect(down.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'transient' });
+  });
+
+  it('refuses to start without credentials', () => {
+    expect(() => createAzureTranslator({ key: undefined, region: 'global' })).toThrow(
+      /AZURE_TRANSLATOR_KEY/,
+    );
+    expect(() => createAzureTranslator({ key: 'k', region: undefined })).toThrow(
+      /AZURE_TRANSLATOR_REGION/,
+    );
+  });
+});

@@ -1,0 +1,366 @@
+#!/usr/bin/env node
+/**
+ * Provider-independent core of the bulk locale translator (scripts/bulk-translate-locales.mjs).
+ *
+ * A translator is any object with `translateBatch(texts, targetLang) → Promise<string[]>` that
+ * throws a TranslationError (below) on failure. This module decides which keys need translation,
+ * protects `{{placeholders}}`, validates every result before accepting it, keeps per-key source
+ * fingerprints in an atomic checkpoint, enforces a character budget and reports truthfully.
+ *
+ * Checkpoint v2 (`.translation-progress-<lang>-<module>.json`):
+ *   { version: 2, entries: { [key]: { source: <sha256 of English>, origin: 'mt' | 'glossary' | 'memory' } } }
+ * Only keys whose translation was accepted are recorded. A failed key is never recorded, keeps its
+ * previous value (or stays absent) and is retried on the next run.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+
+/** Failure kinds a translator may raise. `retryable` errors are retried with backoff. */
+export class TranslationError extends Error {
+  constructor(kind, message, { retryAfterMs, retryable } = {}) {
+    super(message);
+    this.name = 'TranslationError';
+    this.kind = kind; // 'rate-limit' | 'transient' | 'quota' | 'auth' | 'malformed' | 'request'
+    this.retryable = retryable ?? (kind === 'rate-limit' || kind === 'transient');
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
+export const FATAL_KINDS = new Set(['quota', 'auth', 'budget']);
+
+const TOKEN = /\{\{(\p{L}[\p{L}\p{N}]*)\}\}/gu;
+
+/** Short stable fingerprint of an English source string. */
+export function sourceFingerprint(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
+}
+
+/** Sorted `{{token}}` multiset of a string, joined for comparison. */
+export function placeholderSignature(text) {
+  return [...text.matchAll(TOKEN)]
+    .map((m) => m[1])
+    .sort()
+    .join(',');
+}
+
+/**
+ * Validates one machine translation against its English source. Returns null when acceptable,
+ * otherwise a short reason. Placeholders must survive exactly; leftover protection markup or an
+ * empty result is rejected.
+ */
+export function rejectionReason(source, translated) {
+  if (typeof translated !== 'string' || translated.trim() === '') return 'empty translation';
+  if (/translate="no"|<\/?span\b/i.test(translated)) return 'leftover protection markup';
+  if (placeholderSignature(source) !== placeholderSignature(translated)) {
+    return `placeholders changed (${placeholderSignature(translated)} vs ${placeholderSignature(source)})`;
+  }
+  return null;
+}
+
+const ELLIPSIS = '…';
+const ENDS_WITH_PUNCTUATION = /[.!?。…]$/;
+const ENDS_WITH_SINGLE_STOP = /[^.]\.$/;
+
+function usesTypographicEllipsis(text) {
+  return text.includes(ELLIPSIS) && !text.includes('...');
+}
+
+function restoreEllipsis(source, out) {
+  if (usesTypographicEllipsis(source) && !out.includes(ELLIPSIS))
+    return out.replaceAll('...', ELLIPSIS);
+  return out;
+}
+
+function dropAddedFullStop(source, out) {
+  if (ENDS_WITH_PUNCTUATION.test(source.trim())) return out;
+  return ENDS_WITH_SINGLE_STOP.test(out.trim()) ? out.trim().slice(0, -1) : out;
+}
+
+/**
+ * Undoes two systematic machine-translation habits seen in the Vietnamese canary: a typographic
+ * ellipsis turned into three dots, and a full stop appended to a label that had none.
+ */
+export function normalizeResult(source, translated) {
+  if (typeof translated !== 'string') return translated;
+  return dropAddedFullStop(source, restoreEllipsis(source, translated));
+}
+
+function parseCheckpointFile(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new Error(
+      `unreadable checkpoint ${path}: ${error.message} (move it aside to start over)`,
+    );
+  }
+}
+
+function isFingerprintCheckpoint(data) {
+  return data?.version === 2 && typeof data.entries === 'object' && data.entries !== null;
+}
+
+/** Reads a checkpoint; v1 (`{ done: [...] }`) is returned as legacy keys without fingerprints. */
+export function readCheckpoint(path) {
+  if (!existsSync(path)) return { entries: {}, legacy: new Set() };
+  const data = parseCheckpointFile(path);
+  if (isFingerprintCheckpoint(data)) return { entries: data.entries, legacy: new Set() };
+  if (Array.isArray(data?.done)) return { entries: {}, legacy: new Set(data.done) };
+  throw new Error(`unrecognised checkpoint format in ${path}`);
+}
+
+/** Writes JSON atomically: a sibling temp file is renamed over the target. */
+export function writeJsonAtomic(path, value) {
+  const tmp = `${path}.tmp-${process.pid}`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  renameSync(tmp, path);
+}
+
+/** Orders `values` by the English key order; keys English no longer has are dropped. */
+export function inEnglishOrder(en, values) {
+  const out = {};
+  for (const key of Object.keys(en)) if (values[key] !== undefined) out[key] = values[key];
+  return out;
+}
+
+const hasText = (value) => typeof value === 'string' && value.trim() !== '';
+
+function classifyKey(source, current, record) {
+  if (record?.source === sourceFingerprint(source) && hasText(current)) return 'keep';
+  if (!hasText(current) || current === source) return 'translate';
+  if (!record) return 'keep';
+  return record.origin === 'curated' ? 'stale' : 'translate';
+}
+
+/**
+ * Decides per key what to do. Categories:
+ * - `translate`: missing, still English, or machine/glossary output whose English source changed.
+ * - `keep`: checkpointed with the current source, or an existing non-English value with no
+ *   checkpoint record (curated/legacy content is never overwritten automatically).
+ * - `stale`: curated/legacy value whose English source changed — reported, not overwritten.
+ */
+export function planModule({ en, existing, checkpoint }) {
+  const plan = { translate: [], keep: [], stale: [] };
+  for (const [key, source] of Object.entries(en)) {
+    if (typeof source === 'string')
+      plan[classifyKey(source, existing[key], checkpoint.entries[key])].push(key);
+  }
+  return plan;
+}
+
+function startsNewBatch(current, chars, item, limits) {
+  if (current.length === 0) return false;
+  return current.length >= limits.maxItems || chars + item.text.length > limits.maxChars;
+}
+
+/** Splits items into batches bounded by count and characters. */
+export function batchTexts(items, { maxItems = 25, maxChars = 5000 } = {}) {
+  const batches = [];
+  let current = [];
+  let chars = 0;
+  for (const item of items) {
+    if (startsNewBatch(current, chars, item, { maxItems, maxChars })) {
+      batches.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(item);
+    chars += item.text.length;
+  }
+  if (current.length) batches.push(current);
+  return batches;
+}
+
+const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function oneResultPerText(result, count) {
+  if (Array.isArray(result) && result.length === count) return result;
+  throw new TranslationError('malformed', 'translator returned a different number of results');
+}
+
+/** Milliseconds to wait before the next attempt, or null when the error must propagate. */
+function retryDelay(error, attempt, policy) {
+  const retryable = error instanceof TranslationError && error.retryable;
+  if (!retryable || attempt >= policy.retries) return null;
+  return error.retryAfterMs ?? policy.baseDelayMs * 2 ** attempt;
+}
+
+/** Calls the translator with bounded retries for retryable errors; validates the result shape. */
+export async function translateWithRetry(translator, texts, lang, options = {}) {
+  const policy = { retries: 3, baseDelayMs: 2000, sleep: sleepFor, ...options };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return oneResultPerText(await translator.translateBatch(texts, lang), texts.length);
+    } catch (error) {
+      const delay = retryDelay(error, attempt, policy);
+      if (delay === null) throw error;
+      await policy.sleep(delay);
+    }
+  }
+}
+
+/**
+ * Character budget shared by a run. Callers check `canSpend` before a request and stop (fail
+ * closed) instead of overspending; `onSpend` lets the caller record usage before the request.
+ */
+export function createBudget(limit, onSpend = () => {}) {
+  return {
+    limit,
+    used: 0,
+    canSpend(chars) {
+      return this.used + chars <= this.limit;
+    },
+    spend(chars) {
+      this.used += chars;
+      onSpend(chars);
+    },
+  };
+}
+
+function acceptCached(source, candidate) {
+  return typeof candidate === 'string' && rejectionReason(source, candidate) === null;
+}
+
+/** Resolves glossary and translation-memory hits; returns the keys that still need the provider. */
+function resolveLocally(run, keys) {
+  const { en, glossary, memory } = run.options;
+  const pending = [];
+  for (const key of keys) {
+    const source = en[key];
+    if (acceptCached(source, glossary?.[source])) run.accept(key, glossary[source], 'glossary');
+    else if (acceptCached(source, memory.get(source)))
+      run.accept(key, memory.get(source), 'memory');
+    else pending.push(key);
+  }
+  return pending;
+}
+
+function uniqueSources(en, keys) {
+  const bySource = new Map();
+  for (const key of keys) {
+    const text = en[key];
+    if (!bySource.has(text)) bySource.set(text, { text, keys: [] });
+    bySource.get(text).keys.push(key);
+  }
+  return [...bySource.values()];
+}
+
+const sumChars = (items, measure) => items.reduce((sum, item) => sum + measure(item.text), 0);
+
+/** State of one module run: values, checkpoint entries and the truthful report. */
+class ModuleRun {
+  constructor(options) {
+    this.options = options;
+    this.values = { ...options.existing };
+    this.entries = { ...options.checkpoint.entries };
+    this.accepted = new Set();
+    this.report = {
+      translated: 0,
+      glossary: 0,
+      memory: 0,
+      kept: 0,
+      stale: [],
+      failed: [],
+      chars: 0,
+      pendingChars: 0,
+      stopped: null,
+    };
+  }
+
+  accept(key, text, origin) {
+    this.values[key] = text;
+    this.accepted.add(key);
+    this.entries[key] = { source: sourceFingerprint(this.options.en[key]), origin };
+    this.report[origin === 'mt' ? 'translated' : origin]++;
+  }
+
+  fail(key, reason) {
+    delete this.entries[key];
+    this.report.failed.push({ key, reason });
+  }
+
+  /** Records kept values (curated ones get a record) and offers them as translation memory. */
+  keep(keys) {
+    const { en, memory } = this.options;
+    for (const key of keys) {
+      this.report.kept++;
+      this.entries[key] ??= { source: sourceFingerprint(en[key]), origin: 'curated' };
+      if (!memory.has(en[key])) memory.set(en[key], this.values[key]);
+    }
+  }
+
+  persist() {
+    this.options.persist(inEnglishOrder(this.options.en, this.values), this.entries);
+  }
+
+  async translateBatch(batch) {
+    const { translator, lang, retry, memory } = this.options;
+    const texts = batch.map((item) => item.text);
+    const translations = await translateWithRetry(translator, texts, lang, retry);
+    batch.forEach((item, index) => {
+      const text = normalizeResult(item.text, translations[index]);
+      const reason = rejectionReason(item.text, text);
+      if (!reason) memory.set(item.text, text);
+      for (const key of item.keys) {
+        if (reason) this.fail(key, reason);
+        else this.accept(key, text, 'mt');
+      }
+    });
+  }
+
+  failBatch(batch, error) {
+    const kind = error instanceof TranslationError ? error.kind : 'transient';
+    for (const key of batch.flatMap((item) => item.keys))
+      this.fail(key, `${kind}: ${error.message}`);
+    if (FATAL_KINDS.has(kind)) this.report.stopped = kind;
+  }
+
+  async sendBatch(batch, chars) {
+    this.options.budget.spend(chars);
+    this.report.chars += chars;
+    try {
+      await this.translateBatch(batch);
+    } catch (error) {
+      this.failBatch(batch, error);
+    }
+    this.persist();
+  }
+
+  async sendAll(pending, measure) {
+    for (const batch of batchTexts(pending, this.options.batch)) {
+      const chars = sumChars(batch, measure);
+      if (!this.options.budget.canSpend(chars)) {
+        this.report.stopped = 'budget';
+        return;
+      }
+      await this.sendBatch(batch, chars);
+      if (this.report.stopped) return;
+    }
+  }
+
+  countNotAttempted(pending) {
+    const failed = new Set(this.report.failed.map((f) => f.key));
+    const keys = pending.flatMap((item) => item.keys);
+    return keys.filter((key) => !failed.has(key) && !this.accepted.has(key)).length;
+  }
+}
+
+/**
+ * Translates one module. `persist(values, entries)` is called after every batch so an
+ * interrupted run keeps all accepted work. Returns a truthful report; `stopped` names a fatal
+ * condition (quota, auth, budget) that must end the whole run.
+ */
+export async function translateModule(options) {
+  const run = new ModuleRun(options);
+  const plan = planModule(options);
+  run.keep(plan.keep);
+  run.report.stale = plan.stale;
+  const measure = options.measure ?? ((text) => text.length);
+  const pending = uniqueSources(options.en, resolveLocally(run, plan.translate));
+  run.report.pendingChars = sumChars(pending, measure);
+  if (options.dryRun) return run.report;
+  await run.sendAll(pending, measure);
+  if (!run.report.chars) run.persist();
+  run.report.notAttempted = run.countNotAttempted(pending);
+  return run.report;
+}

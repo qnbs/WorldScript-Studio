@@ -2,50 +2,79 @@
 
 > Infrastructure for translating WorldScript Studio's i18n keys to Beta languages at scale.
 
-## Current Status (2026-06-07)
+## Status
 
-| Language | English Placeholders | Translated | Progress |
-|----------|---------------------|------------|----------|
-| Japanese (ja) | 71.5% (1,672 / 2,340) | 668 | 🟡 Beta |
-| Chinese (zh) | 71.5% (1,672 / 2,340) | 668 | 🟡 Beta |
-| Portuguese (pt) | 71.7% (1,678 / 2,340) | 662 | 🟡 Beta |
-| Greek (el) | 71.8% (1,680 / 2,340) | 660 | 🟡 Beta |
+Per-locale coverage is generated, not hand-maintained: run `pnpm run i18n:status` (writes
+[`docs/i18n/TRANSLATION_STATUS.md`](i18n/TRANSLATION_STATUS.md)) or `pnpm run i18n:report`.
+The June 2026 table that used to live here is superseded by that report.
 
-**Goal:** ≤ 5% English placeholders (~117 EN strings max per language).
+---
 
-**Completed files:** portal.json, sidebar.json, dashboard.json, common.json  
-**Remaining high-impact files:** settings.json (648), writer.json (80), manuscript.json (67), characters.json (71), worlds.json (52), export.json (92), etc.
+## Provider and credentials
+
+The script uses **Azure AI Translator** (Text Translation v3) on the free **F0** tier
+(2,000,000 characters per month). There is no fallback provider: without credentials the run
+stops before sending anything, and it never switches to a paid tier or another endpoint.
+The unofficial `translate.googleapis.com` endpoint used before #1377 is no longer called.
+
+Credentials are read from the environment only — never from command-line arguments:
+
+| Variable                    | Value                                                             |
+| --------------------------- | ----------------------------------------------------------------- |
+| `AZURE_TRANSLATOR_KEY`      | resource key (secret)                                             |
+| `AZURE_TRANSLATOR_REGION`   | resource region, `global` for a global resource                   |
+| `AZURE_TRANSLATOR_ENDPOINT` | optional, default `https://api.cognitive.microsofttranslator.com` |
+
+Keep them in a private file outside the repository (mode `600`) and load it only into the
+translator process, so the key never lands in shell history or the repository:
+
+```bash
+( set -a; . ~/.config/worldscript/azure-translator.env; set +a
+  exec node scripts/bulk-translate-locales.mjs --lang=vi --files=tags )
+```
+
+Only public English UI strings from `locales/en/` are sent — never manuscripts, user data,
+logs or credentials.
 
 ---
 
 ## Quick Start
 
-### Translate a single file for one language
-
 ```bash
-node scripts/bulk-translate-locales.mjs --lang=ja --files=writer --delay=400
+# Estimate first: no requests, no writes
+node scripts/bulk-translate-locales.mjs --lang=vi --all --dry-run
+
+# Translate selected modules with a per-run character cap
+node scripts/bulk-translate-locales.mjs --lang=vi --files=tags,tour --max-chars=20000
 ```
 
-### Translate all remaining files for all Beta languages
+| Option                  | Default   | Meaning                                                          |
+| ----------------------- | --------- | ---------------------------------------------------------------- |
+| `--lang=a,b`            | —         | target locales (hand-translated locales are refused)             |
+| `--files=a,b` / `--all` | —         | modules; `--all` skips `help` and, for a staged locale, `common` |
+| `--dry-run`             | off       | print the characters each module would send                      |
+| `--max-chars=N`         | 50,000    | per-run character cap                                            |
+| `--monthly-limit=N`     | 1,800,000 | cap on the monthly ledger (90 % of F0)                           |
+| `--delay=ms`            | 200       | pause between batches                                            |
 
-```bash
-node scripts/bulk-translate-locales.mjs --lang=ja,zh,pt,el --all --delay=400
-```
-
-> **Time estimate:** ~12–15 minutes per language for all files (with 400 ms delay).
+`--all` never writes `common.json` for a locale folder that has none yet, so a run cannot
+activate a staged locale ([ADDING_A_NEW_LANGUAGE.md](i18n/ADDING_A_NEW_LANGUAGE.md)).
 
 ---
 
-## Script Features
+## How a run works
 
-| Feature | Description |
-|---------|-------------|
-| **Glossary** | `locales/translation-glossary.json` — pre-defined translations for product terms (e.g., "Manuscript", "Dashboard") that should never be machine-translated differently. |
-| **Checkpointing** | Progress is saved every 10 keys to `.translation-progress-{lang}-{file}.json`. If interrupted, re-run the same command — it resumes where it left off. |
-| **Idempotent** | Already-translated keys (different from EN) are skipped on re-run. |
-| **Placeholder-safe** | `{{count}}`, `{{name}}`, etc. are preserved by the translation engine. |
-| **Rate limiting** | Configurable delay between requests (default 600 ms). Use 400–500 ms for speed; increase to 800+ if you see rate-limit errors. |
-| **Retry logic** | 3 retries with exponential backoff (2s, 4s, 6s) on transient failures. |
+| Step                 | Behaviour                                                                                                                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plan**             | A key is sent when it is missing, still English, or was machine-translated from an English source that has since changed.                                                                                                                                                                          |
+| **Curated values**   | An existing translation without a checkpoint record (hand-written or reviewed) is never overwritten. When its English source changes it is reported as needing review.                                                                                                                             |
+| **Glossary, memory** | Exact matches in `locales/translation-glossary.json` and strings already translated in this run are used without a request. Duplicate source strings are sent once.                                                                                                                                |
+| **Batches**          | Up to 50 strings / 5,000 characters per request. `{{placeholders}}` are marked `translate="no"`.                                                                                                                                                                                                   |
+| **Validation**       | A result is rejected when it is empty, loses or changes a placeholder, or keeps protection markup. Rejected keys keep their previous value and are retried next run. A typographic ellipsis and label punctuation are normalised.                                                                  |
+| **Checkpoint**       | `.translation-progress-<lang>-<module>.json` (git-ignored) records each accepted key with a fingerprint of its English source. Locale file and checkpoint are written atomically after every batch, in English key order. Old `{ "done": [...] }` checkpoints are read; their keys are re-checked. |
+| **Budget**           | Characters are counted before each request against the per-run cap and a monthly ledger in `~/.local/state/worldscript-studio/translator-usage.json`. The run stops before exceeding either.                                                                                                       |
+| **Errors**           | Rate limits (`429`, honouring `Retry-After`) and server errors are retried up to 4 times with backoff. Quota exhaustion, authentication errors and the budget stop the whole run.                                                                                                                  |
+| **Exit code**        | `0` all requested keys done, `1` some keys failed or were not attempted, `2` stopped (quota, auth, budget) or invalid invocation.                                                                                                                                                                  |
 
 ---
 
@@ -84,27 +113,12 @@ The script checks the glossary **before** making an API call. Glossary entries t
 
 ---
 
-## Using Official APIs (Higher Quality)
+## Other providers
 
-The default script uses the free Google Translate endpoint (rate-limited, unofficial). For production-quality translations:
-
-### Option A: Google Cloud Translation API
-
-1. Get an API key from [Google Cloud Console](https://console.cloud.google.com/)
-2. Set environment variable:
-   ```bash
-   export GOOGLE_TRANSLATE_API_KEY=your_key_here
-   ```
-3. Modify the script to use the official endpoint (see script comments).
-
-### Option B: DeepL API (Recommended for European languages)
-
-1. Sign up for a [DeepL Free plan](https://www.deepl.com/pro-api) (500,000 chars/month)
-2. Set environment variable:
-   ```bash
-   export DEEPL_API_KEY=your_key_here
-   ```
-3. DeepL generally produces better results for Portuguese and Greek.
+DeepL, the official Google Cloud Translation API or a local LibreTranslate could be added as
+further adapters implementing `translateBatch(texts, targetLang)` (see
+`scripts/i18n-translate-core.mjs`). None is wired in; each needs an explicit maintainer
+decision first.
 
 ---
 
@@ -113,55 +127,26 @@ The default script uses the free Google Translate endpoint (rate-limited, unoffi
 After running the bulk script:
 
 1. **Validate parity:**
+
    ```bash
    pnpm run i18n:check
    ```
 
 2. **Rebuild bundles:**
+
    ```bash
    pnpm run build-i18n
    ```
 
-3. **Check for broken placeholders:**
-   ```bash
-   grep -r "{{[^{}]*}}" locales/ja/ | grep -v "{{"
-   ```
-   (Should return nothing — placeholders must be preserved.)
+3. **Placeholders** are already enforced: the translator rejects results with changed
+   placeholders, and `pnpm run i18n:check` validates the whole tree.
 
 4. **Spot-check critical UI:**
    - Switch to the Beta language in the app
    - Check Welcome Portal, Sidebar, Dashboard, Settings
    - Look for truncated text or awkward phrasing
 
-5. **Update this doc:**
-   - Run the metrics script and update the table above
-   - Note any files that received manual review
-
----
-
-## Metrics Update Script
-
-```bash
-node -e "
-const fs = require('fs');
-const enData = {};
-for (const f of fs.readdirSync('locales/en').filter(f => f.endsWith('.json'))) {
-  Object.assign(enData, JSON.parse(fs.readFileSync('locales/en/' + f, 'utf8')));
-}
-const enKeys = Object.keys(enData);
-for (const lang of ['ja', 'zh', 'pt', 'el']) {
-  const langData = {};
-  for (const f of fs.readdirSync('locales/' + lang).filter(f => f.endsWith('.json'))) {
-    Object.assign(langData, JSON.parse(fs.readFileSync('locales/' + lang + '/' + f, 'utf8')));
-  }
-  let enCount = 0;
-  for (const key of enKeys) {
-    if (langData[key] === enData[key]) enCount++;
-  }
-  console.log(lang + ': ' + ((enCount/enKeys.length)*100).toFixed(1) + '% EN (' + (enKeys.length-enCount) + ' translated)');
-}
-"
-```
+5. **Refresh the status report:** `pnpm run i18n:status`.
 
 ---
 
