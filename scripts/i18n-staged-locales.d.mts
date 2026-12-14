@@ -4,6 +4,7 @@ export interface StagedLocaleResult {
   total: number;
   errors: string[];
 }
+export function getStagedLocales(localesDir?: string): string[];
 export function validateStagedModule(
   code: string,
   moduleName: string,

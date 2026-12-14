@@ -3,15 +3,15 @@
  * Validates staged (inactive) locale folders: `locales/<code>/` directories without `common.json`.
  *
  * A complete locale exceeds one PR's size budget, so its translated modules land first in a folder
- * that every runtime/build consumer ignores (see getStagedLocales in scripts/i18n-locales.mjs) and
- * are activated later together with the registry entry and `common.json`. The ordinary parity gate
+ * that every runtime/build consumer ignores (getLocales() in scripts/i18n-locales.mjs requires
+ * common.json) and are activated later together with the registry entry and `common.json`. The ordinary parity gate
  * only checks active locales, so staged modules get their own, per-module check here: each file
  * must be a known English module with exactly that module's keys, a non-empty string wherever
  * English has a string, and the same `{{placeholder}}` multiset as English.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getModules, getStagedLocales, LOCALES_DIR, REF_LANG } from './i18n-locales.mjs';
+import { LOCALES_DIR, REF_LANG } from './i18n-locales.mjs';
 
 const DOUBLE_BRACE = /\{\{(\p{L}[\p{L}\p{N}]*)\}\}/gu;
 // QNBS-v3: same token rule as tests/unit/i18nPlaceholders.test.ts; the runtime renders a lone `{name}` literally.
@@ -20,6 +20,21 @@ const SINGLE_BRACE = /(?<!\{)\{\p{L}[\p{L}\p{N}]*\}(?!\})/u;
 /** Sorted multiset of `{{token}}` names in a string. */
 function placeholderTokens(value) {
   return [...value.matchAll(DOUBLE_BRACE)].map((m) => m[1]).sort();
+}
+
+/** Staged (inactive) locale folders = subdirectories without common.json, the complement of getLocales(). */
+export function getStagedLocales(localesDir = LOCALES_DIR) {
+  return readdirSync(localesDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !existsSync(join(localesDir, d.name, 'common.json')))
+    .map((d) => d.name)
+    .sort();
+}
+
+/** English module names (same rule as getModules() in scripts/i18n-locales.mjs, for any root). */
+function englishModules(localesDir) {
+  return readdirSync(join(localesDir, REF_LANG))
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => f.slice(0, -5));
 }
 
 function isPlainObject(value) {
@@ -88,7 +103,7 @@ function readModulePair(localesDir, code, fileName) {
 
 /** Validates one staged folder; unknown or unreadable entries fail closed. */
 export function validateStagedLocale(code, localesDir = LOCALES_DIR) {
-  const modules = new Set(getModules(localesDir));
+  const modules = new Set(englishModules(localesDir));
   const errors = [];
   const present = [];
   for (const entry of readdirSync(join(localesDir, code), { withFileTypes: true })) {

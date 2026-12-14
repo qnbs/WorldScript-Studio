@@ -7,11 +7,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOCALE_CODES } from '../../../i18n/locales';
 import { getActualLocaleCount } from '../../../scripts/check-doc-metrics.mjs';
-import { getLocales, getStagedLocales } from '../../../scripts/i18n-locales.mjs';
+import { getLocales } from '../../../scripts/i18n-locales.mjs';
 import {
+  getStagedLocales,
   validateStagedLocale,
   validateStagedLocales,
   validateStagedModule,
@@ -22,34 +23,46 @@ const EN_COMMON = { 'common.save': 'Save' };
 
 let dirs: string[] = [];
 
+/** Builds `<root>/locales/{en,xx}` and returns the locales directory. */
 function fixture(staged: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'ws-staged-'));
-  dirs.push(dir);
-  mkdirSync(join(dir, 'en'));
+  const root = mkdtempSync(join(tmpdir(), 'ws-staged-'));
+  dirs.push(root);
+  const dir = join(root, 'locales');
+  mkdirSync(join(dir, 'en'), { recursive: true });
   writeFileSync(join(dir, 'en', 'common.json'), JSON.stringify(EN_COMMON));
   writeFileSync(join(dir, 'en', 'portal.json'), JSON.stringify(EN_PORTAL));
   mkdirSync(join(dir, 'xx'));
-  for (const [name, content] of Object.entries(staged))
+  for (const [name, content] of Object.entries(staged)) {
     writeFileSync(join(dir, 'xx', name), content);
+  }
   writeFileSync(join(dir, 'translation-glossary.json'), '{}');
   return dir;
 }
 
+/** The unchanged getLocales() of the shared bridge, evaluated against a fixture repository root. */
+async function activeLocalesIn(localesDir: string): Promise<string[]> {
+  vi.stubEnv('WORLDSCRIPT_REPOSITORY_ROOT', join(localesDir, '..'));
+  vi.resetModules();
+  const bridge = await import('../../../scripts/i18n-locales.mjs');
+  return bridge.getLocales();
+}
+
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   dirs = [];
 });
 
 describe('staged locale discovery', () => {
-  it('treats a folder without common.json as staged, never as a locale', () => {
+  it('treats a folder without common.json as staged, never as a locale', async () => {
     const dir = fixture({ 'portal.json': JSON.stringify({ ...EN_PORTAL }) });
-    expect(getLocales(dir)).toEqual(['en']);
+    expect(await activeLocalesIn(dir)).toEqual(['en']);
     expect(getStagedLocales(dir)).toEqual(['xx']);
   });
 
-  it('a folder becomes a locale only once common.json exists', () => {
+  it('a folder becomes a locale only once common.json exists', async () => {
     const dir = fixture({ 'common.json': JSON.stringify(EN_COMMON) });
-    expect(getLocales(dir)).toEqual(['en', 'xx']);
+    expect(await activeLocalesIn(dir)).toEqual(['en', 'xx']);
     expect(getStagedLocales(dir)).toEqual([]);
   });
 
