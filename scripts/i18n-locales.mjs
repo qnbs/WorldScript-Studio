@@ -20,16 +20,25 @@ export const REF_LANG = 'en';
 export const HAND_TRANSLATED = new Set(['en', 'de', 'fr', 'es', 'it', 'ar', 'he']);
 
 /** All locale codes = subdirectories of locales/ that contain a common.json. en first, rest sorted. */
-export function getLocales() {
-  const codes = readdirSync(LOCALES_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(LOCALES_DIR, d.name, 'common.json')))
+export function getLocales(localesDir = LOCALES_DIR) {
+  const codes = readdirSync(localesDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(localesDir, d.name, 'common.json')))
     .map((d) => d.name);
   return [REF_LANG, ...codes.filter((c) => c !== REF_LANG).sort()];
 }
 
+// QNBS-v3: a locale exceeds one PR, so its modules land first in a folder without common.json and activate later.
+/** Staged (inactive) locale folders = subdirectories of locales/ WITHOUT a common.json, sorted. */
+export function getStagedLocales(localesDir = LOCALES_DIR) {
+  return readdirSync(localesDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !existsSync(join(localesDir, d.name, 'common.json')))
+    .map((d) => d.name)
+    .sort();
+}
+
 /** Module names = *.json files in the reference (en) locale, sorted. */
-export function getModules() {
-  return readdirSync(join(LOCALES_DIR, REF_LANG))
+export function getModules(localesDir = LOCALES_DIR) {
+  return readdirSync(join(localesDir, REF_LANG))
     .filter((f) => f.endsWith('.json'))
     .map((f) => f.slice(0, -5))
     .sort();

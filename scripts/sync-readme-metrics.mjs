@@ -15,6 +15,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getLocales } from './i18n-locales.mjs';
 import { getVitestTestCaseCount, getVitestTestFileCount } from './test-metrics.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,12 +42,9 @@ function getKeyCount() {
   return keys.size;
 }
 
-// QNBS-v3: locale count is the number of per-language directories under locales/ (each ships a
-// bundle). Dynamic so the README never drifts when a locale is added (was hard-coded "11" — went
-// stale at the 11→17 expansion, which silently froze the key-count sync too).
+// QNBS-v3: count active locales via getLocales() so a staged folder without common.json is never reported as shipped.
 function getLocaleCount() {
-  return readdirSync(join(root, 'locales'), { withFileTypes: true }).filter((e) => e.isDirectory())
-    .length;
+  return getLocales().length;
 }
 
 // QNBS-v3: prefer current CI JSON, then deterministic source counting, and only use prose as a last-resort empty-checkout fallback.

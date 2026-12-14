@@ -19,6 +19,7 @@ Add one entry to `LOCALES` in **`i18n/locales.ts`** — code, `nativeName` (endo
 scripts, the placeholder + registry tests) derives from this automatically.
 
 If the script is **new** (first Cyrillic/Hangul/etc.):
+
 - Extend `LocaleDescriptor['script']` in `i18n/locales.ts` and the `--font-ui-*` mapping.
 - Add the Noto family to the Google Fonts `<link>` in `index.html` and a `:lang(<code>)` rule in
   `index.css` binding `--font-ui` to the right stack (see the CJK/Greek block).
@@ -34,12 +35,27 @@ Add the localized exonym `portal.language.names.<code>` to **every** locale's `p
 (`node scripts/check-i18n-keys.mjs --fix` backfills English; translate the ~17 exonyms by hand).
 Add a cold-start entry in `services/i18nBootstrap.ts` and the TTS locale in `components/AiScratchpad.tsx`.
 
+### Staged delivery when a locale exceeds one PR
+
+A complete locale (21 modules, about 3,000 lines) is larger than one PR may be
+(`scripts/check-pr-size.mjs`). Land it in slices without ever shipping a partial language:
+
+1. Commit translated modules to `locales/<code>/` **without `common.json`**. Such a folder is
+   _staged_: `getLocales()` in `scripts/i18n-locales.mjs` ignores it, so the build, the parity
+   check, the quality report, the translator, the registry test and the README/doc locale counts
+   do not see it, and no bundle is generated.
+2. `pnpm run i18n:check` validates staged folders per module (`scripts/i18n-staged-locales.mjs`):
+   only English module files, exactly that module's keys, a non-empty string wherever English has
+   one, and the same `{{placeholder}}` multiset as English. Any other file fails the check.
+3. Activate in one final PR: `common.json`, the remaining modules, the registry entry, cold-start
+   and TTS mappings, the generated bundle and README/status updates together.
+
 ## 3. Translate (machine-translation pass)
 
 The locale is MT-eligible automatically (filesystem-derived `getMtLocales()` in
 `scripts/i18n-locales.mjs`). Seed a glossary block for `<code>` in
-`locales/translation-glossary.json` first (brand terms verbatim: *WorldScript Studio*, *Co-Pilot*,
-*ProForge*; domain terms: *Manuscript*, *Plot Board*, *Synopsis*…), then:
+`locales/translation-glossary.json` first (brand terms verbatim: _WorldScript Studio_, _Co-Pilot_,
+_ProForge_; domain terms: _Manuscript_, _Plot Board_, _Synopsis_…), then:
 
 ```bash
 node scripts/bulk-translate-locales.mjs --lang=<code> --all --delay=600   # glossary-anchored, placeholder-masked, resumable
