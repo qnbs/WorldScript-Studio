@@ -19,8 +19,8 @@ const SINGLE_BRACE = /(?<!\{)\{\p{L}[\p{L}\p{N}]*\}(?!\})/u;
 
 const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
 const VALID_TOKEN = /^\{\{\p{L}[\p{L}\p{N}]*\}\}$/u;
-// QNBS-v3: `{{{name}}}` contains a valid `{{name}}` but renders stray braces; a run of 3+ braces is never a token.
-const BRACE_RUN = /\{{3,}[^{}]*\}+|\{+[^{}]*\}{3,}/g;
+// QNBS-v3: a run of 3+ braces is never a token; `{{{name}}}` hides a valid `{{name}}`, a bare `}}}` still renders.
+const BRACE_RUN = /\{{3,}[^{}]*\}+|\{+[^{}]*\}{3,}|\{{3,}|\}{3,}/g;
 
 /** Invalid `{{...}}` groups (e.g. `{{123}}`, `{{ name }}`) and brace runs around a token (`{{{name}}}`). */
 function malformedTokens(value) {
