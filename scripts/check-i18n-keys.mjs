@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLocales, getModules, REF_LANG } from './i18n-locales.mjs';
+import { validateStagedLocales } from './i18n-staged-locales.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const root = join(__dirname, '..');
@@ -160,6 +161,21 @@ if (report.length) {
 }
 
 console.log(`[i18n] OK — ${LANGS.length} locales match ${refSet.size} keys (reference: ${REF}).`);
+
+// QNBS-v3: staged locale folders are outside LANGS, so the parity above never sees them; check them per module.
+const staged = validateStagedLocales(join(root, 'locales'));
+const stagedErrors = staged.flatMap((s) => s.errors);
+for (const s of staged) {
+  console.log(
+    `[i18n] staged (inactive): ${s.code} — ${s.modules.length}/${s.total} modules, ${s.errors.length} problem(s)`,
+  );
+}
+if (stagedErrors.length) {
+  console.error('[i18n] Staged locale problems:');
+  for (const e of stagedErrors.slice(0, 80)) console.error(`  - ${e}`);
+  if (stagedErrors.length > 80) console.error(`  ... and ${stagedErrors.length - 80} more`);
+  process.exit(1);
+}
 
 if (quality) {
   // Quality mode: report likely-untranslated strings (same value as EN, not a known technical term)

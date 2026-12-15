@@ -37,6 +37,7 @@ function initRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'worldscript-tag-boundary-'));
   git(dir, ['init', '--quiet', '--initial-branch=main']);
   git(dir, ['config', 'commit.gpgsign', 'false']);
+  git(dir, ['config', 'tag.gpgsign', 'false']);
   git(dir, ['config', 'user.name', 'Tag Boundary Fixture']);
   git(dir, ['config', 'user.email', 'tag-boundary@example.com']);
   return dir;

@@ -132,11 +132,10 @@ export function stripHistoricalSections(markdown) {
     .join('\n');
 }
 
-/** Actual locale count = directories under locales/ (translation-glossary.json is a file, not a locale). */
-// QNBS-v3: reads the filesystem directly rather than a hand-maintained constant, so a new locale is picked up automatically instead of going stale like the doc claims this gate exists to catch.
+/** Actual locale count = active locales (folders with common.json), the rule every i18n script uses. */
+// QNBS-v3: shares getLocales() so a staged locale folder (modules without common.json, not yet shipped) is not counted as a shipped language.
 export function getActualLocaleCount() {
-  return readdirSync(join(root, 'locales'), { withFileTypes: true }).filter((e) => e.isDirectory())
-    .length;
+  return getLocales().length;
 }
 
 /** Actual key count = deduplicated key set across all modules for the reference locale (matches check-i18n-keys.mjs). */
