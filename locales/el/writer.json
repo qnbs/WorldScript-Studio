@@ -27,7 +27,7 @@
   "writer.grammar.disabled": "Ενεργοποιήστε το LanguageTool στις Ρυθμίσεις → Συνδέσεις για να ελέγξετε αυτή τη σκηνή.",
   "writer.grammar.error": "Ο διακομιστής LanguageTool επέστρεψε σφάλμα.",
   "writer.grammar.ignore": "Παράβλεψη",
-  "writer.grammar.issuesFound": "Βρέθηκαν {{count}} προβλήματα",
+  "writer.grammar.issuesFound": "Προβλήματα που βρέθηκαν: {{count}}",
   "writer.grammar.noIssues": "Δεν βρέθηκαν προβλήματα.",
   "writer.grammar.noSuggestions": "Καμία πρόταση",
   "writer.grammar.offline": "Δεν ήταν δυνατή η πρόσβαση στον διακομιστή LanguageTool. Τρέχει;",

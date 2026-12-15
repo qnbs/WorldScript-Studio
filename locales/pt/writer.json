@@ -27,7 +27,7 @@
   "writer.grammar.disabled": "Ative o LanguageTool em Definições → Ligações para verificar esta cena.",
   "writer.grammar.error": "O servidor LanguageTool devolveu um erro.",
   "writer.grammar.ignore": "Ignorar",
-  "writer.grammar.issuesFound": "{{count}} problemas encontrados",
+  "writer.grammar.issuesFound": "Problemas encontrados: {{count}}",
   "writer.grammar.noIssues": "Não foram encontrados problemas.",
   "writer.grammar.noSuggestions": "Sem sugestões",
   "writer.grammar.offline": "Não consegui contactar o servidor LanguageTool. Está a correr?",

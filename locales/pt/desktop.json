@@ -8,7 +8,7 @@
   "desktop.menu.settings": "Configurações",
   "desktop.menu.view": "Ver",
   "desktop.menu.window": "Janela",
-  "desktop.notify.proforgeStageReadyBody": "O palco \"{{stage}}\" está pronto para avaliação.",
+  "desktop.notify.proforgeStageReadyBody": "A etapa \"{{stage}}\" está pronta para revisão.",
   "desktop.notify.proforgeStageReadyTitle": "ProForge Pipeline",
   "desktop.notify.updateReadyBody": "O WorldScript Studio {{version}} está pronto para instalar.",
   "desktop.notify.updateReadyTitle": "Atualização pronta",

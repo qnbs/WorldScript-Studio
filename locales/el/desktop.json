@@ -15,7 +15,7 @@
   "desktop.settings.desktopNotifications": "Ειδοποιήσεις επιφάνειας εργασίας",
   "desktop.settings.desktopNotificationsHint": "Εμφάνιση ειδοποίησης εγγενούς λειτουργικού όταν ολοκληρώνεται μια εργασία στο παρασκήνιο (εξαγωγή, κρυπτογραφημένο αντίγραφο ασφαλείας, στάδιο ProForge pipeline, ενημέρωση εφαρμογής).",
   "desktop.settings.minimizeToTray": "Ελαχιστοποίηση στη γραμμή συστήματος κατά το κλείσιμο",
-  "desktop.settings.minimizeToTrayHint": "Κρατήστε το WorldScript Studio ανοιχτό στη γραμμή εργασιών αντί να κλείνει όταν κλείνετε το παράθυρο.",
+  "desktop.settings.minimizeToTrayHint": "Κρατήστε το WorldScript Studio ανοιχτό στη γραμμή συστήματος αντί να κλείνει όταν κλείνετε το παράθυρο.",
   "desktop.settings.sectionTitle": "Επιφάνεια εργασίας",
   "desktop.tray.commandPalette": "Παλέτα Εντολών",
   "desktop.tray.quit": "Έξοδος",
