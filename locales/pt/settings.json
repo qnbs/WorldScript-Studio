@@ -713,7 +713,7 @@
   "settings.privacy.encryptionModalUnlockTitle": "Desbloquear armazenamento criptografado",
   "settings.privacy.encryptionNewPassphrase": "Nova senha",
   "settings.privacy.encryptionPassphrase": "Senha de armazenamento",
-  "settings.privacy.encryptionRecoveryBodyDisable": "Uma tentativa anterior de desativar a encriptação foi interrompida. Introduza a sua palavra-passe para terminar a sua remoção em segurança.",
+  "settings.privacy.encryptionRecoveryBodyDisable": "Uma tentativa anterior de desativar a encriptação foi interrompida. Introduza a sua senha para concluir em segurança a desativação da encriptação.",
   "settings.privacy.encryptionRecoveryBodyRotate": "Uma alteração anterior da palavra-passe foi interrompida. Introduza as suas frases de passe antiga e nova para a concluir em segurança.",
   "settings.privacy.encryptionRecoveryFailed": "A recuperação não foi concluída. Os seus dados não foram perdidos — tente novamente.",
   "settings.privacy.encryptionRecoveryResumeButton": "Retomar",

@@ -36,7 +36,7 @@
   "worlds.heuristic.culture": "Descreva as pessoas, crenças e a vida quotidiana moldadas por {{concept}}.",
   "worlds.heuristic.description": "Um mundo definido pela sua premissa central: {{concept}}.",
   "worlds.heuristic.geography": "Descreva as principais regiões, climas e características naturais de {{concept}}.",
-  "worlds.heuristic.magicSystem": "Defina as regras, custos e limites de poder em {{concept}}.",
+  "worlds.heuristic.magicSystem": "Defina as regras, os custos e os limites do poder em {{concept}}.",
   "worlds.heuristic.name": "Novo mundo",
   "worlds.loading.profile": "Gerando perfil mundial detalhado...",
   "worlds.newWorldName": "New Mundo",

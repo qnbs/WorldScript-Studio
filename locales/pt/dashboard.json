@@ -3,7 +3,7 @@
   "dashboard.authorInsights.readabilityFootnote": "Pontuações mais altas geralmente significam leitura mais fácil; sintonize seu gênero intencionalmente.",
   "dashboard.authorInsights.readabilityNeedMore": "Escreva um pouco mais - a legibilidade precisa de mais de 40 palavras para uma pontuação estável.",
   "dashboard.authorInsights.readabilityScaleSuffix": "/100",
-  "dashboard.authorInsights.readabilityTooltip": "Escala de facilidade de leitura Flesch 0–100: mais alto é mais fácil de ler (60–70 é inglês simples). Um indicador aproximado, não uma nota normativa.",
+  "dashboard.authorInsights.readabilityTooltip": "Escala de facilidade de leitura de Flesch (0–100): valores mais altos são mais fáceis de ler (60–70 corresponde a inglês simples). Um indicador aproximado, não uma nota normativa.",
   "dashboard.authorInsights.timeline": "Verificações da linha do tempo da cena",
   "dashboard.authorInsights.timelineClear": "Nenhum aviso de linha do tempo nos metadados da cena.",
   "dashboard.authorInsights.timelineWarnBadge": "{{count}} avisos — refine as datas/durações das cenas no Scene Board.",

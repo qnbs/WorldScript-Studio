@@ -259,7 +259,7 @@
   "settings.ai.testError.corsSuspected": "Πιθανό CORS ({{url}}) — επαληθεύστε OLLAMA_ORIGINS περιλαμβάνει την προέλευση αυτής της σελίδας ή ελέγξτε αν ο διακομιστής λειτουργεί πραγματικά. Οι περιηγητές δίνουν το ίδιο σφάλμα και στις δύο περιπτώσεις.",
   "settings.ai.testError.desktopRequired": "Το Ollama και οι τοπικοί διακομιστές συμβατοί με OpenAI είναι διαθέσιμοι μόνο στην εφαρμογή επιφάνειας εργασίας. Οι φυλλομετρητές αποκλείουν άμεσες συνδέσεις από ιστοσελίδες προς το localhost (CORS και Private Network Access).",
   "settings.ai.testError.httpError": "HTTP {{status}}",
-  "settings.ai.testError.invalidResponse": "Ο τοπικός διακομιστής επέστρεψε μη έγκυρη απάντηση μοντέλου.",
+  "settings.ai.testError.invalidResponse": "Ο τοπικός διακομιστής επέστρεψε μη έγκυρη λίστα μοντέλων.",
   "settings.ai.testError.noApiKey": "Δεν έχει οριστεί κλειδί API {{provider}}",
   "settings.ai.testError.noModels": "Ο τοπικός διακομιστής είναι προσβάσιμος αλλά δεν εκθέτει μοντέλα.",
   "settings.ai.testError.noWebgpu": "Το WebGPU δεν είναι διαθέσιμο σε αυτό το πρόγραμμα περιήγησης — το WebLLM απαιτεί WebGPU (δοκιμάστε Chrome/Edge ή ενεργοποιήστε τις σημαίες).",

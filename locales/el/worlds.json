@@ -36,7 +36,7 @@
   "worlds.heuristic.culture": "Περιγράψτε τους λαούς, τις πεποιθήσεις και την καθημερινή ζωή που διαμορφώθηκαν από {{concept}}.",
   "worlds.heuristic.description": "Ένας κόσμος που ορίζεται από την κεντρική του υπόθεση: {{concept}}.",
   "worlds.heuristic.geography": "Περιγράψτε τις κύριες περιοχές, τα κλίματα και τα φυσικά χαρακτηριστικά της {{concept}}.",
-  "worlds.heuristic.magicSystem": "Ορίστε τους κανόνες, τα κόστη και τα όρια της εξουσίας στο {{concept}}.",
+  "worlds.heuristic.magicSystem": "Ορίστε τους κανόνες, τα κόστη και τα όρια της δύναμης στο {{concept}}.",
   "worlds.heuristic.name": "Νέος κόσμος",
   "worlds.loading.profile": "Δημιουργία λεπτομερούς παγκόσμιου προφίλ...",
   "worlds.newWorldName": "New Κόσμος",
