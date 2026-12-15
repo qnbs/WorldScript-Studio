@@ -209,6 +209,7 @@ describe('local signing controls', () => {
     });
   });
 
+  // QNBS-v3: attribution fixtures must not inherit host signing or hooks (commit.gpgsign, tag.gpgsign, core.hooksPath): those would abort fixture setup before any assertion runs.
   it('checkTagAttribution peels to the target commit — a clean annotation cannot hide an attributed commit', () => {
     const dir = mkdtempSync(join(tmpdir(), 'worldscript-tagattr-test-'));
     const env = {
@@ -227,13 +228,19 @@ describe('local signing controls', () => {
           dir,
           'commit',
           '--quiet',
+          '--no-verify',
+          '--no-gpg-sign',
           '--allow-empty',
           '-m',
           'fix: bump dep\n\nCo-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>',
         ],
         { env },
       );
-      execFileSync('git', ['-C', dir, 'tag', '-a', 'v1.0.0', '-m', 'clean release notes'], { env });
+      execFileSync(
+        'git',
+        ['-C', dir, '-c', 'tag.gpgSign=false', 'tag', '-a', 'v1.0.0', '-m', 'clean release notes'],
+        { env },
+      );
       const tagSha = execFileSync('git', ['-C', dir, 'rev-parse', 'v1.0.0'], {
         encoding: 'utf8',
       }).trim();
@@ -258,7 +265,17 @@ describe('local signing controls', () => {
     const commit = (message: string) => {
       execFileSync(
         'git',
-        ['-C', dir, 'commit', '--quiet', '--no-verify', '--allow-empty', '-m', message],
+        [
+          '-C',
+          dir,
+          'commit',
+          '--quiet',
+          '--no-verify',
+          '--no-gpg-sign',
+          '--allow-empty',
+          '-m',
+          message,
+        ],
         {
           env,
         },
@@ -276,7 +293,11 @@ describe('local signing controls', () => {
         matches: ['issue-closing-keyword'],
       });
 
-      execFileSync('git', ['-C', dir, 'tag', '-a', 'v0.0.1', clean, '-m', 'Closes #1393'], { env });
+      execFileSync(
+        'git',
+        ['-C', dir, '-c', 'tag.gpgSign=false', 'tag', '-a', 'v0.0.1', clean, '-m', 'Closes #1393'],
+        { env },
+      );
       const tagSha = execFileSync('git', ['-C', dir, 'rev-parse', 'v0.0.1'], {
         encoding: 'utf8',
       }).trim();
