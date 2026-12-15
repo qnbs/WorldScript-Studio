@@ -30,6 +30,9 @@ async function openOpenRouterSettings(page: Page): Promise<Locator> {
   return trigger;
 }
 
+// The settings page has its own "Search settings sections" field; scope to the picker's container.
+const pickerSearch = (trigger: Locator) => trigger.locator('xpath=..').getByRole('searchbox');
+
 const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? '');
 
 test.describe('OpenRouter model picker focus (#1393)', () => {
@@ -42,7 +45,7 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     await trigger.tap();
     const listbox = page.getByRole('listbox', { name: 'Preferred OpenRouter model' });
     await expect(listbox).toBeVisible();
-    const search = page.getByRole('searchbox');
+    const search = pickerSearch(trigger);
     await expect(search).not.toBeFocused();
     expect(await focusedTag(page)).not.toBe('INPUT');
 
@@ -54,6 +57,8 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
         top: el.scrollTop,
         overflow: el.scrollHeight - el.clientHeight,
       }));
+    // The swipe must start on screen, inside the panel.
+    await panel.scrollIntoViewIfNeeded();
     const before = await scrollState();
     expect(before.overflow, 'the fixture catalogue must overflow the panel').toBeGreaterThan(100);
     const box = await panel.boundingBox();
@@ -77,7 +82,12 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     // Independent of whether the cloud policy let the (mocked) catalogue load or the fallback list shows.
     await search.fill('zz-no-such-model');
     await expect(listbox.getByRole('option')).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: /no results/i })).toBeVisible();
+    await expect(
+      trigger
+        .locator('xpath=..')
+        .getByRole('status')
+        .filter({ hasText: /no results/i }),
+    ).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(listbox).toBeHidden();
@@ -91,11 +101,11 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     const trigger = await openOpenRouterSettings(page);
 
     await trigger.click();
-    await expect(page.getByRole('searchbox')).toBeFocused();
+    await expect(pickerSearch(trigger)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('searchbox')).toBeFocused();
+    await expect(pickerSearch(trigger)).toBeFocused();
   });
 });
