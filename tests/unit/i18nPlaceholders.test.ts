@@ -30,6 +30,8 @@ function loadBundle(lang: string): Record<string, string> {
 
 // A single-brace placeholder (Unicode-aware token) NOT part of a `{{...}}` pair.
 const SINGLE_BRACE = /(?<!\{)\{\p{L}[\p{L}\p{N}]*\}(?!\})/u;
+// Three or more braces in a row: `{{{name}}}` contains a valid `{{name}}` but renders stray braces.
+const BRACE_RUN = /\{{3,}|\}{3,}/;
 // Extract canonical `{{token}}` names (any script) from a string.
 function doubleBraceTokens(value: string): Set<string> {
   const out = new Set<string>();
@@ -48,25 +50,43 @@ describe('i18n placeholder syntax', () => {
     expect(offenders, `single-brace placeholders in ${lang} (use {{...}})`).toEqual([]);
   });
 
-  it.each(
-    LOCALES.filter((l) => l !== 'en'),
-  )('locale "%s" uses exactly the English source placeholder names — none added or dropped', (lang) => {
-    const en = loadBundle('en');
+  it.each(LOCALES)('locale "%s" has no brace runs around placeholders', (lang) => {
     const bundle = loadBundle(lang);
-    const offenders: string[] = [];
-    for (const [key, value] of Object.entries(bundle)) {
-      if (typeof value !== 'string') continue;
-      const enValue = en[key];
-      if (typeof enValue !== 'string') continue; // key not in en — parity gate covers that
-      const expected = doubleBraceTokens(enValue);
-      const actual = doubleBraceTokens(value);
-      for (const token of actual) {
-        if (!expected.has(token)) offenders.push(`${key}: introduced unknown "{{${token}}}"`);
-      }
-      for (const token of expected) {
-        if (!actual.has(token)) offenders.push(`${key}: dropped required "{{${token}}}"`);
-      }
-    }
-    expect(offenders, `placeholder-name drift in ${lang}`).toEqual([]);
+    const offenders = Object.entries(bundle)
+      .filter(([, v]) => typeof v === 'string' && BRACE_RUN.test(v))
+      .map(([k, v]) => `${k} → "${v}"`);
+    expect(offenders, `brace runs in ${lang} (use exactly {{...}})`).toEqual([]);
   });
+
+  it('detects a brace run around a valid token', () => {
+    expect(['{{{name}}}', '{{{{name}}}}', '{{name}}}'].map((v) => BRACE_RUN.test(v))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(BRACE_RUN.test('{{name}} {{count}}')).toBe(false);
+  });
+
+  it.each(LOCALES.filter((l) => l !== 'en'))(
+    'locale "%s" uses exactly the English source placeholder names — none added or dropped',
+    (lang) => {
+      const en = loadBundle('en');
+      const bundle = loadBundle(lang);
+      const offenders: string[] = [];
+      for (const [key, value] of Object.entries(bundle)) {
+        if (typeof value !== 'string') continue;
+        const enValue = en[key];
+        if (typeof enValue !== 'string') continue; // key not in en — parity gate covers that
+        const expected = doubleBraceTokens(enValue);
+        const actual = doubleBraceTokens(value);
+        for (const token of actual) {
+          if (!expected.has(token)) offenders.push(`${key}: introduced unknown "{{${token}}}"`);
+        }
+        for (const token of expected) {
+          if (!actual.has(token)) offenders.push(`${key}: dropped required "{{${token}}}"`);
+        }
+      }
+      expect(offenders, `placeholder-name drift in ${lang}`).toEqual([]);
+    },
+  );
 });

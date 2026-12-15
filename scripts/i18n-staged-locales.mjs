@@ -19,10 +19,13 @@ const SINGLE_BRACE = /(?<!\{)\{\p{L}[\p{L}\p{N}]*\}(?!\})/u;
 
 const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
 const VALID_TOKEN = /^\{\{\p{L}[\p{L}\p{N}]*\}\}$/u;
+// QNBS-v3: a run of 3+ braces is never a token; `{{{name}}}` hides a valid `{{name}}`, a bare `}}}` still renders.
+const BRACE_RUN = /\{{3,}[^{}]*\}+|\{+[^{}]*\}{3,}|\{{3,}|\}{3,}/g;
 
-/** `{{...}}` groups that are not valid tokens (e.g. `{{123}}`, `{{ name }}`); the multiset check ignores them. */
+/** Invalid `{{...}}` groups (e.g. `{{123}}`, `{{ name }}`) and brace runs around a token (`{{{name}}}`). */
 function malformedTokens(value) {
-  return (value.match(ANY_DOUBLE_BRACE) ?? []).filter((token) => !VALID_TOKEN.test(token));
+  const invalid = (value.match(ANY_DOUBLE_BRACE) ?? []).filter((token) => !VALID_TOKEN.test(token));
+  return [...invalid, ...(value.match(BRACE_RUN) ?? [])];
 }
 
 /** Sorted multiset of `{{token}}` names in a string. */
