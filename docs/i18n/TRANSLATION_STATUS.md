@@ -11,31 +11,32 @@
   English fallback (the remaining gap to Production). No native review yet.
 - **🔵 Beta** — key parity holds; UI is machine-translated or partially complete; `help.json` English.
 
-Production: de, en, fr, es, it · Near-Production: ja, zh, pt, el · Beta: ar, he, fi, sv, hu, is, eu, fa, ru, ko
+Production: de, en, fr, es, it · Near-Production: ja, zh, pt, el · Beta: ar, he, fi, sv, hu, is, eu, fa, ru, ko, vi
 
 ## Per-locale
 
-| Locale | Tier | UI coverage | Placeholder issues | Help |
-|--------|------|------------:|-------------------:|------|
-| en | 🟢 Production | 100% | 0 | native |
-| ar | 🔵 Beta | 80% | 0 | English fallback |
-| de | 🟢 Production | 94% | 0 | native |
-| el | 🟡 Near-Production | 96% | 0 | English fallback |
-| es | 🟢 Production | 93% | 0 | native |
-| eu | 🔵 Beta | 96% | 0 | English fallback |
-| fa | 🔵 Beta | 97% | 0 | English fallback |
-| fi | 🔵 Beta | 95% | 0 | English fallback |
-| fr | 🟢 Production | 91% | 0 | native |
-| he | 🔵 Beta | 80% | 0 | English fallback |
-| hu | 🔵 Beta | 95% | 0 | English fallback |
-| is | 🔵 Beta | 95% | 0 | English fallback |
-| it | 🟢 Production | 94% | 0 | native |
-| ja | 🟡 Near-Production | 97% | 0 | English fallback |
-| ko | 🔵 Beta | 100% | 0 | English fallback |
-| pt | 🟡 Near-Production | 96% | 0 | English fallback |
-| ru | 🔵 Beta | 99% | 0 | English fallback |
-| sv | 🔵 Beta | 94% | 0 | English fallback |
-| zh | 🟡 Near-Production | 98% | 0 | English fallback |
+| Locale | Tier               | UI coverage | Placeholder issues | Help             |
+| ------ | ------------------ | ----------: | -----------------: | ---------------- |
+| en     | 🟢 Production      |        100% |                  0 | native           |
+| ar     | 🔵 Beta            |         81% |                  0 | English fallback |
+| de     | 🟢 Production      |         94% |                  0 | native           |
+| el     | 🟡 Near-Production |         91% |                  0 | English fallback |
+| es     | 🟢 Production      |         94% |                  0 | native           |
+| eu     | 🔵 Beta            |         92% |                  0 | English fallback |
+| fa     | 🔵 Beta            |         92% |                  0 | English fallback |
+| fi     | 🔵 Beta            |         90% |                  0 | English fallback |
+| fr     | 🟢 Production      |         92% |                  0 | native           |
+| he     | 🔵 Beta            |         80% |                  0 | English fallback |
+| hu     | 🔵 Beta            |         91% |                  0 | English fallback |
+| is     | 🔵 Beta            |         91% |                  0 | English fallback |
+| it     | 🟢 Production      |         94% |                  0 | native           |
+| ja     | 🟡 Near-Production |         93% |                  0 | English fallback |
+| ko     | 🔵 Beta            |         95% |                  0 | English fallback |
+| pt     | 🟡 Near-Production |         92% |                  0 | English fallback |
+| ru     | 🔵 Beta            |         95% |                  0 | English fallback |
+| sv     | 🔵 Beta            |         90% |                  0 | English fallback |
+| vi     | 🔵 Beta            |         98% |                  0 | English fallback |
+| zh     | 🟡 Near-Production |         94% |                  0 | English fallback |
 
 > **Remaining work for full Production** (needs native human review): `help.json` long-form articles
 > for every non-core locale, plus a native pass over UI microcopy. See
@@ -47,15 +48,15 @@ Append-only record of every tier decision (and the data behind it), so promotion
 never over-promote without evidence. See
 [`ADAPTIVE_CURRENT_STATE_REPORT_v3.md`](./ADAPTIVE_CURRENT_STATE_REPORT_v3.md) for the program context.
 
-| Date | Locale | Tier | Decision | Basis |
-|------|--------|------|----------|-------|
-| 2026-06-24 | ja, zh, pt, el | Near-Production | held | ≥96% UI coverage, 0 placeholder issues; **blocked from Production** solely by English-fallback `help.json` |
-| 2026-06-24 | ar, he, fi, sv, hu, is, eu, fa, ru, ko | Beta | held | translated UI but no native review pass; `help.json` English-fallback |
-| 2026-06-24 | de, en, es, fr, it | Production | held | full parity + native `help.json` |
+| Date       | Locale                                 | Tier            | Decision | Basis                                                                                                                                             |
+| ---------- | -------------------------------------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-06-24 | ja, zh, pt, el                         | Near-Production | held     | ≥96% UI coverage, 0 placeholder issues; **blocked from Production** solely by English-fallback `help.json`                                        |
+| 2026-06-24 | ar, he, fi, sv, hu, is, eu, fa, ru, ko | Beta            | held     | translated UI but no native review pass; `help.json` English-fallback                                                                             |
+| 2026-06-24 | de, en, es, fr, it                     | Production      | held     | full parity + native `help.json`                                                                                                                  |
+| 2026-12-15 | vi                                     | Beta            | added    | staged delivery (#1370): Azure F0 MT + 290-entry glossary, hand-corrected after sampling and review; no native review (#558); `help.json` English |
 
 **LanguageTool coverage** is tracked in `i18n/locales.ts` (`languageToolSupport`) and the
 [Phase-0 report §5](./ADAPTIVE_CURRENT_STATE_REPORT_v3.md#5-verified-languagetool-support-matrix), and
 is **orthogonal** to the translation tier — a Production locale can have weak LT (it: partial) and a
 Beta locale can have strong LT (pl/nl/uk, once added). No promotion in this PR; this log is the seam
 for future, data-gated elevations.
-

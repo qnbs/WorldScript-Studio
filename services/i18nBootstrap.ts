@@ -102,6 +102,12 @@ export const I18N_BOOTSTRAP: Record<Language, Record<string, string>> = {
     'initialProject.logline': '천 리 길도 한 걸음부터 시작됩니다...',
     'initialProject.chapter1': '1장',
   },
+  // QNBS-v3: Vietnamese cold-start fallbacks (Beta, staged delivery #1370).
+  vi: {
+    'initialProject.title': 'Câu chuyện chưa đặt tên của tôi',
+    'initialProject.logline': 'Một hành trình ngàn dặm bắt đầu chỉ với một bước chân...',
+    'initialProject.chapter1': 'Chương 1',
+  },
 };
 
 const KNOWN_PERSISTED_KEYS = new Set([

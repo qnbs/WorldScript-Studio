@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCALES, type LocaleStatus } from '../i18n/locales';
+import { extractElevationLog } from './i18n-status-log';
 
 const ROOT = join(import.meta.dirname, '..');
 const LOCALES_DIR = join(ROOT, 'locales');
@@ -124,5 +125,8 @@ lines.push(
   '',
 );
 
-writeFileSync(join(ROOT, 'docs', 'i18n', 'TRANSLATION_STATUS.md'), `${lines.join('\n')}\n`, 'utf8');
+const OUT = join(ROOT, 'docs', 'i18n', 'TRANSLATION_STATUS.md');
+const previous = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+const log = extractElevationLog(previous);
+writeFileSync(OUT, `${lines.join('\n')}\n${log}`, 'utf8');
 console.log(`[i18n-status] wrote docs/i18n/TRANSLATION_STATUS.md (${rows.length + 1} locales)`);

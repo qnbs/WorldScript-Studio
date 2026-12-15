@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **i18n: Vietnamese (Tiếng Việt) can now be selected as a Beta language:** the interface is machine-translated with Azure AI Translator (free tier) and corrected by hand, without a native-speaker review yet; the in-app help stays in English. Grammar checking is not available for Vietnamese (issue #1370, PR #1390).
 - **i18n: Vietnamese staged, part 2 of 3:** five more Vietnamese modules (dashboard, export, fine-tuning, templates, writing studio) are in the repository as part of the staged locale; the language is still not selectable. Machine-translated with Azure AI Translator (free tier), sample-reviewed, and with mistranslations corrected by hand (issue #1370, PR #1388).
 - **i18n: Vietnamese staged, part 3 of 3:** the Vietnamese settings module is in the repository as part of the staged locale; the language becomes selectable only with the activation change that follows. Machine-translated with Azure AI Translator (free tier), with mistranslated brand names, placeholders and settings terms corrected by hand (issue #1370, PR #1389).
 - **i18n: placeholder checks catch extra braces:** a translation such as `{{{name}}}` contains a valid `{{name}}` and passed both the shipped-locale and the staged-locale placeholder checks, although the app would show stray braces around the value. Both checks now reject runs of three or more braces. No existing translation was affected (issue #1384, PR #1386).

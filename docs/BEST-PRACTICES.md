@@ -9,7 +9,7 @@ Single reference for maintainers: architecture touchpoints, content rules, secur
 - **AI:** `services/ai/index.ts` (Vercel AI SDK layer, canonical entry). `geminiService` / `aiProviderService` — legacy path. Multi-provider routing: Gemini, OpenAI, OpenRouter (Cloud 5, circuit breaker, free-tier `:free` models), Claude, Grok, Ollama, WebLLM, ONNX, Transformers.js. **AI Execution Modes** (`aiModeService.ts`): `hybrid | cloud | local | eco` — routing strategy persisted to `settings.aiMode`. 4-layer local inference stack: WebLLM (WebGPU) → ONNX (WASM) → Transformers.js → heuristic fallback.
 - **Copilot:** `services/copilot/` — `heuristicEngine.ts` (8 manuscript analysis rules), `insightGenerator.ts`, `copilotContextService.ts`, `actionApplier.ts` (apply-to-chapter, offset-safe). Flag: `enableGlobalCopilot`. Docs: `docs/COPILOT.md`, `docs/HEURISTIC-RULES.md`.
 - **Commands:** `services/commands/` registry; execution via `CommandExecutorProvider` / `runCommandById`.
-- **i18n:** Source modules under `locales/<lang>/*.json`; runtime bundles `public/locales/<lang>/bundle.json` rebuilt by `pnpm run i18n:bundle` / `i18n:check`. **2 925 keys × 19 locales** (de/en/es/fr/it core + ar/he/fa RTL Beta + ja/zh/pt/el/fi/sv/hu/is/eu/ru/ko Beta).
+- **i18n:** Source modules under `locales/<lang>/*.json`; runtime bundles `public/locales/<lang>/bundle.json` rebuilt by `pnpm run i18n:bundle` / `i18n:check`. **2 969 keys × 20 locales** (de/en/es/fr/it core + ar/he/fa RTL Beta + ja/zh/pt/el/fi/sv/hu/is/eu/ru/ko/vi Beta).
 
 ## Content & copy
 
@@ -56,6 +56,7 @@ Single reference for maintainers: architecture touchpoints, content rules, secur
 ## CI gates — cloud-first workflow
 
 **Local (fast, low-RAM):**
+
 ```bash
 pnpm run lint && pnpm run i18n:check && pnpm run typecheck
 # Optional: single test file during development
@@ -65,6 +66,7 @@ pnpm exec vitest run tests/unit/myFile.test.ts
 **CI (authoritative):** Every push triggers `security → quality → build → e2e → lighthouse → deploy`. Metrics (coverage %, test count) come from CI artifacts; update `README.md` badges and `AUDIT.md` quality-gate lines from CI output after each release.
 
 After CI goes green:
+
 1. Read coverage % from the `quality` job logs or Codecov badge.
 2. Update `README.md` `Tests-NNN_%2F_NNN_files` and `Coverage-XX.XX%25` badges.
 3. Update `AUDIT.md` quality-gate line for the new version.

@@ -56,6 +56,17 @@ flow: registry entry, scaffold, 44-term `ko` glossary, `bulk-translate --lang=ko
 **Coverage 94%, 0 placeholder issues.** Verification: parity OK (19 bundles), typecheck clean,
 registry + placeholder + I18nContext tests green (the count assertion is now registry-derived).
 
+## Vietnamese (`vi`) — staged delivery (#1370)
+
+Latin script, Beta, `helpFallback: true`. The first locale delivered in stages (#1376): the
+content landed inactive in three slices (#1385, #1388, #1389), then one activation PR added
+`common.json`, an unchanged copy of `locales/en/help.json`, the registry entry, the `i18nBootstrap`
+cold start, TTS (`vi-VN`) and the bundle. No font work: Inter, Merriweather and JetBrains Mono
+ship the `vietnamese` subset. Machine translation: Azure AI Translator (free F0) with a 290-entry
+`vi` glossary; roughly 300 values corrected by hand after sampling, pattern scans and reviewer
+findings. LanguageTool has no Vietnamese, so `languageToolSupport: 'none'`. No native-speaker review
+yet (#558).
+
 ## PR4 — Beta-to-Production elevation · in review
 
 Surfaces the three-tier `status` system (production / near-production / beta) from the SSOT and raises
@@ -68,4 +79,5 @@ pointer. Docs: BETA_TO_PRODUCTION_PLAYBOOK, BETA_QUALITY_AUDIT, BETA_COMPLETION_
 documented: true Production needs a native pass + translated help.
 
 ### Deferred (roadmap, not this program)
+
 BCP-47 variants (`zh-Hant`, `pt-BR`), Tier 2/3 languages (nl, pl, tr, id, hi, th, vi, da, no, cs, uk).

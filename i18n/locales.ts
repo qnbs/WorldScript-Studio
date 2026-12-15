@@ -286,6 +286,18 @@ export const LOCALES = [
     // QNBS-v3: Korean is not in LanguageTool's supported languages → grammar feature absent.
     languageToolSupport: 'none',
   },
+  {
+    code: 'vi',
+    nativeName: 'Tiếng Việt',
+    englishName: 'Vietnamese',
+    flag: '🇻🇳',
+    dir: 'ltr',
+    status: 'beta',
+    script: 'latin',
+    helpFallback: true,
+    // QNBS-v3: Vietnamese is not in LanguageTool's supported languages → grammar feature absent.
+    languageToolSupport: 'none',
+  },
 ] as const satisfies ReadonlyArray<LocaleDescriptor>;
 
 /** Union of all supported locale codes — derived from LOCALES so it can never drift. */

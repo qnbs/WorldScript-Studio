@@ -87,7 +87,7 @@ node scripts/dependency-state.mjs reconcile  # frozen-lockfile install — never
 pnpm run hooks:install  # configures the pre-commit lint-staged hook
 ```
 
-Use `node scripts/dependency-state.mjs reconcile`, not a bare `pnpm install` — the bare form omits `--frozen-lockfile`, so on any manifest/lockfile drift it silently rewrites `pnpm-lock.yaml` instead of failing loudly, and it never writes this repo's own dependency fingerprint that `ci:prepush` and the pre-commit hook check. On a fresh clone, run that `node` form directly rather than `pnpm run deps:reconcile` — `pnpm-workspace.yaml`'s `verifyDepsBeforeRun: error` makes pnpm itself refuse to launch *any* `pnpm run` script while `node_modules` doesn't exist yet, before the wrapped reconcile logic ever runs; `pnpm run deps:reconcile` only works once `node_modules` is already present, e.g. to re-sync after a later lockfile change.
+Use `node scripts/dependency-state.mjs reconcile`, not a bare `pnpm install` — the bare form omits `--frozen-lockfile`, so on any manifest/lockfile drift it silently rewrites `pnpm-lock.yaml` instead of failing loudly, and it never writes this repo's own dependency fingerprint that `ci:prepush` and the pre-commit hook check. On a fresh clone, run that `node` form directly rather than `pnpm run deps:reconcile` — `pnpm-workspace.yaml`'s `verifyDepsBeforeRun: error` makes pnpm itself refuse to launch _any_ `pnpm run` script while `node_modules` doesn't exist yet, before the wrapped reconcile logic ever runs; `pnpm run deps:reconcile` only works once `node_modules` is already present, e.g. to re-sync after a later lockfile change.
 
 `hooks:install` is a separate, explicit step rather than an automatic `prepare` script: pnpm v11's `allowBuilds` policy denies `simple-git-hooks`' own install-time script by default (supply-chain hardening — see `pnpm-workspace.yaml`), so a `prepare` script that shelled out to it would silently do nothing anyway. Skipping this step means commits bypass the `lint-staged` pre-commit check.
 
@@ -107,18 +107,18 @@ pnpm run dev:tauri    # Tauri desktop app (requires Rust)
 
 ## Tech Stack
 
-| Layer     | Technology                                                 |
-| --------- | ---------------------------------------------------------- |
-| Frontend  | React 19, TypeScript (strict + exactOptionalPropertyTypes)   |
-| State     | Redux Toolkit 2.x + redux-undo                             |
-| Styling   | Tailwind CSS 4 via `@tailwindcss/vite` + CSS custom props    |
+| Layer     | Technology                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Frontend  | React 19, TypeScript (strict + exactOptionalPropertyTypes)                                         |
+| State     | Redux Toolkit 2.x + redux-undo                                                                     |
+| Styling   | Tailwind CSS 4 via `@tailwindcss/vite` + CSS custom props                                          |
 | AI        | Gemini (`@google/genai`), OpenAI, Ollama, WebLLM, ONNX, Transformers.js via `aiProviderService.ts` |
-| Storage   | IndexedDB (`dbService`) / Tauri filesystem (`fileSystemService`)   |
-| Build     | Vite 8 + vite-plugin-pwa                                     |
-| Lint      | Biome (`pnpm run lint` / `lint:fix`)                         |
-| Tests     | Vitest + Testing Library + Playwright                        |
-| Desktop   | Tauri 2 (optional)                                           |
-| Storybook | Storybook 10 with `@storybook/react-vite`                    |
+| Storage   | IndexedDB (`dbService`) / Tauri filesystem (`fileSystemService`)                                   |
+| Build     | Vite 8 + vite-plugin-pwa                                                                           |
+| Lint      | Biome (`pnpm run lint` / `lint:fix`)                                                               |
+| Tests     | Vitest + Testing Library + Playwright                                                              |
+| Desktop   | Tauri 2 (optional)                                                                                 |
+| Storybook | Storybook 10 with `@storybook/react-vite`                                                          |
 
 ---
 
@@ -132,7 +132,7 @@ WorldScript-Studio/
 ├── contexts/         # React contexts per view + I18n + CommandExecutor
 ├── features/         # Redux slices (project, settings, writer, status, featureFlags, plotBoard, progressTracker, sceneComments)
 ├── hooks/            # Custom React hooks per view + shared hooks (e.g. useGlobalKeyboardShortcuts)
-├── locales/          # i18n source JSON — 19 locales: de/en/es/fr/it core + ar/he/fa RTL + el/ja/pt/zh/fi/sv/hu/is/eu/ru/ko Beta (key parity vs en)
+├── locales/          # i18n source JSON — 20 locales: de/en/es/fr/it core + ar/he/fa RTL + el/ja/pt/zh/fi/sv/hu/is/eu/ru/ko/vi Beta (key parity vs en)
 ├── services/         # Adapters: AI, DB, storage, collaboration, EPUB; commands/, keyboard/, help/, settingsExchange
 ├── stories/          # Storybook stories for UI components
 ├── docs/             # Deep-dive docs (CI reference, history, graphify)
@@ -146,7 +146,7 @@ WorldScript-Studio/
         └── ci.yml    # security → quality → build / e2e / storybook → lighthouse → deploy (main)
 ```
 
-**Documentation index:** [`README.md`](README.md) § **Documentation Hub** lists every maintainer-facing `.md`; [`AUDIT.md`](AUDIT.md) § *Markdown corpus* lists the **22** curated sources; canonical CI details → [`docs/CI.md`](docs/CI.md) (including **Cloud CI-first** — heavy E2E, coverage, Lighthouse run on GitHub Actions).
+**Documentation index:** [`README.md`](README.md) § **Documentation Hub** lists every maintainer-facing `.md`; [`AUDIT.md`](AUDIT.md) § _Markdown corpus_ lists the **22** curated sources; canonical CI details → [`docs/CI.md`](docs/CI.md) (including **Cloud CI-first** — heavy E2E, coverage, Lighthouse run on GitHub Actions).
 
 ---
 
@@ -189,14 +189,14 @@ chore: update dependencies
 
 Run the smallest gate that matches your change — sequentially, one heavy command at a time:
 
-| Your change… | Run locally before pushing |
-|---|---|
-| **Always** | `pnpm run ci:prepush` |
-| **Touched any locale JSON** | `pnpm run i18n:check` (parity + bundle rebuild) |
-| **Added/removed a feature flag** | `pnpm exec tsx scripts/audit-feature-parity.ts` (must report 0 drifts) |
-| **Touched `packages/ai-core`, `workers/`, or `vite.config.ts`** | `pnpm run build && pnpm run smoke:prod` (prod-only crash guard) |
-| **Added a `components/ui/` primitive** | add a `.stories.tsx`; the Storybook test-runner verifies it in CI |
-| **Added a dependency** | `pnpm audit --audit-level=high` (override + document in `AUDIT.md` if needed) |
+| Your change…                                                    | Run locally before pushing                                                    |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Always**                                                      | `pnpm run ci:prepush`                                                         |
+| **Touched any locale JSON**                                     | `pnpm run i18n:check` (parity + bundle rebuild)                               |
+| **Added/removed a feature flag**                                | `pnpm exec tsx scripts/audit-feature-parity.ts` (must report 0 drifts)        |
+| **Touched `packages/ai-core`, `workers/`, or `vite.config.ts`** | `pnpm run build && pnpm run smoke:prod` (prod-only crash guard)               |
+| **Added a `components/ui/` primitive**                          | add a `.stories.tsx`; the Storybook test-runner verifies it in CI             |
+| **Added a dependency**                                          | `pnpm audit --audit-level=high` (override + document in `AUDIT.md` if needed) |
 
 Coverage, E2E, Lighthouse, Stryker, and Storybook test-runner are **CI gate jobs** — do not attempt them locally.
 
@@ -428,7 +428,7 @@ Create `services/yourProviderService.ts` following the pattern in `geminiService
 export const generateText = async (
   prompt: string,
   creativity: AiCreativity,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<string> => {
   // Your provider's API call here
 };
@@ -437,7 +437,7 @@ export const generateJson = async <T>(
   prompt: string,
   creativity: AiCreativity,
   schema: GeminiSchema,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<T> => {
   // Your provider's structured output call
 };
@@ -513,6 +513,7 @@ The tool will automatically appear in `WriterView` if added to the tool list in 
 ## License
 
 [MIT](LICENSE)
+
 ## Signed commits and tags
 
 New commits, outgoing pushes, and release tags must be signed. Run `pnpm run signing:doctor`

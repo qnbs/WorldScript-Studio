@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LOCALES } from '../../i18n/locales';
 import {
   getCanonicalProductionUrl,
   getTaggedVersions,
@@ -187,20 +188,23 @@ describe('bundle budget truth', () => {
     ).toEqual([expect.stringContaining('does not match config/bundle-budget.json')]);
   });
 
-  // QNBS-v3: Localized help truth prevents user-facing budget drift across all 19 locales.
+  // QNBS-v3: Localized help truth prevents user-facing budget drift; every registered locale ships a help.json, staged ones do not.
   it('checks the localized in-app help claim independently of formatting', () => {
-    const localeFiles = readdirSync(join(process.cwd(), 'locales'), { withFileTypes: true })
+    const helpPath = (code: string) => join(process.cwd(), 'locales', code, 'help.json');
+    const localesWithHelp = readdirSync(join(process.cwd(), 'locales'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => join(process.cwd(), 'locales', entry.name, 'help.json'))
-      .filter((filePath) => {
+      .map((entry) => entry.name)
+      .filter((code) => {
         try {
-          readFileSync(filePath, 'utf8');
+          readFileSync(helpPath(code), 'utf8');
           return true;
         } catch {
           return false;
         }
       });
-    expect(localeFiles).toHaveLength(19);
+    // Codes, not a count: a registered locale without help.json must not be masked by a stray folder that has one.
+    expect(localesWithHelp.sort()).toEqual(LOCALES.map((locale) => locale.code).sort());
+    const localeFiles = localesWithHelp.map(helpPath);
     for (const filePath of localeFiles) {
       expect(
         scanLocalizedBundleBudgetTruth(readFileSync(filePath, 'utf8'), filePath, budget),
