@@ -80,10 +80,78 @@ export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string
   return pointerType === 'mouse';
 }
 
-function matchesSearch(label: string, query: string): boolean {
+type OptionMatcher = (option: SelectOption) => boolean;
+
+function createSearchMatcher(query: string): OptionMatcher {
   // QNBS-v3: Trim the query so leading/trailing whitespace doesn't produce a false "no results"
   // state — a whitespace-only query matches everything (no filter) rather than nothing.
-  return label.toLowerCase().includes(query.trim().toLowerCase());
+  const needle = query.trim().toLowerCase();
+  return (option) => option.label.toLowerCase().includes(needle);
+}
+
+function filterGroups(groups: SelectOptionGroup[] | undefined, matches: OptionMatcher) {
+  return groups
+    ?.map((g) => ({ ...g, options: g.options.filter(matches) }))
+    .filter((g) => g.options.length > 0);
+}
+
+function findSelectedLabel(
+  options: SelectOption[] | undefined,
+  groups: SelectOptionGroup[] | undefined,
+  value: string,
+): string | undefined {
+  return (
+    options?.find((o) => o.value === value)?.label ??
+    groups?.flatMap((g) => g.options).find((o) => o.value === value)?.label
+  );
+}
+
+function optionStateClass(isActive: boolean, isDisabled: boolean | undefined): string {
+  if (isActive) return 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]';
+  if (isDisabled) return 'text-[var(--sc-text-muted)] cursor-not-allowed opacity-50';
+  return 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]';
+}
+
+interface SelectSearchFieldProps {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  sheetMode: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  label: string;
+}
+
+function SelectSearchField({
+  inputRef,
+  sheetMode,
+  value,
+  onChange,
+  placeholder,
+  label,
+}: SelectSearchFieldProps) {
+  return (
+    <div
+      className={
+        sheetMode
+          ? 'sticky top-0 z-[1] -mx-5 px-5 pb-2 bg-[var(--sc-surface-raised)]'
+          : 'px-3 pt-3 pb-1'
+      }
+    >
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+        // QNBS-v3 (#1397): 16px text in the sheet; iOS zooms the page into smaller focused inputs.
+        className={`w-full rounded-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${
+          sheetMode ? 'px-3 py-2.5 text-base' : 'px-3 py-1.5 text-sm'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
 }
 
 export const Select = React.memo(
@@ -126,24 +194,20 @@ export const Select = React.memo(
       }
     }, [isOpen, searchable]);
 
-    const filteredOptions = useMemo(() => {
-      if (!searchable || !searchQuery.trim()) return options;
-      return options?.filter((o) => matchesSearch(o.label, searchQuery));
-    }, [options, searchable, searchQuery]);
+    const matcher = useMemo(
+      () => (searchable && searchQuery.trim() !== '' ? createSearchMatcher(searchQuery) : null),
+      [searchable, searchQuery],
+    );
+    const filteredOptions = useMemo(
+      () => (matcher ? options?.filter(matcher) : options),
+      [options, matcher],
+    );
+    const filteredGroups = useMemo(
+      () => (matcher ? filterGroups(groups, matcher) : groups),
+      [groups, matcher],
+    );
 
-    const filteredGroups = useMemo(() => {
-      if (!searchable || !searchQuery.trim()) return groups;
-      return groups
-        ?.map((g) => ({
-          ...g,
-          options: g.options.filter((o) => matchesSearch(o.label, searchQuery)),
-        }))
-        .filter((g) => g.options.length > 0);
-    }, [groups, searchable, searchQuery]);
-
-    const selectedLabel =
-      options?.find((o) => o.value === value)?.label ??
-      groups?.flatMap((g) => g.options).find((o) => o.value === value)?.label;
+    const selectedLabel = findSelectedLabel(options, groups, value);
 
     const handleSelect = useCallback(
       (opt: SelectOption) => {
@@ -185,13 +249,10 @@ export const Select = React.memo(
           aria-selected={isActive}
           aria-describedby={groupHeadingId}
           disabled={opt.disabled}
-          className={`w-full flex items-center justify-between px-4 ${rowSize} text-left text-sm transition-colors ${
-            isActive
-              ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
-              : opt.disabled
-                ? 'text-[var(--sc-text-muted)] cursor-not-allowed opacity-50'
-                : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]'
-          } focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
+          className={`w-full flex items-center justify-between px-4 ${rowSize} text-left text-sm transition-colors ${optionStateClass(
+            isActive,
+            opt.disabled,
+          )} focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
         >
           <span>{opt.label}</span>
           {isActive && (
@@ -210,27 +271,14 @@ export const Select = React.memo(
     const panelContent = (
       <>
         {searchable && (
-          <div
-            className={
-              sheetMode
-                ? 'sticky top-0 z-[1] -mx-5 px-5 pb-2 bg-[var(--sc-surface-raised)]'
-                : 'px-3 pt-3 pb-1'
-            }
-          >
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={searchPlaceholder ?? t('common.search')}
-              aria-label={t('common.search')}
-              // QNBS-v3 (#1397): 16px text in the sheet; iOS zooms the page into smaller focused inputs.
-              className={`w-full rounded-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${
-                sheetMode ? 'px-3 py-2.5 text-base' : 'px-3 py-1.5 text-sm'
-              }`}
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
+          <SelectSearchField
+            inputRef={searchInputRef}
+            sheetMode={sheetMode}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={searchPlaceholder ?? t('common.search')}
+            label={t('common.search')}
+          />
         )}
         {!hasResults && searchable && (
           <p role="status" className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
