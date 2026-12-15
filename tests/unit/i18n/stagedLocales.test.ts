@@ -4,6 +4,7 @@
  * Pins that a folder without common.json is never discovered as a locale and that its modules are
  * validated per module against English (keys, value types, placeholders), failing closed.
  */
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,5 +144,17 @@ describe('staged module validation', () => {
       ]),
     );
     expect(result.errors).toHaveLength(3);
+  });
+});
+
+describe('check-i18n-keys staged check', () => {
+  it('validates the staged folders of the tree it checks, not of WORLDSCRIPT_REPOSITORY_ROOT', () => {
+    const dir = fixture({ 'portal.json': JSON.stringify({ 'portal.greeting': 'Xin chào' }) });
+    const result = spawnSync(process.execPath, ['scripts/check-i18n-keys.mjs'], {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '', WORLDSCRIPT_REPOSITORY_ROOT: join(dir, '..') },
+    });
+    expect(result.stdout).not.toContain('staged (inactive): xx');
+    expect(result.status).toBe(0);
   });
 });

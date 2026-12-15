@@ -163,7 +163,7 @@ if (report.length) {
 console.log(`[i18n] OK — ${LANGS.length} locales match ${refSet.size} keys (reference: ${REF}).`);
 
 // QNBS-v3: staged locale folders are outside LANGS, so the parity above never sees them; check them per module.
-const staged = validateStagedLocales();
+const staged = validateStagedLocales(join(root, 'locales'));
 const stagedErrors = staged.flatMap((s) => s.errors);
 for (const s of staged) {
   console.log(
