@@ -1,0 +1,20 @@
+{
+  "tour.intro.title": "Chào mừng bạn",
+  "tour.intro.body": "Hướng dẫn ngắn về WorldScript Studio: điều hướng, bảng lệnh và cài đặt.",
+  "tour.navigationOnly.introBody": "Hãy tập trung vào cách bạn di chuyển ứng dụng trên máy tính để bàn và di động.",
+  "tour.navigationOnly.outroBody": "Bạn có thể phát lại các tour chỉ điều hướng bất cứ lúc nào từ Trợ giúp.",
+  "tour.navigationOnly.startButton": "Chỉ tour điều hướng",
+  "tour.nav.title": "Di chuyển trong ứng dụng",
+  "tour.nav.body": "Sử dụng thanh bên trên máy tính hoặc thanh dưới trên điện thoại để mở Bảng điều khiển, Bản thảo, Nhân vật, Xuất và nhiều hơn nữa.",
+  "tour.palette.title": "Bảng lệnh",
+  "tour.palette.body": "Nhấn Ctrl+K (⌘K trên Mac) để tìm kiếm lệnh, chuyển chủ đề hoặc ngôn ngữ, và nhảy đến bất kỳ chế độ xem nào.",
+  "tour.settings.title": "Cài đặt",
+  "tour.settings.body": "Cấu hình khóa API, nhà cung cấp AI (Gemini cloud hoặc Ollama cục bộ), giao diện, trình chỉnh sửa, sao lưu và xuất.",
+  "tour.outro.title": "Bạn đã sẵn sàng",
+  "tour.outro.body": "Công việc của bạn sẽ tự động lưu trên thiết bị này. Mở Trợ giúp bất cứ lúc nào để chạy lại tour này.",
+  "tour.outro.helpCta": "Mẹo: mở Trợ giúp từ thanh bên để xem bài viết, câu hỏi thường gặp và hướng dẫn AI — sau đó sử dụng \"Thử ngay\" để chuyển thẳng vào chế độ xem.",
+  "tour.btn.next": "Tiếp",
+  "tour.btn.prev": "Quay lại",
+  "tour.btn.done": "Xong",
+  "tour.help.startButton": "Bắt đầu chuyến tham quan có hướng dẫn"
+}
