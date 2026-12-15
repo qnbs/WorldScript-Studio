@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import process from 'node:process';
+import { POLICY_HINT } from '../check-commit-attribution.mjs';
 import { checkAttributionForOutgoingUpdates, readPrePushEvidenceFile } from './signing-core.mjs';
 
 const args = process.argv.slice(2);
@@ -17,9 +18,7 @@ try {
   const result = checkAttributionForOutgoingUpdates(input, remote);
   if (!result.ok) {
     console.error(`pre-push attribution check rejected the update: ${result.reason}`);
-    console.error(
-      'Remove AI/model/session attribution from commit messages before pushing (see AGENTS.md).',
-    );
+    console.error(`Reword the commit message before pushing: ${POLICY_HINT}.`);
     process.exit(1);
   }
   console.log(`pre-push attribution check verified ${result.reports.length} outgoing commit(s)`);

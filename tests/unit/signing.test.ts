@@ -245,6 +245,50 @@ describe('local signing controls', () => {
     }
   });
 
+  // QNBS-v3: pre-push uses the canonical commit policy, so a commit that skipped commit-msg (--no-verify, an older clone, a rebase) cannot carry an issue-closing keyword to the remote.
+  it('rejects outgoing commits and tags whose message carries an issue-closing keyword', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'worldscript-closekw-test-'));
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    };
+    const commit = (message: string) => {
+      execFileSync(
+        'git',
+        ['-C', dir, 'commit', '--quiet', '--no-verify', '--allow-empty', '-m', message],
+        {
+          env,
+        },
+      );
+      return execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    };
+    try {
+      execFileSync('git', ['init', '--quiet', '--initial-branch=main', dir]);
+      const clean = commit('fix(ui): keep focus on the trigger\n\nPart of #1393');
+      expect(checkCommitAttribution(clean, dir)).toEqual({ ok: true, matches: [] });
+
+      const closing = commit('fix(ui): keep focus on the trigger\n\nFixes #1393');
+      expect(checkCommitAttribution(closing, dir)).toEqual({
+        ok: false,
+        matches: ['issue-closing-keyword'],
+      });
+
+      execFileSync('git', ['-C', dir, 'tag', '-a', 'v0.0.1', clean, '-m', 'Closes #1393'], { env });
+      const tagSha = execFileSync('git', ['-C', dir, 'rev-parse', 'v0.0.1'], {
+        encoding: 'utf8',
+      }).trim();
+      expect(checkTagAttribution(tagSha, dir)).toMatchObject({
+        ok: false,
+        matches: ['issue-closing-keyword'],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('routes tag pushes to checkTagAttribution, not introducedCommits', () => {
     const zero = '0'.repeat(40);
     const commit = 'a'.repeat(40);
