@@ -12,40 +12,32 @@ If a skill and those sources disagree, the sources win and the skill is fixed.
 
 ## Layout
 
-| Path                                 | Role                                                                                   |
-| ------------------------------------ | -------------------------------------------------------------------------------------- |
-| `.agents/skills/<name>/SKILL.md`     | **Canonical source.** Edit skills here only.                                           |
-| `.claude/skills/<name>`              | Claude Code adapter: a relative symlink to `../../.agents/skills/<name>`, never a copy |
-| `scripts/check-agent-skills.mjs`     | Validator and Windows repair, guarded by `tests/unit/checkAgentSkills.test.ts`         |
-| `.github/workflows/agent-skills.yml` | Qualifies the layout on Linux and on a Windows checkout without symlinks               |
+| Path                                 | Role                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `.agents/skills/<name>/SKILL.md`     | **Canonical source.** Edit skills here only.                                                                       |
+| `.claude/skills/<name>/SKILL.md`     | Claude Code adapter, generated: the canonical frontmatter plus a pointer to the canonical file. Never edit by hand |
+| `scripts/check-agent-skills.mjs`     | Validator and adapter generator (`--write`), guarded by `tests/unit/checkAgentSkills.test.ts`                      |
+| `.github/workflows/agent-skills.yml` | Qualifies the layout on Linux and on a default Windows checkout                                                    |
 
 `.claude/` is otherwise ignored. Only `.claude/skills/` is tracked, so personal `settings.local.json` files stay local.
 
+**Why generated files, not symlinks:** the required _Reviewer Governance Trust Boundary_ check unpacks each PR's tree as untrusted input and refuses any symlink in it, on purpose. Adapters are therefore plain files. The adapter carries the canonical frontmatter, so Claude Code routes on exactly the canonical `name` and `description`; its body tells the agent to read the canonical `SKILL.md`. Body-only edits to a canonical skill need no regeneration; frontmatter edits do, and the check fails until they are regenerated.
+
 ## Discovery by agent
 
-| Agent                            | Reads                                                                                                                                    | Evidence                                                                                                                                |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code (2.1.347, Linux)     | `.claude/skills/<name>`, including a symlink to a folder elsewhere ([docs](https://code.claude.com/docs/en/skills))                      | Verified 2026-12-15 with a probe repository. A symlinked skill was listed; a skill only under `.agents/skills/` was not.                |
-| Claude Code in a linked worktree | The worktree's own `.claude/skills` (tracked, so every worktree has it). Without one, v2.1.277+ falls back to the main checkout's skills | Documented behaviour. This repository's bare-root layout has no main checkout, so the tracked adapters are what make worktrees work.    |
-| OpenAI Codex                     | `.agents/skills` from the working directory up to the repository root, plus `$HOME/.agents/skills`; follows symlinks                     | Documented; not yet probed here                                                                                                         |
-| Claude Code on Windows           | See below                                                                                                                                | The CI job verifies the junction serves the canonical files. Discovery by Claude Code itself on Windows is still `REAL_DEVICE_PENDING`. |
-| Cursor and others                | Their own rule systems (`.cursor/rules`)                                                                                                 | Not claimed. Add a row only after a probe.                                                                                              |
+| Agent                            | Reads                                                                                                                                    | Evidence                                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code (2.1.347, Linux)     | `.claude/skills/<name>/SKILL.md` ([docs](https://code.claude.com/docs/en/skills))                                                        | Verified 2026-12-15 with a probe repository: a skill only under `.agents/skills/` was not listed; one under `.claude/skills/` was.   |
+| Claude Code in a linked worktree | The worktree's own `.claude/skills` (tracked, so every worktree has it). Without one, v2.1.277+ falls back to the main checkout's skills | Documented behaviour. This repository's bare-root layout has no main checkout, so the tracked adapters are what make worktrees work. |
+| OpenAI Codex                     | `.agents/skills` from the working directory up to the repository root, plus `$HOME/.agents/skills`                                       | Documented; not yet probed here                                                                                                      |
+| Claude Code on Windows           | Same plain files as on Linux                                                                                                             | The CI job validates a default Windows checkout. Discovery by Claude Code itself on Windows is still `REAL_DEVICE_PENDING`.          |
+| Cursor and others                | Their own rule systems (`.cursor/rules`)                                                                                                 | Not claimed. Add a row only after a probe.                                                                                           |
 
 A canonical skill without a Claude adapter is allowed. It stays visible to Codex but not to Claude Code. The vendored `typesafe-ai` skill (below) is kept that way on purpose.
 
 ## Windows
 
-Git writes a committed symlink as a small text file when `core.symlinks` is false. That is the outcome of the clone-time probe on most Windows machines without Developer Mode. Claude Code then sees a file, not a skill folder. Two supported fixes:
-
-1. **Preferred:** enable Windows Developer Mode, then clone with `git clone -c core.symlinks=true …`. The links check out as real symlinks.
-2. **Fallback:** run `node scripts/check-agent-skills.mjs --repair` from the repository root after checkout. It does three things:
-   - replaces each placeholder with a **directory junction** to the canonical folder (junctions need no elevation)
-   - marks the entry `skip-worktree` so `git status` stays clean
-   - re-validates the layout
-
-   To undo for one entry: `git update-index --no-skip-worktree -- .claude/skills/<name>`, then `git checkout -- .claude/skills/<name>`.
-
-Codex reads the canonical tree directly, so it is unaffected either way.
+Nothing to set up. Adapters are ordinary files, so a default checkout works without Developer Mode, `core.symlinks` or any repair step. The checker compares line-ending-neutral content, so `core.autocrlf=true` checkouts pass too. The workflow qualifies exactly that on `windows-latest`.
 
 ## Adding or changing a skill
 
@@ -54,8 +46,8 @@ Codex reads the canonical tree directly, so it is unaffected either way.
    - The name is lowercase with hyphens, prefixed `worldscript-`, and equal to the folder name.
    - The description says what the skill does, when to use it, and when not to (at most 1,024 characters, no angle brackets).
    - Keep the body under about 100 lines. Move long references to `references/` one level deep.
-   - Add `license: MIT` and `metadata.scope: qnbs/WorldScript-Studio`.
-3. **Link it:** `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
+   - Add `license: MIT`. Keep the frontmatter flat: the repository's Markdown formatter flattens nested YAML blocks, and the checker rejects the stray keys that leaves behind.
+3. **Generate the Claude adapter:** `node scripts/check-agent-skills.mjs --write <name>` for a new skill. After a frontmatter change, `node scripts/check-agent-skills.mjs --write` regenerates every existing adapter. Leave a skill without an adapter only on purpose (Codex-only, like `typesafe-ai`).
 4. **Validate:** run `node scripts/check-agent-skills.mjs` and the unit test. The official `skill-creator` plugin's `quick_validate.py` applies the same specification checks.
 5. **Qualify triggering** for skills that matter, on a small bounded set. Write a few prompts that should activate the skill and a few that should not. Compare runs with and without the skill only when the cost is justified. Model-based evaluation uses the maintainer's subscription, never API billing, and stays separate from the `/eval-builder` code-review evaluation (GH #1387).
 6. **Ship** through the normal signed PR flow. Group related skill changes in one PR. Do not open one PR per skill.
@@ -78,6 +70,7 @@ Codex reads the canonical tree directly, so it is unaffected either way.
 - Review a skill when its procedure changes, when it fires on unrelated tasks, when a recurring mistake shows a gap, or when `/skill-doctor` shows it is never used.
 - Prefer turning a skill rule into a deterministic check (a script, test or lint rule) once it can be checked by code. Then shorten the skill.
 - Retire a skill only after checking that no other skill, document or workflow references it. Remove the adapter and the canonical folder in the same change.
+- Rollback of this layout: delete `.claude/skills/<name>` (Claude Code stops listing the skill) or the whole `.claude/skills/` folder. The canonical tree is unaffected.
 
 ## Vendored third-party skill: `typesafe-ai`
 

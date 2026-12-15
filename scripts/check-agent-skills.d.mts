@@ -7,17 +7,14 @@ export interface SkillFrontmatter {
   [key: string]: string | undefined;
 }
 
+export function frontmatterBlock(text: string): string | null;
+
 export function parseFrontmatter(text: string): SkillFrontmatter | null;
 
 export function validateSkill(name: string, text: string): string[];
 
-export type AdapterState = 'linked' | 'placeholder' | 'wrong-target' | 'not-a-link';
+export function adapterFor(name: string, canonicalText: string): string;
 
-export function inspectAdapter(root: string, name: string): AdapterState;
+export function checkAgentSkills(root: string): string[];
 
-export function checkAgentSkills(root: string, options?: { allowPlaceholders?: boolean }): string[];
-
-export function repairAdapters(
-  root: string,
-  options?: { platform?: string; git?: (root: string, args: string[]) => void },
-): string[];
+export function writeAdapters(root: string, extraNames?: string[]): string[];

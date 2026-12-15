@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Validates the repository's Agent Skills layout (docs/AGENT-SKILLS.md):
-// canonical skills live in .agents/skills/<name>/SKILL.md (read natively by Codex and other
-// Agent Skills clients); Claude Code reads .claude/skills/<name>, which must be a symlink to
-// the canonical folder. `--repair` turns symlinks that a checkout without symlink support
-// wrote as plain text files into directory junctions (Windows) or symlinks, and hides that
-// local change from git with skip-worktree.
-import { execFileSync } from 'node:child_process';
+// Validates the repository's Agent Skills layout (docs/AGENT-SKILLS.md): canonical skills live
+// in .agents/skills/<name>/SKILL.md (read natively by Codex and other Agent Skills clients).
+// Claude Code reads .claude/skills/<name>/SKILL.md, a generated adapter: the canonical
+// frontmatter (so routing is identical) plus a pointer to the canonical skill. Adapters are
+// plain files, never symlinks: the PR trust boundary refuses symlinks in untrusted archives,
+// and plain files need no Developer Mode or repair step on Windows.
+// `--write` regenerates the existing adapters; `--write <name>...` also creates new ones. A
+// canonical skill without an adapter is allowed: it stays visible to Codex only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_NAME = 64;
 const MAX_DESCRIPTION = 1024;
 const MAX_SKILL_LINES = 500;
+const BLOCK_SCALARS = new Set(['>', '|', '>-', '|-']);
 // Agent Skills specification keys plus the documented Claude Code extensions. An unknown
 // top-level key usually means a nested block lost its indentation (formatters do this).
 const KNOWN_KEYS = new Set([
@@ -41,20 +43,36 @@ const KNOWN_KEYS = new Set([
   'shell',
 ]);
 
+/** The frontmatter block of a SKILL.md, line-ending neutral, or null when there is none. */
+export function frontmatterBlock(text) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  return match ? match[1].replace(/\r\n/g, '\n') : null;
+}
+
+function readBlockScalar(lines, start) {
+  const block = [];
+  let i = start;
+  while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) {
+    i += 1;
+    block.push(lines[i].trim());
+  }
+  return { value: block.join(' '), end: i };
+}
+
 /** Reads the YAML frontmatter fields this check needs (single-line or folded `>` values). */
 export function parseFrontmatter(text) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  if (!match) return null;
+  const block = frontmatterBlock(text);
+  if (block === null) return null;
   const fields = {};
-  const lines = match[1].split(/\r?\n/);
+  const lines = block.split('\n');
   for (let i = 0; i < lines.length; i += 1) {
     const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(lines[i]);
     if (!field) continue;
     const [, key, raw] = field;
-    if (raw === '>' || raw === '|' || raw === '>-' || raw === '|-') {
-      const block = [];
-      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) block.push(lines[++i].trim());
-      fields[key] = block.join(' ');
+    if (BLOCK_SCALARS.has(raw)) {
+      const scalar = readBlockScalar(lines, i);
+      fields[key] = scalar.value;
+      i = scalar.end;
     } else {
       fields[key] = raw.replace(/^(['"])(.*)\1$/, '$2');
     }
@@ -62,23 +80,20 @@ export function parseFrontmatter(text) {
   return fields;
 }
 
-/** Checks one canonical skill folder against the Agent Skills specification limits. */
-export function validateSkill(name, text) {
+function nameProblems(name, fields) {
   const problems = [];
   if (!NAME_PATTERN.test(name) || name.length > MAX_NAME) {
     problems.push(
       `${name}: folder name must be 1-${MAX_NAME} lowercase letters, digits and single hyphens`,
     );
   }
-  const fields = parseFrontmatter(text);
-  if (!fields) return [...problems, `${name}: SKILL.md has no frontmatter`];
-  for (const key of Object.keys(fields)) {
-    if (!KNOWN_KEYS.has(key))
-      problems.push(`${name}: unknown frontmatter key "${key}" (lost indentation?)`);
-  }
   if (fields.name !== name)
     problems.push(`${name}: frontmatter name "${fields.name ?? ''}" must equal the folder name`);
-  const description = fields.description ?? '';
+  return problems;
+}
+
+function descriptionProblems(name, description) {
+  const problems = [];
   if (description.length === 0 || description.length > MAX_DESCRIPTION) {
     problems.push(
       `${name}: description must be 1-${MAX_DESCRIPTION} characters (has ${description.length})`,
@@ -86,114 +101,118 @@ export function validateSkill(name, text) {
   }
   if (/[<>]/.test(description))
     problems.push(`${name}: description must not contain angle brackets`);
-  const lineCount = text.split(/\r?\n/).length;
-  if (lineCount > MAX_SKILL_LINES) {
-    problems.push(
-      `${name}: SKILL.md has ${lineCount} lines; move detail to references/ (limit ${MAX_SKILL_LINES})`,
-    );
-  }
   return problems;
 }
 
-function linkTargetFor(name) {
-  return path.posix.join('..', '..', CANONICAL_DIR, name);
+/** Checks one canonical skill folder against the Agent Skills specification limits. */
+export function validateSkill(name, text) {
+  const fields = parseFrontmatter(text);
+  if (!fields) return [`${name}: SKILL.md has no frontmatter`];
+  const unknownKeys = Object.keys(fields)
+    .filter((key) => !KNOWN_KEYS.has(key))
+    .map((key) => `${name}: unknown frontmatter key "${key}" (lost indentation?)`);
+  const lineCount = text.split(/\r?\n/).length;
+  const tooLong =
+    lineCount > MAX_SKILL_LINES
+      ? [
+          `${name}: SKILL.md has ${lineCount} lines; move detail to references/ (limit ${MAX_SKILL_LINES})`,
+        ]
+      : [];
+  return [
+    ...nameProblems(name, fields),
+    ...unknownKeys,
+    ...descriptionProblems(name, fields.description ?? ''),
+    ...tooLong,
+  ];
 }
 
-/** Classifies a .claude/skills entry: a correct link, a plain-text placeholder, or wrong. */
-export function inspectAdapter(root, name) {
-  const entry = path.join(root, CLAUDE_DIR, name);
-  const canonical = path.join(root, CANONICAL_DIR, name);
-  const stat = fs.lstatSync(entry);
-  if (stat.isSymbolicLink()) {
-    const resolved = fs.realpathSync(entry);
-    return resolved === fs.realpathSync(canonical) ? 'linked' : 'wrong-target';
-  }
-  if (stat.isFile() && fs.readFileSync(entry, 'utf8').trim() === linkTargetFor(name))
-    return 'placeholder';
-  if (stat.isDirectory() && fs.realpathSync(entry) === fs.realpathSync(canonical)) return 'linked';
-  return 'not-a-link';
+/** The exact Claude Code adapter for a canonical SKILL.md: its frontmatter and a pointer. */
+export function adapterFor(name, canonicalText) {
+  const canonicalPath = `${CANONICAL_DIR}/${name}/SKILL.md`;
+  return [
+    '---',
+    frontmatterBlock(canonicalText),
+    '---',
+    '',
+    `<!-- Generated by scripts/check-agent-skills.mjs --write from ${canonicalPath}. Edit that file. -->`,
+    '',
+    `Read \`${canonicalPath}\` (from the repository root) and follow it. That file is this`,
+    'skill; this copy only makes it discoverable to Claude Code.',
+    '',
+  ].join('\n');
+}
+
+function listDirs(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() || d.isSymbolicLink())
+    .map((d) => d.name);
+}
+
+function readText(file) {
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
+function canonicalProblems(root, name) {
+  const text = readText(path.join(root, CANONICAL_DIR, name, 'SKILL.md'));
+  if (text === null) return [`${name}: missing ${CANONICAL_DIR}/${name}/SKILL.md`];
+  return validateSkill(name, text);
+}
+
+function adapterProblem(root, name) {
+  const adapterDir = path.join(root, CLAUDE_DIR, name);
+  if (fs.lstatSync(adapterDir).isSymbolicLink())
+    return `${CLAUDE_DIR}/${name}: must be a generated folder, not a symlink`;
+  const canonical = readText(path.join(root, CANONICAL_DIR, name, 'SKILL.md'));
+  if (canonical === null || frontmatterBlock(canonical) === null) return null;
+  const adapter = readText(path.join(adapterDir, 'SKILL.md'));
+  if (adapter?.replace(/\r\n/g, '\n') === adapterFor(name, canonical)) return null;
+  return `${CLAUDE_DIR}/${name}/SKILL.md: out of date; run: node scripts/check-agent-skills.mjs --write`;
 }
 
 /** Returns every layout problem; an empty list means the layout is valid. */
-export function checkAgentSkills(root, { allowPlaceholders = false } = {}) {
-  const problems = [];
-  const canonicalRoot = path.join(root, CANONICAL_DIR);
-  const canonical = fs.existsSync(canonicalRoot)
-    ? fs
-        .readdirSync(canonicalRoot, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name)
-    : [];
-  for (const name of canonical) {
-    const file = path.join(canonicalRoot, name, 'SKILL.md');
-    if (!fs.existsSync(file)) {
-      problems.push(`${name}: missing ${CANONICAL_DIR}/${name}/SKILL.md`);
-      continue;
-    }
-    problems.push(...validateSkill(name, fs.readFileSync(file, 'utf8')));
-  }
-  const claudeRoot = path.join(root, CLAUDE_DIR);
-  const adapters = fs.existsSync(claudeRoot) ? fs.readdirSync(claudeRoot) : [];
-  for (const name of adapters) {
-    if (!canonical.includes(name)) {
-      problems.push(
-        `${CLAUDE_DIR}/${name}: no canonical ${CANONICAL_DIR}/${name}; author skills there and link them`,
-      );
-      continue;
-    }
-    const state = inspectAdapter(root, name);
-    if (state === 'placeholder' && allowPlaceholders) continue;
-    if (state === 'placeholder') {
-      problems.push(
-        `${CLAUDE_DIR}/${name}: checked out as a text file; run: node scripts/check-agent-skills.mjs --repair`,
-      );
-    } else if (state !== 'linked') {
-      problems.push(
-        `${CLAUDE_DIR}/${name}: must be a symlink to ${linkTargetFor(name)} (found ${state})`,
-      );
-    }
-  }
-  return problems;
+export function checkAgentSkills(root) {
+  const canonical = listDirs(path.join(root, CANONICAL_DIR));
+  const adapters = listDirs(path.join(root, CLAUDE_DIR));
+  const orphans = adapters
+    .filter((name) => !canonical.includes(name))
+    .map(
+      (name) => `${CLAUDE_DIR}/${name}: no canonical ${CANONICAL_DIR}/${name}; author skills there`,
+    );
+  const stale = adapters
+    .filter((name) => canonical.includes(name))
+    .map((name) => adapterProblem(root, name))
+    .filter((problem) => problem !== null);
+  return [...canonical.flatMap((name) => canonicalProblems(root, name)), ...orphans, ...stale];
 }
 
-/** Replaces text placeholders with directory links and hides them from git status. */
-export function repairAdapters(root, { platform = process.platform, git = runGit } = {}) {
-  const claudeRoot = path.join(root, CLAUDE_DIR);
-  if (!fs.existsSync(claudeRoot)) return [];
-  const repaired = [];
-  for (const name of fs.readdirSync(claudeRoot)) {
-    if (!fs.existsSync(path.join(root, CANONICAL_DIR, name))) continue;
-    if (inspectAdapter(root, name) !== 'placeholder') continue;
-    const entry = path.join(claudeRoot, name);
-    fs.rmSync(entry);
-    if (platform === 'win32') {
-      // Junctions need no Developer Mode or elevation, unlike Windows symlinks.
-      fs.symlinkSync(path.resolve(root, CANONICAL_DIR, name), entry, 'junction');
-    } else {
-      fs.symlinkSync(linkTargetFor(name), entry, 'dir');
-    }
-    git(root, ['update-index', '--skip-worktree', '--', `${CLAUDE_DIR}/${name}`]);
-    repaired.push(name);
+/** Regenerates the existing adapters plus `extraNames` from their canonical skills. */
+export function writeAdapters(root, extraNames = []) {
+  const names = new Set([...listDirs(path.join(root, CLAUDE_DIR)), ...extraNames]);
+  const written = [];
+  for (const name of names) {
+    const canonical = readText(path.join(root, CANONICAL_DIR, name, 'SKILL.md'));
+    if (canonical === null || frontmatterBlock(canonical) === null) continue;
+    const dir = path.join(root, CLAUDE_DIR, name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), adapterFor(name, canonical));
+    written.push(name);
   }
-  return repaired;
-}
-
-function runGit(root, args) {
-  execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  return written;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
-  if (process.argv.includes('--repair')) {
-    const repaired = repairAdapters(root);
-    console.log(
-      `[agent-skills] repaired ${repaired.length} adapter(s)${repaired.length ? `: ${repaired.join(', ')}` : ''}`,
-    );
+  const writeAt = process.argv.indexOf('--write');
+  if (writeAt !== -1) {
+    const written = writeAdapters(root, process.argv.slice(writeAt + 1));
+    console.log(`[agent-skills] wrote ${written.length} adapter(s)`);
   }
   const problems = checkAgentSkills(root);
   for (const problem of problems) console.error(`[agent-skills] ${problem}`);
   if (problems.length > 0) process.exit(1);
   console.log(
-    '[agent-skills] OK — skills valid and every Claude adapter resolves to its canonical skill.',
+    '[agent-skills] OK — skills valid and every Claude adapter matches its canonical skill.',
   );
 }

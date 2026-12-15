@@ -1,8 +1,8 @@
 name: Agent skills layout
 
-# Qualifies docs/AGENT-SKILLS.md on Linux and on a Windows checkout without symlink support:
-# the canonical .agents/skills tree must validate, and every .claude/skills adapter must resolve
-# to its canonical skill, after `--repair` where git wrote the links as text files.
+# Qualifies docs/AGENT-SKILLS.md on Linux and on a default Windows checkout: the canonical
+# .agents/skills tree must validate, and every .claude/skills adapter must be a plain generated
+# folder that matches its canonical skill (no symlinks, so no Developer Mode or repair step).
 on:
   pull_request:
     branches: [main]
@@ -36,35 +36,30 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Disable symlinks like a default Git for Windows checkout
-        if: runner.os == 'Windows'
-        run: git config --global core.symlinks false
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate layout (Linux, native symlinks)
-        if: runner.os == 'Linux'
+      - name: Validate skills and adapters
         run: node scripts/check-agent-skills.mjs
 
-      - name: Repair text placeholders into junctions and validate (Windows)
-        if: runner.os == 'Windows'
+      - name: Adapters are plain folders, not links
         run: |
           set -euo pipefail
-          adapters=$(ls .claude/skills | wc -l)
-          placeholders=$(find .claude/skills -mindepth 1 -maxdepth 1 -type f | wc -l)
-          echo "adapters=$adapters placeholders_before_repair=$placeholders"
+          echo "core.autocrlf=$(git config --get core.autocrlf || echo unset)"
+          adapters=$(find .claude/skills -mindepth 1 -maxdepth 1 | wc -l)
+          folders=$(find .claude/skills -mindepth 1 -maxdepth 1 -type d | wc -l)
+          echo "adapters=$adapters folders=$folders"
           test "$adapters" -gt 0
-          test "$placeholders" -eq "$adapters"
-          node scripts/check-agent-skills.mjs --repair
+          test "$adapters" -eq "$folders"
+          test -z "$(find .claude/skills .agents/skills -type l)"
 
-      - name: Claude adapters serve the canonical SKILL.md and leave git clean
+      - name: Regenerating adapters changes nothing
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          for entry in .claude/skills/*; do
-            name=$(basename "$entry")
-            cmp "$entry/SKILL.md" ".agents/skills/$name/SKILL.md"
-          done
-          test -z "$(git status --porcelain)"
-          echo "OK: $(ls .claude/skills | wc -l) adapter(s) resolve to canonical skills; worktree clean."
+          node scripts/check-agent-skills.mjs --write
+          git diff --exit-code -- .claude/skills
+
+      - name: Checkout stays clean
+        run: test -z "$(git status --porcelain)"

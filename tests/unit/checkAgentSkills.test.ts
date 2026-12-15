@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  adapterFor,
   checkAgentSkills,
-  inspectAdapter,
   parseFrontmatter,
-  repairAdapters,
   validateSkill,
+  writeAdapters,
 } from '../../scripts/check-agent-skills.mjs';
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -25,8 +25,10 @@ function fixture(skills: Record<string, string>): string {
   fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
   return root;
 }
-const link = (root: string, name: string, target = `../../.agents/skills/${name}`) =>
-  fs.symlinkSync(target, path.join(root, '.claude/skills', name), 'dir');
+const adapterPath = (root: string, name: string) =>
+  path.join(root, '.claude/skills', name, 'SKILL.md');
+const readAdapter = (root: string, name: string) =>
+  fs.readFileSync(adapterPath(root, name), 'utf8');
 
 afterEach(() => {
   for (const root of tmpRoots) fs.rmSync(root, { recursive: true, force: true });
@@ -34,7 +36,7 @@ afterEach(() => {
 });
 
 describe('repository agent skills', () => {
-  it('keeps every tracked skill valid and every Claude adapter linked to its canonical skill', () => {
+  it('keeps every tracked skill valid and every Claude adapter in sync with its canonical skill', () => {
     expect(checkAgentSkills(repoRoot)).toEqual([]);
   });
 });
@@ -66,57 +68,57 @@ describe('validateSkill', () => {
 });
 
 describe('Claude adapters', () => {
-  it('flags an adapter without a canonical skill and one pointing elsewhere', () => {
-    const root = fixture({ alpha: skill('alpha'), beta: skill('beta') });
-    link(root, 'alpha', '../../.agents/skills/beta');
+  it('carry the canonical frontmatter verbatim and point to the canonical skill', () => {
+    const canonical = skill('alpha', 'Use when the alpha workflow applies.');
+    const adapter = adapterFor('alpha', canonical);
+    expect(parseFrontmatter(adapter)).toEqual(parseFrontmatter(canonical));
+    expect(adapter).toContain('Read `.agents/skills/alpha/SKILL.md`');
+    expect(adapter).not.toContain('# alpha');
+  });
+
+  it('are written for existing adapters plus named skills, never for every canonical skill', () => {
+    const root = fixture({
+      alpha: skill('alpha'),
+      beta: skill('beta'),
+      deferred: skill('deferred'),
+    });
+    expect(writeAdapters(root, ['alpha'])).toEqual(['alpha']);
+    expect(writeAdapters(root, ['beta']).sort()).toEqual(['alpha', 'beta']);
+    // A canonical skill without an adapter stays Codex-only (such as a deferred vendor skill).
+    expect(fs.existsSync(adapterPath(root, 'deferred'))).toBe(false);
+    expect(checkAgentSkills(root)).toEqual([]);
+  });
+
+  it('flags an adapter that drifted from its canonical skill until it is regenerated', () => {
+    const root = fixture({ alpha: skill('alpha') });
+    writeAdapters(root, ['alpha']);
+    const canonical = path.join(root, '.agents/skills/alpha/SKILL.md');
+    fs.writeFileSync(canonical, skill('alpha', 'Use when the new description applies.'));
+    expect(checkAgentSkills(root).join()).toMatch(/alpha\/SKILL\.md: out of date; run: .*--write/);
+    writeAdapters(root);
+    expect(readAdapter(root, 'alpha')).toContain('Use when the new description applies.');
+    expect(checkAgentSkills(root)).toEqual([]);
+  });
+
+  it('accepts a CRLF checkout of an up-to-date adapter (Windows core.autocrlf)', () => {
+    const root = fixture({ alpha: skill('alpha').replace(/\n/g, '\r\n') });
+    writeAdapters(root, ['alpha']);
+    fs.writeFileSync(adapterPath(root, 'alpha'), readAdapter(root, 'alpha').replace(/\n/g, '\r\n'));
+    expect(checkAgentSkills(root)).toEqual([]);
+  });
+
+  it('rejects symlinked adapters, which the PR trust boundary refuses, and orphans', () => {
+    const root = fixture({ alpha: skill('alpha') });
+    fs.symlinkSync('../../.agents/skills/alpha', path.join(root, '.claude/skills/alpha'), 'dir');
     fs.mkdirSync(path.join(root, '.claude/skills/orphan'));
     const problems = checkAgentSkills(root).join('\n');
-    expect(problems).toMatch(/alpha: must be a symlink .*wrong-target/);
+    expect(problems).toMatch(/alpha: must be a generated folder, not a symlink/);
     expect(problems).toMatch(/orphan: no canonical/);
   });
 
-  it('allows a canonical skill without an adapter (Codex-only, such as a deferred skill)', () => {
-    const root = fixture({ alpha: skill('alpha'), deferred: skill('deferred') });
-    link(root, 'alpha');
-    expect(checkAgentSkills(root)).toEqual([]);
-  });
-
-  it('detects a symlink checked out as a text file and repairs it into a working link', () => {
+  it('reports an adapter with no SKILL.md as out of date', () => {
     const root = fixture({ alpha: skill('alpha') });
-    // What git writes when core.symlinks is false: a file holding the link text.
-    fs.writeFileSync(path.join(root, '.claude/skills/alpha'), '../../.agents/skills/alpha');
-    expect(inspectAdapter(root, 'alpha')).toBe('placeholder');
-    expect(checkAgentSkills(root).join()).toMatch(/--repair/);
-
-    const gitCalls: string[][] = [];
-    const repaired = repairAdapters(root, {
-      platform: 'linux',
-      git: (_r, args) => gitCalls.push(args),
-    });
-
-    expect(repaired).toEqual(['alpha']);
-    expect(inspectAdapter(root, 'alpha')).toBe('linked');
-    expect(fs.readFileSync(path.join(root, '.claude/skills/alpha/SKILL.md'), 'utf8')).toContain(
-      'name: alpha',
-    );
-    expect(gitCalls).toEqual([['update-index', '--skip-worktree', '--', '.claude/skills/alpha']]);
-    expect(checkAgentSkills(root)).toEqual([]);
-  });
-
-  it('repairs with an absolute junction target on Windows', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    fs.writeFileSync(path.join(root, '.claude/skills/alpha'), '../../.agents/skills/alpha\n');
-    repairAdapters(root, { platform: 'win32', git: () => undefined });
-    // On Linux the junction type is ignored and a symlink with the absolute target is made.
-    expect(fs.readlinkSync(path.join(root, '.claude/skills/alpha'))).toBe(
-      path.resolve(root, '.agents/skills/alpha'),
-    );
-    expect(inspectAdapter(root, 'alpha')).toBe('linked');
-  });
-
-  it('leaves correct links and unrelated files untouched', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    link(root, 'alpha');
-    expect(repairAdapters(root, { git: () => undefined })).toEqual([]);
+    fs.mkdirSync(path.join(root, '.claude/skills/alpha'));
+    expect(checkAgentSkills(root).join()).toMatch(/alpha\/SKILL\.md: out of date/);
   });
 });
