@@ -1,6 +1,6 @@
 {
   "worlds.title": "Atlas Thế giới",
-  "worlds.description": "Tạo và quản lý các thiết lập của câu chuyện của bạn. Nhấp vào một thẻ để mở atlas.",
+  "worlds.description": "Tạo và quản lý các bối cảnh trong câu chuyện của bạn. Nhấp vào một thẻ để mở atlas.",
   "worlds.addNewManually": "Thêm thủ công",
   "worlds.addNewManuallyHint": "Tạo ra một thế giới mới từ con số không.",
   "worlds.addNewWithAI": "Tạo bằng AI",
@@ -44,7 +44,7 @@
   "worlds.deleteLabel": "Xóa {{name}}",
   "worlds.error.imageFailed": "Tạo ảnh môi trường thất bại. Vui lòng thử thêm chi tiết vào mô tả thế giới hoặc kiểm tra kết nối của bạn.",
   "worlds.uploadImage": "Tải ảnh lên",
-  "worlds.editorTabsAriaLabel": "Tab trình chỉnh sửa toàn cầu",
+  "worlds.editorTabsAriaLabel": "Các tab của trình chỉnh sửa thế giới",
   "worlds.stats.total": "Tổng",
   "worlds.stats.developed": "Phát triển",
   "worlds.stats.locations": "Địa điểm",
