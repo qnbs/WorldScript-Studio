@@ -46,13 +46,25 @@ function ledgerPath() {
   return path.join(os.homedir(), '.local', 'state', 'worldscript-studio', 'translator-usage.json');
 }
 
-function readLedger(month) {
+const isUsage = (value) => Number.isSafeInteger(value) && value >= 0;
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function parseLedger(file) {
   try {
-    const data = JSON.parse(fs.readFileSync(ledgerPath(), 'utf8'));
-    return { data, used: Number(data[month]?.azure ?? 0) };
-  } catch {
-    return { data: {}, used: 0 };
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`unreadable usage ledger ${file}: ${error.message}; fix it before translating`);
   }
+}
+
+/** Reads the ledger; only a missing file means zero usage — a damaged one stops the run untouched. */
+function readLedger(month) {
+  const file = ledgerPath();
+  if (!fs.existsSync(file)) return { data: {}, used: 0 };
+  const data = parseLedger(file);
+  const used = isRecord(data) ? (data[month]?.azure ?? 0) : -1;
+  if (!isUsage(used)) throw new Error(`malformed usage ledger ${file}; fix it before translating`);
+  return { data, used };
 }
 
 function addToLedger(month, chars) {
@@ -115,13 +127,19 @@ function readJson(file, fallback) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
 }
 
+function unknownModules(requested, english) {
+  return requested.filter((m) => !english.includes(m));
+}
+
 function modulesFor(lang, opts) {
   const english = fs
     .readdirSync(path.join(LOCALES, 'en'))
     .filter((f) => f.endsWith('.json'))
     .map((f) => f.slice(0, -5))
     .sort();
-  if (!opts.all) return opts.files.length ? opts.files : [];
+  const unknown = unknownModules(opts.files, english);
+  if (unknown.length) throw new Error(`not English module name(s): ${unknown.join(', ')}`);
+  if (!opts.all) return opts.files;
   const staged = !fs.existsSync(path.join(LOCALES, lang, 'common.json'));
   return english.filter((m) => !ALL_SKIP.has(m) && !(staged && m === 'common'));
 }

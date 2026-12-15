@@ -34,9 +34,14 @@ export function restoreText(html) {
     .replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => UNESCAPES[e]);
 }
 
-function retryAfterMs(response) {
-  const seconds = Number(response.headers.get('retry-after'));
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+/** `Retry-After` as milliseconds; Azure may send delta-seconds or an HTTP date. */
+export function retryAfterMs(response, now = Date.now()) {
+  const value = response.headers.get('retry-after');
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return seconds > 0 ? seconds * 1000 : undefined;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
 async function readError(response) {

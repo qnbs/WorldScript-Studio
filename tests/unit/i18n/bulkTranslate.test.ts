@@ -1,5 +1,6 @@
 // Bulk translator (#1377): provider-independent core and Azure adapter, against mocked endpoints only.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import {
   createAzureTranslator,
   protectText,
   restoreText,
+  retryAfterMs,
 } from '../../../scripts/i18n-translate-azure.mjs';
 import {
   type Checkpoint,
@@ -234,6 +236,45 @@ describe('translateModule', () => {
   });
 });
 
+describe('translateModule review fixes', () => {
+  it('keeps the stale record of a failed retranslation so the next run retries it', async () => {
+    const stale = { source: sourceFingerprint('Old settings'), origin: 'mt' as const };
+    const { translator } = fakeTranslator(() => new TranslationError('transient', 'down'));
+    const { last } = await run({
+      translator,
+      en: { title: 'Settings' },
+      existing: { title: 'Cài đặt cũ' },
+      checkpoint: { entries: { title: stale }, legacy: new Set() },
+    });
+    expect(last?.entries['title']).toEqual(stale);
+    const next = planModule({
+      en: { title: 'Settings' },
+      existing: last?.values ?? {},
+      checkpoint: { entries: last?.entries ?? {}, legacy: new Set() },
+    });
+    expect(next.translate).toEqual(['title']);
+  });
+
+  it('charges every attempt, retries included, and stops when a retry would overspend', async () => {
+    let n = 0;
+    const flaky: Translator = {
+      async translateBatch(texts) {
+        n++;
+        if (n < 3) throw new TranslationError('transient', '503');
+        return texts.map((t) => `vi:${t}`);
+      },
+    };
+    const budget = createBudget(100);
+    const ok = await run({ translator: flaky, en: { save: 'Save' }, budget });
+    expect(ok.report.chars).toBe(12);
+    expect(budget.used).toBe(12);
+    n = 0;
+    const tight = await run({ translator: flaky, en: { save: 'Save' }, budget: createBudget(8) });
+    expect(tight.report.stopped).toBe('budget');
+    expect(tight.report.chars).toBe(8);
+  });
+});
+
 describe('translateWithRetry', () => {
   it('retries rate limits with Retry-After, then succeeds', async () => {
     const sleep = vi.fn(async () => {});
@@ -272,7 +313,10 @@ describe('checkpoint persistence', () => {
   it('writes atomically and reads v2 and legacy v1 checkpoints', () => {
     dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
     const file = join(dir, 'cp.json');
-    writeJsonAtomic(file, { version: 2, entries: { a: { source: 'x', origin: 'mt' } } });
+    writeJsonAtomic(file, {
+      version: 2,
+      entries: { a: { source: '0123456789abcdef', origin: 'mt' } },
+    });
     expect(readCheckpoint(file).entries['a']?.origin).toBe('mt');
     expect(readFileSync(file, 'utf8').endsWith('\n')).toBe(true);
     writeFileSync(file, JSON.stringify({ done: ['a', 'b'] }));
@@ -280,6 +324,20 @@ describe('checkpoint persistence', () => {
     expect(legacy.entries).toEqual({});
     expect([...legacy.legacy]).toEqual(['a', 'b']);
     expect(readCheckpoint(join(dir, 'missing.json')).entries).toEqual({});
+  });
+
+  it.each([
+    ['array entries', { version: 2, entries: [] }],
+    [
+      'unknown origin',
+      { version: 2, entries: { a: { source: '0123456789abcdef', origin: 'unknown' } } },
+    ],
+    ['bad fingerprint', { version: 2, entries: { a: { source: 'bad', origin: 'mt' } } }],
+  ])('refuses a checkpoint with %s', (_label, data) => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const file = join(dir, 'cp.json');
+    writeFileSync(file, JSON.stringify(data));
+    expect(() => readCheckpoint(file)).toThrow(/unrecognised checkpoint/);
   });
 
   it('refuses an unreadable checkpoint instead of silently starting over', () => {
@@ -360,6 +418,16 @@ describe('Azure adapter (mocked fetch)', () => {
     await expect(down.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'transient' });
   });
 
+  it('reads Retry-After as seconds or as an HTTP date', () => {
+    const at = (value: string) =>
+      new Response(null, { status: 429, headers: { 'retry-after': value } });
+    const now = Date.parse('2026-12-15T10:00:00Z');
+    expect(retryAfterMs(at('3'), now)).toBe(3000);
+    expect(retryAfterMs(at('Tue, 15 Dec 2026 10:00:20 GMT'), now)).toBe(20_000);
+    expect(retryAfterMs(at('soon'), now)).toBeUndefined();
+    expect(retryAfterMs(new Response(null, { status: 429 }), now)).toBeUndefined();
+  });
+
   it('refuses to start without credentials', () => {
     expect(() => createAzureTranslator({ key: undefined, region: 'global' })).toThrow(
       /AZURE_TRANSLATOR_KEY/,
@@ -367,5 +435,37 @@ describe('Azure adapter (mocked fetch)', () => {
     expect(() => createAzureTranslator({ key: 'k', region: undefined })).toThrow(
       /AZURE_TRANSLATOR_REGION/,
     );
+  });
+});
+
+describe('bulk-translate CLI guards', () => {
+  let home = '';
+  afterEach(() => {
+    if (home) rmSync(home, { recursive: true, force: true });
+    home = '';
+  });
+  const cli = (args: string[]) => {
+    home ||= mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
+    return spawnSync(process.execPath, ['scripts/bulk-translate-locales.mjs', ...args], {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '', HOME: home },
+    });
+  };
+
+  it('refuses module names that are not English modules (no path traversal)', () => {
+    const result = cli(['--lang=vi', '--files=../en/common', '--dry-run']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('not English module name(s): ../en/common');
+  });
+
+  it('refuses a damaged usage ledger instead of resetting it', () => {
+    home = mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
+    const ledger = join(home, '.local', 'state', 'worldscript-studio', 'translator-usage.json');
+    mkdirSync(join(ledger, '..'), { recursive: true });
+    writeFileSync(ledger, '{"2026-12":');
+    const result = cli(['--lang=vi', '--files=tags', '--dry-run']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('unreadable usage ledger');
+    expect(readFileSync(ledger, 'utf8')).toBe('{"2026-12":');
   });
 });

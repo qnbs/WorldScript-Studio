@@ -29,6 +29,9 @@ export class TranslationError extends Error {
 /** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
 export const FATAL_KINDS = new Set(['quota', 'auth', 'budget']);
 
+const ORIGINS = new Set(['mt', 'glossary', 'memory', 'curated']);
+const FINGERPRINT = /^[0-9a-f]{16}$/;
+
 /** Short stable fingerprint of an English source string. */
 export function sourceFingerprint(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
@@ -96,8 +99,19 @@ function parseCheckpointFile(path) {
   }
 }
 
+const isPlainObject = (value) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function isValidEntry(entry) {
+  return (
+    isPlainObject(entry) && FINGERPRINT.test(String(entry.source)) && ORIGINS.has(entry.origin)
+  );
+}
+
+/** A v2 checkpoint grants overwrite authority, so every entry must be well-formed. */
 function isFingerprintCheckpoint(data) {
-  return data?.version === 2 && typeof data.entries === 'object' && data.entries !== null;
+  if (data?.version !== 2 || !isPlainObject(data.entries)) return false;
+  return Object.values(data.entries).every(isValidEntry);
 }
 
 /** Reads a checkpoint; v1 (`{ done: [...] }`) is returned as legacy keys without fingerprints. */
@@ -274,8 +288,8 @@ class ModuleRun {
     this.report[origin === 'mt' ? 'translated' : origin]++;
   }
 
+  /** A failed key keeps its previous record (a stale fingerprint), so the next run retries it. */
   fail(key, reason) {
-    delete this.entries[key];
     this.report.failed.push({ key, reason });
   }
 
@@ -293,10 +307,30 @@ class ModuleRun {
     this.options.persist(inEnglishOrder(this.options.en, this.values), this.entries);
   }
 
-  async translateBatch(batch) {
-    const { translator, lang, retry, memory } = this.options;
+  /** Wraps the provider so every attempt, retries included, is checked against and charged to the budget. */
+  chargedTranslator(chars) {
+    const { translator, budget } = this.options;
+    return {
+      translateBatch: async (texts, lang) => {
+        if (!budget.canSpend(chars)) {
+          throw new TranslationError('budget', 'character budget exhausted before this attempt');
+        }
+        budget.spend(chars);
+        this.report.chars += chars;
+        return translator.translateBatch(texts, lang);
+      },
+    };
+  }
+
+  async translateBatch(batch, chars) {
+    const { lang, retry, memory } = this.options;
     const texts = batch.map((item) => item.text);
-    const translations = await translateWithRetry(translator, texts, lang, retry);
+    const translations = await translateWithRetry(
+      this.chargedTranslator(chars),
+      texts,
+      lang,
+      retry,
+    );
     batch.forEach((item, index) => {
       const text = normalizeResult(item.text, translations[index]);
       const reason = rejectionReason(item.text, text);
@@ -316,10 +350,8 @@ class ModuleRun {
   }
 
   async sendBatch(batch, chars) {
-    this.options.budget.spend(chars);
-    this.report.chars += chars;
     try {
-      await this.translateBatch(batch);
+      await this.translateBatch(batch, chars);
     } catch (error) {
       this.failBatch(batch, error);
     }
