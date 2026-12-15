@@ -72,6 +72,18 @@ describe('Azure adapter (mocked fetch)', () => {
     );
   });
 
+  it('never copies fetch exception text, which can quote the key, into the error', async () => {
+    const leaky = make((async () =>
+      Promise.reject(
+        new TypeError('Headers.append: "secret-api-key" is an invalid header value.'),
+      )) as unknown as typeof fetch);
+    const error = await leaky.translateBatch(['a'], 'vi').catch((e: TranslationError) => e);
+    expect(error).toMatchObject({ kind: 'transient', message: 'network error (TypeError)' });
+    expect(() =>
+      createAzureTranslator({ key: 'secret\nkey', region: 'global', fetchImpl: fetch }),
+    ).toThrow(/^AZURE_TRANSLATOR_KEY contains whitespace or control characters$/);
+  });
+
   it('rejects malformed bodies and network errors as typed failures', async () => {
     const notArray = make((async () =>
       ok([{ translations: { 0: { text: 'Lưu' } } }])) as unknown as typeof fetch);

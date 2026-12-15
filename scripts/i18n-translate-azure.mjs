@@ -110,11 +110,22 @@ export function httpsEndpoint(endpoint) {
   return endpoint.replace(/\/$/, '');
 }
 
+const errorName = (error) => (error instanceof Error ? error.name : 'Error');
+
+/** A key with whitespace or control characters would end up quoted in a fetch header error. */
+function requireKey(key) {
+  if (!key) throw new Error('AZURE_TRANSLATOR_KEY is not set');
+  if (/[\s\p{Cc}]/u.test(key)) {
+    throw new Error('AZURE_TRANSLATOR_KEY contains whitespace or control characters');
+  }
+}
+
 async function send(fetchImpl, url, init) {
   try {
     return await fetchImpl(url, init);
   } catch (error) {
-    throw new TranslationError('transient', `network error: ${error.message}`);
+    // QNBS-v3: fetch errors can quote header values (the key), so only the error name is reported.
+    throw new TranslationError('transient', `network error (${errorName(error)})`);
   }
 }
 
@@ -124,7 +135,7 @@ async function readJsonBody(response) {
   try {
     text = await response.text();
   } catch (error) {
-    throw new TranslationError('transient', `response body interrupted: ${error.message}`);
+    throw new TranslationError('transient', `response body interrupted (${errorName(error)})`);
   }
   try {
     return JSON.parse(text);
@@ -153,7 +164,7 @@ export function createAzureTranslator({
   fetchImpl = fetch,
   timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
-  if (!key) throw new Error('AZURE_TRANSLATOR_KEY is not set');
+  requireKey(key);
   if (!region) throw new Error('AZURE_TRANSLATOR_REGION is not set');
   const base = httpsEndpoint(endpoint);
   return {

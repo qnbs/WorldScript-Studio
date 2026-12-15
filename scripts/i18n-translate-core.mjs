@@ -65,13 +65,16 @@ export function placeholderSignature(text) {
  * otherwise a short reason. Placeholders must survive exactly; leftover protection markup or an
  * empty result is rejected.
  */
-const PROTECTION_MARKUP = /translate="no"|<\/?span\b/gi;
-const markupCount = (text) => (text.match(PROTECTION_MARKUP) ?? []).length;
+// QNBS-v3: each marker is counted on its own, so a dropped source tag cannot offset an added attribute.
+const PROTECTION_MARKERS = [/translate="no"/gi, /<span\b/gi, /<\/span\b/gi];
+const countOf = (text, marker) => (text.match(marker) ?? []).length;
+const addsMarkup = (source, translated) =>
+  PROTECTION_MARKERS.some((marker) => countOf(translated, marker) > countOf(source, marker));
 
 export function rejectionReason(source, translated) {
   if (typeof translated !== 'string' || translated.trim() === '') return 'empty translation';
   // QNBS-v3: only markup beyond what the English source itself contains is leftover protection.
-  if (markupCount(translated) > markupCount(source)) return 'leftover protection markup';
+  if (addsMarkup(source, translated)) return 'leftover protection markup';
   if (placeholderSignature(source) !== placeholderSignature(translated)) {
     return `placeholders changed (${placeholderSignature(translated)} vs ${placeholderSignature(source)})`;
   }
@@ -178,7 +181,7 @@ const ownCopy = (map) => Object.assign(Object.create(null), map);
 
 /** Orders `values` by the English key order; keys English no longer has are dropped. */
 export function inEnglishOrder(en, values) {
-  const out = {};
+  const out = Object.create(null);
   for (const key of Object.keys(en)) {
     const value = own(values, key);
     if (value !== undefined) out[key] = value;
@@ -244,9 +247,9 @@ function withoutPrev({ prev: _prev, ...entry }) {
 
 /** Drops the recovery marker only where the recorded replacement is now on disk. */
 function committedEntries(entries, written) {
-  const out = {};
+  const out = Object.create(null);
   for (const [key, entry] of Object.entries(entries)) {
-    out[key] = isCommitted(entry, written[key]) ? withoutPrev(entry) : entry;
+    out[key] = isCommitted(entry, own(written, key)) ? withoutPrev(entry) : entry;
   }
   return out;
 }

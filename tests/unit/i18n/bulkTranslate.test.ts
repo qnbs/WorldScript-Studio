@@ -446,6 +446,22 @@ describe('retry cap, request size, pacing and translator guard', () => {
     });
   });
 
+  it('keeps a __proto__ key from parsed JSON as data', async () => {
+    const en = JSON.parse('{"__proto__":"Save","b":"Beta"}') as Record<string, string>;
+    const existing = JSON.parse('{"__proto__":"Lưu"}') as Record<string, string>;
+    const { translator } = fakeTranslator();
+    const { last } = await run({ translator, en, existing });
+    expect(last && Object.hasOwn(last.values, '__proto__')).toBe(true);
+    expect(JSON.stringify(last?.values)).toBe('{"__proto__":"Lưu","b":"vi:Beta"}');
+    expect(last && Object.hasOwn(last.entries, '__proto__')).toBe(true);
+  });
+
+  it('checks each protection marker on its own', () => {
+    expect(rejectionReason('Tap <span>here</span>', 'Nhấn <span translate="no">x')).toBe(
+      'leftover protection markup',
+    );
+  });
+
   it('refuses to send without a translator', async () => {
     await expect(run({ translator: null, en: { save: 'Save' } })).rejects.toThrow(
       /translator is required/,
