@@ -6,9 +6,9 @@
  * Emulation proves DOM focus, layout and touch scrolling, not the operating-system keyboard: that
  * stays REAL_DEVICE_PENDING until checked on a real phone.
  */
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
+import { countFullyVisibleOptions, expectNoSeriousAxeViolations } from './selectionHelpers';
 
 // A synthetic public catalogue: no account, no key, no request leaves the test.
 const CATALOG = {
@@ -40,30 +40,6 @@ async function openOpenRouterSettings(page: Page): Promise<Locator> {
 const pickerSearch = (trigger: Locator) => trigger.locator('xpath=..').getByRole('searchbox');
 
 const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? '');
-
-async function expectNoSeriousAxeViolations(page: Page, selector: string, label: string) {
-  const results = await new AxeBuilder({ page }).include(selector).analyze();
-  const serious = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
-  );
-  expect(serious, `${label}: ${JSON.stringify(serious, null, 2)}`).toHaveLength(0);
-}
-
-/** Options fully inside both the scroll area and the layout viewport, and actually on top there. */
-function countFullyVisibleOptions(listbox: Locator) {
-  return listbox.evaluate((lb) => {
-    const scroller = lb.parentElement;
-    if (!scroller) return 0;
-    const area = scroller.getBoundingClientRect();
-    const bottom = Math.min(area.bottom, window.innerHeight);
-    return Array.from(lb.querySelectorAll<HTMLElement>('[role="option"]')).filter((opt) => {
-      const r = opt.getBoundingClientRect();
-      if (r.top < area.top || r.bottom > bottom) return false;
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return hit !== null && opt.contains(hit);
-    }).length;
-  });
-}
 
 test.describe('OpenRouter model picker (#1393, #1397)', () => {
   test('on a phone it opens as a sheet that shows many models, without the keyboard', async ({

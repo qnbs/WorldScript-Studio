@@ -1,9 +1,13 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Language } from '../../contexts/I18nContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useTranslation } from '../../hooks/useTranslation';
 import { LOCALES } from '../../i18n/locales';
+import { AnchoredPopover } from './AnchoredPopover';
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
+import { SHEET_MEDIA_QUERY, useSearchFocus, useSelectionPopup } from './useSelectionPopup';
 
 // QNBS-v3: Language metadata derived from the SSOT registry (i18n/locales.ts) — no longer a parallel
 // hand-maintained table. nativeName is the endonym (intentionally NOT localized so users always find
@@ -23,6 +27,13 @@ const LANGUAGE_METADATA: Record<Language, { nativeName: string; flag: string; is
     ]),
   ) as Record<Language, { nativeName: string; flag: string; isBeta?: boolean }>;
 
+type LanguageMeta = { nativeName: string; flag: string; isBeta?: boolean };
+type Translate = (key: string) => string;
+
+const ALL_LANGUAGES = Object.keys(LANGUAGE_METADATA) as Language[];
+/** Width of the compact (header) variant's panel, aligned to the trigger's end edge. */
+const COMPACT_PANEL_WIDTH = 256;
+
 interface LanguageSelectorProps {
   value: Language;
   onChange: (language: Language) => void;
@@ -34,6 +45,136 @@ interface LanguageSelectorProps {
   className?: string;
 }
 
+// QNBS-v3: search covers the localized exonym, the endonym and the code, so every user finds their language.
+function filterLanguages(query: string, t: Translate): Language[] {
+  const needle = query.toLowerCase().trim();
+  if (!needle) return ALL_LANGUAGES;
+  return ALL_LANGUAGES.filter((code) => {
+    const meta = LANGUAGE_METADATA[code];
+    return (
+      t(`portal.language.names.${code}`).toLowerCase().includes(needle) ||
+      meta.nativeName.toLowerCase().includes(needle) ||
+      code.toLowerCase().includes(needle)
+    );
+  });
+}
+
+function BetaMark({ meta, as: Tag = 'span' }: { meta: LanguageMeta; as?: 'span' | 'sup' }) {
+  if (!meta.isBeta) return null;
+  return (
+    <Tag className="text-[0.6em] opacity-70 px-1" aria-hidden="true">
+      β
+    </Tag>
+  );
+}
+
+function Chevron({ isOpen }: { isOpen: boolean }) {
+  return (
+    <Icon
+      name="chevron-down"
+      size="sm"
+      className={`text-[var(--sc-text-muted)] transition-transform duration-sc-fast ${isOpen ? 'rotate-180' : ''}`}
+      aria-hidden
+    />
+  );
+}
+
+function TriggerContent({
+  meta,
+  compact,
+  isOpen,
+}: {
+  meta: LanguageMeta;
+  compact: boolean;
+  isOpen: boolean;
+}) {
+  if (compact) {
+    return (
+      <>
+        <span className="text-base" aria-hidden="true">
+          {meta.flag}
+        </span>
+        <span className="hidden sm:inline">{meta.nativeName}</span>
+        <BetaMark meta={meta} as="sup" />
+        <Chevron isOpen={isOpen} />
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="flex items-center gap-3">
+        <span className="text-base" aria-hidden="true">
+          {meta.flag}
+        </span>
+        <span className="font-medium">{meta.nativeName}</span>
+        <BetaMark meta={meta} />
+      </span>
+      <Chevron isOpen={isOpen} />
+    </>
+  );
+}
+
+interface LanguageOptionProps {
+  code: Language;
+  isActive: boolean;
+  rowClass: string;
+  onSelect: (code: Language) => void;
+  t: Translate;
+}
+
+function LanguageOption({ code, isActive, rowClass, onSelect, t }: LanguageOptionProps) {
+  const meta = LANGUAGE_METADATA[code];
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(code)}
+      role="option"
+      aria-selected={isActive}
+      className={`w-full flex items-center gap-3 text-left text-sm transition-colors ${rowClass} ${
+        isActive
+          ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
+          : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]'
+      } focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
+    >
+      <span className="text-base" aria-hidden="true">
+        {meta.flag}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-medium">{meta.nativeName}</span>
+        <span className="block text-xs text-[var(--sc-text-muted)] truncate">
+          {t(`portal.language.names.${code}`)}
+        </span>
+      </span>
+      <BetaMark meta={meta} />
+      {isActive && <Icon name="check" size="sm" className="text-[var(--sc-accent)]" aria-hidden />}
+    </button>
+  );
+}
+
+/** Row and field sizes: 44px rows and 16px input text in the sheet, the compact or full sizes otherwise. */
+function panelSizes(sheetMode: boolean, compact: boolean) {
+  if (sheetMode)
+    return {
+      row: 'min-h-11 px-4 py-3',
+      input: 'px-3 py-2.5 text-base',
+      search: 'sticky top-0 z-[1] -mx-5 px-5 pb-2 bg-[var(--sc-surface-raised)]',
+      list: '-mx-5',
+    };
+  if (compact)
+    return {
+      row: 'px-3 py-2',
+      input: 'px-2.5 py-1.5 text-sm',
+      search: 'p-2 border-b border-[var(--sc-border-subtle)]',
+      list: 'py-1',
+    };
+  return {
+    row: 'px-4 py-2.5',
+    input: 'px-3 py-2 text-sm',
+    search: 'p-2 border-b border-[var(--sc-border-subtle)]',
+    list: 'py-1',
+  };
+}
+
 export const LanguageSelector = React.memo(
   ({
     value,
@@ -43,249 +184,136 @@ export const LanguageSelector = React.memo(
     className = '',
   }: LanguageSelectorProps) => {
     const { t } = useTranslation();
-    const [isOpen, setIsOpen] = useState(false);
+    const {
+      isOpen,
+      setIsOpen,
+      closeAndRestoreFocus,
+      containerRef,
+      triggerRef,
+      layerRef,
+      focusSearchOnOpenRef,
+      triggerHandlers,
+    } = useSelectionPopup();
+    // QNBS-v3 (#1397): phone-width layouts get a bottom sheet; wider ones a portalled, measured popover.
+    const sheetMode = useMediaQuery(SHEET_MEDIA_QUERY);
+    const isCompact = variant === 'compact';
     const [searchQuery, setSearchQuery] = useState('');
-    const containerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    const dropdownRef = useRef<HTMLDivElement>(null);
 
-    // QNBS-v3: Close on outside click / escape
+    // QNBS-v3: Reset search whenever the list closes so reopening shows every language.
     useEffect(() => {
-      const handleClickOutside = (event: MouseEvent | TouchEvent) => {
-        const target = event.target as Node;
-        const isInsideContainer = containerRef.current?.contains(target);
-        const isInsideDropdown = dropdownRef.current?.contains(target);
-        if (!isInsideContainer && !isInsideDropdown) {
-          setIsOpen(false);
-          setSearchQuery('');
-        }
-      };
-
-      const handleEscape = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
-          setIsOpen(false);
-          setSearchQuery('');
-        }
-      };
-
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('touchstart', handleClickOutside);
-      document.addEventListener('keydown', handleEscape);
-
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-        document.removeEventListener('touchstart', handleClickOutside);
-        document.removeEventListener('keydown', handleEscape);
-      };
-    }, []);
-
-    // QNBS-v3: Focus input when opened
-    useEffect(() => {
-      if (isOpen && inputRef.current) {
-        inputRef.current.focus();
-      }
+      if (!isOpen) setSearchQuery('');
     }, [isOpen]);
 
-    // QNBS-v3: Position dropdown via portal to document.body with absolute
-    // positioning. This escapes any parent stacking context, overflow clipping,
-    // backdrop-filter/transform containing blocks, and z-index traps that
-    // break fixed positioning inside Card components.
-    useLayoutEffect(() => {
-      if (!isOpen || !containerRef.current || !dropdownRef.current) return;
+    // QNBS-v3 (#1393, #1397): never focus the search field after a touch open; the keyboard would cover the list.
+    useSearchFocus({
+      isOpen,
+      enabled: showSearch,
+      presentation: sheetMode ? 'sheet' : 'popover',
+      focusSearchOnOpenRef,
+      inputRef,
+      triggerRef,
+      containerRef,
+      layerRef,
+    });
 
-      const dropdown = dropdownRef.current;
-
-      const updatePosition = () => {
-        const containerRect = containerRef.current?.getBoundingClientRect();
-        if (!containerRect) return;
-
-        // body-relative coordinates for absolute positioning under document.body
-        const scrollX = window.scrollX ?? document.documentElement.scrollLeft ?? 0;
-        const scrollY = window.scrollY ?? document.documentElement.scrollTop ?? 0;
-
-        dropdown.style.position = 'absolute';
-        dropdown.style.top = `${containerRect.bottom + scrollY + 8}px`; // 8px gap
-        dropdown.style.marginTop = '0';
-        dropdown.style.marginLeft = '0';
-
-        if (variant === 'compact') {
-          dropdown.style.left = `${containerRect.right + scrollX - 256}px`;
-          dropdown.style.width = '256px';
-        } else {
-          dropdown.style.left = `${containerRect.left + scrollX}px`;
-          dropdown.style.width = `${containerRect.width}px`;
-        }
-      };
-
-      updatePosition();
-
-      window.addEventListener('scroll', updatePosition, true);
-      window.addEventListener('resize', updatePosition);
-
-      return () => {
-        window.removeEventListener('scroll', updatePosition, true);
-        window.removeEventListener('resize', updatePosition);
-      };
-    }, [isOpen, variant]);
-
-    // QNBS-v3: Filter languages by search query (search in localized exonym, native name, and code)
-    const filteredLanguages = useMemo(() => {
-      const query = searchQuery.toLowerCase().trim();
-      if (!query) return Object.keys(LANGUAGE_METADATA) as Language[];
-      return (Object.keys(LANGUAGE_METADATA) as Language[]).filter((code) => {
-        const meta = LANGUAGE_METADATA[code];
-        return (
-          t(`portal.language.names.${code}`).toLowerCase().includes(query) ||
-          meta.nativeName.toLowerCase().includes(query) ||
-          code.toLowerCase().includes(query)
-        );
-      });
-    }, [searchQuery, t]);
-
-    const currentMeta = LANGUAGE_METADATA[value];
+    const filteredLanguages = useMemo(() => filterLanguages(searchQuery, t), [searchQuery, t]);
 
     const handleSelect = useCallback(
       (lang: Language) => {
         onChange(lang);
         setIsOpen(false);
-        setSearchQuery('');
+        triggerRef.current?.focus();
       },
-      [onChange],
+      [onChange, setIsOpen, triggerRef],
     );
 
-    const isCompact = variant === 'compact';
-    const itemPadding = isCompact ? 'px-3 py-2' : 'px-4 py-2.5';
-    const inputPadding = isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2';
+    const currentMeta = LANGUAGE_METADATA[value];
+    const sizes = panelSizes(sheetMode, isCompact);
+    const groupLabel = t('portal.language.groupLabel');
 
-    const dropdown = (
-      <div
-        ref={dropdownRef}
-        role="listbox"
-        aria-label={t('portal.language.groupLabel')}
-        className="absolute max-h-80 overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[10000]"
-      >
+    // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options.
+    const panelContent = (
+      <>
         {showSearch && (
-          <div className="p-2 border-b border-[var(--sc-border-subtle)]">
+          <div className={sizes.search}>
             <input
               ref={inputRef}
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('portal.language.searchPlaceholder')}
-              className={`w-full text-sm rounded-sc-md bg-[var(--glass-bg)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${inputPadding}`}
+              aria-label={t('portal.language.searchPlaceholder')}
+              className={`w-full rounded-sc-md bg-[var(--sc-surface-overlay)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${sizes.input}`}
             />
           </div>
         )}
-        <ul className="py-1">
-          {filteredLanguages.map((lang) => {
-            const meta = LANGUAGE_METADATA[lang];
-            const isActive = lang === value;
-            return (
-              <li key={lang}>
-                <button
-                  type="button"
-                  onClick={() => handleSelect(lang)}
-                  role="option"
-                  aria-selected={isActive}
-                  className={`w-full flex items-center gap-3 text-left text-sm transition-colors ${itemPadding} ${
-                    isActive
-                      ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
-                      : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]'
-                  } focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
-                >
-                  <span className="text-base" aria-hidden="true">
-                    {meta.flag}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium">{meta.nativeName}</div>
-                    <div className="text-xs text-[var(--sc-text-muted)] truncate">
-                      {t(`portal.language.names.${lang}`)}
-                    </div>
-                  </div>
-                  {meta.isBeta && (
-                    <span className="text-[0.6em] opacity-70 px-1" aria-hidden="true">
-                      β
-                    </span>
-                  )}
-                  {isActive && (
-                    <Icon name="check" size="sm" className="text-[var(--sc-accent)]" aria-hidden />
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+        {filteredLanguages.length === 0 && (
+          <p role="status" className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
+            {t('common.noResults')}
+          </p>
+        )}
+        <div role="listbox" aria-label={groupLabel} className={sizes.list}>
+          {filteredLanguages.map((lang) => (
+            <LanguageOption
+              key={lang}
+              code={lang}
+              isActive={lang === value}
+              rowClass={sizes.row}
+              onSelect={handleSelect}
+              t={t}
+            />
+          ))}
+        </div>
+      </>
     );
 
     // WCAG 2.5.3 (label in name): the accessible name must contain the visible language name.
-    const triggerLabel = `${t('portal.language.groupLabel')}: ${currentMeta.nativeName}`;
+    const triggerLabel = `${groupLabel}: ${currentMeta.nativeName}`;
+    // QNBS-v3 (Visual Maturity DS-6, #1397): solid surface tokens like Select's trigger, replacing the glass background.
+    const triggerClass = isCompact
+      ? 'flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-sc-md'
+      : 'flex items-center justify-between w-full px-4 py-2.5 text-sm rounded-sc-lg';
 
-    // QNBS-v3: Compact variant for header (button with current language indicator)
-    if (isCompact) {
-      return (
-        <div className={`relative ${className}`} ref={containerRef}>
-          <button
-            type="button"
-            onClick={() => setIsOpen(!isOpen)}
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-            aria-label={triggerLabel}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-sc-md bg-[var(--glass-bg)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] cursor-pointer"
-          >
-            <span className="text-base" aria-hidden="true">
-              {currentMeta.flag}
-            </span>
-            <span className="hidden sm:inline">{currentMeta.nativeName}</span>
-            {currentMeta.isBeta && (
-              <sup className="text-[0.6em] opacity-70" aria-hidden="true">
-                β
-              </sup>
-            )}
-            <Icon
-              name="chevron-down"
-              size="sm"
-              className={`text-[var(--sc-text-muted)] transition-transform duration-sc-fast ${isOpen ? 'rotate-180' : ''}`}
-              aria-hidden
-            />
-          </button>
-
-          {isOpen && createPortal(dropdown, document.body)}
-        </div>
-      );
-    }
-
-    // Full variant for settings page
     return (
       <div className={`relative ${className}`} ref={containerRef}>
         <button
+          ref={triggerRef}
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
-          aria-haspopup="listbox"
+          {...triggerHandlers}
+          aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
           aria-label={triggerLabel}
-          className="flex items-center justify-between w-full px-4 py-2.5 text-sm rounded-sc-lg bg-[var(--glass-bg)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] cursor-pointer"
+          className={`${triggerClass} bg-[var(--sc-surface-overlay)] hover:bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] cursor-pointer`}
         >
-          <div className="flex items-center gap-3">
-            <span className="text-base" aria-hidden="true">
-              {currentMeta.flag}
-            </span>
-            <span className="font-medium">{currentMeta.nativeName}</span>
-            {currentMeta.isBeta && (
-              <span className="text-[0.6em] opacity-70 px-1" aria-hidden="true">
-                β
-              </span>
-            )}
-          </div>
-          <Icon
-            name="chevron-down"
-            size="sm"
-            className={`text-[var(--sc-text-muted)] transition-transform duration-sc-fast ${isOpen ? 'rotate-180' : ''}`}
-            aria-hidden
-          />
+          <TriggerContent meta={currentMeta} compact={isCompact} isOpen={isOpen} />
         </button>
 
-        {isOpen && createPortal(dropdown, document.body)}
+        {isOpen && !sheetMode && (
+          <AnchoredPopover
+            triggerRef={triggerRef}
+            layerRef={layerRef}
+            panelWidth={isCompact ? COMPACT_PANEL_WIDTH : undefined}
+          >
+            {panelContent}
+          </AnchoredPopover>
+        )}
+        {isOpen &&
+          sheetMode &&
+          createPortal(
+            <div ref={layerRef}>
+              <BottomSheet
+                open
+                onClose={closeAndRestoreFocus}
+                title={groupLabel}
+                height="full"
+                initialFocus="sheet"
+              >
+                {panelContent}
+              </BottomSheet>
+            </div>,
+            document.body,
+          )}
       </div>
     );
   },
