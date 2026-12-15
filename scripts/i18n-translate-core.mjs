@@ -13,7 +13,8 @@
  * previous value (or stays absent) and is retried on the next run.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 /** Failure kinds a translator may raise. `retryable` errors are retried with backoff. */
 export class TranslationError extends Error {
@@ -35,6 +36,11 @@ const FINGERPRINT = /^[0-9a-f]{16}$/;
 /** Short stable fingerprint of an English source string. */
 export function sourceFingerprint(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
+}
+
+/** Fingerprint of a locale value as found on disk (a missing or non-string value counts as empty). */
+export function valueFingerprint(value) {
+  return sourceFingerprint(typeof value === 'string' ? value : '');
 }
 
 const ANY_DOUBLE_BRACE = /\{\{[^{}]*\}\}/g;
@@ -102,10 +108,15 @@ function parseCheckpointFile(path) {
 const isPlainObject = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isOptionalFingerprint = (value) => value === undefined || FINGERPRINT.test(String(value));
+
+function hasValidFingerprints(entry) {
+  const required = FINGERPRINT.test(String(entry.source));
+  return required && isOptionalFingerprint(entry.value) && isOptionalFingerprint(entry.prev);
+}
+
 function isValidEntry(entry) {
-  return (
-    isPlainObject(entry) && FINGERPRINT.test(String(entry.source)) && ORIGINS.has(entry.origin)
-  );
+  return isPlainObject(entry) && ORIGINS.has(entry.origin) && hasValidFingerprints(entry);
 }
 
 /** A v2 checkpoint grants overwrite authority, so every entry must be well-formed. */
@@ -139,7 +150,19 @@ export function inEnglishOrder(en, values) {
 
 const hasText = (value) => typeof value === 'string' && value.trim() !== '';
 
+/** The translator recorded what it wrote; a different value on disk was never written or was edited since. */
+function changedSinceWrite(current, record) {
+  return record?.value !== undefined && valueFingerprint(current) !== record.value;
+}
+
+function classifyChangedValue(source, current, record) {
+  if (valueFingerprint(current) === record.prev) return 'translate';
+  if (!hasText(current) || current === source) return 'translate';
+  return record.source === sourceFingerprint(source) ? 'adopt' : 'adopt-stale';
+}
+
 function classifyKey(source, current, record) {
+  if (changedSinceWrite(current, record)) return classifyChangedValue(source, current, record);
   if (record?.source === sourceFingerprint(source) && hasText(current)) return 'keep';
   if (!hasText(current) || current === source) return 'translate';
   if (!record) return 'keep';
@@ -152,14 +175,31 @@ function classifyKey(source, current, record) {
  * - `keep`: checkpointed with the current source, or an existing non-English value with no
  *   checkpoint record (curated/legacy content is never overwritten automatically).
  * - `stale`: curated/legacy value whose English source changed — reported, not overwritten.
+ * A value that differs from what the translator recorded writing is either an interrupted write
+ * (it still matches the recorded previous value → `translate`) or a human edit, which is adopted
+ * as curated (`adopted`) and never overwritten.
  */
+const ADOPTION = { adopt: 'keep', 'adopt-stale': 'stale' };
+
 export function planModule({ en, existing, checkpoint }) {
-  const plan = { translate: [], keep: [], stale: [] };
+  const plan = { translate: [], keep: [], stale: [], adopted: [] };
   for (const [key, source] of Object.entries(en)) {
-    if (typeof source === 'string')
-      plan[classifyKey(source, existing[key], checkpoint.entries[key])].push(key);
+    if (typeof source !== 'string') continue;
+    const category = classifyKey(source, existing[key], checkpoint.entries[key]);
+    plan[ADOPTION[category] ?? category].push(key);
+    if (ADOPTION[category]) plan.adopted.push(key);
   }
   return plan;
+}
+
+/**
+ * Writes the checkpoint before the locale file. An interruption in between leaves the old value on
+ * disk with a record whose `prev` matches it, which the next run retries (see classifyChangedValue).
+ */
+export function persistPair(localePath, checkpointPath, values, entries) {
+  mkdirSync(dirname(localePath), { recursive: true });
+  writeJsonAtomic(checkpointPath, { version: 2, entries });
+  writeJsonAtomic(localePath, values);
 }
 
 function startsNewBatch(current, chars, item, limits) {
@@ -273,6 +313,7 @@ class ModuleRun {
       glossary: 0,
       memory: 0,
       kept: 0,
+      adopted: 0,
       stale: [],
       failed: [],
       chars: 0,
@@ -282,9 +323,15 @@ class ModuleRun {
   }
 
   accept(key, text, origin) {
+    const { en, existing } = this.options;
     this.values[key] = text;
     this.accepted.add(key);
-    this.entries[key] = { source: sourceFingerprint(this.options.en[key]), origin };
+    this.entries[key] = {
+      source: sourceFingerprint(en[key]),
+      origin,
+      value: valueFingerprint(text),
+      prev: valueFingerprint(existing[key]),
+    };
     this.report[origin === 'mt' ? 'translated' : origin]++;
   }
 
@@ -294,6 +341,14 @@ class ModuleRun {
   }
 
   /** Records kept values (curated ones get a record) and offers them as translation memory. */
+  /** A human edit of a machine value becomes curated; its source fingerprint keeps staleness visible. */
+  adopt(keys) {
+    for (const key of keys) {
+      this.entries[key] = { source: this.entries[key].source, origin: 'curated' };
+      this.report.adopted++;
+    }
+  }
+
   keep(keys) {
     const { en, memory } = this.options;
     for (const key of keys) {
@@ -385,6 +440,7 @@ class ModuleRun {
 export async function translateModule(options) {
   const run = new ModuleRun(options);
   const plan = planModule(options);
+  run.adopt(plan.adopted);
   run.keep(plan.keep);
   run.report.stale = plan.stale;
   const measure = options.measure ?? ((text) => text.length);

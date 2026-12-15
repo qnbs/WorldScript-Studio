@@ -21,6 +21,8 @@ export interface Translator {
 export interface CheckpointEntry {
   source: string;
   origin: 'mt' | 'glossary' | 'memory' | 'curated';
+  value?: string;
+  prev?: string;
 }
 export interface Checkpoint {
   entries: Record<string, CheckpointEntry>;
@@ -42,6 +44,7 @@ export interface ModuleReport {
   glossary: number;
   memory: number;
   kept: number;
+  adopted: number;
   stale: string[];
   failed: Array<{ key: string; reason: string }>;
   chars: number;
@@ -66,6 +69,13 @@ export interface TranslateModuleOptions {
 }
 export const FATAL_KINDS: Set<string>;
 export function sourceFingerprint(text: string): string;
+export function valueFingerprint(value: unknown): string;
+export function persistPair(
+  localePath: string,
+  checkpointPath: string,
+  values: Record<string, unknown>,
+  entries: Record<string, CheckpointEntry>,
+): void;
 export function placeholderSignature(text: string): string;
 export function normalizeResult(source: string, translated: unknown): unknown;
 export function rejectionReason(source: string, translated: unknown): string | null;
@@ -79,7 +89,7 @@ export function planModule(input: {
   en: Record<string, unknown>;
   existing: Record<string, unknown>;
   checkpoint: Checkpoint;
-}): { translate: string[]; keep: string[]; stale: string[] };
+}): { translate: string[]; keep: string[]; stale: string[]; adopted: string[] };
 export function batchTexts<T extends { text: string }>(
   items: T[],
   options?: { maxItems?: number; maxChars?: number },

@@ -31,6 +31,7 @@ import { HAND_TRANSLATED } from './i18n-locales.mjs';
 import { azureTranslatorFromEnv, protectText } from './i18n-translate-azure.mjs';
 import {
   createBudget,
+  persistPair,
   readCheckpoint,
   translateModule,
   writeJsonAtomic,
@@ -172,6 +173,7 @@ function summarise(module, report, dryRun) {
     ? [`${report.pendingChars} chars to send`]
     : [`${report.translated} translated`, `${report.chars} chars`];
   parts.push(`${report.glossary} glossary`, `${report.memory} memory`, `${report.kept} kept`);
+  if (report.adopted) parts.push(`${report.adopted} hand-edited value(s) adopted as curated`);
   if (report.stale.length)
     parts.push(`${report.stale.length} curated value(s) need review (English changed)`);
   if (report.failed.length) parts.push(`${report.failed.length} FAILED`);
@@ -204,11 +206,7 @@ async function runLang(lang, opts, ctx) {
       measure: (text) => protectText(text).length,
       batch: { maxItems: 50, maxChars: 5000 },
       retry: { retries: 4, baseDelayMs: 2000 },
-      persist(values, entries) {
-        fs.mkdirSync(path.dirname(outPath), { recursive: true });
-        writeJsonAtomic(outPath, values);
-        writeJsonAtomic(cpPath, { version: 2, entries });
-      },
+      persist: (values, entries) => persistPair(outPath, cpPath, values, entries),
     });
     summarise(module, report, opts.dryRun);
     totals.failed += report.failed.length;

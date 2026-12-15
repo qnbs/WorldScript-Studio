@@ -15,6 +15,7 @@ import {
   type CheckpointEntry,
   createBudget,
   normalizeResult,
+  persistPair,
   planModule,
   readCheckpoint,
   rejectionReason,
@@ -23,6 +24,7 @@ import {
   type Translator,
   translateModule,
   translateWithRetry,
+  valueFingerprint,
   writeJsonAtomic,
 } from '../../../scripts/i18n-translate-core.mjs';
 
@@ -110,6 +112,8 @@ describe('translateModule', () => {
     expect(last?.entries['greeting']).toEqual({
       source: sourceFingerprint(EN.greeting),
       origin: 'mt',
+      value: valueFingerprint('vi:Hello {{name}}'),
+      prev: valueFingerprint(undefined),
     });
   });
 
@@ -275,6 +279,61 @@ describe('translateModule review fixes', () => {
   });
 });
 
+describe('interrupted writes and human edits', () => {
+  const mtRecord = (source: string, value: string, prev: string) => ({
+    source: sourceFingerprint(source),
+    origin: 'mt' as const,
+    value: valueFingerprint(value),
+    prev: valueFingerprint(prev),
+  });
+
+  it('retries a key whose locale write never happened (old value still on disk)', () => {
+    const plan = planModule({
+      en: { title: 'Settings' },
+      existing: { title: 'Thiết lập' },
+      checkpoint: {
+        entries: { title: mtRecord('Settings', 'Cài đặt', 'Thiết lập') },
+        legacy: new Set(),
+      },
+    });
+    expect(plan.translate).toEqual(['title']);
+  });
+
+  it('adopts a hand-edited machine value as curated and never overwrites it', async () => {
+    const entries = { title: mtRecord('Settings', 'Cài đặt', '') };
+    const { translator, calls } = fakeTranslator();
+    const first = await run({
+      translator,
+      en: { title: 'Settings' },
+      existing: { title: 'Thiết lập' },
+      checkpoint: { entries, legacy: new Set() },
+    });
+    expect(first.report.adopted).toBe(1);
+    expect(first.last?.entries['title']).toEqual({
+      source: sourceFingerprint('Settings'),
+      origin: 'curated',
+    });
+    const second = await run({
+      translator,
+      en: { title: 'All settings' },
+      existing: { title: 'Thiết lập' },
+      checkpoint: { entries: first.last?.entries ?? {}, legacy: new Set() },
+    });
+    expect(calls).toEqual([]);
+    expect(second.report.stale).toEqual(['title']);
+    expect(second.last?.values['title']).toBe('Thiết lập');
+  });
+
+  it('reports a hand edit made before the English changed as stale, not retranslated', () => {
+    const plan = planModule({
+      en: { title: 'All settings' },
+      existing: { title: 'Thiết lập' },
+      checkpoint: { entries: { title: mtRecord('Settings', 'Cài đặt', '') }, legacy: new Set() },
+    });
+    expect(plan).toEqual({ translate: [], keep: [], stale: ['title'], adopted: ['title'] });
+  });
+});
+
 describe('translateWithRetry', () => {
   it('retries rate limits with Retry-After, then succeeds', async () => {
     const sleep = vi.fn(async () => {});
@@ -340,6 +399,15 @@ describe('checkpoint persistence', () => {
     expect(() => readCheckpoint(file)).toThrow(/unrecognised checkpoint/);
   });
 
+  it('writes the checkpoint before the locale file', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const localePath = join(dir, 'vi', 'tags.json');
+    mkdirSync(join(localePath, 'blocked'), { recursive: true });
+    const entries = { a: { source: '0123456789abcdef', origin: 'mt' as const } };
+    expect(() => persistPair(localePath, join(dir, 'cp.json'), { a: 'x' }, entries)).toThrow();
+    expect(readCheckpoint(join(dir, 'cp.json')).entries).toEqual(entries);
+  });
+
   it('refuses an unreadable checkpoint instead of silently starting over', () => {
     dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
     const file = join(dir, 'cp.json');
@@ -353,7 +421,7 @@ describe('checkpoint persistence', () => {
       existing: { a: 'Save', b: 'Hủy' },
       checkpoint: { entries: {}, legacy: new Set(['a', 'b']) },
     });
-    expect(plan).toEqual({ translate: ['a'], keep: ['b'], stale: [] });
+    expect(plan).toEqual({ translate: ['a'], keep: ['b'], stale: [], adopted: [] });
   });
 });
 
