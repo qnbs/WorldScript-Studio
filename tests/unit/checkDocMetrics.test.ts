@@ -190,18 +190,21 @@ describe('bundle budget truth', () => {
 
   // QNBS-v3: Localized help truth prevents user-facing budget drift; every registered locale ships a help.json, staged ones do not.
   it('checks the localized in-app help claim independently of formatting', () => {
-    const localeFiles = readdirSync(join(process.cwd(), 'locales'), { withFileTypes: true })
+    const helpPath = (code: string) => join(process.cwd(), 'locales', code, 'help.json');
+    const localesWithHelp = readdirSync(join(process.cwd(), 'locales'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => join(process.cwd(), 'locales', entry.name, 'help.json'))
-      .filter((filePath) => {
+      .map((entry) => entry.name)
+      .filter((code) => {
         try {
-          readFileSync(filePath, 'utf8');
+          readFileSync(helpPath(code), 'utf8');
           return true;
         } catch {
           return false;
         }
       });
-    expect(localeFiles).toHaveLength(LOCALES.length);
+    // Codes, not a count: a registered locale without help.json must not be masked by a stray folder that has one.
+    expect(localesWithHelp.sort()).toEqual(LOCALES.map((locale) => locale.code).sort());
+    const localeFiles = localesWithHelp.map(helpPath);
     for (const filePath of localeFiles) {
       expect(
         scanLocalizedBundleBudgetTruth(readFileSync(filePath, 'utf8'), filePath, budget),

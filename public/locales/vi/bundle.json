@@ -385,7 +385,7 @@
   "error.db.aborted": "Hoạt động cơ sở dữ liệu đã bị hủy.",
   "error.db.unknown": "Lỗi không xác định khi truy cập cơ sở dữ liệu.",
   "error.ollama.unreachable": "Không thể liên lạc với Ollama ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "Ollama không thể tiếp cận được ({{url}}). Đảm bảo Ollama đang chạy: Ollama giao bóng",
+  "error.ollama.unreachableHint": "Không thể kết nối tới Ollama ({{url}}). Hãy đảm bảo Ollama đang chạy: ollama serve",
   "error.mic.denied": "Truy cập micro bị từ chối. Vui lòng cấp quyền trong cài đặt trình duyệt của bạn.",
   "error.mic.noSpeech": "Không phát hiện lời nói. Vui lòng thử lại.",
   "error.mic.noDevice": "Không tìm thấy micro. Vui lòng kết nối micro.",
