@@ -40,6 +40,12 @@ backfill English instead, so do not use it for this. The cold-start entry in
 `services/i18nBootstrap.ts` and the TTS locale in `components/AiScratchpad.tsx` belong to the
 activation PR.
 
+`help.json` is the exception to "translated modules only": the translator's `--all` leaves it out,
+yet `i18n:check` requires every English module once the locale is active. Copy
+`locales/en/help.json` to `locales/<code>/help.json` as the English fallback (the registry entry
+keeps `helpFallback: true`; existing Beta locales likewise keep most help text in English) and
+translate only its short labels by hand if you want.
+
 ### Staged delivery when a locale exceeds one PR
 
 A complete locale (21 modules, about 3,000 lines) is larger than one PR may be
