@@ -114,6 +114,21 @@ test.describe('OpenRouter model picker (#1393, #1397)', () => {
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(async () => (await scrollState()).top).toBeGreaterThan(before.top);
+    // The swipe leaves the list in momentum scrolling. A tap during a fling only stops it (Chromium,
+    // Android and iOS alike) and never reaches the field, so wait until the list rests, as a user
+    // would before tapping. Settled = the same scroll offset on two consecutive samples.
+    let lastTop = Number.NaN;
+    await expect
+      .poll(
+        async () => {
+          const { top } = await scrollState();
+          const settled = top === lastTop;
+          lastTop = top;
+          return settled;
+        },
+        { intervals: [150] },
+      )
+      .toBe(true);
     await expect(sheet).toBeVisible();
     await expect(search).not.toBeFocused();
     // The search header stays in view while the list scrolls.
