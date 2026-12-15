@@ -52,14 +52,20 @@ A complete locale (21 modules, about 3,000 lines) is larger than one PR may be
 
 ## 3. Translate (machine-translation pass)
 
-The locale is MT-eligible automatically (filesystem-derived `getMtLocales()` in
-`scripts/i18n-locales.mjs`). Seed a glossary block for `<code>` in
-`locales/translation-glossary.json` first (brand terms verbatim: _WorldScript Studio_, _Co-Pilot_,
-_ProForge_; domain terms: _Manuscript_, _Plot Board_, _Synopsis_…), then:
+A staged locale can be machine-translated before it is active: `scripts/bulk-translate-locales.mjs`
+accepts any locale code that is not hand-translated (`HAND_TRANSLATED` in
+`scripts/i18n-locales.mjs`), whether or not the folder has a `common.json`. `getMtLocales()` lists
+only active locales and is not what gates a run. For a staged folder, `--all` leaves out
+`common.json` (and `help.json`), so a run cannot activate the locale by accident. Credentials,
+limits and the checkpoint are described in [`docs/BULK-TRANSLATION.md`](../BULK-TRANSLATION.md).
+
+Seed a glossary block for `<code>` in `locales/translation-glossary.json` first (brand terms
+verbatim: _WorldScript Studio_, _Co-Pilot_, _ProForge_; domain terms: _Manuscript_, _Plot Board_,
+_Synopsis_…), then:
 
 ```bash
-node scripts/bulk-translate-locales.mjs --lang=<code> --all --delay=600   # glossary-anchored, placeholder-masked, resumable
-pnpm run i18n:bundle
+node scripts/bulk-translate-locales.mjs --lang=<code> --all --dry-run   # characters a run would send
+node scripts/bulk-translate-locales.mjs --lang=<code> --all             # resumable; rerun after a stop
 ```
 
 `help.json` stays English fallback by design (`helpFallback: true`) — it is excluded from `--all`.
