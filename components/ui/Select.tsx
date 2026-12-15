@@ -203,6 +203,22 @@ function filterGroups(groups: SelectOptionGroup[] | undefined, matches: OptionMa
     .filter((g) => g.options.length > 0);
 }
 
+/**
+ * The control's accessible name, found the way assistive tech names the trigger: aria-label, then
+ * an associated `<label for=id>`, then visible text. The listbox and the mobile sheet's dialog
+ * share it, so neither is announced without a name when a caller labels the control externally.
+ */
+export function controlNameOf(
+  trigger: HTMLButtonElement | null,
+  ariaLabel: string | undefined,
+  visibleText: string | undefined,
+): string {
+  const labelText = Array.from(trigger?.labels ?? [], (label) => label.textContent?.trim() ?? '')
+    .filter(Boolean)
+    .join(' ');
+  return ariaLabel || labelText || visibleText || '';
+}
+
 function findSelectedLabel(
   options: SelectOption[] | undefined,
   groups: SelectOptionGroup[] | undefined,
@@ -402,6 +418,10 @@ export const Select = React.memo(
     );
 
     const selectedLabel = findSelectedLabel(options, groups, value);
+    // Read on open only: the trigger (and its <label>s) exists by then.
+    const controlName = isOpen
+      ? controlNameOf(triggerRef.current, ariaLabel, placeholder ?? selectedLabel)
+      : '';
 
     const handleSelect = useCallback(
       (opt: SelectOption) => {
@@ -457,7 +477,11 @@ export const Select = React.memo(
             {t('common.noResults')}
           </p>
         )}
-        <div role="listbox" aria-label={ariaLabel} className={sheetMode ? '-mx-5' : 'py-1'}>
+        <div
+          role="listbox"
+          aria-label={controlName || undefined}
+          className={sheetMode ? '-mx-5' : 'py-1'}
+        >
           {filteredOptions?.map((opt) => renderOption(opt))}
           {filteredGroups?.map((group, index) => {
             const headingId = `${groupIdBase}-${index}`;
@@ -523,7 +547,7 @@ export const Select = React.memo(
               <BottomSheet
                 open
                 onClose={closeAndRestoreFocus}
-                title={ariaLabel ?? placeholder ?? ''}
+                title={controlName}
                 height="full"
                 initialFocus="sheet"
               >

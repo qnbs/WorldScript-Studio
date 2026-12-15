@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Select, SHEET_MEDIA_QUERY } from '../../components/ui/Select';
+import { controlNameOf, Select, SHEET_MEDIA_QUERY } from '../../components/ui/Select';
 
 const MODELS = Array.from({ length: 30 }, (_, i) => ({
   value: `m-${i}`,
@@ -272,5 +272,53 @@ describe('Select popover placement (#1397)', () => {
     const panel = screen.getByRole('listbox').parentElement;
     expect(panel?.className).toContain('top-full');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Select accessible name without ariaLabel (#1397)', () => {
+  function renderLabelled(props: Partial<React.ComponentProps<typeof Select>>) {
+    render(
+      <>
+        <label htmlFor="model-select">Writing model</label>
+        <Select id="model-select" value="m-0" onChange={vi.fn()} options={MODELS} {...props} />
+      </>,
+    );
+    return screen.getByRole('button', { name: 'Writing model' });
+  }
+
+  it('names the sheet and its listbox from an external <label for>', () => {
+    setNarrowViewport(true);
+    tapOpen(renderLabelled({ searchable: true }));
+    const dialog = screen.getByRole('dialog', { name: 'Writing model' });
+    expect(within(dialog).getByRole('listbox', { name: 'Writing model' })).toBeTruthy();
+  });
+
+  it('names the popover listbox from an external <label for>', () => {
+    setNarrowViewport(false);
+    tapOpen(renderLabelled({}));
+    expect(screen.getByRole('listbox', { name: 'Writing model' })).toBeTruthy();
+  });
+
+  it('falls back to the visible text, so the sheet is never unnamed', () => {
+    setNarrowViewport(true);
+    render(<Select value="m-3" onChange={vi.fn()} options={MODELS} searchable />);
+    tapOpen(screen.getByRole('button', { name: /Model 03/ }));
+    expect(screen.getByRole('dialog', { name: 'Model 03' })).toBeTruthy();
+  });
+
+  it('resolves aria-label before a <label>, and a <label> before visible text', () => {
+    const trigger = document.createElement('button');
+    trigger.id = 'name-order';
+    const label = Object.assign(document.createElement('label'), {
+      htmlFor: 'name-order',
+      textContent: ' Label ',
+    });
+    document.body.append(label, trigger);
+    expect(controlNameOf(trigger, 'Aria', 'Visible')).toBe('Aria');
+    expect(controlNameOf(trigger, undefined, 'Visible')).toBe('Label');
+    expect(controlNameOf(null, undefined, 'Visible')).toBe('Visible');
+    expect(controlNameOf(null, undefined, undefined)).toBe('');
+    label.remove();
+    trigger.remove();
   });
 });
