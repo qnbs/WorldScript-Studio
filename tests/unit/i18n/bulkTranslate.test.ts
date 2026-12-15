@@ -368,6 +368,20 @@ describe('retry cap, request size, pacing and translator guard', () => {
     expect(order).toEqual(['pace', 'charge']);
   });
 
+  it('refuses a locale file with non-string values instead of replacing them', async () => {
+    const { translator, calls } = fakeTranslator();
+    const outcome = run({
+      translator,
+      en: { save: 'Save' },
+      existing: { save: { reviewed: 'Lưu' } },
+    });
+    await expect(outcome).rejects.toThrow(/locale file has non-string value\(s\) for save/);
+    expect(calls).toEqual([]);
+    await expect(run({ translator: null, dryRun: true, en: { save: ['Save'] } })).rejects.toThrow(
+      /English module has non-string/,
+    );
+  });
+
   it('refuses to send without a translator', async () => {
     await expect(run({ translator: null, en: { save: 'Save' } })).rejects.toThrow(
       /translator is required/,

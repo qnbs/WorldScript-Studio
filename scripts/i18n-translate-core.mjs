@@ -571,9 +571,21 @@ class ModuleRun {
  * interrupted run keeps all accepted work. Returns a truthful report; `stopped` names a fatal
  * condition (quota, auth, budget) that must end the whole run.
  */
+/** Preserve-first: a value that is not a string is never planned over; the module is refused untouched. */
+function assertStringValues(values, label) {
+  const bad = Object.keys(values).filter((key) => typeof values[key] !== 'string');
+  if (bad.length) {
+    throw new Error(
+      `${label} has non-string value(s) for ${bad.slice(0, 5).join(', ')}; fix them first`,
+    );
+  }
+}
+
 export async function translateModule(options) {
   if (!options.dryRun && !options.translator)
     throw new Error('a translator is required unless dryRun');
+  assertStringValues(options.en, 'English module');
+  assertStringValues(options.existing, 'locale file');
   const run = new ModuleRun(options);
   const plan = planModule(options);
   run.adopt(plan.adopted);
