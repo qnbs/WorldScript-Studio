@@ -4,8 +4,8 @@
 > terminology reference in [`I18N-GLOSSARY.md`](I18N-GLOSSARY.md) and the rollout notes in
 > [`LANGUAGE-EXPANSION-2026.md`](LANGUAGE-EXPANSION-2026.md).
 
-WorldScript Studio ships **19 locales**: `de` `en` `es` `fr` `it` (core, fully translated) ·
-`ar` `he` `fa` (RTL Beta) · `ja` `zh` `pt` `el` `fi` `sv` `hu` `is` `eu` `ru` `ko` (Beta). Beta locales are
+WorldScript Studio ships **20 locales**: `de` `en` `es` `fr` `it` (core, fully translated) ·
+`ar` `he` `fa` (RTL Beta) · `ja` `zh` `pt` `el` `fi` `sv` `hu` `is` `eu` `ru` `ko` `vi` (Beta). Beta locales are
 machine-translated (glossary-anchored) and await human native review.
 
 ---
@@ -28,7 +28,7 @@ machine-translated (glossary-anchored) and await human native review.
 ### Commands
 
 ```bash
-pnpm run i18n:check     # key parity across all 19 locales + rebuild bundles + content guard
+pnpm run i18n:check     # key parity across all 20 locales + rebuild bundles + content guard
 pnpm run i18n:bundle    # rebuild public/locales/<lang>/bundle.json only
 node scripts/check-i18n-keys.mjs --quality   # report likely-untranslated (EN-identical) strings per locale
 node scripts/check-i18n-keys.mjs --fix       # fill MISSING keys in EXISTING files with the EN value (does NOT create files)
@@ -50,13 +50,13 @@ pnpm exec vitest run tests/unit/i18nPlaceholders.test.ts   # placeholder/token i
 - **Preserve every token** from the English source; never add tokens the source doesn't have.
 - **Surrounding words may be reordered** for grammar; the `{{token}}` itself moves as a unit.
 
-| | Example |
-|---|---|
-| EN source | `"writer.wordGoal": "{{current}} of {{goal}} words"` |
-| ✅ Good (de) | `"{{current}} von {{goal}} Wörtern"` |
-| ❌ Bad — translated token | `"{{aktuell}} von {{ziel}} Wörtern"` |
-| ❌ Bad — single brace | `"{current} von {goal} Wörtern"` |
-| ❌ Bad — dropped token | `"{{current}} Wörter"` |
+|                           | Example                                              |
+| ------------------------- | ---------------------------------------------------- |
+| EN source                 | `"writer.wordGoal": "{{current}} of {{goal}} words"` |
+| ✅ Good (de)              | `"{{current}} von {{goal}} Wörtern"`                 |
+| ❌ Bad — translated token | `"{{aktuell}} von {{ziel}} Wörtern"`                 |
+| ❌ Bad — single brace     | `"{current} von {goal} Wörtern"`                     |
+| ❌ Bad — dropped token    | `"{{current}} Wörter"`                               |
 
 **Bulk-translate safety:** `scripts/bulk-translate-locales.mjs` masks each `{{token}}` to a sentinel
 (`⟦0⟧`) before sending to MT and restores it afterward, because the free endpoint otherwise
@@ -69,14 +69,14 @@ translates/drops the inner word. If you translate by hand or with another tool, 
 Keep a concise, modern software register. Match the energy of the English source: **empowering** for
 authors/screenwriters, **precise** for technical/AI, **calm and actionable** for errors.
 
-| Category | Guidance | Example (EN → target intent) |
-|---|---|---|
-| **UI chrome** (buttons, nav, labels) | Short, conventional platform verbs. Use the glossary form. | "Save" → the standard OS verb, not a literary synonym |
-| **Creative domain** (manuscript, plot, character, world) | Natural to novelists/screenwriters in the target culture; consistent with the glossary. | "Plot Board", "Subplot", "Scene Revision" |
-| **AI tools / Co-Pilot** | Action-oriented and benefit-focused; the assistant is a helpful co-writer, not a robot. **"Co-Pilot" stays verbatim.** | "Improve Writing" → an inviting "make this better" phrasing, not "ameliorate text" |
-| **Settings / providers** | Neutral and precise. Keep technical/model names verbatim (`Gemini`, `Ollama`, `WebLLM`, `Qwen3`, `OpenRouter`). | "Hybrid mode", "Local AI" |
-| **Errors / warnings** | Clear, empathetic, actionable — say what to do next. | "Invalid API key — open Settings → AI & Models to update it." |
-| **Onboarding / tour** | Warm and encouraging; short sentences. | "Welcome", tour step copy |
+| Category                                                 | Guidance                                                                                                               | Example (EN → target intent)                                                       |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **UI chrome** (buttons, nav, labels)                     | Short, conventional platform verbs. Use the glossary form.                                                             | "Save" → the standard OS verb, not a literary synonym                              |
+| **Creative domain** (manuscript, plot, character, world) | Natural to novelists/screenwriters in the target culture; consistent with the glossary.                                | "Plot Board", "Subplot", "Scene Revision"                                          |
+| **AI tools / Co-Pilot**                                  | Action-oriented and benefit-focused; the assistant is a helpful co-writer, not a robot. **"Co-Pilot" stays verbatim.** | "Improve Writing" → an inviting "make this better" phrasing, not "ameliorate text" |
+| **Settings / providers**                                 | Neutral and precise. Keep technical/model names verbatim (`Gemini`, `Ollama`, `WebLLM`, `Qwen3`, `OpenRouter`).        | "Hybrid mode", "Local AI"                                                          |
+| **Errors / warnings**                                    | Clear, empathetic, actionable — say what to do next.                                                                   | "Invalid API key — open Settings → AI & Models to update it."                      |
+| **Onboarding / tour**                                    | Warm and encouraging; short sentences.                                                                                 | "Welcome", tour step copy                                                          |
 
 ---
 
@@ -111,6 +111,7 @@ whole-word substitution).
   pointer/geometry math is correct — do not "fix" them to RTL.
 
 ### RTL verification checklist (per RTL locale)
+
 - [ ] App flips to `dir="rtl"`; nav, sidebar, toolbars mirror.
 - [ ] Glyphs render (no tofu boxes); Persian letters پ چ ژ گ ک ی display correctly.
 - [ ] `{{token}}` interpolation intact and correctly placed in mirrored sentences.
@@ -123,6 +124,7 @@ whole-word substitution).
 ## 6. Per-language native-review checklist
 
 Run for each Beta locale before promoting it out of Beta:
+
 - [ ] **Coverage:** `node scripts/check-i18n-keys.mjs --quality` shows ≤ ~5 % EN-identical (excluding intentional verbatim terms).
 - [ ] **Chrome:** sidebar, dashboard, portal, settings read naturally; no overflow (watch fi/hu/is compounds).
 - [ ] **Creative tools:** manuscript/outline/plot/world/character labels use glossary terms consistently.
