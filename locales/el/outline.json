@@ -15,7 +15,7 @@
   "outline.confirm.applyAction": "Αντικαθιστώ",
   "outline.confirm.applyTitle": "Replace Χειρόγραφο?",
   "outline.confirm.deleteAction": "Διαγραφή",
-  "outline.confirm.deleteTitle": "Διαγραφή Section?",
+  "outline.confirm.deleteTitle": "Διαγραφή ενότητας;",
   "outline.confirm.overwriteAction": "Αντικατάσταση",
   "outline.confirm.overwriteTitle": "Overwrite Σχεδιάγραμμα?",
   "outline.deleteConfirm": "Είστε βέβαιοι ότι θέλετε να διαγράψετε αυτήν την ενότητα περιλήψεων;",
