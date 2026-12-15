@@ -89,7 +89,7 @@
   "lora.dataset.accepted": "Đã chấp nhận",
   "lora.dataset.flagged": "Đã bị đánh dấu",
   "lora.dataset.rejected": "Đã từ chối",
-  "lora.dataset.notEnough": "Bạn cần ít nhất 50 bài dự thi được chấp nhận trước khi huấn luyện. Hãy thử tạo các cặp tổng hợp.",
+  "lora.dataset.notEnough": "Bạn cần ít nhất 50 mục dữ liệu được chấp nhận trước khi huấn luyện. Hãy thử tạo các cặp tổng hợp.",
   "lora.dataset.entries": "Các mục bộ dữ liệu",
   "lora.errors.pythonNotFound": "Không tìm thấy Python 3. Cài đặt Python ≥ 3.10 và thêm nó vào PATH của bạn.",
   "lora.errors.insufficientVram": "Không đủ VRAM cho preset này. Preset này yêu cầu {{required}} GB.",

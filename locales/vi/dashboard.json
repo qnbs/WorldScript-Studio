@@ -85,7 +85,7 @@
   "dashboard.momentum.thisWeek": "Tuần này",
   "dashboard.momentum.ofGoal": "{{current}} / {{goal}}",
   "dashboard.momentum.activity": "14 ngày gần nhất",
-  "dashboard.momentum.noActivity": "Chưa có bài viết nào được ghi lại — hãy bắt đầu một buổi chơi để xây dựng chuỗi bài viết của bạn.",
+  "dashboard.momentum.noActivity": "Chưa ghi nhận buổi viết nào — hãy bắt đầu một buổi viết để xây dựng chuỗi ngày viết của bạn.",
   "dashboard.momentum.goalReached": "Mục tiêu đã đạt được",
   "dashboard.goals.wordsRemaining": "Còn {{count}} từ",
   "dashboard.goals.pace.title": "Nhịp độ",
