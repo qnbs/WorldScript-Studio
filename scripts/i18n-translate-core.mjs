@@ -172,10 +172,17 @@ export function writeJsonAtomic(path, value) {
   }
 }
 
+// QNBS-v3: locale keys and source texts are data; a key like `toString` must never resolve to Object.prototype.
+const own = (map, key) => (map && Object.hasOwn(map, key) ? map[key] : undefined);
+const ownCopy = (map) => Object.assign(Object.create(null), map);
+
 /** Orders `values` by the English key order; keys English no longer has are dropped. */
 export function inEnglishOrder(en, values) {
   const out = {};
-  for (const key of Object.keys(en)) if (values[key] !== undefined) out[key] = values[key];
+  for (const key of Object.keys(en)) {
+    const value = own(values, key);
+    if (value !== undefined) out[key] = value;
+  }
   return out;
 }
 
@@ -221,7 +228,7 @@ export function planModule({ en, existing, checkpoint }) {
   const plan = { translate: [], keep: [], stale: [], adopted: [] };
   for (const [key, source] of Object.entries(en)) {
     if (typeof source !== 'string') continue;
-    const category = classifyKey(source, existing[key], checkpoint.entries[key]);
+    const category = classifyKey(source, own(existing, key), own(checkpoint.entries, key));
     plan[ADOPTION[category] ?? category].push(key);
     if (ADOPTION[category]) plan.adopted.push(key);
   }
@@ -395,7 +402,8 @@ function resolveLocally(run, keys) {
   const pending = [];
   for (const key of keys) {
     const source = en[key];
-    if (acceptCached(source, glossary?.[source])) run.accept(key, glossary[source], 'glossary');
+    const hit = own(glossary, source);
+    if (acceptCached(source, hit)) run.accept(key, hit, 'glossary');
     else if (acceptCached(source, memory.get(source)))
       run.accept(key, memory.get(source), 'memory');
     else pending.push(key);
@@ -428,8 +436,8 @@ const sumChars = (items, measure) => items.reduce((sum, item) => sum + measure(i
 class ModuleRun {
   constructor(options) {
     this.options = options;
-    this.values = { ...options.existing };
-    this.entries = { ...options.checkpoint.entries };
+    this.values = ownCopy(options.existing);
+    this.entries = ownCopy(options.checkpoint.entries);
     this.accepted = new Set();
     this.report = {
       translated: 0,
@@ -453,7 +461,7 @@ class ModuleRun {
       source: sourceFingerprint(en[key]),
       origin,
       value: valueFingerprint(text),
-      prev: valueFingerprint(existing[key]),
+      prev: valueFingerprint(own(existing, key)),
     };
     this.report[origin === 'mt' ? 'translated' : origin]++;
   }
@@ -488,8 +496,8 @@ class ModuleRun {
       this.entries,
     );
     if (!committed) return;
-    this.values = { ...committed.values };
-    this.entries = { ...committed.entries };
+    this.values = ownCopy(committed.values);
+    this.entries = ownCopy(committed.entries);
   }
 
   /** Wraps the provider so every attempt, retries included, is checked against and charged to the budget. */

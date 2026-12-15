@@ -420,6 +420,32 @@ describe('retry cap, request size, pacing and translator guard', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('treats keys and sources named like Object.prototype members as plain data', async () => {
+    const en = { toString: 'Convert to text', constructor: 'Builder', save: 'Save' };
+    const existing = { toString: 'Chuyển thành văn bản' };
+    expect(planModule({ en, existing, checkpoint: { entries: {}, legacy: new Set() } })).toEqual({
+      translate: ['constructor', 'save'],
+      keep: ['toString'],
+      stale: [],
+      adopted: [],
+    });
+    const { translator, calls } = fakeTranslator();
+    const { report, last } = await run({
+      translator,
+      en,
+      existing,
+      glossary: { Builder: 'Trình dựng' },
+    });
+    expect(calls.flat()).toEqual(['Save']);
+    expect(report.kept).toBe(1);
+    expect(report.glossary).toBe(1);
+    expect(last?.values).toEqual({
+      toString: 'Chuyển thành văn bản',
+      constructor: 'Trình dựng',
+      save: 'vi:Save',
+    });
+  });
+
   it('refuses to send without a translator', async () => {
     await expect(run({ translator: null, en: { save: 'Save' } })).rejects.toThrow(
       /translator is required/,
