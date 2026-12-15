@@ -154,6 +154,70 @@ function SelectSearchField({
   );
 }
 
+function useFilteredOptions(
+  options: SelectOption[] | undefined,
+  groups: SelectOptionGroup[] | undefined,
+  searchQuery: string | null,
+) {
+  const matcher = useMemo(
+    () => (searchQuery?.trim() ? createSearchMatcher(searchQuery) : null),
+    [searchQuery],
+  );
+  const filteredOptions = useMemo(
+    () => (matcher ? options?.filter(matcher) : options),
+    [options, matcher],
+  );
+  const filteredGroups = useMemo(
+    () => (matcher ? filterGroups(groups, matcher) : groups),
+    [groups, matcher],
+  );
+  const hasResults = (filteredOptions?.length ?? 0) > 0 || (filteredGroups?.length ?? 0) > 0;
+  return { filteredOptions, filteredGroups, hasResults };
+}
+
+interface SelectOptionRowProps {
+  option: SelectOption;
+  isActive: boolean;
+  touchSized: boolean;
+  groupHeadingId?: string | undefined;
+  onSelect: (option: SelectOption) => void;
+}
+
+function SelectOptionRow({
+  option,
+  isActive,
+  touchSized,
+  groupHeadingId,
+  onSelect,
+}: SelectOptionRowProps) {
+  // QNBS-v3 (#1397): 44px rows in the sheet (touch target), compact rows in the popover.
+  const rowSize = touchSized ? 'min-h-11 py-3' : 'py-2';
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(option)}
+      role="option"
+      aria-selected={isActive}
+      aria-describedby={groupHeadingId}
+      disabled={option.disabled}
+      className={`w-full flex items-center justify-between px-4 ${rowSize} text-left text-sm transition-colors ${optionStateClass(
+        isActive,
+        option.disabled,
+      )} focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
+    >
+      <span>{option.label}</span>
+      {isActive && (
+        <Icon
+          name="check"
+          size="sm"
+          className="text-[var(--sc-accent)] flex-shrink-0"
+          aria-hidden
+        />
+      )}
+    </button>
+  );
+}
+
 export const Select = React.memo(
   ({
     id,
@@ -194,17 +258,10 @@ export const Select = React.memo(
       }
     }, [isOpen, searchable]);
 
-    const matcher = useMemo(
-      () => (searchable && searchQuery.trim() !== '' ? createSearchMatcher(searchQuery) : null),
-      [searchable, searchQuery],
-    );
-    const filteredOptions = useMemo(
-      () => (matcher ? options?.filter(matcher) : options),
-      [options, matcher],
-    );
-    const filteredGroups = useMemo(
-      () => (matcher ? filterGroups(groups, matcher) : groups),
-      [groups, matcher],
+    const { filteredOptions, filteredGroups, hasResults } = useFilteredOptions(
+      options,
+      groups,
+      searchable ? searchQuery : null,
     );
 
     const selectedLabel = findSelectedLabel(options, groups, value);
@@ -234,38 +291,16 @@ export const Select = React.memo(
       setIsOpen(!isOpen);
     };
 
-    const hasResults = (filteredOptions?.length ?? 0) > 0 || (filteredGroups?.length ?? 0) > 0;
-
-    const renderOption = (opt: SelectOption, groupHeadingId?: string) => {
-      // QNBS-v3 (#1397): 44px rows in the sheet (touch target), compact rows in the popover.
-      const rowSize = sheetMode ? 'min-h-11 py-3' : 'py-2';
-      const isActive = opt.value === value;
-      return (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => handleSelect(opt)}
-          role="option"
-          aria-selected={isActive}
-          aria-describedby={groupHeadingId}
-          disabled={opt.disabled}
-          className={`w-full flex items-center justify-between px-4 ${rowSize} text-left text-sm transition-colors ${optionStateClass(
-            isActive,
-            opt.disabled,
-          )} focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
-        >
-          <span>{opt.label}</span>
-          {isActive && (
-            <Icon
-              name="check"
-              size="sm"
-              className="text-[var(--sc-accent)] flex-shrink-0"
-              aria-hidden
-            />
-          )}
-        </button>
-      );
-    };
+    const renderOption = (opt: SelectOption, groupHeadingId?: string) => (
+      <SelectOptionRow
+        key={opt.value}
+        option={opt}
+        isActive={opt.value === value}
+        touchSized={sheetMode}
+        groupHeadingId={groupHeadingId}
+        onSelect={handleSelect}
+      />
+    );
 
     // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
     const panelContent = (
