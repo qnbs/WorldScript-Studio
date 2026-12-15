@@ -96,8 +96,9 @@ export function normalizeResult(source: string, translated: unknown): unknown;
 export function rejectionReason(source: string, translated: unknown): string | null;
 export function readCheckpoint(path: string): Checkpoint;
 export function writeJsonAtomic(path: string, value: unknown): void;
-export function inEnglishOrder<T>(
+export function inLocaleOrder<T>(
   en: Record<string, unknown>,
+  existing: Record<string, unknown> | undefined,
   values: Record<string, T>,
 ): Record<string, T>;
 export function planModule(input: {

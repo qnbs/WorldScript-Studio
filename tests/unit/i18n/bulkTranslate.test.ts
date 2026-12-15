@@ -61,6 +61,24 @@ describe('translateModule', () => {
     });
   });
 
+  it('keeps the key order of an existing locale file and appends new keys in English order', async () => {
+    const { translator } = fakeTranslator();
+    const existing = {
+      save: 'Lưu',
+      brand: 'WorldScript Studio',
+      title: 'Settings',
+      retired: 'gone',
+    };
+    const { last } = await run({ translator, existing });
+    expect(Object.keys(last?.values ?? {})).toEqual([
+      'save',
+      'brand',
+      'title',
+      'greeting',
+      'count',
+    ]);
+  });
+
   it('never records a failed batch as done, keeps the old value and retries it next run', async () => {
     const network = new TranslationError('transient', 'socket hang up');
     const { translator } = fakeTranslator(() => network);
