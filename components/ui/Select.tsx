@@ -127,22 +127,49 @@ function restoreFocusAfterSwitch(zone: FocusZone, options: SearchFocusOptions) {
     options.triggerRef.current?.focus();
 }
 
-function useSearchFocus(options: SearchFocusOptions) {
-  const { isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef } = options;
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+/**
+ * Tracks which zone holds focus: focusin, a blur to a non-focusable area (focusout only), and the
+ * focus loss when the list closes (its panel unmounts without any focus event).
+ */
+function useFocusZone(optionsRef: { current: SearchFocusOptions }, isOpen: boolean) {
   const focusZoneRef = useRef<FocusZone>('outside');
-  const zoneAtSwitchRef = useRef<FocusZone>('outside');
-  const layoutPresentationRef = useRef(presentation);
-  const effectPresentationRef = useRef(presentation);
+  const resync = useCallback(() => {
+    focusZoneRef.current = focusZoneOf(document.activeElement, optionsRef.current);
+  }, [optionsRef]);
 
   useEffect(() => {
     const track = (event: FocusEvent) => {
       focusZoneRef.current = focusZoneOf(event.target, optionsRef.current);
     };
+    // Some browsers also blur a field as it is removed; deferring past the commit lets a switch
+    // record its zone first, and a target that is gone by then was unmounted, not left by the user.
+    const trackBlur = (event: FocusEvent) => {
+      const target = event.target as Node | null;
+      if (event.relatedTarget === null) queueMicrotask(() => target?.isConnected && resync());
+    };
     document.addEventListener('focusin', track);
-    return () => document.removeEventListener('focusin', track);
-  }, []);
+    document.addEventListener('focusout', trackBlur);
+    return () => {
+      document.removeEventListener('focusin', track);
+      document.removeEventListener('focusout', trackBlur);
+    };
+  }, [optionsRef, resync]);
+
+  useEffect(() => {
+    if (!isOpen) resync();
+  }, [isOpen, resync]);
+
+  return focusZoneRef;
+}
+
+function useSearchFocus(options: SearchFocusOptions) {
+  const { isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef } = options;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const focusZoneRef = useFocusZone(optionsRef, isOpen);
+  const zoneAtSwitchRef = useRef<FocusZone>('outside');
+  const layoutPresentationRef = useRef(presentation);
+  const effectPresentationRef = useRef(presentation);
 
   // Layout phase: the unmounted surface fired no focus event, and a newly mounted sheet has not
   // focused itself yet, so this still records where focus was before the switch.
@@ -150,7 +177,7 @@ function useSearchFocus(options: SearchFocusOptions) {
     if (layoutPresentationRef.current === presentation) return;
     layoutPresentationRef.current = presentation;
     zoneAtSwitchRef.current = focusZoneRef.current;
-  }, [presentation]);
+  }, [presentation, focusZoneRef]);
 
   useEffect(() => {
     const switched = effectPresentationRef.current !== presentation;

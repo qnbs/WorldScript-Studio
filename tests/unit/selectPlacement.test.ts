@@ -106,6 +106,7 @@ describe('usePopoverPlacement', () => {
     const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv });
     const removeSpy = vi.spyOn(vv, 'removeEventListener');
+    const windowRemoveSpy = vi.spyOn(window, 'removeEventListener');
     const trigger = document.createElement('button');
     trigger.getBoundingClientRect = () => ({ top: 600, bottom: 640 }) as DOMRect;
     const triggerRef = { current: trigger };
@@ -125,5 +126,8 @@ describe('usePopoverPlacement', () => {
 
     rerender({ open: false });
     expect(removeSpy.mock.calls.map(([type]) => type).sort()).toEqual(['resize', 'scroll']);
+    expect(windowRemoveSpy).toHaveBeenCalledWith('resize', expect.any(Function), false);
+    expect(windowRemoveSpy).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+    windowRemoveSpy.mockRestore();
   });
 });

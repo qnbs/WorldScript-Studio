@@ -111,6 +111,63 @@ describe('Select across a presentation change while open (#1397)', () => {
     expect(dialog).toHaveFocus();
     expect(within(dialog).getByRole('searchbox')).not.toHaveFocus();
   });
+
+  it("does not carry a closed list's search focus into a later switch", () => {
+    const setNarrow = controllableViewport(false);
+    const { trigger } = renderPicker();
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+    fireEvent.click(trigger, { detail: 1 });
+    act(() => screen.getByRole('searchbox').focus());
+    // Closed by a press outside: the search field unmounts without any focus event.
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    tapOpen(trigger);
+    setNarrow(true);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('searchbox')).not.toHaveFocus();
+    expect(dialog).toHaveFocus();
+  });
+
+  it('keeps search focus across a switch in browsers that blur a field as it is removed', async () => {
+    const removeChild = Node.prototype.removeChild;
+    const blurOnRemove = vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function (
+      this: Node,
+      child,
+    ) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && child.contains(active)) active.blur();
+      return removeChild.call(this, child) as typeof child;
+    });
+    try {
+      const setNarrow = controllableViewport(false);
+      const { trigger } = renderPicker();
+      fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+      fireEvent.click(trigger, { detail: 1 });
+      act(() => screen.getByRole('searchbox').focus());
+
+      setNarrow(true);
+      await act(async () => {});
+      expect(within(screen.getByRole('dialog')).getByRole('searchbox')).toHaveFocus();
+    } finally {
+      blurOnRemove.mockRestore();
+    }
+  });
+
+  it('forgets search focus that was blurred to a non-focusable area before a switch', async () => {
+    const setNarrow = controllableViewport(false);
+    const { trigger } = renderPicker();
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+    fireEvent.click(trigger, { detail: 1 });
+    const search = screen.getByRole('searchbox');
+    act(() => search.focus());
+    await act(async () => search.blur());
+
+    setNarrow(true);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('searchbox')).not.toHaveFocus();
+    expect(dialog).toHaveFocus();
+  });
 });
 
 describe('Select on a narrow viewport (#1397)', () => {
