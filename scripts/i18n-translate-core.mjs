@@ -179,10 +179,16 @@ export function writeJsonAtomic(path, value) {
 const own = (map, key) => (map && Object.hasOwn(map, key) ? map[key] : undefined);
 const ownCopy = (map) => Object.assign(Object.create(null), map);
 
-/** Orders `values` by the English key order; keys English no longer has are dropped. */
-export function inEnglishOrder(en, values) {
+/**
+ * Orders `values` like the locale file it updates: keys the file already had keep their position,
+ * new keys follow in English order, and keys English no longer has are dropped. A new locale (empty
+ * file) therefore comes out in English order.
+ */
+export function inLocaleOrder(en, existing, values) {
   const out = Object.create(null);
-  for (const key of Object.keys(en)) {
+  // QNBS-v3: re-sorting an existing locale into English order turned a 169-key catch-up into a 1,300-line diff (#1380); only new keys may move.
+  for (const key of [...Object.keys(existing ?? {}), ...Object.keys(en)]) {
+    if (Object.hasOwn(out, key) || !Object.hasOwn(en, key)) continue;
     const value = own(values, key);
     if (value !== undefined) out[key] = value;
   }
@@ -495,7 +501,7 @@ class ModuleRun {
   /** Adopts the committed state, so kept disk edits and dropped markers hold for later batches. */
   persist() {
     const committed = this.options.persist(
-      inEnglishOrder(this.options.en, this.values),
+      inLocaleOrder(this.options.en, this.options.existing, this.values),
       this.entries,
     );
     if (!committed) return;

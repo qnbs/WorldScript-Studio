@@ -12,7 +12,7 @@
  *   - accepted keys are recorded with a source fingerprint in `.translation-progress-<lang>-<module>.json`,
  *     failed keys are never recorded and are retried on the next run;
  *   - existing non-English values without a record (curated or hand-edited) are never overwritten;
- *   - locale file and checkpoint are written atomically after every batch, in English key order;
+ *   - locale file and checkpoint are written atomically after every batch; an existing file keeps its key order (new keys follow in English order);
  *   - a per-run character budget (--max-chars) and a monthly ledger (--monthly-limit) fail closed;
  *   - exit code 1 when any key failed or was left untranslated, 2 on a fatal stop (quota, auth, budget).
  *
