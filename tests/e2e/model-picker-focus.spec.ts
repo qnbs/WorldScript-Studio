@@ -49,8 +49,9 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     await expect(search).not.toBeFocused();
     expect(await focusedTag(page)).not.toBe('INPUT');
 
-    // Browsing the list with a finger is still not an intent to type. Chromium's touch scroll gesture
-    // (CDP) drives the same compositor path as a real swipe; the list must actually scroll.
+    // Browsing the list with a finger is still not an intent to type. Raw CDP touch events go through
+    // Chromium's own gesture detection, like a real swipe (Input.synthesizeScrollGesture does not
+    // scroll in headless Chromium); the list must actually scroll.
     const panel = listbox.locator('xpath=..');
     const scrollState = () =>
       panel.evaluate((el) => ({
@@ -63,14 +64,19 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     expect(before.overflow, 'the fixture catalogue must overflow the panel').toBeGreaterThan(100);
     const box = await panel.boundingBox();
     if (!box) throw new Error('model list panel has no layout box');
+    const x = Math.round(box.x + box.width / 2);
+    const fromY = Math.round(box.y + box.height * 0.8);
+    const toY = Math.round(box.y + box.height * 0.2);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(box.x + box.width / 2),
-      y: Math.round(box.y + box.height * 0.8),
-      yDistance: -Math.round(box.height * 0.6),
-      gestureSourceType: 'touch',
-      speed: 800,
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y: fromY }],
     });
+    for (let step = 1; step <= 10; step++) {
+      const y = Math.round(fromY + ((toY - fromY) * step) / 10);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(async () => (await scrollState()).top).toBeGreaterThan(before.top);
     await expect(listbox).toBeVisible();
     await expect(search).not.toBeFocused();
