@@ -5,7 +5,7 @@
  * validated per module against English (keys, value types, placeholders), failing closed.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -147,7 +147,33 @@ describe('staged module validation', () => {
   });
 });
 
+/** Runs a copy of the checker inside the fixture tree, so it checks exactly that tree's locales/. */
+function runIsolatedChecker(staged: Record<string, string>) {
+  const root = join(fixture(staged), '..');
+  mkdirSync(join(root, 'scripts'));
+  for (const name of ['check-i18n-keys.mjs', 'i18n-locales.mjs', 'i18n-staged-locales.mjs']) {
+    copyFileSync(join('scripts', name), join(root, 'scripts', name));
+  }
+  return spawnSync(process.execPath, [join(root, 'scripts', 'check-i18n-keys.mjs')], {
+    encoding: 'utf8',
+    env: { PATH: process.env['PATH'] ?? '' },
+  });
+}
+
 describe('check-i18n-keys staged check', () => {
+  it('fails on an invalid staged module in the tree it checks', () => {
+    const result = runIsolatedChecker({ 'portal.json': '{}' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Staged locale problems');
+    expect(result.stderr).toContain('xx');
+  });
+
+  it('passes a valid staged module and reports it as inactive', () => {
+    const result = runIsolatedChecker({ 'portal.json': JSON.stringify(EN_PORTAL) });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('staged (inactive): xx');
+  });
+
   it('validates the staged folders of the tree it checks, not of WORLDSCRIPT_REPOSITORY_ROOT', () => {
     const dir = fixture({ 'portal.json': JSON.stringify({ 'portal.greeting': 'Xin chào' }) });
     const result = spawnSync(process.execPath, ['scripts/check-i18n-keys.mjs'], {
