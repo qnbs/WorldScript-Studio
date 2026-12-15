@@ -2,7 +2,8 @@
 import { spawnSync } from 'node:child_process';
 /**
  * Rejects AI/model/session attribution in commit messages and PR text (maintainer policy: repo
- * history records the code change, not the agent session — see AGENTS.md).
+ * history records the code change, not the agent session — see AGENTS.md), and GitHub
+ * issue-closing keywords (an issue is closed by hand once its evidence is posted, never by a merge).
  *
  * Run: node scripts/check-commit-attribution.mjs --file <commit-msg-file>
  *      node scripts/check-commit-attribution.mjs --message "<text>"
@@ -33,12 +34,35 @@ export const FORBIDDEN_ATTRIBUTION_PATTERNS = [
   { name: 'copilot-claude-co-author', regex: /^Co-Authored-By:\s*GitHub Copilot \(Claude/im },
 ];
 
+// QNBS-v3: GitHub closes an issue for 'closes/fixes/resolves #N' in a commit reaching main; the repo setting only covers linked PRs.
+export const FORBIDDEN_CLOSING_PATTERNS = [
+  {
+    name: 'issue-closing-keyword',
+    regex:
+      /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s*(?:#\d+\b|qnbs\/WorldScript-Studio#\d+\b|https:\/\/github\.com\/qnbs\/WorldScript-Studio\/issues\/\d+\b)/i,
+  },
+];
+
+function matchPatterns(patterns, text) {
+  return patterns.filter((p) => p.regex.test(text ?? '')).map((p) => p.name);
+}
+
 export function checkAttributionText(text) {
-  const matches = FORBIDDEN_ATTRIBUTION_PATTERNS.filter((p) => p.regex.test(text ?? '')).map(
-    (p) => p.name,
-  );
+  const matches = matchPatterns(FORBIDDEN_ATTRIBUTION_PATTERNS, text);
   return { ok: matches.length === 0, matches };
 }
+
+/** Everything a commit message or PR text must not contain: AI/session attribution and issue-closing keywords. */
+export function checkCommitText(text) {
+  const matches = [
+    ...matchPatterns(FORBIDDEN_ATTRIBUTION_PATTERNS, text),
+    ...matchPatterns(FORBIDDEN_CLOSING_PATTERNS, text),
+  ];
+  return { ok: matches.length === 0, matches };
+}
+
+export const POLICY_HINT =
+  'remove AI/session attribution; reference issues with "Part of #N" or "Refs #N", never a closing keyword (see AGENTS.md)';
 
 const SHA_LINE = /^[0-9a-f]{40}$/i;
 
@@ -52,12 +76,12 @@ function runGit(args) {
 function checkTagAndTarget(sha) {
   if (!SHA_LINE.test(sha)) throw new Error(`--tag requires a full commit/tag SHA, got: ${sha}`);
   const tagText = runGit(['cat-file', '-p', sha]);
-  const tagResult = checkAttributionText(tagText);
+  const tagResult = checkCommitText(tagText);
   const type = runGit(['cat-file', '-t', sha]).trim();
   if (type !== 'tag') return tagResult;
   const targetSha = tagText.match(/^object ([0-9a-f]{40})$/m)?.[1];
   if (!targetSha || runGit(['cat-file', '-t', targetSha]).trim() !== 'commit') return tagResult;
-  const commitResult = checkAttributionText(runGit(['show', '-s', '--format=%B', targetSha]));
+  const commitResult = checkCommitText(runGit(['show', '-s', '--format=%B', targetSha]));
   return {
     ok: tagResult.ok && commitResult.ok,
     matches: [...new Set([...tagResult.matches, ...commitResult.matches])],
@@ -73,7 +97,7 @@ function checkRange(base, head) {
     // QNBS-v3: fail closed on any unexpected rev-list output shape before it reaches a git arg.
     if (!SHA_LINE.test(sha)) throw new Error(`unexpected non-SHA line from git rev-list: ${sha}`);
     const message = runGit(['show', '-s', '--format=%B', sha]);
-    const result = checkAttributionText(message);
+    const result = checkCommitText(message);
     if (!result.ok) failures.push({ sha, matches: result.matches });
   }
   return failures;
@@ -93,7 +117,7 @@ function reportResult(result, label) {
     return;
   }
   console.error(
-    `[check-commit-attribution] ${label}forbidden pattern(s) ${result.matches.join(', ')} — remove AI/session attribution (see AGENTS.md).`,
+    `[check-commit-attribution] ${label}forbidden pattern(s) ${result.matches.join(', ')} — ${POLICY_HINT}.`,
   );
   process.exitCode = 1;
 }
@@ -109,7 +133,7 @@ function runFileMode(filePath) {
     process.exitCode = 1;
     return;
   }
-  reportResult(checkAttributionText(text), `${filePath}: `);
+  reportResult(checkCommitText(text), `${filePath}: `);
 }
 
 function runRangeMode(base, head) {
@@ -132,9 +156,7 @@ function runRangeMode(base, head) {
       `[check-commit-attribution] ${f.sha.slice(0, 12)}: forbidden pattern(s) ${f.matches.join(', ')}`,
     );
   }
-  console.error(
-    '[check-commit-attribution] FAIL — remove AI/model/session attribution from the listed commits (see AGENTS.md).',
-  );
+  console.error(`[check-commit-attribution] FAIL in the listed commits — ${POLICY_HINT}.`);
   process.exitCode = 1;
 }
 
@@ -147,7 +169,7 @@ function dispatchFileMode(args, fileIndex) {
 function dispatchMessageMode(args, messageIndex) {
   const text = args[messageIndex + 1];
   if (text === undefined) return usageError('--message requires a text argument');
-  return reportResult(checkAttributionText(text), '');
+  return reportResult(checkCommitText(text), '');
 }
 
 function dispatchRangeMode(args) {

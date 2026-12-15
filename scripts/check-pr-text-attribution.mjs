@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
-import { checkAttributionText } from './check-commit-attribution.mjs';
+import { checkCommitText, POLICY_HINT } from './check-commit-attribution.mjs';
 
 const eventPath = process.env.GITHUB_EVENT_PATH;
 if (!eventPath) {
@@ -34,7 +34,7 @@ for (const [field, text] of [
   ['title', pr.title],
   ['body', pr.body],
 ]) {
-  const result = checkAttributionText(text ?? '');
+  const result = checkCommitText(text ?? '');
   if (!result.ok) failures.push({ field, matches: result.matches });
 }
 
@@ -44,9 +44,7 @@ if (failures.length > 0) {
       `[check-pr-text-attribution] PR ${f.field}: forbidden pattern(s) ${f.matches.join(', ')}`,
     );
   }
-  console.error(
-    '[check-pr-text-attribution] FAIL — remove AI/model/session attribution from the PR title/body (see AGENTS.md).',
-  );
+  console.error(`[check-pr-text-attribution] FAIL in the PR title/body — ${POLICY_HINT}.`);
   process.exit(1);
 }
 console.log('[check-pr-text-attribution] OK');
