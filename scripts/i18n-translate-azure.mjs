@@ -79,6 +79,9 @@ export async function errorFromResponse(response) {
   return new TranslationError(response.status >= 500 ? 'transient' : 'request', message);
 }
 
+// QNBS-v3: one deadline covers the request and its body, so a silent provider cannot hold the run lock.
+const REQUEST_TIMEOUT_MS = 30_000;
+
 /** The key is only ever sent over HTTPS. */
 export function httpsEndpoint(endpoint) {
   let url;
@@ -131,6 +134,7 @@ export function createAzureTranslator({
   region,
   endpoint = DEFAULT_ENDPOINT,
   fetchImpl = fetch,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   if (!key) throw new Error('AZURE_TRANSLATOR_KEY is not set');
   if (!region) throw new Error('AZURE_TRANSLATOR_REGION is not set');
@@ -148,6 +152,7 @@ export function createAzureTranslator({
           'Content-Type': 'application/json; charset=UTF-8',
         },
         body: JSON.stringify(texts.map((text) => ({ Text: protectText(text) }))),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!response.ok) throw await errorFromResponse(response);
       return parseTranslations(await readJsonBody(response), texts.length);

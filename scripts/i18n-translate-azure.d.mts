@@ -10,6 +10,7 @@ export function createAzureTranslator(options: {
   region: string | undefined;
   endpoint?: string;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }): Translator & { name: 'azure' };
 export function azureTranslatorFromEnv(
   env?: Record<string, string | undefined>,

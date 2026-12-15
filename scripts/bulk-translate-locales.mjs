@@ -234,7 +234,9 @@ async function runLang(lang, opts, ctx) {
       batch: { maxItems: 50, maxChars: 5000 },
       retry: { retries: 4, baseDelayMs: 2000 },
       persist: (values, entries) => {
-        baseline = persistPair(paths, values, entries, baseline);
+        const committed = persistPair(paths, values, entries, baseline);
+        baseline = committed.values;
+        return committed;
       },
     });
     summarise(module, report, opts.dryRun);

@@ -252,15 +252,17 @@ function readLocale(localePath) {
  * (merged with concurrent edits on disk), then the checkpoint without `prev` for the entries whose
  * replacement is now on disk (the commit marker). A value on disk that still equals a recorded
  * `prev` therefore means the locale write never happened (retry); without `prev`, a differing value
- * is a human edit (adopt). Returns what was written: the caller's next `baseline`.
+ * is a human edit (adopt). Returns the committed state: the values written (the caller's next
+ * `baseline`) and the entries as the checkpoint now holds them.
  */
 export function persistPair({ localePath, checkpointPath }, values, entries, baseline) {
   mkdirSync(dirname(localePath), { recursive: true });
   const toWrite = baseline ? mergeWithDisk(values, readLocale(localePath), baseline) : values;
   writeJsonAtomic(checkpointPath, { version: 2, entries });
   writeJsonAtomic(localePath, toWrite);
-  writeJsonAtomic(checkpointPath, { version: 2, entries: committedEntries(entries, toWrite) });
-  return toWrite;
+  const committed = committedEntries(entries, toWrite);
+  writeJsonAtomic(checkpointPath, { version: 2, entries: committed });
+  return { values: toWrite, entries: committed };
 }
 
 function startsNewBatch(current, chars, item, limits) {
@@ -303,10 +305,11 @@ function retryDelay(error, attempt, policy) {
 /** A provider-requested wait beyond the cap stops the run (and frees the lock) instead of sleeping. */
 function boundedDelay(delay, policy) {
   if (delay <= policy.maxDelayMs) return delay;
-  const resumeAt = new Date(Date.now() + delay).toISOString();
+  const resumeAt = new Date(Date.now() + delay);
+  const when = Number.isNaN(resumeAt.getTime()) ? 'a later run' : resumeAt.toISOString();
   throw new TranslationError(
     'throttled',
-    `provider asked to wait ${Math.ceil(delay / 1000)} s; resume after ${resumeAt}`,
+    `provider asked to wait ${Math.ceil(delay / 1000)} s; resume after ${when}`,
   );
 }
 
@@ -444,8 +447,15 @@ class ModuleRun {
     }
   }
 
+  /** Adopts the committed state, so kept disk edits and dropped markers hold for later batches. */
   persist() {
-    this.options.persist(inEnglishOrder(this.options.en, this.values), this.entries);
+    const committed = this.options.persist(
+      inEnglishOrder(this.options.en, this.values),
+      this.entries,
+    );
+    if (!committed) return;
+    this.values = { ...committed.values };
+    this.entries = { ...committed.entries };
   }
 
   /** Wraps the provider so every attempt, retries included, is checked against and charged to the budget. */

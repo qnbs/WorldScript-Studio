@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAzureTranslator,
@@ -79,7 +79,10 @@ async function run(
     memory: new Map(),
     lang: 'vi',
     retry: noSleep,
-    persist: (values, entries) => saved.push({ values, entries }),
+    persist: (values, entries) => {
+      saved.push({ values, entries });
+      return undefined;
+    },
     ...opts,
   });
   return { report, last: saved.at(-1), saved };
@@ -394,6 +397,122 @@ describe('review wave 3', () => {
   });
 });
 
+describe('review wave 4: state carried across batches', () => {
+  let dir = '';
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = '';
+  });
+
+  function diskRun(localePath: string, onSecondCall: () => void) {
+    const paths = { localePath, checkpointPath: join(dirname(localePath), 'cp.json') };
+    let baseline: Record<string, unknown> = readLocaleFile(localePath);
+    let call = 0;
+    const translator: Translator = {
+      async translateBatch(texts) {
+        call += 1;
+        if (call === 2) onSecondCall();
+        return texts.map((text) => `vi:${text}`);
+      },
+    };
+    const persist = (values: Record<string, unknown>, entries: Record<string, CheckpointEntry>) => {
+      const committed = persistPair(paths, values, entries, baseline);
+      baseline = committed.values;
+      return committed;
+    };
+    return { paths, translator, persist };
+  }
+
+  function readLocaleFile(path: string): Record<string, unknown> {
+    return existsSync(path)
+      ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
+      : {};
+  }
+
+  function editOnDisk(path: string, edit: Record<string, string>) {
+    writeFileSync(path, JSON.stringify({ ...readLocaleFile(path), ...edit }));
+  }
+
+  it('keeps a disk edit made during the run for every later batch', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const localePath = join(dir, 'tags.json');
+    const en = { a: 'Alpha', b: 'Beta', c: 'Gamma' };
+    const { paths, translator, persist } = diskRun(localePath, () =>
+      editOnDisk(localePath, { a: 'sửa tay' }),
+    );
+    await translateModule({
+      en,
+      existing: {},
+      checkpoint: EMPTY,
+      budget: createBudget(10_000),
+      memory: new Map(),
+      lang: 'vi',
+      retry: noSleep,
+      batch: { maxItems: 1, maxChars: 5000 },
+      translator,
+      persist,
+    });
+    const onDisk = readLocaleFile(localePath);
+    expect(onDisk).toEqual({ a: 'sửa tay', b: 'vi:Beta', c: 'vi:Gamma' });
+    const next = planModule({
+      en,
+      existing: onDisk,
+      checkpoint: readCheckpoint(paths.checkpointPath),
+    });
+    expect(next.translate).toEqual([]);
+    expect(next.adopted).toEqual(['a']);
+  });
+
+  it('does not bring back a committed recovery marker in a later batch', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const localePath = join(dir, 'tags.json');
+    writeFileSync(localePath, JSON.stringify({ a: 'cũ' }));
+    const en = { a: 'Alpha', b: 'Beta' };
+    const stale = {
+      source: sourceFingerprint('Old alpha'),
+      origin: 'mt' as const,
+      value: valueFingerprint('cũ'),
+    };
+    const { paths, translator, persist } = diskRun(localePath, () =>
+      editOnDisk(localePath, { a: 'cũ' }),
+    );
+    await translateModule({
+      en,
+      existing: { a: 'cũ' },
+      checkpoint: { entries: { a: stale }, legacy: new Set() },
+      budget: createBudget(10_000),
+      memory: new Map(),
+      lang: 'vi',
+      retry: noSleep,
+      batch: { maxItems: 1, maxChars: 5000 },
+      translator,
+      persist,
+    });
+    const onDisk = readLocaleFile(localePath);
+    expect(onDisk).toEqual({ a: 'cũ', b: 'vi:Beta' });
+    const next = planModule({
+      en,
+      existing: onDisk,
+      checkpoint: readCheckpoint(paths.checkpointPath),
+    });
+    expect(next.translate).toEqual([]);
+    expect(next.adopted).toEqual(['a']);
+  });
+
+  it('stops cleanly when the requested wait cannot be represented as a date', async () => {
+    const throttled: Translator = {
+      translateBatch: async () =>
+        Promise.reject(new TranslationError('rate-limit', '429', { retryAfterMs: 1e300 })),
+    };
+    await expect(
+      translateWithRetry(throttled, ['a'], 'vi', { sleep: async () => {} }),
+    ).rejects.toMatchObject({
+      kind: 'throttled',
+      message: expect.stringContaining('a later run'),
+    });
+  });
+});
+
 describe('translateWithRetry', () => {
   it('retries rate limits with Retry-After, then succeeds', async () => {
     const sleep = vi.fn(async () => {});
@@ -491,7 +610,7 @@ describe('checkpoint persistence', () => {
     writeFileSync(paths.localePath, JSON.stringify({ a: 'old', b: 'B' }));
     const afterFirst = persistPair(paths, { a: 'new', b: 'B' }, {}, { a: 'old', b: 'B' });
     writeFileSync(paths.localePath, JSON.stringify({ a: 'old', b: 'B' }));
-    persistPair(paths, { a: 'new', b: 'Bé' }, {}, afterFirst);
+    persistPair(paths, { a: 'new', b: 'Bé' }, {}, afterFirst.values);
     expect(JSON.parse(readFileSync(paths.localePath, 'utf8'))).toEqual({ a: 'old', b: 'Bé' });
   });
 
@@ -656,6 +775,20 @@ describe('Azure adapter (mocked fetch)', () => {
       text: async () => Promise.reject(new Error('body timeout')),
     } as unknown as Response;
     const t = make((async () => stalled) as unknown as typeof fetch);
+    await expect(t.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'transient' });
+  });
+
+  it('gives up on a provider that never answers', async () => {
+    const silent = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    const t = createAzureTranslator({
+      key: 'k',
+      region: 'global',
+      fetchImpl: silent,
+      timeoutMs: 20,
+    });
     await expect(t.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'transient' });
   });
 

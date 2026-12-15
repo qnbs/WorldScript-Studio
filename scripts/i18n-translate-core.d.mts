@@ -68,17 +68,24 @@ export interface TranslateModuleOptions {
   measure?: (text: string) => number;
   batch?: { maxItems?: number; maxChars?: number };
   retry?: RetryOptions;
-  persist(values: Record<string, unknown>, entries: Record<string, CheckpointEntry>): void;
+  persist(
+    values: Record<string, unknown>,
+    entries: Record<string, CheckpointEntry>,
+  ): CommittedState | undefined;
 }
 export const FATAL_KINDS: Set<string>;
 export function sourceFingerprint(text: string): string;
 export function valueFingerprint(value: unknown): string;
+export interface CommittedState {
+  values: Record<string, unknown>;
+  entries: Record<string, CheckpointEntry>;
+}
 export function persistPair(
   paths: { localePath: string; checkpointPath: string },
   values: Record<string, unknown>,
   entries: Record<string, CheckpointEntry>,
   baseline?: Record<string, unknown>,
-): Record<string, unknown>;
+): CommittedState;
 export function mergeWithDisk(
   values: Record<string, unknown>,
   onDisk: Record<string, unknown>,
