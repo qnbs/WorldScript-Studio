@@ -841,6 +841,11 @@
     "Theme": "Chủ đề",
     "Improve Writing": "Cải thiện văn bản",
     "Consistency Checker": "Trình kiểm tra tính nhất quán",
-    "Revision": "Bản sửa đổi"
+    "Revision": "Bản sửa đổi",
+    "Anthropic Claude": "Anthropic Claude",
+    "Eco": "Eco",
+    "OR ⚠": "OR ⚠",
+    "sk-or-v1-…": "sk-or-v1-…",
+    "deepseek/deepseek-r1:free": "deepseek/deepseek-r1:free"
   }
 }
