@@ -303,7 +303,7 @@
   "error.mic.noSpeech": "Δεν εντοπίστηκε ομιλία. Δοκιμάστε ξανά.",
   "error.mic.unsupported": "Η γλώσσα δεν υποστηρίζεται από το πρόγραμμα περιήγησης.",
   "error.ollama.unreachable": "Το Ollama δεν είναι προσβάσιμο ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "Το Ollama δεν είναι προσβάσιμο ({{url}}). Βεβαιωθείτε ότι το Ollama τρέχει: olama σερβίρετε",
+  "error.ollama.unreachableHint": "Το Ollama δεν είναι προσβάσιμο ({{url}}). Βεβαιωθείτε ότι το Ollama εκτελείται: ollama serve",
   "error.snapshotError": "Σφάλμα στιγμιότυπου",
   "export.epubExport": "Εξαγωγή EPUB 3.0",
   "export.section": "Ενότητα {{index}}",
