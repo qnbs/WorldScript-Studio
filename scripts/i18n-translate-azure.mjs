@@ -72,12 +72,13 @@ function retryableError(kind, response, message) {
 
 const isRedirect = (status) => status >= 300 && status < 400;
 
-// QNBS-v3: 408 (408001/408002: service still initialising, request timeout) is retryable per Azure's guidance.
 const STATUS_KINDS = {
   401: () => 'auth',
   403: (code) => (code === QUOTA_CODE ? 'quota' : 'auth'),
-  408: () => 'transient',
 };
+
+// QNBS-v3: 408 (408001/408002: service initialising, request timeout) and 5xx are retried, honouring Retry-After.
+const isTransientStatus = (status) => status === 408 || status >= 500;
 
 /** Maps an Azure HTTP error to a TranslationError kind. */
 export async function errorFromResponse(response) {
@@ -89,7 +90,7 @@ export async function errorFromResponse(response) {
   if (status === 429) return retryableError('rate-limit', response, message);
   const kindOf = STATUS_KINDS[status];
   if (kindOf) return new TranslationError(kindOf(code), message);
-  return status >= 500
+  return isTransientStatus(status)
     ? retryableError('transient', response, message)
     : new TranslationError('request', message);
 }

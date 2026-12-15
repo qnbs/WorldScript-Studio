@@ -55,6 +55,10 @@ describe('Azure adapter (mocked fetch)', () => {
       retryAfterMs: 3000,
     });
     expect(await kinds(reply(503, 503000))).toMatchObject({ kind: 'transient', retryable: true });
+    expect(await kinds(reply(408, 408001, { 'retry-after': '60' }))).toMatchObject({
+      kind: 'transient',
+      retryAfterMs: 60_000,
+    });
     expect(await kinds(reply(503, 503000, { 'retry-after': '300' }))).toMatchObject({
       kind: 'transient',
       retryAfterMs: 300_000,
