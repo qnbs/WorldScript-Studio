@@ -86,13 +86,30 @@ describe('Select across a presentation change while open (#1397)', () => {
     expect(within(screen.getByRole('dialog')).getByRole('searchbox')).toHaveFocus();
   });
 
-  it('does not focus search after the change when it was not focused before', () => {
+  it('returns focus from a touch-opened sheet to the trigger, never to search, when the popover takes over', () => {
     const setNarrow = controllableViewport(true);
     const { trigger } = renderPicker();
     tapOpen(trigger);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+
     setNarrow(false);
     expect(screen.getByRole('listbox')).toBeTruthy();
     expect(screen.getByRole('searchbox')).not.toHaveFocus();
+    // The sheet that held focus is gone; focus must not fall back to <body>.
+    expect(trigger).toHaveFocus();
+  });
+
+  it('lets the sheet take focus when it replaces a popover whose option was focused', () => {
+    const setNarrow = controllableViewport(false);
+    const { trigger } = renderPicker();
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+    fireEvent.click(trigger, { detail: 1 });
+    act(() => screen.getAllByRole('option')[2]?.focus());
+
+    setNarrow(true);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+    expect(within(dialog).getByRole('searchbox')).not.toHaveFocus();
   });
 });
 

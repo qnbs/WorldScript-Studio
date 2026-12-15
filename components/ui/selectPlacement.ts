@@ -53,6 +53,28 @@ export function readUsableViewport(): VerticalBounds {
   return { top, bottom };
 }
 
+/**
+ * Calls `update` whenever the usable viewport may have moved: window resize, scroll in any
+ * scroller (capture phase), and the visual viewport's resize (on-screen keyboard, zoom) and scroll
+ * (pinch-zoom panning moves it without a window scroll or resize). Returns the unsubscribe.
+ */
+export function subscribeToViewportChanges(update: () => void): () => void {
+  const targets: Array<[EventTarget, string, boolean]> = [
+    [window, 'resize', false],
+    [window, 'scroll', true],
+  ];
+  const vv = window.visualViewport;
+  if (vv) targets.push([vv, 'resize', false], [vv, 'scroll', false]);
+  for (const [target, type, capture] of targets) target.addEventListener(type, update, capture);
+  return () => {
+    for (const [target, type, capture] of targets)
+      target.removeEventListener(type, update, capture);
+  };
+}
+
+const samePlacement = (a: PopoverPlacement, b: PopoverPlacement) =>
+  a.side === b.side && a.maxHeight === b.maxHeight;
+
 /** Measures on open and keeps the placement current while the page scrolls or resizes. */
 export function usePopoverPlacement(
   enabled: boolean,
@@ -66,19 +88,10 @@ export function usePopoverPlacement(
       const trigger = triggerRef.current?.getBoundingClientRect();
       if (!trigger) return;
       const next = computePopoverPlacement(trigger, readUsableViewport());
-      setPlacement((prev) =>
-        prev.side === next.side && prev.maxHeight === next.maxHeight ? prev : next,
-      );
+      setPlacement((prev) => (samePlacement(prev, next) ? prev : next));
     };
     update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    window.visualViewport?.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-      window.visualViewport?.removeEventListener('resize', update);
-    };
+    return subscribeToViewportChanges(update);
   }, [enabled, triggerRef]);
 
   return placement;

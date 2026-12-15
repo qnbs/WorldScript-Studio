@@ -1,11 +1,14 @@
 /**
  * #1397: where a Select panel opens and how tall it may grow.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   computePopoverPlacement,
   PREFERRED_PANEL_HEIGHT,
   readUsableViewport,
+  usePopoverPlacement,
 } from '../../components/ui/selectPlacement';
 
 const viewport = { top: 0, bottom: 800 };
@@ -89,5 +92,38 @@ describe('readUsableViewport', () => {
     bar.getBoundingClientRect = () => ({ top: 0, height: 0 }) as DOMRect;
     document.body.append(bar);
     expect(readUsableViewport().bottom).toBe(window.visualViewport?.height ?? window.innerHeight);
+  });
+});
+
+describe('usePopoverPlacement', () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  afterEach(() => {
+    if (original) Object.defineProperty(window, 'visualViewport', original);
+    else Reflect.deleteProperty(window, 'visualViewport');
+  });
+
+  it('re-measures when pinch-zoom panning scrolls the visual viewport, and stops listening on close', () => {
+    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv });
+    const removeSpy = vi.spyOn(vv, 'removeEventListener');
+    const trigger = document.createElement('button');
+    trigger.getBoundingClientRect = () => ({ top: 600, bottom: 640 }) as DOMRect;
+    const triggerRef = { current: trigger };
+
+    const { result, rerender } = renderHook(({ open }) => usePopoverPlacement(open, triggerRef), {
+      initialProps: { open: true },
+    });
+    // Visible 0..800: 584 px above, 144 below -> upward.
+    expect(result.current.side).toBe('top');
+
+    // Panned so the visible region is 500..1300: now 644 px below, 84 above -> downward.
+    vv.offsetTop = 500;
+    act(() => {
+      vv.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current).toEqual({ side: 'bottom', maxHeight: PREFERRED_PANEL_HEIGHT });
+
+    rerender({ open: false });
+    expect(removeSpy.mock.calls.map(([type]) => type).sort()).toEqual(['resize', 'scroll']);
   });
 });

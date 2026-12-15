@@ -89,11 +89,17 @@ export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string
   return pointerType === 'mouse';
 }
 
+type FocusZone = 'search' | 'control' | 'outside';
+type ElementRef<T extends HTMLElement = HTMLElement> = { current: T | null };
+
 /**
  * Focuses the search field after an open that expects typing (shouldFocusSearchOnOpen), and keeps
- * it focused when the list switches presentation while open (sheet and popover, e.g. a phone
- * rotated past the breakpoint): the focused field unmounts, so its replacement takes focus. A list
- * whose search was not focused stays that way, so a touch open never gains the keyboard.
+ * focus meaningful when the open list switches presentation (sheet and popover, e.g. a phone
+ * rotated past the breakpoint) and the focused surface unmounts: a focused search field moves to
+ * its replacement; other focus inside the control (the sheet itself after a touch open, an option)
+ * returns to the trigger, the control's focus home, when the popover takes over, and the sheet
+ * focuses itself when it takes over. Search is never focused unless it was, so a touch open never
+ * gains the keyboard.
  */
 interface SearchFocusOptions {
   isOpen: boolean;
@@ -101,42 +107,57 @@ interface SearchFocusOptions {
   /** Which surface shows the list; a change while open is a presentation switch. */
   presentation: 'sheet' | 'popover';
   focusSearchOnOpenRef: { current: boolean };
-  inputRef: { current: HTMLInputElement | null };
+  inputRef: ElementRef<HTMLInputElement>;
+  triggerRef: ElementRef;
+  /** The control's own container and its portalled layer: focus there belongs to the control. */
+  containerRef: ElementRef;
+  layerRef: ElementRef;
 }
 
-function useSearchFocus({
-  isOpen,
-  enabled,
-  presentation,
-  focusSearchOnOpenRef,
-  inputRef,
-}: SearchFocusOptions) {
-  const searchHadFocusRef = useRef(false);
-  const hadFocusAtSwitchRef = useRef(false);
+function focusZoneOf(target: EventTarget | null, options: SearchFocusOptions): FocusZone {
+  if (target === options.inputRef.current) return 'search';
+  const node = target instanceof Node ? target : null;
+  const owners = [options.containerRef.current, options.layerRef.current];
+  return node && owners.some((owner) => owner?.contains(node)) ? 'control' : 'outside';
+}
+
+function restoreFocusAfterSwitch(zone: FocusZone, options: SearchFocusOptions) {
+  if (zone === 'search') options.inputRef.current?.focus();
+  else if (zone === 'control' && options.presentation === 'popover')
+    options.triggerRef.current?.focus();
+}
+
+function useSearchFocus(options: SearchFocusOptions) {
+  const { isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef } = options;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const focusZoneRef = useRef<FocusZone>('outside');
+  const zoneAtSwitchRef = useRef<FocusZone>('outside');
   const layoutPresentationRef = useRef(presentation);
   const effectPresentationRef = useRef(presentation);
 
   useEffect(() => {
     const track = (event: FocusEvent) => {
-      searchHadFocusRef.current = event.target === inputRef.current;
+      focusZoneRef.current = focusZoneOf(event.target, optionsRef.current);
     };
     document.addEventListener('focusin', track);
     return () => document.removeEventListener('focusin', track);
-  }, [inputRef]);
+  }, []);
 
-  // Layout phase: read who had focus before a newly mounted sheet's own effect focuses the sheet.
+  // Layout phase: the unmounted surface fired no focus event, and a newly mounted sheet has not
+  // focused itself yet, so this still records where focus was before the switch.
   useLayoutEffect(() => {
     if (layoutPresentationRef.current === presentation) return;
     layoutPresentationRef.current = presentation;
-    hadFocusAtSwitchRef.current = searchHadFocusRef.current;
+    zoneAtSwitchRef.current = focusZoneRef.current;
   }, [presentation]);
 
   useEffect(() => {
     const switched = effectPresentationRef.current !== presentation;
     effectPresentationRef.current = presentation;
     if (!(isOpen && enabled)) return;
-    const shouldFocus = switched ? hadFocusAtSwitchRef.current : focusSearchOnOpenRef.current;
-    if (shouldFocus) inputRef.current?.focus();
+    if (switched) restoreFocusAfterSwitch(zoneAtSwitchRef.current, optionsRef.current);
+    else if (focusSearchOnOpenRef.current) inputRef.current?.focus();
   }, [isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef]);
 }
 
@@ -342,6 +363,9 @@ export const Select = React.memo(
       presentation: sheetMode ? 'sheet' : 'popover',
       focusSearchOnOpenRef,
       inputRef: searchInputRef,
+      triggerRef,
+      containerRef,
+      layerRef: sheetLayerRef,
     });
 
     const { filteredOptions, filteredGroups, hasResults } = useFilteredOptions(
