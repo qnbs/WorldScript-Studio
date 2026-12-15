@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   computePopoverPlacement,
-  MINIMUM_PANEL_HEIGHT,
   PREFERRED_PANEL_HEIGHT,
   readUsableViewport,
 } from '../../components/ui/selectPlacement';
@@ -31,11 +30,17 @@ describe('computePopoverPlacement', () => {
     });
   });
 
-  it('stays downward with reasonable room below, shrunk to fit', () => {
-    // 340 px below is enough to browse; it does not flip just because more room is above.
-    const placement = computePopoverPlacement(triggerAt(420), viewport);
-    expect(placement.side).toBe('bottom');
-    expect(placement.maxHeight).toBe(800 - 460 - 16);
+  it('takes the side with more room once the preferred height does not fit below', () => {
+    // 324 px below, 404 px above: the full preferred height fits above, so it opens upward.
+    expect(computePopoverPlacement(triggerAt(420), viewport)).toEqual({
+      side: 'top',
+      maxHeight: PREFERRED_PANEL_HEIGHT,
+    });
+    // More room below than above: it stays downward, shrunk to that room.
+    expect(computePopoverPlacement(triggerAt(300), { top: 0, bottom: 700 })).toEqual({
+      side: 'bottom',
+      maxHeight: 700 - 340 - 16,
+    });
   });
 
   it('never cuts the panel off at the usable bottom edge (e.g. the mobile tab bar)', () => {
@@ -48,10 +53,13 @@ describe('computePopoverPlacement', () => {
     }
   });
 
-  it('keeps a usable floor when both sides are cramped', () => {
-    expect(computePopoverPlacement(triggerAt(60), { top: 0, bottom: 200 }).maxHeight).toBe(
-      MINIMUM_PANEL_HEIGHT,
-    );
+  it('stays inside the viewport even when both sides are cramped', () => {
+    // 84 px below, 44 px above: below wins and the panel ends at the usable edge, never past it.
+    const trigger = triggerAt(60);
+    const p = computePopoverPlacement(trigger, { top: 0, bottom: 200 });
+    expect(p).toEqual({ side: 'bottom', maxHeight: 84 });
+    expect(trigger.bottom + 8 + p.maxHeight).toBeLessThanOrEqual(200);
+    expect(computePopoverPlacement(triggerAt(-20), { top: 0, bottom: 10 }).maxHeight).toBe(0);
   });
 
   it('respects a smaller preferred height', () => {

@@ -77,7 +77,8 @@ export const BottomSheet: FC<BottomSheetProps> = ({
         const first = focusable[0]!;
         const last = focusable[focusable.length - 1]!;
         if (e.shiftKey) {
-          if (document.activeElement === first) {
+          // The sheet itself takes focus with initialFocus="sheet"; Shift+Tab from it must wrap too.
+          if (document.activeElement === first || document.activeElement === sheetRef.current) {
             e.preventDefault();
             last.focus();
           }

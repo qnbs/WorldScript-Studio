@@ -1,4 +1,13 @@
-import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { I18nContext } from '../../contexts/I18nContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -78,6 +87,57 @@ export const SHEET_MEDIA_QUERY = '(max-width: 767px)';
 export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string | null): boolean {
   if (clickDetail === 0) return true;
   return pointerType === 'mouse';
+}
+
+/**
+ * Focuses the search field after an open that expects typing (shouldFocusSearchOnOpen), and keeps
+ * it focused when the list switches presentation while open (sheet and popover, e.g. a phone
+ * rotated past the breakpoint): the focused field unmounts, so its replacement takes focus. A list
+ * whose search was not focused stays that way, so a touch open never gains the keyboard.
+ */
+interface SearchFocusOptions {
+  isOpen: boolean;
+  enabled: boolean;
+  /** Which surface shows the list; a change while open is a presentation switch. */
+  presentation: 'sheet' | 'popover';
+  focusSearchOnOpenRef: { current: boolean };
+  inputRef: { current: HTMLInputElement | null };
+}
+
+function useSearchFocus({
+  isOpen,
+  enabled,
+  presentation,
+  focusSearchOnOpenRef,
+  inputRef,
+}: SearchFocusOptions) {
+  const searchHadFocusRef = useRef(false);
+  const hadFocusAtSwitchRef = useRef(false);
+  const layoutPresentationRef = useRef(presentation);
+  const effectPresentationRef = useRef(presentation);
+
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      searchHadFocusRef.current = event.target === inputRef.current;
+    };
+    document.addEventListener('focusin', track);
+    return () => document.removeEventListener('focusin', track);
+  }, [inputRef]);
+
+  // Layout phase: read who had focus before a newly mounted sheet's own effect focuses the sheet.
+  useLayoutEffect(() => {
+    if (layoutPresentationRef.current === presentation) return;
+    layoutPresentationRef.current = presentation;
+    hadFocusAtSwitchRef.current = searchHadFocusRef.current;
+  }, [presentation]);
+
+  useEffect(() => {
+    const switched = effectPresentationRef.current !== presentation;
+    effectPresentationRef.current = presentation;
+    if (!(isOpen && enabled)) return;
+    const shouldFocus = switched ? hadFocusAtSwitchRef.current : focusSearchOnOpenRef.current;
+    if (shouldFocus) inputRef.current?.focus();
+  }, [isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef]);
 }
 
 type OptionMatcher = (option: SelectOption) => boolean;
@@ -276,11 +336,13 @@ export const Select = React.memo(
     }, [isOpen]);
 
     // QNBS-v3: focus the search input on open only for keyboard or mouse opens (#1393); see shouldFocusSearchOnOpen.
-    useEffect(() => {
-      if (isOpen && searchable && focusSearchOnOpenRef.current) {
-        searchInputRef.current?.focus();
-      }
-    }, [isOpen, searchable]);
+    useSearchFocus({
+      isOpen,
+      enabled: searchable,
+      presentation: sheetMode ? 'sheet' : 'popover',
+      focusSearchOnOpenRef,
+      inputRef: searchInputRef,
+    });
 
     const { filteredOptions, filteredGroups, hasResults } = useFilteredOptions(
       options,
@@ -396,7 +458,7 @@ export const Select = React.memo(
           <div
             // QNBS-v3 (#1397): opens on the side with room and never grows past the usable viewport.
             style={{ maxHeight: placement.maxHeight }}
-            className={`absolute left-0 w-full overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)] ${
+            className={`absolute start-0 w-full overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)] ${
               placement.side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
             }`}
           >

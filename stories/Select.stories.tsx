@@ -74,7 +74,7 @@ const CATALOGUE_GROUPS = [
 function CatalogueSelect() {
   const [value, setValue] = useState('free-0');
   return (
-    <div style={{ maxWidth: 420 }}>
+    <div className="max-w-[420px]">
       <Select
         value={value}
         onChange={setValue}

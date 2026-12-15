@@ -13,8 +13,6 @@ export interface VerticalBounds {
 
 /** Height a panel grows to when there is room (24rem). */
 export const PREFERRED_PANEL_HEIGHT = 384;
-/** Below this, a panel is too short to browse; it then takes whichever side has more room. */
-export const MINIMUM_PANEL_HEIGHT = 160;
 /** Gap between trigger and panel, and between panel and the edge of the usable viewport. */
 const EDGE_GAP = 8;
 
@@ -22,8 +20,8 @@ export const DEFAULT_PLACEMENT: PopoverPlacement = { side: 'bottom', maxHeight: 
 
 /**
  * Open downward while the preferred height fits below the trigger; otherwise open on the side with
- * more room, capped to that room so the panel is never cut off by the viewport edge, the mobile
- * tab bar or the bottom safe area (callers pass the usable bounds).
+ * more room. The room on that side is a hard limit, so the panel is never cut off by the viewport
+ * edge, the mobile tab bar or the bottom safe area (callers pass the usable bounds).
  */
 // QNBS-v3 (#1397): placement is a pure function so every rule is unit-tested without layout.
 export function computePopoverPlacement(
@@ -34,11 +32,9 @@ export function computePopoverPlacement(
   const below = viewport.bottom - trigger.bottom - EDGE_GAP * 2;
   const above = trigger.top - viewport.top - EDGE_GAP * 2;
   if (below >= preferred) return { side: 'bottom', maxHeight: preferred };
-  const side = above > below && below < MINIMUM_PANEL_HEIGHT * 2 ? 'top' : 'bottom';
-  const room = side === 'top' ? above : below;
-  // Never collapse to an unusable sliver: keep a floor, but no more than the preferred height.
-  const floor = Math.min(MINIMUM_PANEL_HEIGHT, preferred);
-  return { side, maxHeight: Math.max(floor, Math.min(preferred, Math.floor(room))) };
+  const side = above > below ? 'top' : 'bottom';
+  const room = Math.max(0, Math.floor(side === 'top' ? above : below));
+  return { side, maxHeight: Math.min(preferred, room) };
 }
 
 /**

@@ -2,7 +2,7 @@
  * #1397: on narrow viewports a searchable Select opens as a bottom sheet; elsewhere the popover
  * opens on the side with room. Touch opens still never focus the search field (#1393).
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Select, SHEET_MEDIA_QUERY } from '../../components/ui/Select';
@@ -49,6 +49,51 @@ const tapOpen = (trigger: HTMLElement) => {
 
 afterEach(() => {
   window.matchMedia = originalMatchMedia;
+});
+
+/** A matchMedia whose breakpoint can be crossed while mounted, like rotating a phone. */
+function controllableViewport(narrow: boolean) {
+  let isNarrow = narrow;
+  const listeners = new Set<() => void>();
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    get matches() {
+      return isNarrow && query === SHEET_MEDIA_QUERY;
+    },
+    media: query,
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  }));
+  return (next: boolean) => {
+    isNarrow = next;
+    act(() => {
+      for (const fn of listeners) fn();
+    });
+  };
+}
+
+describe('Select across a presentation change while open (#1397)', () => {
+  it('keeps search focus when the sheet becomes a popover and back', () => {
+    const setNarrow = controllableViewport(true);
+    const { trigger } = renderPicker();
+    tapOpen(trigger);
+    act(() => within(screen.getByRole('dialog')).getByRole('searchbox').focus());
+
+    setNarrow(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+
+    setNarrow(true);
+    expect(within(screen.getByRole('dialog')).getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('does not focus search after the change when it was not focused before', () => {
+    const setNarrow = controllableViewport(true);
+    const { trigger } = renderPicker();
+    tapOpen(trigger);
+    setNarrow(false);
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    expect(screen.getByRole('searchbox')).not.toHaveFocus();
+  });
 });
 
 describe('Select on a narrow viewport (#1397)', () => {
