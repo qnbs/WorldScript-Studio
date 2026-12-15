@@ -114,6 +114,18 @@ const BottomTabItem: React.FC<{
 });
 BottomTabItem.displayName = 'BottomTabItem';
 
+// Close the mobile sidebar on Escape. Module-level so the Sidebar component itself stays small.
+function useCloseSidebarOnEscape(isOpen: boolean, setIsOpen: (open: boolean) => void) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, setIsOpen]);
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
@@ -128,15 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setIsSidebarOpen(false);
   };
 
-  // Close sidebar on Escape key (mobile)
-  useEffect(() => {
-    if (!isSidebarOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsSidebarOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSidebarOpen, setIsSidebarOpen]);
+  useCloseSidebarOnEscape(isSidebarOpen, setIsSidebarOpen);
 
   // QNBS-v3: icon comes from APP_SECTIONS SSOT — no duplicate icon definitions here
   const allNavItems = [
@@ -184,6 +188,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* ── Mobile bottom navbar ── */}
       <nav
         data-tour="nav-mobile"
+        // QNBS-v3 (#1397): popovers measure the usable viewport above this fixed bar (components/ui/selectPlacement.ts).
+        data-viewport-obstruction="bottom"
         className="md:hidden fixed bottom-0 start-0 end-0 z-40 bg-[var(--sc-surface-raised)]/95 backdrop-blur-xl border-t border-[var(--sc-border-subtle)] flex items-center safe-bottom"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         aria-label={t('sidebar.mobileNavigation')}

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **Settings on phones:** the OpenRouter model picker opens as a large bottom sheet with a fixed search field at the top, so many models are visible at once; it no longer runs under the tab bar, and opening it by touch still does not bring up the keyboard. On larger screens dropdowns open upward when there is no room below (issue #1397, PR #1398).
 - **i18n:** Portuguese and Greek catch up the UI strings that were still English (coverage 97.5% and 98.4%), with hand-reviewed corrections; Greek keeps the `ollama serve` command literal (issue #1380, PR #1396).
 - **Governance:** commit messages, tags and PR text may no longer contain GitHub issue-closing keywords ("closes/fixes/resolves #N"); issues are referenced with "Part of #N" and closed by hand once their evidence is posted, because squash-merged commit messages close issues even with the auto-close setting off (PR #1394).
 - **i18n:** Japanese and Chinese catch up the UI strings that were still English (coverage 98.9% and 99.2%), with hand-reviewed corrections. The bulk translator now keeps the key order of existing locale files, and the `ollama serve` command in the Ollama hint stays literal (issue #1380, PR #1392).
