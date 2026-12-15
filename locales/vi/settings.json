@@ -397,7 +397,7 @@
   "settings.categories.writing": "Viết lách",
   "settings.collaboration.title": "Cài đặt Hợp tác",
   "settings.collaboration.webrtcSignalingUrls": "Máy chủ tín hiệu WebRTC",
-  "settings.collaboration.webrtcSignalingUrlsHelp": "Một URL wss:// hoặc ws:// trên mỗi dòng. Được sử dụng cho việc phát hiện hợp tác Yjs. Giữ nguyên mặc định trừ khi bạn tự lưu trữ tín hiệu. Site CSP cho phép các sơ đồ WebSocket bảo mật (wss:/ws:).",
+  "settings.collaboration.webrtcSignalingUrlsHelp": "Mỗi dòng một URL wss:// hoặc ws://. Dùng để tìm phiên cộng tác Yjs. Giữ nguyên mặc định trừ khi bạn tự lưu trữ máy chủ tín hiệu. CSP của trang cho phép các lược đồ WebSocket an toàn (wss:/ws:).",
   "settings.collaboration.webrtcSignalingUrlsPlaceholder": "wss://example.com\nwss://backup.example.com",
   "settings.community.description": "Kết nối với những người dùng WorldScript Studio khác, chia sẻ mẫu câu chuyện và duyệt danh sách mô hình AI cục bộ được tuyển chọn.",
   "settings.community.discussionsHint": "Chia sẻ mẫu, đặt câu hỏi, trình bày tác phẩm của bạn.",
