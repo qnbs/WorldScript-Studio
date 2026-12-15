@@ -8,6 +8,12 @@ interface BottomSheetProps {
   title: string;
   children: ReactNode;
   height?: 'half' | 'full';
+  /**
+   * Where focus goes on open: the first focusable element (default), or the sheet itself. Use
+   * 'sheet' when the first focusable element is a text field: focusing it would summon the
+   * on-screen keyboard before the user asked to type (#1393).
+   */
+  initialFocus?: 'first' | 'sheet';
 }
 
 // QNBS-v3: querySelectorAll is simpler and more reliable than TreeWalker for focus-trap;
@@ -26,6 +32,7 @@ export const BottomSheet: FC<BottomSheetProps> = ({
   title,
   children,
   height = 'half',
+  initialFocus = 'first',
 }) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -51,7 +58,8 @@ export const BottomSheet: FC<BottomSheetProps> = ({
     // Save the element that was focused before we opened
     lastFocusRef.current = document.activeElement as HTMLElement;
     // Move focus into the sheet
-    const first = sheetRef.current && getFocusable(sheetRef.current)[0];
+    const first =
+      initialFocus === 'first' && sheetRef.current ? getFocusable(sheetRef.current)[0] : undefined;
     (first ?? sheetRef.current)?.focus();
     if (scrollRef.current) scrollRef.current.scrollTop = savedScrollRef.current;
 
@@ -83,7 +91,7 @@ export const BottomSheet: FC<BottomSheetProps> = ({
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, initialFocus]);
 
   if (!open) return null;
 
@@ -118,7 +126,7 @@ export const BottomSheet: FC<BottomSheetProps> = ({
       {/* Backdrop */}
       {/* QNBS-v3 (Visual Maturity #C, DS-6): the semantic backdrop token replaces a hardcoded black/40 — matches Modal's/Drawer's scrim and adapts per theme instead of a fixed opacity. */}
       <div
-        className="fixed inset-0 z-40 bg-[var(--sc-backdrop-strong)]"
+        className="fixed inset-0 z-[var(--sc-z-modal)] bg-[var(--sc-backdrop-strong)]"
         aria-hidden="true"
         onClick={onClose}
       />
@@ -134,7 +142,7 @@ export const BottomSheet: FC<BottomSheetProps> = ({
           transform: `translateY(${translateY}px)`,
           transition: translateY === 0 ? 'transform 300ms ease-out' : 'none',
         }}
-        className={`fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-[var(--sc-surface-raised)] shadow-2xl flex flex-col ${heightClass} focus-visible:outline-none`}
+        className={`fixed inset-x-0 bottom-0 z-[var(--sc-z-modal)] rounded-t-2xl bg-[var(--sc-surface-raised)] shadow-2xl flex flex-col ${heightClass} focus-visible:outline-none`}
       >
         {/* Drag handle */}
         <div
@@ -166,7 +174,11 @@ export const BottomSheet: FC<BottomSheetProps> = ({
         </h2>
 
         {/* Content — scrollable */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 pb-6">
+        {/* QNBS-v3 (#1397): the last row stays above the home indicator / gesture bar. */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
+        >
           {children}
         </div>
       </div>

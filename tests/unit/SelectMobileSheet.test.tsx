@@ -1,0 +1,157 @@
+/**
+ * #1397: on narrow viewports a searchable Select opens as a bottom sheet; elsewhere the popover
+ * opens on the side with room. Touch opens still never focus the search field (#1393).
+ */
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Select, SHEET_MEDIA_QUERY } from '../../components/ui/Select';
+
+const MODELS = Array.from({ length: 30 }, (_, i) => ({
+  value: `m-${i}`,
+  label: `Model ${String(i).padStart(2, '0')}`,
+}));
+
+const originalMatchMedia = window.matchMedia;
+
+function setNarrowViewport(narrow: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: narrow && query === SHEET_MEDIA_QUERY,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
+function renderPicker(props: Partial<React.ComponentProps<typeof Select>> = {}) {
+  const onChange = vi.fn();
+  render(
+    <Select
+      value="m-0"
+      onChange={onChange}
+      options={MODELS}
+      ariaLabel="Model"
+      searchable
+      {...props}
+    />,
+  );
+  return { onChange, trigger: screen.getByRole('button', { name: 'Model' }) };
+}
+
+const tapOpen = (trigger: HTMLElement) => {
+  fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+  fireEvent.click(trigger, { detail: 1 });
+};
+
+afterEach(() => {
+  window.matchMedia = originalMatchMedia;
+});
+
+describe('Select on a narrow viewport (#1397)', () => {
+  beforeEach(() => setNarrowViewport(true));
+
+  it('a touch open shows a labelled sheet dialog without focusing the search field', () => {
+    const { trigger } = renderPicker();
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    tapOpen(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Model' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(within(dialog).getByRole('searchbox')).not.toHaveFocus();
+    expect(dialog).toHaveFocus();
+    expect(within(dialog).getAllByRole('option')).toHaveLength(30);
+  });
+
+  it('a keyboard open still puts focus in the search field', () => {
+    const { trigger } = renderPicker();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger, { detail: 0 });
+    expect(within(screen.getByRole('dialog')).getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('keeps the search field and status outside the listbox, and gives options touch-sized rows', () => {
+    const { trigger } = renderPicker();
+    tapOpen(trigger);
+    const dialog = screen.getByRole('dialog');
+    const listbox = within(dialog).getByRole('listbox', { name: 'Model' });
+    expect(within(listbox).queryByRole('searchbox')).toBeNull();
+    for (const option of within(listbox).getAllByRole('option')) {
+      expect(option.className).toContain('min-h-11');
+    }
+  });
+
+  it('touching inside the portalled sheet does not close it, and typing filters', async () => {
+    const user = userEvent.setup();
+    const { trigger } = renderPicker();
+    tapOpen(trigger);
+    const search = within(screen.getByRole('dialog')).getByRole('searchbox');
+    fireEvent.touchStart(search);
+    fireEvent.mouseDown(search);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(search);
+    await user.keyboard('Model 2');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(10);
+  });
+
+  it('choosing a model closes the sheet and returns focus to the trigger', () => {
+    const { trigger, onChange } = renderPicker();
+    tapOpen(trigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Model 07' }));
+    expect(onChange).toHaveBeenCalledWith('m-7');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    [
+      'the backdrop',
+      () => {
+        const backdrop = document.querySelector('[aria-hidden="true"].fixed.inset-0');
+        if (!backdrop) throw new Error('no backdrop');
+        fireEvent.click(backdrop);
+      },
+    ],
+  ])('closing with %s returns focus to the trigger', (_how, close) => {
+    const { trigger, onChange } = renderPicker();
+    tapOpen(trigger);
+    close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a non-searchable Select stays a popover', () => {
+    const { trigger } = renderPicker({ searchable: false });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    tapOpen(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+});
+
+describe('Select popover placement (#1397)', () => {
+  beforeEach(() => setNarrowViewport(false));
+
+  it('opens upward with a measured height when the trigger sits near the bottom edge', () => {
+    const { trigger } = renderPicker();
+    trigger.getBoundingClientRect = () =>
+      ({ top: window.innerHeight - 60, bottom: window.innerHeight - 20 }) as DOMRect;
+    tapOpen(trigger);
+    const panel = screen.getByRole('listbox').parentElement;
+    expect(panel?.className).toContain('bottom-full');
+    expect(panel?.style.maxHeight).toBe('384px');
+  });
+
+  it('opens downward with room below', () => {
+    const { trigger } = renderPicker();
+    trigger.getBoundingClientRect = () => ({ top: 40, bottom: 80 }) as DOMRect;
+    tapOpen(trigger);
+    const panel = screen.getByRole('listbox').parentElement;
+    expect(panel?.className).toContain('top-full');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

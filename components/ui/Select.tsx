@@ -1,6 +1,10 @@
 import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { I18nContext } from '../../contexts/I18nContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
+import { usePopoverPlacement } from './selectPlacement';
 
 export interface SelectOption {
   value: string;
@@ -32,10 +36,14 @@ function useSelectDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // QNBS-v3 (#1397): the mobile sheet is portalled to <body>, outside containerRef.
+  const sheetLayerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (sheetLayerRef.current?.contains(target)) return;
+      if (containerRef.current && !containerRef.current.contains(target)) {
         setIsOpen(false);
       }
     };
@@ -55,8 +63,11 @@ function useSelectDropdown() {
     };
   }, []);
 
-  return { isOpen, setIsOpen, containerRef, triggerRef };
+  return { isOpen, setIsOpen, containerRef, triggerRef, sheetLayerRef };
 }
+
+/** Viewports narrower than `md`, where the mobile tab bar shows: a searchable list opens as a sheet. */
+export const SHEET_MEDIA_QUERY = '(max-width: 767px)';
 
 /**
  * Whether opening the list should move focus into its search field. Keyboard activation (a click
@@ -92,7 +103,11 @@ export const Select = React.memo(
     // QNBS-v3: Graceful fallback when rendered outside an I18nProvider (e.g. isolated unit tests).
     const i18n = useContext(I18nContext);
     const t = i18n?.t ?? ((key: string) => key);
-    const { isOpen, setIsOpen, containerRef, triggerRef } = useSelectDropdown();
+    const { isOpen, setIsOpen, containerRef, triggerRef, sheetLayerRef } = useSelectDropdown();
+    // QNBS-v3 (#1397): on phone-width layouts a searchable list opens as a bottom sheet (width only, no UA/pointer sniffing).
+    const isNarrowViewport = useMediaQuery(SHEET_MEDIA_QUERY);
+    const sheetMode = searchable && isNarrowViewport;
+    const placement = usePopoverPlacement(isOpen && !sheetMode, triggerRef);
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
     const lastPointerTypeRef = useRef<string | null>(null);
@@ -141,6 +156,11 @@ export const Select = React.memo(
       [onChange, setIsOpen, triggerRef],
     );
 
+    const closeAndRestoreFocus = useCallback(() => {
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    }, [setIsOpen, triggerRef]);
+
     const handleTriggerClick = (event: React.MouseEvent<HTMLButtonElement>) => {
       focusSearchOnOpenRef.current = shouldFocusSearchOnOpen(
         event.detail,
@@ -153,6 +173,8 @@ export const Select = React.memo(
     const hasResults = (filteredOptions?.length ?? 0) > 0 || (filteredGroups?.length ?? 0) > 0;
 
     const renderOption = (opt: SelectOption, groupHeadingId?: string) => {
+      // QNBS-v3 (#1397): 44px rows in the sheet (touch target), compact rows in the popover.
+      const rowSize = sheetMode ? 'min-h-11 py-3' : 'py-2';
       const isActive = opt.value === value;
       return (
         <button
@@ -163,7 +185,7 @@ export const Select = React.memo(
           aria-selected={isActive}
           aria-describedby={groupHeadingId}
           disabled={opt.disabled}
-          className={`w-full flex items-center justify-between px-4 py-2 text-left text-sm transition-colors ${
+          className={`w-full flex items-center justify-between px-4 ${rowSize} text-left text-sm transition-colors ${
             isActive
               ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
               : opt.disabled
@@ -184,6 +206,58 @@ export const Select = React.memo(
       );
     };
 
+    // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
+    const panelContent = (
+      <>
+        {searchable && (
+          <div
+            className={
+              sheetMode
+                ? 'sticky top-0 z-[1] -mx-5 px-5 pb-2 bg-[var(--sc-surface-raised)]'
+                : 'px-3 pt-3 pb-1'
+            }
+          >
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder ?? t('common.search')}
+              aria-label={t('common.search')}
+              // QNBS-v3 (#1397): 16px text in the sheet; iOS zooms the page into smaller focused inputs.
+              className={`w-full rounded-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${
+                sheetMode ? 'px-3 py-2.5 text-base' : 'px-3 py-1.5 text-sm'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        )}
+        {!hasResults && searchable && (
+          <p role="status" className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
+            {t('common.noResults')}
+          </p>
+        )}
+        <div role="listbox" aria-label={ariaLabel} className={sheetMode ? '-mx-5' : 'py-1'}>
+          {filteredOptions?.map((opt) => renderOption(opt))}
+          {filteredGroups?.map((group, index) => {
+            const headingId = `${groupIdBase}-${index}`;
+            return (
+              <React.Fragment key={group.label}>
+                <div
+                  id={headingId}
+                  role="presentation"
+                  className="px-4 py-1.5 text-xs font-semibold text-[var(--sc-text-muted)] uppercase tracking-wide"
+                >
+                  {group.label}
+                </div>
+                {group.options.map((opt) => renderOption(opt, headingId))}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </>
+    );
+
     return (
       <div className={`relative ${className}`} ref={containerRef}>
         <button
@@ -198,7 +272,7 @@ export const Select = React.memo(
             lastPointerTypeRef.current = null;
           }}
           onClick={handleTriggerClick}
-          aria-haspopup="listbox"
+          aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
           aria-label={ariaLabel}
           // QNBS-v3 (Visual Maturity #B, DS-6): a solid surface token replaces the glass background, matching Input/Textarea's default — the open dropdown panel below already uses a solid surface.
@@ -215,48 +289,33 @@ export const Select = React.memo(
           />
         </button>
 
-        {isOpen && (
-          // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
-          <div className="absolute top-full left-0 mt-2 w-full max-h-64 overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)]">
-            {searchable && (
-              <div className="px-3 pt-3 pb-1">
-                <input
-                  ref={searchInputRef}
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder ?? t('common.search')}
-                  aria-label={t('common.search')}
-                  className="w-full px-3 py-1.5 text-sm rounded-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-            )}
-            {!hasResults && searchable && (
-              <p role="status" className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
-                {t('common.noResults')}
-              </p>
-            )}
-            <div role="listbox" aria-label={ariaLabel} className="py-1">
-              {filteredOptions?.map((opt) => renderOption(opt))}
-              {filteredGroups?.map((group, index) => {
-                const headingId = `${groupIdBase}-${index}`;
-                return (
-                  <React.Fragment key={group.label}>
-                    <div
-                      id={headingId}
-                      role="presentation"
-                      className="px-4 py-1.5 text-xs font-semibold text-[var(--sc-text-muted)] uppercase tracking-wide"
-                    >
-                      {group.label}
-                    </div>
-                    {group.options.map((opt) => renderOption(opt, headingId))}
-                  </React.Fragment>
-                );
-              })}
-            </div>
+        {isOpen && !sheetMode && (
+          <div
+            // QNBS-v3 (#1397): opens on the side with room and never grows past the usable viewport.
+            style={{ maxHeight: placement.maxHeight }}
+            className={`absolute left-0 w-full overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)] ${
+              placement.side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
+            }`}
+          >
+            {panelContent}
           </div>
         )}
+        {isOpen &&
+          sheetMode &&
+          createPortal(
+            <div ref={sheetLayerRef}>
+              <BottomSheet
+                open
+                onClose={closeAndRestoreFocus}
+                title={ariaLabel ?? placeholder ?? ''}
+                height="full"
+                initialFocus="sheet"
+              >
+                {panelContent}
+              </BottomSheet>
+            </div>,
+            document.body,
+          )}
       </div>
     );
   },

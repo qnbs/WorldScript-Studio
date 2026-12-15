@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
 import { Select } from '../components/ui/Select';
 
 const meta: Meta<typeof Select> = {
@@ -50,4 +51,49 @@ export const Disabled: Story = {
       { value: 'b', label: 'Option B' },
     ],
   },
+};
+
+// QNBS-v3 (#1397): a model-catalogue-sized searchable list, as in Settings → OpenRouter.
+const CATALOGUE_GROUPS = [
+  {
+    label: 'Free models',
+    options: Array.from({ length: 24 }, (_, i) => ({
+      value: `free-${i}`,
+      label: `Free model ${String(i + 1).padStart(2, '0')}`,
+    })),
+  },
+  {
+    label: 'Paid models',
+    options: Array.from({ length: 60 }, (_, i) => ({
+      value: `paid-${i}`,
+      label: `Paid model ${String(i + 1).padStart(2, '0')}`,
+    })),
+  },
+];
+
+function CatalogueSelect() {
+  const [value, setValue] = useState('free-0');
+  return (
+    <div style={{ maxWidth: 420 }}>
+      <Select
+        value={value}
+        onChange={setValue}
+        groups={CATALOGUE_GROUPS}
+        ariaLabel="Preferred model"
+        searchable
+        searchPlaceholder="Select or search a model"
+      />
+    </div>
+  );
+}
+
+/** Desktop: a popover that opens on the side with room, up to 24rem tall. */
+export const SearchableCatalogue: Story = {
+  render: () => <CatalogueSelect />,
+};
+
+/** Phone width: the same list opens as a bottom sheet; a touch open does not focus the search field. */
+export const SearchableCatalogueOnPhone: Story = {
+  render: () => <CatalogueSelect />,
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
 };
