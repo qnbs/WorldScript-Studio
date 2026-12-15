@@ -3,10 +3,10 @@
   "mindmap.addMap": "Νέος Χάρτης",
   "mindmap.addNode": "Προσθήκη Node",
   "mindmap.cancel": "Ακύρωση",
-  "mindmap.deleteEdge": "Διαγραφή Edge",
-  "mindmap.deleteMap": "Διαγραφή Map",
-  "mindmap.deleteMapConfirm": "Διαγραφή this mind map? This cannot be undone.",
-  "mindmap.deleteNode": "Διαγραφή Node",
+  "mindmap.deleteEdge": "Διαγραφή σύνδεσης",
+  "mindmap.deleteMap": "Διαγραφή χάρτη",
+  "mindmap.deleteMapConfirm": "Διαγραφή αυτού του νοητικού χάρτη; Η ενέργεια δεν μπορεί να αναιρεθεί.",
+  "mindmap.deleteNode": "Διαγραφή κόμβου",
   "mindmap.edgeDirection": "Κατεύθυνση",
   "mindmap.edgeDirectionBi": "Αμφίδρομη",
   "mindmap.edgeDirectionUni": "Μονόδρομος",
@@ -42,7 +42,7 @@
   "mindmap.resetViewport": "Επαναφορά προβολής",
   "mindmap.save": "Αποθήκευση",
   "mindmap.subtitle": "Οραματιστείτε συνδέσεις ιστορίας και ιδέες",
-  "mindmap.title": "Mind Maps",
+  "mindmap.title": "Νοητικοί Χάρτες",
   "mindmap.zoomIn": "Μεγέθυνση",
   "mindmap.zoomOut": "Σμίκρυνση"
 }

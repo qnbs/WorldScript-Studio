@@ -76,6 +76,15 @@ describe('BottomSheet', () => {
     expect(document.activeElement).toBe(buttons[buttons.length - 1]);
   });
 
+  it('traps focus — Shift+Tab from the focused sheet itself wraps to the last element', async () => {
+    const user = userEvent.setup();
+    renderSheet({ initialFocus: 'sheet' });
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    await user.tab({ shift: true });
+    const buttons = screen.getAllByRole('button');
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+  });
+
   it('applies half height class by default', () => {
     renderSheet();
     const dialog = screen.getByRole('dialog');
