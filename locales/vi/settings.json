@@ -695,7 +695,7 @@
   "settings.privacy.encryptionCurrentPassphrase": "Mật khẩu hiện tại",
   "settings.privacy.encryptionDisableAction": "Vô hiệu hóa",
   "settings.privacy.encryptionDisableButton": "Tắt mã hóa",
-  "settings.privacy.encryptionDisableConfirm": "Việc này sẽ giải mã toàn bộ dữ liệu của bạn và tắt mã hóa khi lưu vực. Dữ liệu của bạn sẽ ở lại trên thiết bị này, không còn được bảo vệ bởi cụm mật khẩu.",
+  "settings.privacy.encryptionDisableConfirm": "Việc này sẽ giải mã toàn bộ dữ liệu của bạn và tắt mã hóa dữ liệu lưu trữ. Dữ liệu của bạn vẫn nằm trên thiết bị này nhưng không còn được bảo vệ bằng cụm mật khẩu.",
   "settings.privacy.encryptionDisableFailed": "Không thể tắt mã hóa. Vui lòng thử lại.",
   "settings.privacy.encryptionDisabledStatus": "Mã hóa khi nghỉ đã bị vô hiệu hóa",
   "settings.privacy.encryptionEnabled": "Mã hóa dữ liệu dự án khi lưu trữ",

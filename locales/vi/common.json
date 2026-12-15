@@ -667,7 +667,7 @@
   "roster.sort.nameDesc": "Tên gọi (Z–A)",
   "roster.sort.completeDesc": "Đầy đủ nhất",
   "roster.sort.completeAsc": "Ít hoàn thiện nhất",
-  "roster.resultCount": "{{count}} {{total}}",
+  "roster.resultCount": "{{count}} trên {{total}}",
   "roster.noResults.title": "Không có kết quả phù hợp",
   "roster.noResults.description": "Không có gì khớp với mục \"{{query}}\". Hãy thử tìm kiếm khác.",
   "error.ai.transient": "Dịch vụ AI gặp sự cố tạm thời. Vui lòng thử lại.",
