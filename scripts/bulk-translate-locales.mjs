@@ -218,6 +218,8 @@ async function runLang(lang, opts, ctx) {
     const outPath = path.join(LOCALES, lang, `${module}.json`);
     const cpPath = path.join(ROOT, `.translation-progress-${lang}-${module}.json`);
     const existing = readJson(outPath, {});
+    const paths = { localePath: outPath, checkpointPath: cpPath };
+    let baseline = existing;
     const report = await translateModule({
       en,
       lang,
@@ -231,8 +233,9 @@ async function runLang(lang, opts, ctx) {
       measure: (text) => protectText(text).length,
       batch: { maxItems: 50, maxChars: 5000 },
       retry: { retries: 4, baseDelayMs: 2000 },
-      persist: (values, entries) =>
-        persistPair({ localePath: outPath, checkpointPath: cpPath }, values, entries, existing),
+      persist: (values, entries) => {
+        baseline = persistPair(paths, values, entries, baseline);
+      },
     });
     summarise(module, report, opts.dryRun);
     totals.failed += report.failed.length;

@@ -214,19 +214,31 @@ export function planModule({ en, existing, checkpoint }) {
   return plan;
 }
 
-const withoutPrev = (entries) =>
-  Object.fromEntries(
-    Object.entries(entries).map(([key, { prev: _prev, ...entry }]) => [key, entry]),
-  );
+const isCommitted = (entry, written) =>
+  entry.prev !== undefined && entry.value === valueFingerprint(written);
+
+function withoutPrev({ prev: _prev, ...entry }) {
+  return entry;
+}
+
+/** Drops the recovery marker only where the recorded replacement is now on disk. */
+function committedEntries(entries, written) {
+  const out = {};
+  for (const [key, entry] of Object.entries(entries)) {
+    out[key] = isCommitted(entry, written[key]) ? withoutPrev(entry) : entry;
+  }
+  return out;
+}
 
 /**
- * Values to write: this run's `values`, except keys changed on disk by someone else since the run
- * read the file (`startValues`) — those keep the disk value and are adopted on the next run.
+ * Values to write: this run's `values`, except keys changed on disk by someone else since this
+ * process last read or wrote the file (`baseline`) — those keep the disk value and are adopted on
+ * the next run.
  */
-export function mergeWithDisk(values, onDisk, startValues) {
+export function mergeWithDisk(values, onDisk, baseline) {
   const merged = { ...values };
   for (const key of new Set([...Object.keys(values), ...Object.keys(onDisk)])) {
-    if (onDisk[key] !== startValues[key]) merged[key] = onDisk[key];
+    if (onDisk[key] !== baseline[key]) merged[key] = onDisk[key];
   }
   return merged;
 }
@@ -237,16 +249,18 @@ function readLocale(localePath) {
 
 /**
  * Three atomic writes: the checkpoint with `prev` (what the locale write replaces), the locale file
- * (merged with concurrent edits on disk), then the checkpoint without `prev` as the commit marker.
- * A value on disk that still equals a recorded `prev` therefore means the locale write never
- * happened (retry); without `prev`, a differing value is a human edit (adopt).
+ * (merged with concurrent edits on disk), then the checkpoint without `prev` for the entries whose
+ * replacement is now on disk (the commit marker). A value on disk that still equals a recorded
+ * `prev` therefore means the locale write never happened (retry); without `prev`, a differing value
+ * is a human edit (adopt). Returns what was written: the caller's next `baseline`.
  */
-export function persistPair({ localePath, checkpointPath }, values, entries, startValues) {
+export function persistPair({ localePath, checkpointPath }, values, entries, baseline) {
   mkdirSync(dirname(localePath), { recursive: true });
-  const toWrite = startValues ? mergeWithDisk(values, readLocale(localePath), startValues) : values;
+  const toWrite = baseline ? mergeWithDisk(values, readLocale(localePath), baseline) : values;
   writeJsonAtomic(checkpointPath, { version: 2, entries });
   writeJsonAtomic(localePath, toWrite);
-  writeJsonAtomic(checkpointPath, { version: 2, entries: withoutPrev(entries) });
+  writeJsonAtomic(checkpointPath, { version: 2, entries: committedEntries(entries, toWrite) });
+  return toWrite;
 }
 
 function startsNewBatch(current, chars, item, limits) {

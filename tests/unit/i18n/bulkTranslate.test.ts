@@ -464,7 +464,12 @@ describe('checkpoint persistence', () => {
     const localePath = join(dir, 'vi', 'tags.json');
     mkdirSync(join(localePath, 'blocked'), { recursive: true });
     const entries = {
-      a: { source: '0123456789abcdef', origin: 'mt' as const, prev: 'fedcba9876543210' },
+      a: {
+        source: '0123456789abcdef',
+        origin: 'mt' as const,
+        value: valueFingerprint('x'),
+        prev: 'fedcba9876543210',
+      },
     };
     expect(() =>
       persistPair({ localePath, checkpointPath: join(dir, 'cp.json') }, { a: 'x' }, entries),
@@ -476,7 +481,37 @@ describe('checkpoint persistence', () => {
     expect(readCheckpoint(join(dir, 'cp2.json')).entries['a']).toEqual({
       source: '0123456789abcdef',
       origin: 'mt',
+      value: valueFingerprint('x'),
     });
+  });
+
+  it('compares concurrent edits against what this run last wrote', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const paths = { localePath: join(dir, 'tags.json'), checkpointPath: join(dir, 'cp.json') };
+    writeFileSync(paths.localePath, JSON.stringify({ a: 'old', b: 'B' }));
+    const afterFirst = persistPair(paths, { a: 'new', b: 'B' }, {}, { a: 'old', b: 'B' });
+    writeFileSync(paths.localePath, JSON.stringify({ a: 'old', b: 'B' }));
+    persistPair(paths, { a: 'new', b: 'Bé' }, {}, afterFirst);
+    expect(JSON.parse(readFileSync(paths.localePath, 'utf8'))).toEqual({ a: 'old', b: 'Bé' });
+  });
+
+  it('keeps the recovery marker for entries whose replacement was not written', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const paths = { localePath: join(dir, 'tags.json'), checkpointPath: join(dir, 'cp.json') };
+    const pending = {
+      source: sourceFingerprint('Old'),
+      origin: 'mt' as const,
+      value: valueFingerprint('mới'),
+      prev: valueFingerprint('cũ'),
+    };
+    persistPair(paths, { a: 'cũ' }, { a: pending }, { a: 'cũ' });
+    expect(readCheckpoint(paths.checkpointPath).entries['a']).toEqual(pending);
+    const next = planModule({
+      en: { a: 'Old' },
+      existing: { a: 'cũ' },
+      checkpoint: readCheckpoint(paths.checkpointPath),
+    });
+    expect(next.translate).toEqual(['a']);
   });
 
   it('keeps edits another editor made on disk during the run', () => {

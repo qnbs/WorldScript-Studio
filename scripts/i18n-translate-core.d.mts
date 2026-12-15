@@ -77,12 +77,12 @@ export function persistPair(
   paths: { localePath: string; checkpointPath: string },
   values: Record<string, unknown>,
   entries: Record<string, CheckpointEntry>,
-  startValues?: Record<string, unknown>,
-): void;
+  baseline?: Record<string, unknown>,
+): Record<string, unknown>;
 export function mergeWithDisk(
   values: Record<string, unknown>,
   onDisk: Record<string, unknown>,
-  startValues: Record<string, unknown>,
+  baseline: Record<string, unknown>,
 ): Record<string, unknown>;
 export function placeholderSignature(text: string): string;
 export function normalizeResult(source: string, translated: unknown): unknown;
