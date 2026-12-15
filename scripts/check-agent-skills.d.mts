@@ -1,7 +1,13 @@
 export const CANONICAL_DIR: string;
 export const CLAUDE_DIR: string;
 
-export function parseFrontmatter(text: string): Record<string, string> | null;
+export interface SkillFrontmatter {
+  name?: string;
+  description?: string;
+  [key: string]: string | undefined;
+}
+
+export function parseFrontmatter(text: string): SkillFrontmatter | null;
 
 export function validateSkill(name: string, text: string): string[];
 
