@@ -124,5 +124,11 @@ lines.push(
   '',
 );
 
-writeFileSync(join(ROOT, 'docs', 'i18n', 'TRANSLATION_STATUS.md'), `${lines.join('\n')}\n`, 'utf8');
+const OUT = join(ROOT, 'docs', 'i18n', 'TRANSLATION_STATUS.md');
+// QNBS-v3: the Review & Elevation Log below the generated tables is a hand-maintained, append-only audit trail — carry it over verbatim.
+const LOG_HEADING = '## Review & Elevation Log';
+const previous = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+const logStart = previous.indexOf(`\n${LOG_HEADING}\n`);
+const log = logStart === -1 ? '' : previous.slice(logStart + 1);
+writeFileSync(OUT, `${lines.join('\n')}\n${log}`, 'utf8');
 console.log(`[i18n-status] wrote docs/i18n/TRANSLATION_STATUS.md (${rows.length + 1} locales)`);

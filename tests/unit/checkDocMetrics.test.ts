@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LOCALES } from '../../i18n/locales';
 import {
   getCanonicalProductionUrl,
   getTaggedVersions,
@@ -187,7 +188,7 @@ describe('bundle budget truth', () => {
     ).toEqual([expect.stringContaining('does not match config/bundle-budget.json')]);
   });
 
-  // QNBS-v3: Localized help truth prevents user-facing budget drift across all 19 locales.
+  // QNBS-v3: Localized help truth prevents user-facing budget drift; every registered locale ships a help.json, staged ones do not.
   it('checks the localized in-app help claim independently of formatting', () => {
     const localeFiles = readdirSync(join(process.cwd(), 'locales'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
@@ -200,7 +201,7 @@ describe('bundle budget truth', () => {
           return false;
         }
       });
-    expect(localeFiles).toHaveLength(19);
+    expect(localeFiles).toHaveLength(LOCALES.length);
     for (const filePath of localeFiles) {
       expect(
         scanLocalizedBundleBudgetTruth(readFileSync(filePath, 'utf8'), filePath, budget),

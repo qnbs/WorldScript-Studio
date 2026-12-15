@@ -33,6 +33,8 @@ const TTS_LOCALE: Record<Language, string> = {
   // QNBS-v3: Tier-1 expansion (2026) — Russian + Korean TTS locales.
   ru: 'ru-RU',
   ko: 'ko-KR',
+  // QNBS-v3: Vietnamese TTS locale (Beta, #1370).
+  vi: 'vi-VN',
 };
 
 const AiScratchpad: FC = React.memo(() => {
