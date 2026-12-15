@@ -303,7 +303,7 @@
   "error.mic.noSpeech": "未检测到语音。请再试一次。",
   "error.mic.unsupported": "浏览器不支持的语言。",
   "error.ollama.unreachable": "无法联系 Ollama ({{url}})：{{message}}",
-  "error.ollama.unreachableHint": "无法联系 Ollama ({{url}})。确保 Ollama 正在运行： ollamaserve",
+  "error.ollama.unreachableHint": "无法连接到 Ollama ({{url}})。请确保 Ollama 正在运行：ollama serve",
   "error.snapshotError": "快照错误",
   "export.epubExport": "导出 EPUB 3.0",
   "export.section": "第 {{index}} 节",

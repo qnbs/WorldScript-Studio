@@ -187,7 +187,7 @@
   "error.mic.noSpeech": "音声が検出されませんでした。もう一度試してください。",
   "error.mic.unsupported": "ブラウザでサポートされていない言語です。",
   "error.ollama.unreachable": "オラマにアクセスできません ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "オラマにアクセスできません ({{url}})。 Ollama が実行されていることを確認します: ollamserve",
+  "error.ollama.unreachableHint": "Ollama に接続できません ({{url}})。Ollama が実行中であることを確認してください: ollama serve",
   "error.snapshotError": "スナップショットエラー",
   "export.epubExport": "エクスポート EPUB 3.0",
   "export.section": "セクション {{index}}",
