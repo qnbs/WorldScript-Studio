@@ -46,6 +46,6 @@
   "objects.filterByGroup": "Lọc theo nhóm",
   "objects.allGroups": "Tất cả các nhóm",
   "objects.ungrouped": "Chưa nhóm",
-  "objects.objectCount": "Đối tượng {{count}}",
-  "objects.objectCountPlural": "Các đối tượng {{count}}"
+  "objects.objectCount": "{{count}} đối tượng",
+  "objects.objectCountPlural": "{{count}} đối tượng"
 }
