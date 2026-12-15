@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { checkAttributionText } from '../check-commit-attribution.mjs';
+import { checkCommitText } from '../check-commit-attribution.mjs';
 import { computeDependencyState } from '../dependency-state.mjs';
 
 const SHA = /^[0-9a-f]{40}$/i;
@@ -707,10 +707,11 @@ export function verifyOutgoingUpdates(input, remote, cwd = process.cwd(), depend
 }
 
 // QNBS-v3: fail closed (not the "" from gitOutput) — an unreadable commit must not pass as clean.
+// QNBS-v3: same canonical commit policy as commit-msg and CI (attribution + issue-closing keywords), so a hook-skipped or pre-existing commit is caught before it leaves the machine.
 export function checkCommitAttribution(sha, cwd = process.cwd()) {
   const result = runGit(['show', '-s', '--format=%B', sha], { cwd });
   if (result.status !== 0) return { ok: false, matches: ['unreadable-commit'] };
-  return checkAttributionText(result.stdout);
+  return checkCommitText(result.stdout);
 }
 
 // QNBS-v3: cat-file -p reads the tag's own annotation body — session/co-author text can live there too.
@@ -718,7 +719,7 @@ export function checkCommitAttribution(sha, cwd = process.cwd()) {
 export function checkTagAttribution(sha, cwd = process.cwd()) {
   const result = runGit(['cat-file', '-p', sha], { cwd });
   if (result.status !== 0) return { ok: false, matches: ['unreadable-tag'] };
-  const tagResult = checkAttributionText(result.stdout);
+  const tagResult = checkCommitText(result.stdout);
   const tag = parseAnnotatedTag(sha, cwd);
   if (tag?.objectType !== 'tag' || tag.targetType !== 'commit') return tagResult;
   const commitResult = checkCommitAttribution(tag.target, cwd);
