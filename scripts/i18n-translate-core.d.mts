@@ -1,0 +1,112 @@
+export type TranslationErrorKind =
+  | 'rate-limit'
+  | 'transient'
+  | 'quota'
+  | 'auth'
+  | 'budget'
+  | 'throttled'
+  | 'malformed'
+  | 'request';
+export class TranslationError extends Error {
+  constructor(
+    kind: TranslationErrorKind,
+    message: string,
+    options?: { retryAfterMs?: number; retryable?: boolean },
+  );
+  kind: TranslationErrorKind;
+  retryable: boolean;
+  retryAfterMs?: number;
+}
+export interface Translator {
+  translateBatch(texts: string[], targetLang: string): Promise<string[]>;
+}
+export interface CheckpointEntry {
+  source: string;
+  origin: 'mt' | 'glossary' | 'memory' | 'curated';
+  value?: string;
+  prev?: string;
+}
+export interface Checkpoint {
+  entries: Record<string, CheckpointEntry>;
+  legacy: Set<string>;
+}
+export interface Budget {
+  limit: number;
+  used: number;
+  canSpend(chars: number): boolean;
+  spend(chars: number): void;
+}
+export interface RetryOptions {
+  retries?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+export interface ModuleReport {
+  translated: number;
+  glossary: number;
+  memory: number;
+  kept: number;
+  adopted: number;
+  stale: string[];
+  failed: Array<{ key: string; reason: string }>;
+  chars: number;
+  pendingChars: number;
+  notAttempted?: number;
+  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | null;
+}
+export interface TranslateModuleOptions {
+  en: Record<string, unknown>;
+  existing: Record<string, unknown>;
+  checkpoint: Checkpoint;
+  translator: Translator | null;
+  budget: Budget;
+  memory: Map<string, string>;
+  lang: string;
+  glossary?: Record<string, string>;
+  dryRun?: boolean;
+  measure?: (text: string) => number;
+  batch?: { maxItems?: number; maxChars?: number };
+  retry?: RetryOptions;
+  persist(values: Record<string, unknown>, entries: Record<string, CheckpointEntry>): void;
+}
+export const FATAL_KINDS: Set<string>;
+export function sourceFingerprint(text: string): string;
+export function valueFingerprint(value: unknown): string;
+export function persistPair(
+  paths: { localePath: string; checkpointPath: string },
+  values: Record<string, unknown>,
+  entries: Record<string, CheckpointEntry>,
+  baseline?: Record<string, unknown>,
+): Record<string, unknown>;
+export function mergeWithDisk(
+  values: Record<string, unknown>,
+  onDisk: Record<string, unknown>,
+  baseline: Record<string, unknown>,
+): Record<string, unknown>;
+export function placeholderSignature(text: string): string;
+export function normalizeResult(source: string, translated: unknown): unknown;
+export function rejectionReason(source: string, translated: unknown): string | null;
+export function readCheckpoint(path: string): Checkpoint;
+export function writeJsonAtomic(path: string, value: unknown): void;
+export function inEnglishOrder<T>(
+  en: Record<string, unknown>,
+  values: Record<string, T>,
+): Record<string, T>;
+export function planModule(input: {
+  en: Record<string, unknown>;
+  existing: Record<string, unknown>;
+  checkpoint: Checkpoint;
+}): { translate: string[]; keep: string[]; stale: string[]; adopted: string[] };
+export function batchTexts<T extends { text: string }>(
+  items: T[],
+  options?: { maxItems?: number; maxChars?: number },
+): T[][];
+export function translateWithRetry(
+  translator: Translator,
+  texts: string[],
+  lang: string,
+  options?: RetryOptions,
+): Promise<string[]>;
+export function createBudget(limit: number, onSpend?: (chars: number) => void): Budget;
+export function translateModule(options: TranslateModuleOptions): Promise<ModuleReport>;
