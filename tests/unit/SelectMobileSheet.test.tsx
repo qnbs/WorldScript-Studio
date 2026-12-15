@@ -215,6 +215,25 @@ describe('Select on a narrow viewport (#1397)', () => {
     expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(10);
   });
 
+  it('Escape from the search field returns focus to the trigger even if the sheet never sees it', () => {
+    const { trigger } = renderPicker();
+    // In a browser, React commits Select's close between the two document keydown listeners, so the
+    // sheet unmounts before its own Escape listener runs. A listener registered between them that
+    // stops the event reproduces that order (jsdom runs no microtask checkpoint between listeners).
+    const browserOrder = (event: KeyboardEvent) => event.stopImmediatePropagation();
+    document.addEventListener('keydown', browserOrder);
+    try {
+      tapOpen(trigger);
+      const search = within(screen.getByRole('dialog')).getByRole('searchbox');
+      act(() => search.focus());
+      fireEvent.keyDown(search, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(trigger).toHaveFocus();
+    } finally {
+      document.removeEventListener('keydown', browserOrder);
+    }
+  });
+
   it('choosing a model closes the sheet and returns focus to the trigger', () => {
     const { trigger, onChange } = renderPicker();
     tapOpen(trigger);
@@ -306,7 +325,7 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
     expect(screen.getByRole('dialog', { name: 'Model 03' })).toBeTruthy();
   });
 
-  it('resolves aria-label before a <label>, and a <label> before visible text', () => {
+  it('resolves aria-label, then a <label>, then the placeholder, then the selected option', () => {
     const trigger = document.createElement('button');
     trigger.id = 'name-order';
     const label = Object.assign(document.createElement('label'), {
@@ -314,10 +333,12 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
       textContent: ' Label ',
     });
     document.body.append(label, trigger);
-    expect(controlNameOf(trigger, 'Aria', 'Visible')).toBe('Aria');
-    expect(controlNameOf(trigger, undefined, 'Visible')).toBe('Label');
-    expect(controlNameOf(null, undefined, 'Visible')).toBe('Visible');
-    expect(controlNameOf(null, undefined, undefined)).toBe('');
+    const text = { placeholder: 'Placeholder', selectedLabel: 'Selected' };
+    expect(controlNameOf(trigger, { ariaLabel: 'Aria', ...text })).toBe('Aria');
+    expect(controlNameOf(trigger, text)).toBe('Label');
+    expect(controlNameOf(null, text)).toBe('Placeholder');
+    expect(controlNameOf(null, { selectedLabel: 'Selected' })).toBe('Selected');
+    expect(controlNameOf(null, {})).toBe('');
     label.remove();
     trigger.remove();
   });

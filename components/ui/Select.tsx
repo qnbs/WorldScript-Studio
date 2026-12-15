@@ -41,6 +41,14 @@ interface SelectProps {
   searchPlaceholder?: string;
 }
 
+/** Whether `node` is inside the control: its own container or its portalled sheet layer. */
+function isInControl(
+  node: Node | null,
+  ...roots: ReadonlyArray<{ current: HTMLElement | null }>
+): boolean {
+  return node !== null && roots.some((root) => root.current?.contains(node) === true);
+}
+
 function useSelectDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -50,16 +58,15 @@ function useSelectDropdown() {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node;
-      if (sheetLayerRef.current?.contains(target)) return;
-      if (containerRef.current && !containerRef.current.contains(target)) {
-        setIsOpen(false);
-      }
+      if (!isInControl(event.target as Node, containerRef, sheetLayerRef)) setIsOpen(false);
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      // QNBS-v3: focus inside the panel would be lost when it unmounts; hand it back to the trigger.
-      if (containerRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+      // In a browser React commits this close before the sheet's own Escape listener runs, and the
+      // unmounted sheet's listener never restores focus, so this one must.
+      // QNBS-v3: focus inside the panel (or the portalled sheet) would be lost on unmount; hand it back to the trigger.
+      if (isInControl(document.activeElement, containerRef, sheetLayerRef))
+        triggerRef.current?.focus();
       setIsOpen(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -210,13 +217,16 @@ function filterGroups(groups: SelectOptionGroup[] | undefined, matches: OptionMa
  */
 export function controlNameOf(
   trigger: HTMLButtonElement | null,
-  ariaLabel: string | undefined,
-  visibleText: string | undefined,
+  names: {
+    ariaLabel?: string | undefined;
+    placeholder?: string | undefined;
+    selectedLabel?: string | undefined;
+  },
 ): string {
   const labelText = Array.from(trigger?.labels ?? [], (label) => label.textContent?.trim() ?? '')
     .filter(Boolean)
     .join(' ');
-  return ariaLabel || labelText || visibleText || '';
+  return names.ariaLabel || labelText || names.placeholder || names.selectedLabel || '';
 }
 
 function findSelectedLabel(
@@ -418,10 +428,12 @@ export const Select = React.memo(
     );
 
     const selectedLabel = findSelectedLabel(options, groups, value);
-    // Read on open only: the trigger (and its <label>s) exists by then.
-    const controlName = isOpen
-      ? controlNameOf(triggerRef.current, ariaLabel, placeholder ?? selectedLabel)
-      : '';
+    // The panel renders only once open, when the trigger (and its <label>s) already exists.
+    const controlName = controlNameOf(triggerRef.current, {
+      ariaLabel,
+      placeholder,
+      selectedLabel,
+    });
 
     const handleSelect = useCallback(
       (opt: SelectOption) => {
