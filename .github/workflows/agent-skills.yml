@@ -1,0 +1,65 @@
+name: Agent skills layout
+
+# Qualifies docs/AGENT-SKILLS.md on Linux and on a default Windows checkout: the canonical
+# .agents/skills tree must validate, and every .claude/skills adapter must be a plain generated
+# folder that matches its canonical skill (no symlinks, so no Developer Mode or repair step).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.agents/skills/**'
+      - '.claude/skills/**'
+      - 'scripts/check-agent-skills.mjs'
+      - '.github/workflows/agent-skills.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.agents/skills/**'
+      - '.claude/skills/**'
+      - 'scripts/check-agent-skills.mjs'
+      - '.github/workflows/agent-skills.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    name: Agent skills (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate skills and adapters
+        run: node scripts/check-agent-skills.mjs
+
+      - name: Adapters are plain folders, not links
+        run: |
+          set -euo pipefail
+          echo "core.autocrlf=$(git config --get core.autocrlf || echo unset)"
+          adapters=$(find .claude/skills -mindepth 1 -maxdepth 1 | wc -l)
+          folders=$(find .claude/skills -mindepth 1 -maxdepth 1 -type d | wc -l)
+          echo "adapters=$adapters folders=$folders"
+          test "$adapters" -gt 0
+          test "$adapters" -eq "$folders"
+          test -z "$(find .claude/skills .agents/skills -type l)"
+
+      - name: Regenerating adapters changes nothing
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          node scripts/check-agent-skills.mjs --write
+          git diff --exit-code -- .claude/skills
+
+      - name: Checkout stays clean
+        run: test -z "$(git status --porcelain)"

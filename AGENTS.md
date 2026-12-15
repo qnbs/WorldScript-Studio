@@ -196,6 +196,9 @@ session snapshot: `pnpm run cursor:cloud-doctor`.
 - Native architecture: `docs/native/CORE-MIGRATION-LEDGER.md` and `docs/adr/0021-qt-gpui-native-desktop-strategy.md`.
 - i18n: `scripts/build-i18n.mjs`, `scripts/check-i18n-keys.mjs`, and `.cursor/rules/150-i18n-and-content.mdc`.
 - Architecture/dependency investigation: `docs/graphify.md` and `docs/codegraph.md`; use tools on demand.
+- Agent Skills: canonical workflows in `.agents/skills/` (Claude Code reads them through
+  generated `.claude/skills/` adapters). Layout, discovery, Windows and maintenance rules are in
+  `docs/AGENT-SKILLS.md`; skills complement this file and never override it.
 - Specialist path knowledge lives in `.cursor/rules/*.mdc` and nested `CLAUDE.md` files; for
   cross-directory callers, follow the explicit guide mappings in the root `CLAUDE.md`; do not
   duplicate specialist content here.
