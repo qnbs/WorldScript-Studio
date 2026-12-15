@@ -106,6 +106,14 @@ When a task enters commit/push/PR/CI/review/merge work, read and follow
   `scripts/check-commit-attribution.mjs` mechanically enforces this for commit messages, tags,
   and PR titles/bodies (commit-msg hook, pre-push, and CI); review comments and replies have no
   automated check and stay a manual policy — never append these footers there.
+- Reference issues with `Part of #N` or `Refs #N` in commit messages, tags and PR titles/bodies,
+  never with a GitHub closing keyword (close/closes/closed, fix/fixes/fixed,
+  resolve/resolves/resolved followed by `#N`). A merge closes no issue: close it by hand once
+  its done-when evidence is posted on it, including resulting-main CI and, where the change
+  ships, hosted delivery. The repository's auto-close setting for merged linked PRs is off; it
+  does not cover commit messages, which squash merges carry onto `main`.
+  `scripts/check-commit-attribution.mjs` enforces the keyword rule in the same places as the
+  attribution rule.
 - Before new history, run `pnpm run signing:doctor` and install hooks with
   `pnpm run hooks:install`. Commits and tags must be normally signed and Git-verified; never
   use `--no-gpg-sign`, `--no-verify`, unsigned temporary history, or force-push ordinary PR

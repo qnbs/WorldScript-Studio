@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
-import { checkAttributionText } from '../check-commit-attribution.mjs';
+import { checkCommitText, POLICY_HINT } from '../check-commit-attribution.mjs';
 
 const file = process.argv[2];
 if (!file) {
@@ -16,10 +16,10 @@ try {
   );
   process.exit(1);
 }
-const result = checkAttributionText(message);
+const result = checkCommitText(message);
 if (!result.ok) {
   console.error(
-    `commit rejected: forbidden AI/session attribution pattern(s) ${result.matches.join(', ')} — see AGENTS.md.`,
+    `commit rejected: forbidden pattern(s) ${result.matches.join(', ')} — ${POLICY_HINT}.`,
   );
   process.exit(1);
 }
