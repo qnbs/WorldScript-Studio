@@ -67,6 +67,23 @@ function readLedger(month) {
   return { data, used };
 }
 
+/**
+ * One translating run per machine: two runs would each see the same remaining monthly allowance
+ * and race on the same locale and checkpoint files. A leftover lock (crash) must be removed by hand.
+ */
+function acquireRunLock() {
+  const file = path.join(path.dirname(ledgerPath()), 'translator.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    fs.writeFileSync(file, `${process.pid}\n`, { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`another translation run holds ${file}; remove it if no run is active`);
+  }
+  process.on('exit', () => fs.rmSync(file, { force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(130));
+}
+
 function addToLedger(month, chars) {
   if (!chars) return;
   const { data } = readLedger(month);
@@ -245,6 +262,7 @@ async function runAll(opts, ctx) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (!opts.dryRun) acquireRunLock();
   const month = new Date().toISOString().slice(0, 7);
   const budget = createRunBudget(opts, month);
   const translator = opts.dryRun ? null : throttle(azureTranslatorFromEnv(), opts.delay);

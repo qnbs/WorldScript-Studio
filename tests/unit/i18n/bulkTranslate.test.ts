@@ -1,6 +1,6 @@
 // Bulk translator (#1377): provider-independent core and Azure adapter, against mocked endpoints only.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -456,6 +456,20 @@ describe('bulk-translate CLI guards', () => {
     const result = cli(['--lang=vi', '--files=../en/common', '--dry-run']);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('not English module name(s): ../en/common');
+  });
+
+  it('allows one translating run at a time and releases its lock on exit', () => {
+    home = mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
+    const lock = join(home, '.local', 'state', 'worldscript-studio', 'translator.lock');
+    const unlocked = cli(['--lang=vi', '--files=tags']);
+    expect(unlocked.status).toBe(2);
+    expect(unlocked.stderr).toContain('AZURE_TRANSLATOR_KEY is not set');
+    expect(existsSync(lock)).toBe(false);
+    writeFileSync(lock, '12345\n');
+    const locked = cli(['--lang=vi', '--files=tags']);
+    expect(locked.status).toBe(2);
+    expect(locked.stderr).toContain('another translation run holds');
+    expect(readFileSync(lock, 'utf8')).toBe('12345\n');
   });
 
   it('refuses a damaged usage ledger instead of resetting it', () => {
