@@ -3,6 +3,8 @@ export type TranslationErrorKind =
   | 'transient'
   | 'quota'
   | 'auth'
+  | 'budget'
+  | 'throttled'
   | 'malformed'
   | 'request';
 export class TranslationError extends Error {
@@ -37,6 +39,7 @@ export interface Budget {
 export interface RetryOptions {
   retries?: number;
   baseDelayMs?: number;
+  maxDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
 }
 export interface ModuleReport {
@@ -50,7 +53,7 @@ export interface ModuleReport {
   chars: number;
   pendingChars: number;
   notAttempted?: number;
-  stopped: 'quota' | 'auth' | 'budget' | null;
+  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | null;
 }
 export interface TranslateModuleOptions {
   en: Record<string, unknown>;
@@ -71,11 +74,16 @@ export const FATAL_KINDS: Set<string>;
 export function sourceFingerprint(text: string): string;
 export function valueFingerprint(value: unknown): string;
 export function persistPair(
-  localePath: string,
-  checkpointPath: string,
+  paths: { localePath: string; checkpointPath: string },
   values: Record<string, unknown>,
   entries: Record<string, CheckpointEntry>,
+  startValues?: Record<string, unknown>,
 ): void;
+export function mergeWithDisk(
+  values: Record<string, unknown>,
+  onDisk: Record<string, unknown>,
+  startValues: Record<string, unknown>,
+): Record<string, unknown>;
 export function placeholderSignature(text: string): string;
 export function normalizeResult(source: string, translated: unknown): unknown;
 export function rejectionReason(source: string, translated: unknown): string | null;

@@ -55,17 +55,19 @@ async function readError(response) {
   }
 }
 
-// QNBS-v3: Azure reports exhausted free-tier quota as 403 with codes 4030xx; other 403s are auth.
-const isQuotaError = (code, message) => code.startsWith('4030') || /quota/i.test(message);
+// QNBS-v3: Azure documents 403001 as free-tier quota exhausted; any other 403 is an authorization problem.
+const QUOTA_CODE = '403001';
 
 function rateLimitError(response, message) {
   const ms = retryAfterMs(response);
   return new TranslationError('rate-limit', message, ms === undefined ? {} : { retryAfterMs: ms });
 }
 
+// QNBS-v3: 408 (408001/408002: service still initialising, request timeout) is retryable per Azure's guidance.
 const STATUS_KINDS = {
   401: () => 'auth',
-  403: (code, message) => (isQuotaError(code, message) ? 'quota' : 'auth'),
+  403: (code) => (code === QUOTA_CODE ? 'quota' : 'auth'),
+  408: () => 'transient',
 };
 
 /** Maps an Azure HTTP error to a TranslationError kind. */
@@ -73,8 +75,43 @@ export async function errorFromResponse(response) {
   const { code, message } = await readError(response);
   if (response.status === 429) return rateLimitError(response, message);
   const kindOf = STATUS_KINDS[response.status];
-  if (kindOf) return new TranslationError(kindOf(code, message), message);
+  if (kindOf) return new TranslationError(kindOf(code), message);
   return new TranslationError(response.status >= 500 ? 'transient' : 'request', message);
+}
+
+/** The key is only ever sent over HTTPS. */
+export function httpsEndpoint(endpoint) {
+  let url;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('AZURE_TRANSLATOR_ENDPOINT is not a valid URL');
+  }
+  if (url.protocol !== 'https:') throw new Error('AZURE_TRANSLATOR_ENDPOINT must use https');
+  return endpoint.replace(/\/$/, '');
+}
+
+async function send(fetchImpl, url, init) {
+  try {
+    return await fetchImpl(url, init);
+  } catch (error) {
+    throw new TranslationError('transient', `network error: ${error.message}`);
+  }
+}
+
+/** A body that stops arriving is transient; a body that arrives but is not JSON is malformed. */
+async function readJsonBody(response) {
+  let text;
+  try {
+    text = await response.text();
+  } catch (error) {
+    throw new TranslationError('transient', `response body interrupted: ${error.message}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new TranslationError('malformed', 'response is not JSON');
+  }
 }
 
 function parseTranslations(body, count) {
@@ -97,33 +134,23 @@ export function createAzureTranslator({
 }) {
   if (!key) throw new Error('AZURE_TRANSLATOR_KEY is not set');
   if (!region) throw new Error('AZURE_TRANSLATOR_REGION is not set');
+  const base = httpsEndpoint(endpoint);
   return {
     name: 'azure',
     async translateBatch(texts, targetLang) {
       const to = AZURE_LANGUAGE[targetLang] ?? targetLang;
-      const url = `${endpoint.replace(/\/$/, '')}/translate?api-version=3.0&from=en&to=${encodeURIComponent(to)}&textType=html`;
-      let response;
-      try {
-        response = await fetchImpl(url, {
-          method: 'POST',
-          headers: {
-            'Ocp-Apim-Subscription-Key': key,
-            'Ocp-Apim-Subscription-Region': region,
-            'Content-Type': 'application/json; charset=UTF-8',
-          },
-          body: JSON.stringify(texts.map((text) => ({ Text: protectText(text) }))),
-        });
-      } catch (error) {
-        throw new TranslationError('transient', `network error: ${error.message}`);
-      }
+      const url = `${base}/translate?api-version=3.0&from=en&to=${encodeURIComponent(to)}&textType=html`;
+      const response = await send(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': key,
+          'Ocp-Apim-Subscription-Region': region,
+          'Content-Type': 'application/json; charset=UTF-8',
+        },
+        body: JSON.stringify(texts.map((text) => ({ Text: protectText(text) }))),
+      });
       if (!response.ok) throw await errorFromResponse(response);
-      let body;
-      try {
-        body = await response.json();
-      } catch {
-        throw new TranslationError('malformed', 'response is not JSON');
-      }
-      return parseTranslations(body, texts.length);
+      return parseTranslations(await readJsonBody(response), texts.length);
     },
   };
 }

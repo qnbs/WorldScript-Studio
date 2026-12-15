@@ -1,11 +1,20 @@
 // Bulk translator (#1377): provider-independent core and Azure adapter, against mocked endpoints only.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAzureTranslator,
+  httpsEndpoint,
   protectText,
   restoreText,
   retryAfterMs,
@@ -14,6 +23,7 @@ import {
   type Checkpoint,
   type CheckpointEntry,
   createBudget,
+  mergeWithDisk,
   normalizeResult,
   persistPair,
   planModule,
@@ -334,6 +344,56 @@ describe('interrupted writes and human edits', () => {
   });
 });
 
+describe('review wave 3', () => {
+  it('treats a value restored after a committed write as a human edit, not a crash', () => {
+    const committed = {
+      source: sourceFingerprint('Settings'),
+      origin: 'mt' as const,
+      value: valueFingerprint('Cài đặt'),
+    };
+    const plan = planModule({
+      en: { title: 'Settings' },
+      existing: { title: 'Thiết lập' },
+      checkpoint: { entries: { title: committed }, legacy: new Set() },
+    });
+    expect(plan).toEqual({ translate: [], keep: ['title'], stale: [], adopted: ['title'] });
+  });
+
+  it('keeps a curated value even when the new English equals it', () => {
+    const curated = { source: sourceFingerprint('Confirm'), origin: 'curated' as const };
+    const plan = planModule({
+      en: { ok: 'OK' },
+      existing: { ok: 'OK' },
+      checkpoint: { entries: { ok: curated }, legacy: new Set() },
+    });
+    expect(plan.stale).toEqual(['ok']);
+  });
+
+  it('stops instead of sleeping through a very long Retry-After', async () => {
+    const sleep = vi.fn(async () => {});
+    const throttled: Translator = {
+      translateBatch: async () =>
+        Promise.reject(new TranslationError('rate-limit', '429', { retryAfterMs: 3_000_000_000 })),
+    };
+    await expect(translateWithRetry(throttled, ['a'], 'vi', { sleep })).rejects.toMatchObject({
+      kind: 'throttled',
+    });
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('stops the run when usage cannot be recorded and sends nothing', async () => {
+    const { translator, calls } = fakeTranslator();
+    const budget = createBudget(100, () => {
+      throw new Error('disk full');
+    });
+    const { report } = await run({ translator, en: { save: 'Save' }, budget });
+    expect(calls).toEqual([]);
+    expect(report.stopped).toBe('budget');
+    expect(report.chars).toBe(0);
+    expect(budget.used).toBe(0);
+  });
+});
+
 describe('translateWithRetry', () => {
   it('retries rate limits with Retry-After, then succeeds', async () => {
     const sleep = vi.fn(async () => {});
@@ -399,13 +459,58 @@ describe('checkpoint persistence', () => {
     expect(() => readCheckpoint(file)).toThrow(/unrecognised checkpoint/);
   });
 
-  it('writes the checkpoint before the locale file', () => {
+  it('writes the checkpoint before the locale file and commits by dropping prev', () => {
     dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
     const localePath = join(dir, 'vi', 'tags.json');
     mkdirSync(join(localePath, 'blocked'), { recursive: true });
-    const entries = { a: { source: '0123456789abcdef', origin: 'mt' as const } };
-    expect(() => persistPair(localePath, join(dir, 'cp.json'), { a: 'x' }, entries)).toThrow();
+    const entries = {
+      a: { source: '0123456789abcdef', origin: 'mt' as const, prev: 'fedcba9876543210' },
+    };
+    expect(() =>
+      persistPair({ localePath, checkpointPath: join(dir, 'cp.json') }, { a: 'x' }, entries),
+    ).toThrow();
     expect(readCheckpoint(join(dir, 'cp.json')).entries).toEqual(entries);
+    expect(readdirSync(join(dir, 'vi'))).toEqual(['tags.json']);
+    const ok = join(dir, 'ok.json');
+    persistPair({ localePath: ok, checkpointPath: join(dir, 'cp2.json') }, { a: 'x' }, entries);
+    expect(readCheckpoint(join(dir, 'cp2.json')).entries['a']).toEqual({
+      source: '0123456789abcdef',
+      origin: 'mt',
+    });
+  });
+
+  it('keeps edits another editor made on disk during the run', () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const localePath = join(dir, 'tags.json');
+    writeFileSync(localePath, JSON.stringify({ title: 'Edited meanwhile', save: 'Save' }));
+    persistPair(
+      { localePath, checkpointPath: join(dir, 'cp.json') },
+      { title: 'Cài đặt', save: 'Lưu' },
+      {},
+      { title: 'Settings', save: 'Save' },
+    );
+    expect(JSON.parse(readFileSync(localePath, 'utf8'))).toEqual({
+      title: 'Edited meanwhile',
+      save: 'Lưu',
+    });
+    expect(mergeWithDisk({ a: '1' }, { b: '2' }, {})).toEqual({ a: '1', b: '2' });
+  });
+
+  it.each([
+    [
+      'array value fingerprint',
+      {
+        version: 2,
+        entries: { a: { source: '0123456789abcdef', origin: 'mt', value: ['0123456789abcdef'] } },
+      },
+    ],
+    ['broken v2 with a v1 done list', { version: 2, entries: [], done: [] }],
+    ['v1 with non-string keys', { done: [1] }],
+  ])('refuses a checkpoint with %s', (_label, data) => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const file = join(dir, 'cp.json');
+    writeFileSync(file, JSON.stringify(data));
+    expect(() => readCheckpoint(file)).toThrow(/unrecognised checkpoint/);
   });
 
   it('refuses an unreadable checkpoint instead of silently starting over', () => {
@@ -464,6 +569,8 @@ describe('Azure adapter (mocked fetch)', () => {
       t.translateBatch(['a'], 'vi').catch((e: TranslationError) => e);
     expect(await kinds(reply(401, 401000))).toMatchObject({ kind: 'auth', retryable: false });
     expect(await kinds(reply(403, 403001))).toMatchObject({ kind: 'quota', retryable: false });
+    expect(await kinds(reply(403, 403000))).toMatchObject({ kind: 'auth', retryable: false });
+    expect(await kinds(reply(408, 408001))).toMatchObject({ kind: 'transient', retryable: true });
     expect(await kinds(reply(429, 429001, { 'retry-after': '3' }))).toMatchObject({
       kind: 'rate-limit',
       retryAfterMs: 3000,
@@ -496,6 +603,27 @@ describe('Azure adapter (mocked fetch)', () => {
     expect(retryAfterMs(new Response(null, { status: 429 }), now)).toBeUndefined();
   });
 
+  it('sends the key only over HTTPS', () => {
+    expect(httpsEndpoint('https://example.cognitiveservices.azure.com/')).toBe(
+      'https://example.cognitiveservices.azure.com',
+    );
+    expect(() => httpsEndpoint('http://api.cognitive.microsofttranslator.com')).toThrow(/https/);
+    expect(() =>
+      createAzureTranslator({ key: 'k', region: 'global', endpoint: 'http://x' }),
+    ).toThrow(/https/);
+    expect(() => httpsEndpoint('not a url')).toThrow(/valid URL/);
+  });
+
+  it('retries an interrupted body but not a non-JSON one', async () => {
+    const stalled = {
+      ok: true,
+      status: 200,
+      text: async () => Promise.reject(new Error('body timeout')),
+    } as unknown as Response;
+    const t = make((async () => stalled) as unknown as typeof fetch);
+    await expect(t.translateBatch(['a'], 'vi')).rejects.toMatchObject({ kind: 'transient' });
+  });
+
   it('refuses to start without credentials', () => {
     expect(() => createAzureTranslator({ key: undefined, region: 'global' })).toThrow(
       /AZURE_TRANSLATOR_KEY/,
@@ -516,7 +644,7 @@ describe('bulk-translate CLI guards', () => {
     home ||= mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
     return spawnSync(process.execPath, ['scripts/bulk-translate-locales.mjs', ...args], {
       encoding: 'utf8',
-      env: { PATH: process.env['PATH'] ?? '', HOME: home },
+      env: { PATH: process.env['PATH'] ?? '', HOME: home, USERPROFILE: home },
     });
   };
 
@@ -538,6 +666,28 @@ describe('bulk-translate CLI guards', () => {
     expect(locked.status).toBe(2);
     expect(locked.stderr).toContain('another translation run holds');
     expect(readFileSync(lock, 'utf8')).toBe('12345\n');
+  });
+
+  it.each([['--monthly-limit'], ['--monthly-limit='], ['--dry-run=false']])(
+    'refuses the malformed option %s',
+    (arg) => {
+      const result = cli(
+        ['--lang=vi', '--files=tags', '--dry-run', arg].filter((a, i, all) => all.indexOf(a) === i),
+      );
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain('invalid option');
+    },
+  );
+
+  it('refuses a ledger row whose usage is not a count', () => {
+    home = mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
+    const ledger = join(home, '.local', 'state', 'worldscript-studio', 'translator-usage.json');
+    mkdirSync(join(ledger, '..'), { recursive: true });
+    const month = new Date().toISOString().slice(0, 7);
+    writeFileSync(ledger, JSON.stringify({ [month]: { azure: null } }));
+    const result = cli(['--lang=vi', '--files=tags', '--dry-run']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('malformed usage ledger');
   });
 
   it('refuses a damaged usage ledger instead of resetting it', () => {

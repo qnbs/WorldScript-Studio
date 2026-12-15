@@ -13,7 +13,7 @@
  * previous value (or stays absent) and is retried on the next run.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 /** Failure kinds a translator may raise. `retryable` errors are retried with backoff. */
@@ -28,7 +28,7 @@ export class TranslationError extends Error {
 }
 
 /** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
-export const FATAL_KINDS = new Set(['quota', 'auth', 'budget']);
+export const FATAL_KINDS = new Set(['quota', 'auth', 'budget', 'throttled']);
 
 const ORIGINS = new Set(['mt', 'glossary', 'memory', 'curated']);
 const FINGERPRINT = /^[0-9a-f]{16}$/;
@@ -108,10 +108,11 @@ function parseCheckpointFile(path) {
 const isPlainObject = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isOptionalFingerprint = (value) => value === undefined || FINGERPRINT.test(String(value));
+const isFingerprint = (value) => typeof value === 'string' && FINGERPRINT.test(value);
+const isOptionalFingerprint = (value) => value === undefined || isFingerprint(value);
 
 function hasValidFingerprints(entry) {
-  const required = FINGERPRINT.test(String(entry.source));
+  const required = isFingerprint(entry.source);
   return required && isOptionalFingerprint(entry.value) && isOptionalFingerprint(entry.prev);
 }
 
@@ -121,24 +122,40 @@ function isValidEntry(entry) {
 
 /** A v2 checkpoint grants overwrite authority, so every entry must be well-formed. */
 function isFingerprintCheckpoint(data) {
-  if (data?.version !== 2 || !isPlainObject(data.entries)) return false;
+  if (data.version !== 2 || !isPlainObject(data.entries)) return false;
   return Object.values(data.entries).every(isValidEntry);
+}
+
+const isLegacyCheckpoint = (data) =>
+  Array.isArray(data.done) && data.done.every((key) => typeof key === 'string');
+
+/** Picks the reader by version: a versioned file is v2 or refused; only unversioned files are v1. */
+function checkpointFrom(data) {
+  if (!isPlainObject(data)) return null;
+  if (data.version !== undefined) {
+    return isFingerprintCheckpoint(data) ? { entries: data.entries, legacy: new Set() } : null;
+  }
+  return isLegacyCheckpoint(data) ? { entries: {}, legacy: new Set(data.done) } : null;
 }
 
 /** Reads a checkpoint; v1 (`{ done: [...] }`) is returned as legacy keys without fingerprints. */
 export function readCheckpoint(path) {
   if (!existsSync(path)) return { entries: {}, legacy: new Set() };
-  const data = parseCheckpointFile(path);
-  if (isFingerprintCheckpoint(data)) return { entries: data.entries, legacy: new Set() };
-  if (Array.isArray(data?.done)) return { entries: {}, legacy: new Set(data.done) };
-  throw new Error(`unrecognised checkpoint format in ${path}`);
+  const checkpoint = checkpointFrom(parseCheckpointFile(path));
+  if (!checkpoint) throw new Error(`unrecognised checkpoint format in ${path}`);
+  return checkpoint;
 }
 
-/** Writes JSON atomically: a sibling temp file is renamed over the target. */
+/** Writes JSON atomically: a sibling temp file is renamed over the target, and removed on failure. */
 export function writeJsonAtomic(path, value) {
   const tmp = `${path}.tmp-${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-  renameSync(tmp, path);
+  try {
+    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    renameSync(tmp, path);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    throw error;
+  }
 }
 
 /** Orders `values` by the English key order; keys English no longer has are dropped. */
@@ -161,12 +178,17 @@ function classifyChangedValue(source, current, record) {
   return record.source === sourceFingerprint(source) ? 'adopt' : 'adopt-stale';
 }
 
+function classifyRecorded(source, record) {
+  const fresh = record.source === sourceFingerprint(source);
+  if (record.origin === 'curated') return fresh ? 'keep' : 'stale';
+  return fresh ? 'keep' : 'translate';
+}
+
 function classifyKey(source, current, record) {
   if (changedSinceWrite(current, record)) return classifyChangedValue(source, current, record);
-  if (record?.source === sourceFingerprint(source) && hasText(current)) return 'keep';
+  if (record && hasText(current)) return classifyRecorded(source, record);
   if (!hasText(current) || current === source) return 'translate';
-  if (!record) return 'keep';
-  return record.origin === 'curated' ? 'stale' : 'translate';
+  return record ? 'translate' : 'keep';
 }
 
 /**
@@ -192,14 +214,39 @@ export function planModule({ en, existing, checkpoint }) {
   return plan;
 }
 
+const withoutPrev = (entries) =>
+  Object.fromEntries(
+    Object.entries(entries).map(([key, { prev: _prev, ...entry }]) => [key, entry]),
+  );
+
 /**
- * Writes the checkpoint before the locale file. An interruption in between leaves the old value on
- * disk with a record whose `prev` matches it, which the next run retries (see classifyChangedValue).
+ * Values to write: this run's `values`, except keys changed on disk by someone else since the run
+ * read the file (`startValues`) — those keep the disk value and are adopted on the next run.
  */
-export function persistPair(localePath, checkpointPath, values, entries) {
+export function mergeWithDisk(values, onDisk, startValues) {
+  const merged = { ...values };
+  for (const key of new Set([...Object.keys(values), ...Object.keys(onDisk)])) {
+    if (onDisk[key] !== startValues[key]) merged[key] = onDisk[key];
+  }
+  return merged;
+}
+
+function readLocale(localePath) {
+  return existsSync(localePath) ? JSON.parse(readFileSync(localePath, 'utf8')) : {};
+}
+
+/**
+ * Three atomic writes: the checkpoint with `prev` (what the locale write replaces), the locale file
+ * (merged with concurrent edits on disk), then the checkpoint without `prev` as the commit marker.
+ * A value on disk that still equals a recorded `prev` therefore means the locale write never
+ * happened (retry); without `prev`, a differing value is a human edit (adopt).
+ */
+export function persistPair({ localePath, checkpointPath }, values, entries, startValues) {
   mkdirSync(dirname(localePath), { recursive: true });
+  const toWrite = startValues ? mergeWithDisk(values, readLocale(localePath), startValues) : values;
   writeJsonAtomic(checkpointPath, { version: 2, entries });
-  writeJsonAtomic(localePath, values);
+  writeJsonAtomic(localePath, toWrite);
+  writeJsonAtomic(checkpointPath, { version: 2, entries: withoutPrev(entries) });
 }
 
 function startsNewBatch(current, chars, item, limits) {
@@ -239,16 +286,32 @@ function retryDelay(error, attempt, policy) {
   return error.retryAfterMs ?? policy.baseDelayMs * 2 ** attempt;
 }
 
+/** A provider-requested wait beyond the cap stops the run (and frees the lock) instead of sleeping. */
+function boundedDelay(delay, policy) {
+  if (delay <= policy.maxDelayMs) return delay;
+  const resumeAt = new Date(Date.now() + delay).toISOString();
+  throw new TranslationError(
+    'throttled',
+    `provider asked to wait ${Math.ceil(delay / 1000)} s; resume after ${resumeAt}`,
+  );
+}
+
 /** Calls the translator with bounded retries for retryable errors; validates the result shape. */
 export async function translateWithRetry(translator, texts, lang, options = {}) {
-  const policy = { retries: 3, baseDelayMs: 2000, sleep: sleepFor, ...options };
+  const policy = {
+    retries: 3,
+    baseDelayMs: 2000,
+    maxDelayMs: 120_000,
+    sleep: sleepFor,
+    ...options,
+  };
   for (let attempt = 0; ; attempt++) {
     try {
       return oneResultPerText(await translator.translateBatch(texts, lang), texts.length);
     } catch (error) {
       const delay = retryDelay(error, attempt, policy);
       if (delay === null) throw error;
-      await policy.sleep(delay);
+      await policy.sleep(boundedDelay(delay, policy));
     }
   }
 }
@@ -265,8 +328,8 @@ export function createBudget(limit, onSpend = () => {}) {
       return this.used + chars <= this.limit;
     },
     spend(chars) {
-      this.used += chars;
       onSpend(chars);
+      this.used += chars;
     },
   };
 }
@@ -297,6 +360,15 @@ function uniqueSources(en, keys) {
     bySource.get(text).keys.push(key);
   }
   return [...bySource.values()];
+}
+
+/** Usage is recorded before a request; if recording fails nothing is sent and the run stops. */
+function chargeOrStop(budget, chars) {
+  try {
+    budget.spend(chars);
+  } catch (error) {
+    throw new TranslationError('budget', `usage could not be recorded: ${error.message}`);
+  }
 }
 
 const sumChars = (items, measure) => items.reduce((sum, item) => sum + measure(item.text), 0);
@@ -370,7 +442,7 @@ class ModuleRun {
         if (!budget.canSpend(chars)) {
           throw new TranslationError('budget', 'character budget exhausted before this attempt');
         }
-        budget.spend(chars);
+        chargeOrStop(budget, chars);
         this.report.chars += chars;
         return translator.translateBatch(texts, lang);
       },

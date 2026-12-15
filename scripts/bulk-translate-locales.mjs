@@ -58,15 +58,26 @@ function parseLedger(file) {
   }
 }
 
+/** Usage recorded for `month`: 0 only when the row or provider entry is absent; -1 when malformed. */
+function usageIn(data, month) {
+  if (!isRecord(data)) return -1;
+  const row = data[month];
+  if (row === undefined) return 0;
+  if (!isRecord(row)) return -1;
+  return row.azure === undefined ? 0 : row.azure;
+}
+
 /** Reads the ledger; only a missing file means zero usage — a damaged one stops the run untouched. */
 function readLedger(month) {
   const file = ledgerPath();
   if (!fs.existsSync(file)) return { data: {}, used: 0 };
   const data = parseLedger(file);
-  const used = isRecord(data) ? (data[month]?.azure ?? 0) : -1;
+  const used = usageIn(data, month);
   if (!isUsage(used)) throw new Error(`malformed usage ledger ${file}; fix it before translating`);
   return { data, used };
 }
+
+const currentMonth = () => new Date().toISOString().slice(0, 7);
 
 /**
  * One translating run per machine: two runs would each see the same remaining monthly allowance
@@ -94,18 +105,20 @@ function addToLedger(month, chars) {
 }
 
 const listOf = (value) => value.split(',').filter(Boolean);
-const OPTIONS = {
-  '--lang': (opts, value) => {
-    opts.lang = listOf(value);
-  },
-  '--files': (opts, value) => {
-    opts.files = listOf(value).map((f) => f.replace(/\.json$/, ''));
-  },
+const FLAGS = {
   '--all': (opts) => {
     opts.all = true;
   },
   '--dry-run': (opts) => {
     opts.dryRun = true;
+  },
+};
+const VALUE_OPTIONS = {
+  '--lang': (opts, value) => {
+    opts.lang = listOf(value);
+  },
+  '--files': (opts, value) => {
+    opts.files = listOf(value).map((f) => f.replace(/\.json$/, ''));
   },
   '--max-chars': (opts, value) => {
     opts.maxChars = Number(value);
@@ -117,6 +130,22 @@ const OPTIONS = {
     opts.delay = Number(value);
   },
 };
+
+/** Splits `--name=value`; `value` is null for a bare `--name` and '' for `--name=`. */
+function splitArg(arg) {
+  const eq = arg.indexOf('=');
+  return eq === -1
+    ? { name: arg, value: null }
+    : { name: arg.slice(0, eq), value: arg.slice(eq + 1) };
+}
+
+/** `--flag` takes no value; `--option=value` needs a non-empty one. */
+function applyArg(opts, arg) {
+  const { name, value } = splitArg(arg);
+  if (value === null && FLAGS[name]) return FLAGS[name](opts);
+  if (value && VALUE_OPTIONS[name]) return VALUE_OPTIONS[name](opts, value);
+  throw new Error(`invalid option ${arg}\n${USAGE}`);
+}
 
 const isCount = (n) => Number.isFinite(n) && n >= 0;
 const USAGE =
@@ -132,12 +161,7 @@ function validateOptions(opts) {
 
 function parseArgs(argv) {
   const opts = { lang: [], files: [], all: false, dryRun: false, ...DEFAULTS };
-  for (const arg of argv) {
-    const [name, value = ''] = arg.split('=');
-    const apply = OPTIONS[name];
-    if (!apply) throw new Error(`unknown option ${arg}\n${USAGE}`);
-    apply(opts, value);
-  }
+  for (const arg of argv) applyArg(opts, arg);
   return validateOptions(opts);
 }
 
@@ -186,13 +210,14 @@ async function runLang(lang, opts, ctx) {
   validateLang(lang);
   const glossaryAll = readJson(path.join(LOCALES, 'translation-glossary.json'), {});
   const memory = new Map();
-  const totals = { failed: 0, notAttempted: 0, stopped: null, pendingChars: 0 };
+  const totals = { failed: 0, notAttempted: 0, stale: 0, stopped: null, pendingChars: 0 };
   console.log(`\n🌐 ${lang}`);
   for (const module of modulesFor(lang, opts)) {
     const en = readJson(path.join(LOCALES, 'en', `${module}.json`), null);
     if (!en) throw new Error(`no English module ${module}`);
     const outPath = path.join(LOCALES, lang, `${module}.json`);
     const cpPath = path.join(ROOT, `.translation-progress-${lang}-${module}.json`);
+    const existing = readJson(outPath, {});
     const report = await translateModule({
       en,
       lang,
@@ -200,17 +225,19 @@ async function runLang(lang, opts, ctx) {
       dryRun: opts.dryRun,
       budget: ctx.budget,
       translator: ctx.translator,
-      existing: readJson(outPath, {}),
+      existing,
       checkpoint: readCheckpoint(cpPath),
       glossary: glossaryAll[lang],
       measure: (text) => protectText(text).length,
       batch: { maxItems: 50, maxChars: 5000 },
       retry: { retries: 4, baseDelayMs: 2000 },
-      persist: (values, entries) => persistPair(outPath, cpPath, values, entries),
+      persist: (values, entries) =>
+        persistPair({ localePath: outPath, checkpointPath: cpPath }, values, entries, existing),
     });
     summarise(module, report, opts.dryRun);
     totals.failed += report.failed.length;
     totals.notAttempted += report.notAttempted ?? 0;
+    totals.stale += report.stale.length;
     totals.pendingChars += report.pendingChars;
     if (report.stopped) {
       totals.stopped = report.stopped;
@@ -238,7 +265,7 @@ function createRunBudget(opts, month) {
     `Character budget: ${allowance} this run (per-run cap ${opts.maxChars}, ${used}/${opts.monthlyLimit} used in ${month}).`,
   );
   if (opts.dryRun) return createBudget(allowance);
-  return createBudget(allowance, (chars) => addToLedger(month, chars));
+  return createBudget(allowance, (chars) => addToLedger(currentMonth(), chars));
 }
 
 async function runAll(opts, ctx) {
@@ -246,7 +273,7 @@ async function runAll(opts, ctx) {
   for (const lang of opts.lang) {
     const totals = await runLang(lang, opts, ctx);
     outcome.pendingChars += totals.pendingChars;
-    if (totals.failed || totals.notAttempted) outcome.exitCode = 1;
+    if (totals.failed + totals.notAttempted + totals.stale > 0) outcome.exitCode = 1;
     if (totals.stopped) {
       console.error(
         `\n⛔ Stopped (${totals.stopped}). Nothing further was sent; re-run resumes from the checkpoint.`,
