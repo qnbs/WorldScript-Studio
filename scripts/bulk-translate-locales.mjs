@@ -300,6 +300,8 @@ async function runAll(opts, ctx) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  // QNBS-v3: every target is validated before the lock and before any locale is written.
+  for (const lang of opts.lang) validateLang(lang);
   if (!opts.dryRun) acquireRunLock();
   const budget = createRunBudget(opts, currentMonth());
   const translator = opts.dryRun ? null : azureTranslatorFromEnv();

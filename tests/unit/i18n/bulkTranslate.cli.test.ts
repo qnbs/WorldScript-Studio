@@ -60,6 +60,13 @@ describe('bulk-translate CLI guards', () => {
     expect(result.stderr).toContain(message);
   });
 
+  it('validates every target language before translating any of them', () => {
+    const result = cli(['--lang=vi,en', '--files=tags', '--dry-run']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('en is hand-translated');
+    expect(result.stdout).not.toContain('🌐 vi');
+  });
+
   it('refuses a ledger row whose usage is not a count', () => {
     home = mkdtempSync(join(tmpdir(), 'bulk-translate-home-'));
     const ledger = join(home, '.local', 'state', 'worldscript-studio', 'translator-usage.json');
