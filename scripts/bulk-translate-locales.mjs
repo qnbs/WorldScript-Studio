@@ -96,9 +96,13 @@ function acquireRunLock() {
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(130));
 }
 
-function addToLedger(month, chars) {
+/** Charges the month of dispatch and refuses a charge that would pass that month's limit. */
+function addToLedger(month, chars, monthlyLimit) {
   if (!chars) return;
-  const { data } = readLedger(month);
+  const { data, used } = readLedger(month);
+  if (used + chars > monthlyLimit) {
+    throw new Error(`monthly limit ${monthlyLimit} would be exceeded in ${month} (${used} used)`);
+  }
   data[month] = { ...data[month], azure: Number(data[month]?.azure ?? 0) + chars };
   fs.mkdirSync(path.dirname(ledgerPath()), { recursive: true });
   writeJsonAtomic(ledgerPath(), data);
@@ -142,8 +146,8 @@ function splitArg(arg) {
 /** `--flag` takes no value; `--option=value` needs a non-empty one. */
 function applyArg(opts, arg) {
   const { name, value } = splitArg(arg);
-  if (value === null && FLAGS[name]) return FLAGS[name](opts);
-  if (value && VALUE_OPTIONS[name]) return VALUE_OPTIONS[name](opts, value);
+  if (value === null && Object.hasOwn(FLAGS, name)) return FLAGS[name](opts);
+  if (value && Object.hasOwn(VALUE_OPTIONS, name)) return VALUE_OPTIONS[name](opts, value);
   throw new Error(`invalid option ${arg}\n${USAGE}`);
 }
 
@@ -151,11 +155,19 @@ const isCount = (n) => Number.isFinite(n) && n >= 0;
 const USAGE =
   'Usage: node scripts/bulk-translate-locales.mjs --lang=vi (--all | --files=a,b) [--dry-run] [--max-chars=N] [--monthly-limit=N] [--delay=ms]';
 
+// QNBS-v3: Node runs a longer setTimeout after 1 ms, so a larger --delay would silently not wait.
+const MAX_TIMER_MS = 2_147_483_647;
+
+/** `--all` and `--files` are alternatives; exactly one must select the modules. */
+function hasOneTarget(opts) {
+  return opts.all !== opts.files.length > 0;
+}
+
 function validateOptions(opts) {
   const invalid = ['maxChars', 'monthlyLimit', 'delay'].find((key) => !isCount(opts[key]));
   if (invalid) throw new Error(`--${invalid} must be a non-negative number`);
-  const hasTarget = opts.all || opts.files.length > 0;
-  if (!opts.lang.length || !hasTarget) throw new Error(USAGE);
+  if (opts.delay > MAX_TIMER_MS) throw new Error(`--delay must be at most ${MAX_TIMER_MS} ms`);
+  if (!opts.lang.length || !hasOneTarget(opts)) throw new Error(USAGE);
   return opts;
 }
 
@@ -227,6 +239,7 @@ async function runLang(lang, opts, ctx) {
       dryRun: opts.dryRun,
       budget: ctx.budget,
       translator: ctx.translator,
+      pace: ctx.pace,
       existing,
       checkpoint: readCheckpoint(cpPath),
       glossary: glossaryAll[lang],
@@ -252,16 +265,8 @@ async function runLang(lang, opts, ctx) {
   return totals;
 }
 
-/** Wraps the provider so every request waits `ms` first (gentle on the F0 rate limit). */
-function throttle(translator, ms) {
-  const wait = () => new Promise((resolve) => setTimeout(resolve, ms));
-  return {
-    async translateBatch(texts, lang) {
-      await wait();
-      return translator.translateBatch(texts, lang);
-    },
-  };
-}
+/** Every request waits `ms` first (gentle on the F0 rate limit); the core paces before charging. */
+const paceEvery = (ms) => () => new Promise((resolve) => setTimeout(resolve, ms));
 
 function createRunBudget(opts, month) {
   const { used } = readLedger(month);
@@ -270,7 +275,7 @@ function createRunBudget(opts, month) {
     `Character budget: ${allowance} this run (per-run cap ${opts.maxChars}, ${used}/${opts.monthlyLimit} used in ${month}).`,
   );
   if (opts.dryRun) return createBudget(allowance);
-  return createBudget(allowance, (chars) => addToLedger(currentMonth(), chars));
+  return createBudget(allowance, (chars) => addToLedger(currentMonth(), chars, opts.monthlyLimit));
 }
 
 async function runAll(opts, ctx) {
@@ -293,10 +298,9 @@ async function runAll(opts, ctx) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.dryRun) acquireRunLock();
-  const month = new Date().toISOString().slice(0, 7);
-  const budget = createRunBudget(opts, month);
-  const translator = opts.dryRun ? null : throttle(azureTranslatorFromEnv(), opts.delay);
-  const outcome = await runAll(opts, { budget, translator });
+  const budget = createRunBudget(opts, currentMonth());
+  const translator = opts.dryRun ? null : azureTranslatorFromEnv();
+  const outcome = await runAll(opts, { budget, translator, pace: paceEvery(opts.delay) });
   if (opts.dryRun) {
     const fits = outcome.pendingChars <= budget.limit ? 'fits' : 'EXCEEDS';
     console.log(
@@ -307,10 +311,11 @@ async function main() {
       `\nSent ${budget.used} characters. Run \`pnpm run i18n:check\` to validate parity.`,
     );
   }
-  process.exit(outcome.exitCode);
+  // QNBS-v3: exitCode (not exit()) lets piped stdout/stderr flush; the exit listener still frees the lock.
+  process.exitCode = outcome.exitCode;
 }
 
 main().catch((error) => {
   console.error(`bulk-translate: ${error.message}`);
-  process.exit(2);
+  process.exitCode = 2;
 });

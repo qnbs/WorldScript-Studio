@@ -28,7 +28,7 @@ export class TranslationError extends Error {
 }
 
 /** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
-export const FATAL_KINDS = new Set(['quota', 'auth', 'budget', 'throttled']);
+export const FATAL_KINDS = new Set(['quota', 'auth', 'budget', 'throttled', 'conflict']);
 
 const ORIGINS = new Set(['mt', 'glossary', 'memory', 'curated']);
 const FINGERPRINT = /^[0-9a-f]{16}$/;
@@ -111,8 +111,11 @@ const isPlainObject = (value) =>
 const isFingerprint = (value) => typeof value === 'string' && FINGERPRINT.test(value);
 const isOptionalFingerprint = (value) => value === undefined || isFingerprint(value);
 
+// QNBS-v3: a recovery marker is only meaningful next to the value it guards, so `prev` requires `value`.
+const hasGuardedMarker = (entry) => entry.prev === undefined || entry.value !== undefined;
+
 function hasValidFingerprints(entry) {
-  const required = isFingerprint(entry.source);
+  const required = isFingerprint(entry.source) && hasGuardedMarker(entry);
   return required && isOptionalFingerprint(entry.value) && isOptionalFingerprint(entry.prev);
 }
 
@@ -230,59 +233,76 @@ function committedEntries(entries, written) {
   return out;
 }
 
-/**
- * Values to write: this run's `values`, except keys changed on disk by someone else since this
- * process last read or wrote the file (`baseline`) — those keep the disk value and are adopted on
- * the next run.
- */
-export function mergeWithDisk(values, onDisk, baseline) {
-  const merged = { ...values };
-  for (const key of new Set([...Object.keys(values), ...Object.keys(onDisk)])) {
-    if (onDisk[key] !== baseline[key]) merged[key] = onDisk[key];
-  }
-  return merged;
-}
-
 function readLocale(localePath) {
   return existsSync(localePath) ? JSON.parse(readFileSync(localePath, 'utf8')) : {};
 }
 
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function sameValues(a, b) {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
+}
+
 /**
- * Three atomic writes: the checkpoint with `prev` (what the locale write replaces), the locale file
- * (merged with concurrent edits on disk), then the checkpoint without `prev` for the entries whose
- * replacement is now on disk (the commit marker). A value on disk that still equals a recorded
- * `prev` therefore means the locale write never happened (retry); without `prev`, a differing value
- * is a human edit (adopt). Returns the committed state: the values written (the caller's next
+ * The run never merges with, or writes over, a locale file someone else changed: it stops instead,
+ * and the next run adopts the edit. This check cannot close the short window before the rename, so
+ * a locale must not be edited while a run for it is active.
+ */
+function assertUnchangedOnDisk(localePath, baseline) {
+  if (sameValues(readLocale(localePath), baseline)) return;
+  throw new TranslationError(
+    'conflict',
+    `${localePath} was changed outside this run; nothing was written. Rerun to adopt the edit.`,
+  );
+}
+
+/**
+ * Three atomic writes: the checkpoint with `prev` (what the locale write replaces), the locale file,
+ * then the checkpoint without `prev` for the entries whose replacement is now on disk (the commit
+ * marker). A value on disk that still equals a recorded `prev` therefore means the locale write
+ * never happened (retry); without `prev`, a differing value is a human edit (adopt). `baseline` is
+ * what the run last read or wrote. Returns the committed state: the values written (the next
  * `baseline`) and the entries as the checkpoint now holds them.
  */
 export function persistPair({ localePath, checkpointPath }, values, entries, baseline) {
   mkdirSync(dirname(localePath), { recursive: true });
-  const toWrite = baseline ? mergeWithDisk(values, readLocale(localePath), baseline) : values;
+  if (baseline) assertUnchangedOnDisk(localePath, baseline);
   writeJsonAtomic(checkpointPath, { version: 2, entries });
-  writeJsonAtomic(localePath, toWrite);
-  const committed = committedEntries(entries, toWrite);
+  writeJsonAtomic(localePath, values);
+  const committed = committedEntries(entries, values);
   writeJsonAtomic(checkpointPath, { version: 2, entries: committed });
-  return { values: toWrite, entries: committed };
+  return { values, entries: committed };
 }
 
-function startsNewBatch(current, chars, item, limits) {
+const BATCH_DEFAULTS = { maxItems: 25, maxChars: 5000 };
+const rawLength = (text) => text.length;
+
+function startsNewBatch(current, chars, size, limits) {
   if (current.length === 0) return false;
-  return current.length >= limits.maxItems || chars + item.text.length > limits.maxChars;
+  return current.length >= limits.maxItems || chars + size > limits.maxChars;
 }
 
-/** Splits items into batches bounded by count and characters. */
-export function batchTexts(items, { maxItems = 25, maxChars = 5000 } = {}) {
+/**
+ * Splits items into batches bounded by count and by characters as `measure` counts them (the
+ * protected text the provider receives). An item larger than `maxChars` alone is the caller's to
+ * reject before sending.
+ */
+export function batchTexts(items, limits = {}, measure = rawLength) {
+  const bounds = { ...BATCH_DEFAULTS, ...limits };
   const batches = [];
   let current = [];
   let chars = 0;
   for (const item of items) {
-    if (startsNewBatch(current, chars, item, { maxItems, maxChars })) {
+    const size = measure(item.text);
+    if (startsNewBatch(current, chars, size, bounds)) {
       batches.push(current);
       current = [];
       chars = 0;
     }
     current.push(item);
-    chars += item.text.length;
+    chars += size;
   }
   if (current.length) batches.push(current);
   return batches;
@@ -298,7 +318,10 @@ function oneResultPerText(result, count) {
 /** Milliseconds to wait before the next attempt, or null when the error must propagate. */
 function retryDelay(error, attempt, policy) {
   const retryable = error instanceof TranslationError && error.retryable;
-  if (!retryable || attempt >= policy.retries) return null;
+  if (!retryable) return null;
+  // QNBS-v3: an over-cap provider wait stops the run even on the last attempt, so no batch is sent into it.
+  if (error.retryAfterMs !== undefined) boundedDelay(error.retryAfterMs, policy);
+  if (attempt >= policy.retries) return null;
   return error.retryAfterMs ?? policy.baseDelayMs * 2 ** attempt;
 }
 
@@ -460,9 +483,11 @@ class ModuleRun {
 
   /** Wraps the provider so every attempt, retries included, is checked against and charged to the budget. */
   chargedTranslator(chars) {
-    const { translator, budget } = this.options;
+    const { translator, budget, pace } = this.options;
     return {
       translateBatch: async (texts, lang) => {
+        // QNBS-v3: pacing comes first, so the charge (and its month) is taken right before dispatch.
+        if (pace) await pace();
         if (!budget.canSpend(chars)) {
           throw new TranslationError('budget', 'character budget exhausted before this attempt');
         }
@@ -509,8 +534,21 @@ class ModuleRun {
     this.persist();
   }
 
+  /** An item the provider could not take in one request fails before anything is charged. */
+  dropOversized(pending, measure) {
+    const maxChars = this.options.batch?.maxChars ?? BATCH_DEFAULTS.maxChars;
+    const fits = [];
+    for (const item of pending) {
+      if (measure(item.text) <= maxChars) fits.push(item);
+      else
+        for (const key of item.keys) this.fail(key, `request: longer than ${maxChars} characters`);
+    }
+    return fits;
+  }
+
   async sendAll(pending, measure) {
-    for (const batch of batchTexts(pending, this.options.batch)) {
+    const sendable = this.dropOversized(pending, measure);
+    for (const batch of batchTexts(sendable, this.options.batch, measure)) {
       const chars = sumChars(batch, measure);
       if (!this.options.budget.canSpend(chars)) {
         this.report.stopped = 'budget';
@@ -534,6 +572,8 @@ class ModuleRun {
  * condition (quota, auth, budget) that must end the whole run.
  */
 export async function translateModule(options) {
+  if (!options.dryRun && !options.translator)
+    throw new Error('a translator is required unless dryRun');
   const run = new ModuleRun(options);
   const plan = planModule(options);
   run.adopt(plan.adopted);

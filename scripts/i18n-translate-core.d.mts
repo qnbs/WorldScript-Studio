@@ -5,6 +5,7 @@ export type TranslationErrorKind =
   | 'auth'
   | 'budget'
   | 'throttled'
+  | 'conflict'
   | 'malformed'
   | 'request';
 export class TranslationError extends Error {
@@ -53,19 +54,19 @@ export interface ModuleReport {
   chars: number;
   pendingChars: number;
   notAttempted?: number;
-  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | null;
+  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | 'conflict' | null;
 }
-export interface TranslateModuleOptions {
+interface TranslateModuleBase {
   en: Record<string, unknown>;
   existing: Record<string, unknown>;
   checkpoint: Checkpoint;
-  translator: Translator | null;
   budget: Budget;
   memory: Map<string, string>;
   lang: string;
   glossary?: Record<string, string>;
-  dryRun?: boolean;
   measure?: (text: string) => number;
+  /** Awaited before every attempt, before the budget is charged. */
+  pace?: () => Promise<void>;
   batch?: { maxItems?: number; maxChars?: number };
   retry?: RetryOptions;
   persist(
@@ -73,6 +74,9 @@ export interface TranslateModuleOptions {
     entries: Record<string, CheckpointEntry>,
   ): CommittedState | undefined;
 }
+/** A translator is required unless the run is a dry run. */
+export type TranslateModuleOptions = TranslateModuleBase &
+  ({ dryRun: true; translator?: Translator | null } | { dryRun?: false; translator: Translator });
 export const FATAL_KINDS: Set<string>;
 export function sourceFingerprint(text: string): string;
 export function valueFingerprint(value: unknown): string;
@@ -86,11 +90,6 @@ export function persistPair(
   entries: Record<string, CheckpointEntry>,
   baseline?: Record<string, unknown>,
 ): CommittedState;
-export function mergeWithDisk(
-  values: Record<string, unknown>,
-  onDisk: Record<string, unknown>,
-  baseline: Record<string, unknown>,
-): Record<string, unknown>;
 export function placeholderSignature(text: string): string;
 export function normalizeResult(source: string, translated: unknown): unknown;
 export function rejectionReason(source: string, translated: unknown): string | null;
@@ -107,7 +106,8 @@ export function planModule(input: {
 }): { translate: string[]; keep: string[]; stale: string[]; adopted: string[] };
 export function batchTexts<T extends { text: string }>(
   items: T[],
-  options?: { maxItems?: number; maxChars?: number },
+  limits?: { maxItems?: number; maxChars?: number },
+  measure?: (text: string) => number,
 ): T[][];
 export function translateWithRetry(
   translator: Translator,

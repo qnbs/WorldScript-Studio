@@ -38,30 +38,39 @@ export function restoreText(html) {
 export function retryAfterMs(response, now = Date.now()) {
   const value = response.headers.get('retry-after');
   if (!value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return seconds > 0 ? seconds * 1000 : undefined;
+  // QNBS-v3: delta-seconds first; a digit run too long for a Number becomes Infinity (over the cap, so the run stops).
+  if (/^\d+$/.test(value.trim())) {
+    const seconds = Number(value.trim());
+    return seconds > 0 ? seconds * 1000 : undefined;
+  }
   const at = Date.parse(value);
   return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
+/** Only the status and a numeric Azure code are reported; provider message text never reaches logs. */
 async function readError(response) {
+  let code = '';
   try {
-    const body = await response.json();
-    const code = String(body?.error?.code ?? '');
-    const detail = body?.error?.message ? ` ${code}: ${body.error.message}` : '';
-    return { code, message: `HTTP ${response.status}${detail}` };
+    const raw = String((await response.json())?.error?.code ?? '');
+    if (/^\d{6}$/.test(raw)) code = raw;
   } catch {
-    return { code: '', message: `HTTP ${response.status}` };
+    // A body that is not JSON carries no usable code.
   }
+  return {
+    code,
+    message: code ? `HTTP ${response.status} (code ${code})` : `HTTP ${response.status}`,
+  };
 }
 
 // QNBS-v3: Azure documents 403001 as free-tier quota exhausted; any other 403 is an authorization problem.
 const QUOTA_CODE = '403001';
 
-function rateLimitError(response, message) {
+function retryableError(kind, response, message) {
   const ms = retryAfterMs(response);
-  return new TranslationError('rate-limit', message, ms === undefined ? {} : { retryAfterMs: ms });
+  return new TranslationError(kind, message, ms === undefined ? {} : { retryAfterMs: ms });
 }
+
+const isRedirect = (status) => status >= 300 && status < 400;
 
 // QNBS-v3: 408 (408001/408002: service still initialising, request timeout) is retryable per Azure's guidance.
 const STATUS_KINDS = {
@@ -72,11 +81,17 @@ const STATUS_KINDS = {
 
 /** Maps an Azure HTTP error to a TranslationError kind. */
 export async function errorFromResponse(response) {
+  const { status } = response;
+  // QNBS-v3: redirects are refused (the key must not follow them) and never retried.
+  if (isRedirect(status))
+    return new TranslationError('request', `HTTP ${status}: redirect refused`);
   const { code, message } = await readError(response);
-  if (response.status === 429) return rateLimitError(response, message);
-  const kindOf = STATUS_KINDS[response.status];
+  if (status === 429) return retryableError('rate-limit', response, message);
+  const kindOf = STATUS_KINDS[status];
   if (kindOf) return new TranslationError(kindOf(code), message);
-  return new TranslationError(response.status >= 500 ? 'transient' : 'request', message);
+  return status >= 500
+    ? retryableError('transient', response, message)
+    : new TranslationError('request', message);
 }
 
 // QNBS-v3: one deadline covers the request and its body, so a silent provider cannot hold the run lock.
@@ -122,7 +137,8 @@ function parseTranslations(body, count) {
     throw new TranslationError('malformed', 'response is not one result per input text');
   }
   return body.map((item) => {
-    const text = item?.translations?.[0]?.text;
+    const translations = item?.translations;
+    const text = Array.isArray(translations) ? translations[0]?.text : undefined;
     if (typeof text !== 'string') throw new TranslationError('malformed', 'result without text');
     return restoreText(text);
   });
@@ -153,6 +169,7 @@ export function createAzureTranslator({
         },
         body: JSON.stringify(texts.map((text) => ({ Text: protectText(text) }))),
         signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'manual',
       });
       if (!response.ok) throw await errorFromResponse(response);
       return parseTranslations(await readJsonBody(response), texts.length);
