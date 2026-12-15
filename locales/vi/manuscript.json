@@ -51,7 +51,7 @@
   "manuscript.leftPanel.mobileChapters": "Mục lục",
   "manuscript.leftPanel.mobileBinder": "Tư liệu",
   "manuscript.leftPanel.openDrawer": "Mở thanh bên",
-  "manuscript.sectionHistory.title": "Lịch sử bộ phận",
+  "manuscript.sectionHistory.title": "Lịch sử phần",
   "manuscript.sectionHistory.saveSnapshot": "Lưu ảnh chụp tiết diện",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — trạm kiểm soát",
   "manuscript.sectionHistory.empty": "Chưa có snapshot cho phần này.",
