@@ -571,9 +571,16 @@ class ModuleRun {
  * interrupted run keeps all accepted work. Returns a truthful report; `stopped` names a fatal
  * condition (quota, auth, budget) that must end the whole run.
  */
-/** Preserve-first: a value that is not a string is never planned over; the module is refused untouched. */
-function assertStringValues(values, label) {
-  const bad = Object.keys(values).filter((key) => typeof values[key] !== 'string');
+/**
+ * Preserve-first: only a JSON object of strings may be planned over. A malformed root (array, number,
+ * null) or a non-string value stops the module untouched; an empty English module is refused too,
+ * because writing against it would erase the locale.
+ */
+function assertStringMap(values, label, { nonEmpty = false } = {}) {
+  if (!isPlainObject(values)) throw new Error(`${label} is not a JSON object; fix it first`);
+  const keys = Object.keys(values);
+  if (nonEmpty && keys.length === 0) throw new Error(`${label} has no keys; fix it first`);
+  const bad = keys.filter((key) => typeof values[key] !== 'string');
   if (bad.length) {
     throw new Error(
       `${label} has non-string value(s) for ${bad.slice(0, 5).join(', ')}; fix them first`,
@@ -584,8 +591,8 @@ function assertStringValues(values, label) {
 export async function translateModule(options) {
   if (!options.dryRun && !options.translator)
     throw new Error('a translator is required unless dryRun');
-  assertStringValues(options.en, 'English module');
-  assertStringValues(options.existing, 'locale file');
+  assertStringMap(options.en, 'English module', { nonEmpty: true });
+  assertStringMap(options.existing, 'locale file');
   const run = new ModuleRun(options);
   const plan = planModule(options);
   run.adopt(plan.adopted);

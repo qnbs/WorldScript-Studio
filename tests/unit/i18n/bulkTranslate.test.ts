@@ -382,6 +382,27 @@ describe('retry cap, request size, pacing and translator guard', () => {
     );
   });
 
+  it.each([
+    ['an array root', [], /English module is not a JSON object/],
+    ['a number root', 42, /English module is not a JSON object/],
+    ['an empty module', {}, /English module has no keys/],
+  ])(
+    'refuses an English module with %s before anything is written',
+    async (_label, en, message) => {
+      const persist = vi.fn();
+      await expect(
+        run({
+          translator: null,
+          dryRun: true,
+          en: en as Record<string, unknown>,
+          existing: { save: 'Lưu' },
+          persist,
+        }),
+      ).rejects.toThrow(message);
+      expect(persist).not.toHaveBeenCalled();
+    },
+  );
+
   it('refuses to send without a translator', async () => {
     await expect(run({ translator: null, en: { save: 'Save' } })).rejects.toThrow(
       /translator is required/,
