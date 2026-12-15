@@ -1,0 +1,70 @@
+name: Agent skills layout
+
+# Qualifies docs/AGENT-SKILLS.md on Linux and on a Windows checkout without symlink support:
+# the canonical .agents/skills tree must validate, and every .claude/skills adapter must resolve
+# to its canonical skill, after `--repair` where git wrote the links as text files.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.agents/skills/**'
+      - '.claude/skills/**'
+      - 'scripts/check-agent-skills.mjs'
+      - '.github/workflows/agent-skills.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.agents/skills/**'
+      - '.claude/skills/**'
+      - 'scripts/check-agent-skills.mjs'
+      - '.github/workflows/agent-skills.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    name: Agent skills (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disable symlinks like a default Git for Windows checkout
+        if: runner.os == 'Windows'
+        run: git config --global core.symlinks false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate layout (Linux, native symlinks)
+        if: runner.os == 'Linux'
+        run: node scripts/check-agent-skills.mjs
+
+      - name: Repair text placeholders into junctions and validate (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          adapters=$(ls .claude/skills | wc -l)
+          placeholders=$(find .claude/skills -mindepth 1 -maxdepth 1 -type f | wc -l)
+          echo "adapters=$adapters placeholders_before_repair=$placeholders"
+          test "$adapters" -gt 0
+          test "$placeholders" -eq "$adapters"
+          node scripts/check-agent-skills.mjs --repair
+
+      - name: Claude adapters serve the canonical SKILL.md and leave git clean
+        run: |
+          set -euo pipefail
+          for entry in .claude/skills/*; do
+            name=$(basename "$entry")
+            cmp "$entry/SKILL.md" ".agents/skills/$name/SKILL.md"
+          done
+          test -z "$(git status --porcelain)"
+          echo "OK: $(ls .claude/skills | wc -l) adapter(s) resolve to canonical skills; worktree clean."
