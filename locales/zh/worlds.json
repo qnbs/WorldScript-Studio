@@ -36,7 +36,7 @@
   "worlds.heuristic.culture": "描述受 {{concept}}塑造的民族、信仰和日常生活。",
   "worlds.heuristic.description": "一个以其核心前提定义的世界： {{concept}}。",
   "worlds.heuristic.geography": "概述 {{concept}}的主要区域、气候和自然特征。",
-  "worlds.heuristic.magicSystem": "界定 {{concept}}中权力的规则、成本和限制。",
+  "worlds.heuristic.magicSystem": "界定 {{concept}} 中力量的规则、代价与限制。",
   "worlds.heuristic.name": "新世界",
   "worlds.loading.profile": "正在生成详细的世界概况...",
   "worlds.newWorldName": "New 世界",

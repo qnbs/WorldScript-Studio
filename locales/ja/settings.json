@@ -713,7 +713,7 @@
   "settings.privacy.encryptionModalUnlockTitle": "暗号化ストレージのロックを解除する",
   "settings.privacy.encryptionNewPassphrase": "新しいパスフレーズ",
   "settings.privacy.encryptionPassphrase": "ストレージパスフレーズ",
-  "settings.privacy.encryptionRecoveryBodyDisable": "以前の暗号化無効化の試みが中断されました。安全に削除を完了するには、パスフレーズを入力してください。",
+  "settings.privacy.encryptionRecoveryBodyDisable": "以前の暗号化の無効化が中断されました。パスフレーズを入力して、暗号化の解除を安全に完了してください。",
   "settings.privacy.encryptionRecoveryBodyRotate": "以前のパスフレーズの変更が中断されました。安全に終了するには、古いパスフレーズと新しいパスフレーズを入力してください。",
   "settings.privacy.encryptionRecoveryFailed": "回復が完了できませんでした。データは失われていません — もう一度お試しください。",
   "settings.privacy.encryptionRecoveryResumeButton": "再開",

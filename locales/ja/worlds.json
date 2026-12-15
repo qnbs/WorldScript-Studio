@@ -36,7 +36,7 @@
   "worlds.heuristic.culture": "{{concept}}によって形作られた人々、信仰、日常生活について説明してください。",
   "worlds.heuristic.description": "その中心的な前提によって定義される世界: {{concept}}。",
   "worlds.heuristic.geography": "{{concept}}の主な地域、気候、自然の特徴を概説する。",
-  "worlds.heuristic.magicSystem": "{{concept}}における権限のルール、コスト、限界を定義する。",
+  "worlds.heuristic.magicSystem": "{{concept}}における力のルール、代償、限界を定義する。",
   "worlds.heuristic.name": "新しい世界",
   "worlds.loading.profile": "詳細な世界プロファイルを生成しています...",
   "worlds.newWorldName": "New 世界",
