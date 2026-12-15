@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { I18nContext } from '../../contexts/I18nContext';
 import { Icon } from './Icon';
 
@@ -31,6 +31,7 @@ interface SelectProps {
 function useSelectDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -39,7 +40,10 @@ function useSelectDropdown() {
       }
     };
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key !== 'Escape') return;
+      // QNBS-v3: focus inside the panel would be lost when it unmounts; hand it back to the trigger.
+      if (containerRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+      setIsOpen(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
@@ -51,7 +55,18 @@ function useSelectDropdown() {
     };
   }, []);
 
-  return { isOpen, setIsOpen, containerRef };
+  return { isOpen, setIsOpen, containerRef, triggerRef };
+}
+
+/**
+ * Whether opening the list should move focus into its search field. Keyboard activation (a click
+ * with `detail === 0`) and a mouse expect to type; a touch or pen tap is browsing, and focusing an
+ * editable field there summons the on-screen keyboard over the list (#1393). Unknown pointer types
+ * get no implicit focus; the search field is always one tap or Tab away.
+ */
+export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string | null): boolean {
+  if (clickDetail === 0) return true;
+  return pointerType === 'mouse';
 }
 
 function matchesSearch(label: string, query: string): boolean {
@@ -77,18 +92,21 @@ export const Select = React.memo(
     // QNBS-v3: Graceful fallback when rendered outside an I18nProvider (e.g. isolated unit tests).
     const i18n = useContext(I18nContext);
     const t = i18n?.t ?? ((key: string) => key);
-    const { isOpen, setIsOpen, containerRef } = useSelectDropdown();
+    const { isOpen, setIsOpen, containerRef, triggerRef } = useSelectDropdown();
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const lastPointerTypeRef = useRef<string | null>(null);
+    const groupIdBase = useId();
+    const focusSearchOnOpenRef = useRef(false);
 
     // QNBS-v3: Reset search whenever the dropdown closes so reopening shows the full list.
     useEffect(() => {
       if (!isOpen) setSearchQuery('');
     }, [isOpen]);
 
-    // QNBS-v3: Focus the search input when the dropdown opens (only when searchable).
+    // QNBS-v3: focus the search input on open only for keyboard or mouse opens (#1393); see shouldFocusSearchOnOpen.
     useEffect(() => {
-      if (isOpen && searchable) {
+      if (isOpen && searchable && focusSearchOnOpenRef.current) {
         searchInputRef.current?.focus();
       }
     }, [isOpen, searchable]);
@@ -118,51 +136,68 @@ export const Select = React.memo(
         onChange(opt.value);
         setIsOpen(false);
         setSearchQuery('');
+        triggerRef.current?.focus();
       },
-      [onChange, setIsOpen],
+      [onChange, setIsOpen, triggerRef],
     );
+
+    const handleTriggerClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      focusSearchOnOpenRef.current = shouldFocusSearchOnOpen(
+        event.detail,
+        lastPointerTypeRef.current,
+      );
+      lastPointerTypeRef.current = null;
+      setIsOpen(!isOpen);
+    };
 
     const hasResults = (filteredOptions?.length ?? 0) > 0 || (filteredGroups?.length ?? 0) > 0;
 
-    const renderOption = (opt: SelectOption) => {
+    const renderOption = (opt: SelectOption, groupHeadingId?: string) => {
       const isActive = opt.value === value;
       return (
-        <li key={opt.value}>
-          <button
-            type="button"
-            onClick={() => handleSelect(opt)}
-            role="option"
-            aria-selected={isActive}
-            disabled={opt.disabled}
-            className={`w-full flex items-center justify-between px-4 py-2 text-left text-sm transition-colors ${
-              isActive
-                ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
-                : opt.disabled
-                  ? 'text-[var(--sc-text-muted)] cursor-not-allowed opacity-50'
-                  : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]'
-            } focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
-          >
-            <span>{opt.label}</span>
-            {isActive && (
-              <Icon
-                name="check"
-                size="sm"
-                className="text-[var(--sc-accent)] flex-shrink-0"
-                aria-hidden
-              />
-            )}
-          </button>
-        </li>
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => handleSelect(opt)}
+          role="option"
+          aria-selected={isActive}
+          aria-describedby={groupHeadingId}
+          disabled={opt.disabled}
+          className={`w-full flex items-center justify-between px-4 py-2 text-left text-sm transition-colors ${
+            isActive
+              ? 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]'
+              : opt.disabled
+                ? 'text-[var(--sc-text-muted)] cursor-not-allowed opacity-50'
+                : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]'
+          } focus-visible:outline-none focus-visible:bg-[var(--sc-surface-raised)]`}
+        >
+          <span>{opt.label}</span>
+          {isActive && (
+            <Icon
+              name="check"
+              size="sm"
+              className="text-[var(--sc-accent)] flex-shrink-0"
+              aria-hidden
+            />
+          )}
+        </button>
       );
     };
 
     return (
       <div className={`relative ${className}`} ref={containerRef}>
         <button
+          ref={triggerRef}
           id={id}
           type="button"
           disabled={disabled}
-          onClick={() => setIsOpen(!isOpen)}
+          onPointerDown={(event) => {
+            lastPointerTypeRef.current = event.pointerType;
+          }}
+          onKeyDown={() => {
+            lastPointerTypeRef.current = null;
+          }}
+          onClick={handleTriggerClick}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           aria-label={ariaLabel}
@@ -181,11 +216,8 @@ export const Select = React.memo(
         </button>
 
         {isOpen && (
-          <div
-            role="listbox"
-            aria-label={ariaLabel}
-            className="absolute top-full left-0 mt-2 w-full max-h-64 overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)]"
-          >
+          // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
+          <div className="absolute top-full left-0 mt-2 w-full max-h-64 overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)]">
             {searchable && (
               <div className="px-3 pt-3 pb-1">
                 <input
@@ -200,22 +232,29 @@ export const Select = React.memo(
                 />
               </div>
             )}
-            <ul className="py-1">
-              {!hasResults && searchable && (
-                <li className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
-                  {t('common.noResults')}
-                </li>
-              )}
-              {filteredOptions?.map(renderOption)}
-              {filteredGroups?.map((group) => (
-                <React.Fragment key={group.label}>
-                  <li className="px-4 py-1.5 text-xs font-semibold text-[var(--sc-text-muted)] uppercase tracking-wide">
-                    {group.label}
-                  </li>
-                  {group.options.map(renderOption)}
-                </React.Fragment>
-              ))}
-            </ul>
+            {!hasResults && searchable && (
+              <p role="status" className="px-4 py-2 text-sm text-[var(--sc-text-muted)]">
+                {t('common.noResults')}
+              </p>
+            )}
+            <div role="listbox" aria-label={ariaLabel} className="py-1">
+              {filteredOptions?.map((opt) => renderOption(opt))}
+              {filteredGroups?.map((group, index) => {
+                const headingId = `${groupIdBase}-${index}`;
+                return (
+                  <React.Fragment key={group.label}>
+                    <div
+                      id={headingId}
+                      role="presentation"
+                      className="px-4 py-1.5 text-xs font-semibold text-[var(--sc-text-muted)] uppercase tracking-wide"
+                    >
+                      {group.label}
+                    </div>
+                    {group.options.map((opt) => renderOption(opt, headingId))}
+                  </React.Fragment>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
