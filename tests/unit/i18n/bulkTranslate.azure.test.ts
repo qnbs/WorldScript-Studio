@@ -106,7 +106,7 @@ describe('Azure adapter (mocked fetch)', () => {
     const error = await make(fetchImpl as unknown as typeof fetch)
       .translateBatch(['a'], 'vi')
       .catch((e: TranslationError) => e);
-    expect(error).toMatchObject({ kind: 'request', retryable: false });
+    expect(error).toMatchObject({ kind: 'endpoint', retryable: false });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const init = (fetchImpl.mock.calls[0] as unknown[] | undefined)?.[1] as RequestInit | undefined;
     expect(init?.redirect).toBe('manual');

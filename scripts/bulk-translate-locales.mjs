@@ -275,7 +275,10 @@ function createRunBudget(opts, month) {
     `Character budget: ${allowance} this run (per-run cap ${opts.maxChars}, ${used}/${opts.monthlyLimit} used in ${month}).`,
   );
   if (opts.dryRun) return createBudget(allowance);
-  return createBudget(allowance, (chars) => addToLedger(currentMonth(), chars, opts.monthlyLimit));
+  // QNBS-v3: the run cap is per run only; each charge checks the monthly limit of the month it is sent in.
+  return createBudget(opts.maxChars, (chars) =>
+    addToLedger(currentMonth(), chars, opts.monthlyLimit),
+  );
 }
 
 async function runAll(opts, ctx) {

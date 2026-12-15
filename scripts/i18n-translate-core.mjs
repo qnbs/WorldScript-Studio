@@ -21,14 +21,21 @@ export class TranslationError extends Error {
   constructor(kind, message, { retryAfterMs, retryable } = {}) {
     super(message);
     this.name = 'TranslationError';
-    this.kind = kind; // 'rate-limit' | 'transient' | 'quota' | 'auth' | 'malformed' | 'request'
+    this.kind = kind; // see TranslationErrorKind in i18n-translate-core.d.mts
     this.retryable = retryable ?? (kind === 'rate-limit' || kind === 'transient');
     if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }
 
 /** Errors that must stop the whole run (fail closed) instead of skipping one batch. */
-export const FATAL_KINDS = new Set(['quota', 'auth', 'budget', 'throttled', 'conflict']);
+export const FATAL_KINDS = new Set([
+  'quota',
+  'auth',
+  'budget',
+  'throttled',
+  'conflict',
+  'endpoint',
+]);
 
 const ORIGINS = new Set(['mt', 'glossary', 'memory', 'curated']);
 const FINGERPRINT = /^[0-9a-f]{16}$/;
@@ -58,9 +65,13 @@ export function placeholderSignature(text) {
  * otherwise a short reason. Placeholders must survive exactly; leftover protection markup or an
  * empty result is rejected.
  */
+const PROTECTION_MARKUP = /translate="no"|<\/?span\b/gi;
+const markupCount = (text) => (text.match(PROTECTION_MARKUP) ?? []).length;
+
 export function rejectionReason(source, translated) {
   if (typeof translated !== 'string' || translated.trim() === '') return 'empty translation';
-  if (/translate="no"|<\/?span\b/i.test(translated)) return 'leftover protection markup';
+  // QNBS-v3: only markup beyond what the English source itself contains is leftover protection.
+  if (markupCount(translated) > markupCount(source)) return 'leftover protection markup';
   if (placeholderSignature(source) !== placeholderSignature(translated)) {
     return `placeholders changed (${placeholderSignature(translated)} vs ${placeholderSignature(source)})`;
   }

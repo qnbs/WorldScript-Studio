@@ -6,6 +6,7 @@ export type TranslationErrorKind =
   | 'budget'
   | 'throttled'
   | 'conflict'
+  | 'endpoint'
   | 'malformed'
   | 'request';
 export class TranslationError extends Error {
@@ -54,7 +55,7 @@ export interface ModuleReport {
   chars: number;
   pendingChars: number;
   notAttempted?: number;
-  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | 'conflict' | null;
+  stopped: 'quota' | 'auth' | 'budget' | 'throttled' | 'conflict' | 'endpoint' | null;
 }
 interface TranslateModuleBase {
   en: Record<string, unknown>;

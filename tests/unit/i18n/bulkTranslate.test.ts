@@ -18,6 +18,10 @@ import { EN, fakeTranslator, noSleep, run } from './bulkTranslate.fixtures';
 describe('result validation', () => {
   it('rejects empty results, changed placeholders and leftover protection markup', () => {
     expect(rejectionReason('Hello {{name}}', 'Xin chào {{name}}')).toBeNull();
+    expect(rejectionReason('Tap <span>here</span>', 'Nhấn <span>vào đây</span>')).toBeNull();
+    expect(rejectionReason('Tap <span>here</span>', 'Nhấn <span translate="no">x</span>')).toBe(
+      'leftover protection markup',
+    );
     expect(rejectionReason('Hello {{name}}', '  ')).toBe('empty translation');
     expect(rejectionReason('Hello {{name}}', 'Xin chào {{tên}}')).toMatch(/placeholders changed/);
     expect(rejectionReason('Hello {{name}}', 'Xin chào')).toMatch(/placeholders changed/);
@@ -402,6 +406,19 @@ describe('retry cap, request size, pacing and translator guard', () => {
       expect(persist).not.toHaveBeenCalled();
     },
   );
+
+  it('stops the whole run on a misconfigured endpoint (redirect)', async () => {
+    const calls: string[][] = [];
+    const translator: Translator = {
+      translateBatch: async (texts) => {
+        calls.push(texts);
+        throw new TranslationError('endpoint', 'HTTP 302: redirect refused');
+      },
+    };
+    const { report } = await run({ translator, batch: { maxItems: 1, maxChars: 5000 } });
+    expect(report.stopped).toBe('endpoint');
+    expect(calls).toHaveLength(1);
+  });
 
   it('refuses to send without a translator', async () => {
     await expect(run({ translator: null, en: { save: 'Save' } })).rejects.toThrow(

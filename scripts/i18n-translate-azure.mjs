@@ -83,9 +83,9 @@ const isTransientStatus = (status) => status === 408 || status >= 500;
 /** Maps an Azure HTTP error to a TranslationError kind. */
 export async function errorFromResponse(response) {
   const { status } = response;
-  // QNBS-v3: redirects are refused (the key must not follow them) and never retried.
+  // QNBS-v3: a redirect means a misconfigured endpoint; it is never followed (the key) and stops the run.
   if (isRedirect(status))
-    return new TranslationError('request', `HTTP ${status}: redirect refused`);
+    return new TranslationError('endpoint', `HTTP ${status}: redirect refused`);
   const { code, message } = await readError(response);
   if (status === 429) return retryableError('rate-limit', response, message);
   const kindOf = STATUS_KINDS[status];

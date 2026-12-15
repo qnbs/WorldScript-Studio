@@ -63,6 +63,32 @@ describe('state carried across batches', () => {
     writeFileSync(path, JSON.stringify({ ...readLocaleFile(path), ...edit }));
   }
 
+  it('completes a multi-batch run without a conflict when nobody edits the file', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
+    const localePath = join(dir, 'tags.json');
+    const en = { a: 'Alpha', b: 'Beta', c: 'Gamma' };
+    const { paths, translator, persist } = diskRun(localePath, () => {});
+    const report = await translateModule({
+      en,
+      existing: {},
+      checkpoint: EMPTY,
+      budget: createBudget(10_000),
+      memory: new Map(),
+      lang: 'vi',
+      retry: noSleep,
+      batch: { maxItems: 1, maxChars: 5000 },
+      translator,
+      persist,
+    });
+    expect(report.stopped).toBeNull();
+    expect(report.translated).toBe(3);
+    expect(readFileSync(localePath, 'utf8')).toBe(
+      `${JSON.stringify({ a: 'vi:Alpha', b: 'vi:Beta', c: 'vi:Gamma' }, null, 2)}\n`,
+    );
+    const entries = readCheckpoint(paths.checkpointPath).entries;
+    expect(Object.values(entries).every((entry) => entry.prev === undefined)).toBe(true);
+  });
+
   it('stops without writing when the file is edited during the run, and adopts the edit next run', async () => {
     dir = mkdtempSync(join(tmpdir(), 'bulk-translate-'));
     const localePath = join(dir, 'tags.json');
