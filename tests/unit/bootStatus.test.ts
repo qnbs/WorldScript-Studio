@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -152,7 +152,10 @@ describe('startup notice localization', () => {
 
   it('every locale ships the startup notice keys', () => {
     const dir = resolve(__dirname, '../../locales');
-    for (const lang of readdirSync(dir).filter((name) => !name.includes('.'))) {
+    // QNBS-v3: active locales only (getLocales() rule); a staged folder has no common.json and is checked by i18n:check.
+    const active = readdirSync(dir).filter((name) => existsSync(resolve(dir, name, 'common.json')));
+    expect(active).toContain('en');
+    for (const lang of active) {
       const common = JSON.parse(readFileSync(resolve(dir, lang, 'common.json'), 'utf8')) as Record<
         string,
         string
