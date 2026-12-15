@@ -1,8 +1,8 @@
 /**
  * #1393: the searchable OpenRouter model picker must not focus its search field when opened by
  * touch (that summons the on-screen keyboard over the list). Desktop mouse and keyboard opens keep
- * focusing it. Emulated touch proves the DOM focus behaviour, not the operating-system keyboard;
- * the keyboard itself needs a real device.
+ * focusing it. Emulated touch (Mobile Chrome project) proves DOM focus and touch scrolling, not the
+ * operating-system keyboard: that stays REAL_DEVICE_PENDING until checked on a real phone.
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
@@ -46,11 +46,30 @@ test.describe('OpenRouter model picker focus (#1393)', () => {
     await expect(search).not.toBeFocused();
     expect(await focusedTag(page)).not.toBe('INPUT');
 
-    // Browsing the list is still not an intent to type.
-    await listbox.hover();
-    await page.mouse.wheel(0, 400);
+    // Browsing the list with a finger is still not an intent to type. Chromium's touch scroll gesture
+    // (CDP) drives the same compositor path as a real swipe; the list must actually scroll.
+    const panel = listbox.locator('xpath=..');
+    const scrollState = () =>
+      panel.evaluate((el) => ({
+        top: el.scrollTop,
+        overflow: el.scrollHeight - el.clientHeight,
+      }));
+    const before = await scrollState();
+    expect(before.overflow, 'the fixture catalogue must overflow the panel').toBeGreaterThan(100);
+    const box = await panel.boundingBox();
+    if (!box) throw new Error('model list panel has no layout box');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + box.height * 0.8),
+      yDistance: -Math.round(box.height * 0.6),
+      gestureSourceType: 'touch',
+      speed: 800,
+    });
+    await expect.poll(async () => (await scrollState()).top).toBeGreaterThan(before.top);
     await expect(listbox).toBeVisible();
     await expect(search).not.toBeFocused();
+    expect(await focusedTag(page)).not.toBe('INPUT');
 
     // A deliberate tap on the search field focuses it and filters.
     await search.tap();
