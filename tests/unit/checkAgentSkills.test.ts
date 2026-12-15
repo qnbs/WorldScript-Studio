@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import {
   adapterFor,
   checkAgentSkills,
@@ -67,6 +68,53 @@ describe('validateSkill', () => {
   });
 });
 
+describe('frontmatter YAML', () => {
+  const yamlDescription = (text: string) => {
+    const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+    return (parseYaml(block) as { description?: string }).description;
+  };
+
+  it('rejects unquoted values a YAML parser would truncate or refuse', () => {
+    // " #" starts a YAML comment: a real parser silently cuts the description at "GH".
+    expect(
+      validateSkill('demo', skill('demo', 'Use for evidence on GH #1293 work.')).join(),
+    ).toMatch(/"description" is not plain YAML; quote it/);
+    // ": " inside an unquoted value is a YAML syntax error.
+    expect(
+      validateSkill('demo', skill('demo', 'Use when editing: locale strings.')).join(),
+    ).toMatch(/not plain YAML/);
+    expect(validateSkill('demo', skill('demo', '- Use when listing.')).join()).toMatch(
+      /not plain YAML/,
+    );
+    expect(validateSkill('demo', skill('demo', '"Use when editing: GH #1293."'))).toEqual([]);
+    // Quoting is read only where it is unambiguous; escapes are left to a real parser.
+    expect(validateSkill('demo', skill('demo', '"Use \\"quoted\\" words."')).join()).toMatch(
+      /not plain YAML/,
+    );
+    expect(validateSkill('demo', skill('demo', "'Use it's way.'")).join()).toMatch(
+      /not plain YAML/,
+    );
+  });
+
+  it('reads every value it accepts exactly as a real YAML parser does', () => {
+    const accepted = [
+      skill('demo'),
+      skill('demo', '"Use when editing: GH #1293."'),
+      skill('demo', "'Use when it is the team''s call.'"),
+      '---\nname: demo\ndescription: >\n  Use when the description\n  spans lines.\n---\n',
+      ...fs
+        .readdirSync(path.join(repoRoot, '.agents/skills'))
+        .map((name) =>
+          fs.readFileSync(path.join(repoRoot, '.agents/skills', name, 'SKILL.md'), 'utf8'),
+        ),
+    ];
+    for (const text of accepted) {
+      expect(validateSkill(parseFrontmatter(text)?.name ?? '', text)).toEqual([]);
+      expect(parseFrontmatter(text)?.description).toBe(yamlDescription(text)?.trim());
+    }
+  });
+});
+
 describe('Claude adapters', () => {
   it('carry the canonical frontmatter verbatim and point to the canonical skill', () => {
     const canonical = skill('alpha', 'Use when the alpha workflow applies.');
@@ -116,9 +164,82 @@ describe('Claude adapters', () => {
     expect(problems).toMatch(/orphan: no canonical/);
   });
 
+  it('rejects symlinked canonical skills, skill files and skill roots', () => {
+    const elsewhere = fixture({ alpha: skill('alpha') });
+    const root = fixture({});
+    fs.mkdirSync(path.join(root, '.agents/skills'), { recursive: true });
+    fs.symlinkSync(
+      path.join(elsewhere, '.agents/skills/alpha'),
+      path.join(root, '.agents/skills/alpha'),
+      'dir',
+    );
+    expect(checkAgentSkills(root).join()).toMatch(
+      /\.agents\/skills\/alpha: must be a plain file or folder, not a symlink/,
+    );
+
+    const fileLinked = fixture({ beta: skill('beta') });
+    writeAdapters(fileLinked, ['beta']);
+    fs.rmSync(adapterPath(fileLinked, 'beta'));
+    fs.symlinkSync(
+      path.join(fileLinked, '.agents/skills/beta/SKILL.md'),
+      adapterPath(fileLinked, 'beta'),
+    );
+    expect(checkAgentSkills(fileLinked).join()).toMatch(
+      /beta\/SKILL\.md: must be a generated folder, not a symlink/,
+    );
+
+    const rootLinked = fixture({ gamma: skill('gamma') });
+    fs.rmSync(path.join(rootLinked, '.claude/skills'), { recursive: true });
+    fs.symlinkSync(
+      path.join(rootLinked, '.agents/skills'),
+      path.join(rootLinked, '.claude/skills'),
+      'dir',
+    );
+    expect(checkAgentSkills(rootLinked)).toEqual([
+      '.claude/skills: must be a plain folder, not a symlink',
+    ]);
+  });
+
   it('reports an adapter with no SKILL.md as out of date', () => {
     const root = fixture({ alpha: skill('alpha') });
     fs.mkdirSync(path.join(root, '.claude/skills/alpha'));
     expect(checkAgentSkills(root).join()).toMatch(/alpha\/SKILL\.md: out of date/);
+  });
+});
+
+describe('writeAdapters refuses before it writes', () => {
+  const canonicalOf = (root: string, name: string) =>
+    fs.readFileSync(path.join(root, '.agents/skills', name, 'SKILL.md'), 'utf8');
+
+  it('rejects a name with path segments, which would resolve to a canonical skill', () => {
+    const root = fixture({ alpha: skill('alpha') });
+    const before = canonicalOf(root, 'alpha');
+    expect(() => writeAdapters(root, ['../../.agents/skills/alpha'])).toThrow(
+      /is not a skill name/,
+    );
+    expect(canonicalOf(root, 'alpha')).toBe(before);
+  });
+
+  it('never writes through a symlinked adapter file or adapter root', () => {
+    const fileLinked = fixture({ alpha: skill('alpha') });
+    fs.mkdirSync(path.join(fileLinked, '.claude/skills/alpha'));
+    fs.symlinkSync(
+      path.join(fileLinked, '.agents/skills/alpha/SKILL.md'),
+      adapterPath(fileLinked, 'alpha'),
+    );
+    const before = canonicalOf(fileLinked, 'alpha');
+    expect(() => writeAdapters(fileLinked)).toThrow(/alpha\/SKILL\.md is a symlink/);
+    expect(canonicalOf(fileLinked, 'alpha')).toBe(before);
+
+    const rootLinked = fixture({ beta: skill('beta') });
+    fs.rmSync(path.join(rootLinked, '.claude/skills'), { recursive: true });
+    fs.symlinkSync(
+      path.join(rootLinked, '.agents/skills'),
+      path.join(rootLinked, '.claude/skills'),
+      'dir',
+    );
+    const beforeBeta = canonicalOf(rootLinked, 'beta');
+    expect(() => writeAdapters(rootLinked, ['beta'])).toThrow(/\.claude\/skills is a symlink/);
+    expect(canonicalOf(rootLinked, 'beta')).toBe(beforeBeta);
   });
 });

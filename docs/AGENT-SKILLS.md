@@ -45,9 +45,10 @@ Nothing to set up. Adapters are ordinary files, so a default checkout works with
 2. **Write** `.agents/skills/<name>/SKILL.md`:
    - The name is lowercase with hyphens, prefixed `worldscript-`, and equal to the folder name.
    - The description says what the skill does, when to use it, and when not to (at most 1,024 characters, no angle brackets).
+   - Quote the description (`"…"`) when it contains `: `, ` #` or starts with a YAML indicator such as `-`. Unquoted, ` #` starts a YAML comment and silently cuts the description off for every agent, so the checker rejects it instead of guessing.
    - Keep the body under about 100 lines. Move long references to `references/` one level deep.
    - Add `license: MIT`. Keep the frontmatter flat: the repository's Markdown formatter flattens nested YAML blocks, and the checker rejects the stray keys that leaves behind.
-3. **Generate the Claude adapter:** `node scripts/check-agent-skills.mjs --write <name>` for a new skill. After a frontmatter change, `node scripts/check-agent-skills.mjs --write` regenerates every existing adapter. Leave a skill without an adapter only on purpose (Codex-only, like `typesafe-ai`).
+3. **Generate the Claude adapter:** `node scripts/check-agent-skills.mjs --write <name>` for a new skill. After a frontmatter change, `node scripts/check-agent-skills.mjs --write` regenerates every existing adapter. It refuses, before writing anything, a name that is not a plain skill name and any symlink on a path it would read or write. Leave a skill without an adapter only on purpose (Codex-only, like `typesafe-ai`).
 4. **Validate:** run `node scripts/check-agent-skills.mjs` and the unit test. The official `skill-creator` plugin's `quick_validate.py` applies the same specification checks.
 5. **Qualify triggering** for skills that matter, on a small bounded set. Write a few prompts that should activate the skill and a few that should not. Compare runs with and without the skill only when the cost is justified. Model-based evaluation uses the maintainer's subscription, never API billing, and stays separate from the `/eval-builder` code-review evaluation (GH #1387).
 6. **Ship** through the normal signed PR flow. Group related skill changes in one PR. Do not open one PR per skill.

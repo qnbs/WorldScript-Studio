@@ -1,7 +1,7 @@
 ---
 
 name: worldscript-ai-providers
-description: Change, audit or qualify WorldScript Studio's AI provider and model integrations, cloud (OpenRouter, Anthropic, OpenAI, Gemini, Grok) and local (Ollama, browser and WebGPU engines, LoRA), including model catalogues, discovery, settings migration, consent, streaming, cancellation, fallback and cost control. Use when touching services/ai, services/aiProviderService.ts, provider settings UI, the Claude proxy, CSP connect-src, or provider evidence for GH #1293. Not for prompt wording or non-AI settings.
+description: "Change, audit or qualify WorldScript Studio's AI provider and model integrations, cloud (OpenRouter, Anthropic, OpenAI, Gemini, Grok) and local (Ollama, browser and WebGPU engines, LoRA), including model catalogues, discovery, settings migration, consent, streaming, cancellation, fallback and cost control. Use when touching services/ai, services/aiProviderService.ts, provider settings UI, the Claude proxy, CSP connect-src, or provider evidence for GH #1293. Not for prompt wording or non-AI settings."
 license: MIT
 ---
 
