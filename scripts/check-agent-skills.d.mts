@@ -1,5 +1,6 @@
 export const CANONICAL_DIR: string;
 export const CLAUDE_DIR: string;
+export const SKILL_PREFIX: string;
 
 export interface SkillFrontmatter {
   name?: string;

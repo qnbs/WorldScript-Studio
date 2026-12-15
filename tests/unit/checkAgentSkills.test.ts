@@ -16,7 +16,11 @@ const skill = (name: string, description = 'Use when testing the agent skills ch
   `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
 
 let tmpRoots: string[] = [];
-function fixture(skills: Record<string, string>): string {
+/**
+ * A temporary repository. Layout tests name skills freely, so by default every fixture skill is
+ * pinned in skills-lock.json like a vendored one; pass `vendored` to test the naming rule.
+ */
+function fixture(skills: Record<string, string>, vendored: string[] = Object.keys(skills)): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-skills-'));
   tmpRoots.push(root);
   for (const [name, text] of Object.entries(skills)) {
@@ -24,6 +28,11 @@ function fixture(skills: Record<string, string>): string {
     fs.writeFileSync(path.join(root, '.agents/skills', name, 'SKILL.md'), text);
   }
   fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
+  const pinned = Object.fromEntries(vendored.map((name) => [name, { source: 'upstream/skills' }]));
+  fs.writeFileSync(
+    path.join(root, 'skills-lock.json'),
+    JSON.stringify({ version: 1, skills: pinned }),
+  );
   return root;
 }
 const adapterPath = (root: string, name: string) =>
@@ -102,6 +111,8 @@ describe('frontmatter YAML', () => {
       skill('demo', '"Use when editing: GH #1293."'),
       skill('demo', "'Use when it is the team''s call.'"),
       '---\nname: demo\ndescription: >\n  Use when the description\n  spans lines.\n---\n',
+      '---\nname: demo\ndescription: >\n  Use when one\n  paragraph\n\n  meets another.\n---\n',
+      '---\nname: demo\ndescription: |\n  Use when\n  testing.\n---\n',
       ...fs
         .readdirSync(path.join(repoRoot, '.agents/skills'))
         .map((name) =>
@@ -112,6 +123,55 @@ describe('frontmatter YAML', () => {
       expect(validateSkill(parseFrontmatter(text)?.name ?? '', text)).toEqual([]);
       expect(parseFrontmatter(text)?.description).toBe(yamlDescription(text)?.trim());
     }
+  });
+});
+
+describe('frontmatter edge cases', () => {
+  it('rejects an unclosed quote, duplicate keys and text fields YAML reads as data', () => {
+    expect(validateSkill('demo', skill('demo', '"unfinished')).join()).toMatch(/not plain YAML/);
+    const duplicate = '---\nname: demo\ndescription: Use first.\ndescription: Use second.\n---\n';
+    expect(validateSkill('demo', duplicate).join()).toMatch(/"description" appears more than once/);
+    expect(validateSkill('123', skill('123')).join()).toMatch(/"name" must be text; quote it/);
+    expect(validateSkill('demo', skill('demo', 'true')).join()).toMatch(
+      /"description" must be text/,
+    );
+    expect(validateSkill('demo', skill('demo', '"true"'))).toEqual([]);
+  });
+
+  it('measures every paragraph of a block description, as YAML folds it', () => {
+    const paragraph = 'word '.repeat(110).trim();
+    const folded = `---\nname: demo\ndescription: >\n  ${paragraph}\n\n  ${paragraph}\n---\n`;
+    expect(parseFrontmatter(folded)?.description).toBe(`${paragraph}\n${paragraph}`);
+    expect(validateSkill('demo', folded).join()).toMatch(/1-1024 characters \(has 1099\)/);
+    const literal = '---\nname: demo\ndescription: |\n  Use when\n  testing.\n---\n';
+    expect(parseFrontmatter(literal)?.description).toBe('Use when\ntesting.');
+    const uneven = '---\nname: demo\ndescription: >\n  Use when\n    indented.\n---\n';
+    expect(validateSkill('demo', uneven).join()).toMatch(/not plain YAML/);
+  });
+
+  it('counts lines without the final newline, so exactly 500 lines pass', () => {
+    const header = skill('demo');
+    const atLimit = header + 'line\n'.repeat(500 - header.split('\n').length + 1);
+    expect(atLimit.replace(/\n$/, '').split('\n')).toHaveLength(500);
+    expect(validateSkill('demo', atLimit)).toEqual([]);
+    expect(validateSkill('demo', `${atLimit}line\n`).join()).toMatch(/has 501 lines/);
+  });
+});
+
+describe('repository skill names', () => {
+  it('requires the worldscript- prefix unless skills-lock.json pins the skill as vendored', () => {
+    const root = fixture(
+      { demo: skill('demo'), 'worldscript-demo': skill('worldscript-demo') },
+      [],
+    );
+    expect(checkAgentSkills(root).join()).toMatch(
+      /demo: repository skills are named worldscript-<topic>/,
+    );
+    expect(checkAgentSkills(root).join()).not.toMatch(/worldscript-demo:/);
+    const pinned = fixture({ demo: skill('demo') }, ['demo']);
+    expect(checkAgentSkills(pinned)).toEqual([]);
+    fs.writeFileSync(path.join(pinned, 'skills-lock.json'), '{ not json');
+    expect(checkAgentSkills(pinned)).toEqual(['skills-lock.json: not valid JSON']);
   });
 });
 
@@ -211,6 +271,14 @@ describe('writeAdapters refuses before it writes', () => {
   const canonicalOf = (root: string, name: string) =>
     fs.readFileSync(path.join(root, '.agents/skills', name, 'SKILL.md'), 'utf8');
 
+  it('refuses a requested name without a canonical skill instead of skipping it', () => {
+    const root = fixture({ alpha: skill('alpha') });
+    expect(() => writeAdapters(root, ['alhpa'])).toThrow(
+      /"alhpa" has no \.agents\/skills\/alhpa\/SKILL\.md/,
+    );
+    expect(fs.existsSync(adapterPath(root, 'alpha'))).toBe(false);
+  });
+
   it('rejects a name with path segments, which would resolve to a canonical skill', () => {
     const root = fixture({ alpha: skill('alpha') });
     const before = canonicalOf(root, 'alpha');
@@ -241,5 +309,22 @@ describe('writeAdapters refuses before it writes', () => {
     const beforeBeta = canonicalOf(rootLinked, 'beta');
     expect(() => writeAdapters(rootLinked, ['beta'])).toThrow(/\.claude\/skills is a symlink/);
     expect(canonicalOf(rootLinked, 'beta')).toBe(beforeBeta);
+  });
+
+  it('refuses a symlinked .claude or .agents ancestor, which would lead outside the repository', () => {
+    for (const ancestor of ['.claude', '.agents']) {
+      const outside = fixture({ alpha: skill('alpha') });
+      const root = fixture({ alpha: skill('alpha') });
+      const before = canonicalOf(outside, 'alpha');
+      fs.rmSync(path.join(root, ancestor), { recursive: true });
+      // The ancestor leads into another tree that holds a matching skills folder.
+      fs.symlinkSync(path.join(outside, ancestor), path.join(root, ancestor), 'dir');
+      expect(checkAgentSkills(root)).toContain(
+        `${ancestor}: must be a plain folder, not a symlink`,
+      );
+      expect(() => writeAdapters(root, ['alpha'])).toThrow(new RegExp(`${ancestor} is a symlink`));
+      expect(canonicalOf(outside, 'alpha')).toBe(before);
+      expect(fs.existsSync(adapterPath(outside, 'alpha'))).toBe(false);
+    }
   });
 });
