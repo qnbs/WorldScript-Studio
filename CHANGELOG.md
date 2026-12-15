@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **Security:** transitive `semver` copies move to the patched 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6, regular-expression denial of service in range parsing, published 2026-12-15), which unblocks the OSV gate on `main` (PR #1404).
 - **Settings on phones:** the OpenRouter model picker opens as a large bottom sheet with a fixed search field at the top, so many models are visible at once; it no longer runs under the tab bar, and opening it by touch still does not bring up the keyboard. On larger screens dropdowns open upward when there is no room below (issue #1397, PR #1398).
 - **i18n:** Portuguese and Greek catch up the UI strings that were still English (coverage 97.5% and 98.4%), with hand-reviewed corrections; Greek keeps the `ollama serve` command literal (issue #1380, PR #1396).
 - **Governance:** commit messages, tags and PR text may no longer contain GitHub issue-closing keywords ("closes/fixes/resolves #N"); issues are referenced with "Part of #N" and closed by hand once their evidence is posted, because squash-merged commit messages close issues even with the auto-close setting off (PR #1394).
