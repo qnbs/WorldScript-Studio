@@ -162,16 +162,33 @@ describe('computeAnchoredPosition', () => {
   });
 
   it('aligns a fixed-width panel to the trigger end edge and keeps it on screen', () => {
-    expect(computeAnchoredPosition(box(100, 700, 120), viewport, layout, 256).left).toBe(564);
+    const fixed = { width: 256 };
+    expect(computeAnchoredPosition(box(100, 700, 120), viewport, layout, fixed).left).toBe(564);
     // A trigger near the left edge would push the panel off screen: clamp to the 8px gap.
-    expect(computeAnchoredPosition(box(100, 4, 60), viewport, layout, 256).left).toBe(8);
+    expect(computeAnchoredPosition(box(100, 4, 60), viewport, layout, fixed).left).toBe(8);
     // Narrower than the panel: shrink to the viewport minus both gaps.
     const narrow = computeAnchoredPosition(
       box(100, 10, 60),
       viewport,
       { width: 200, height: 800 },
-      256,
+      fixed,
     );
     expect(narrow).toMatchObject({ left: 8, width: 184 });
+  });
+
+  it('aligns a fixed-width panel to the left edge, the end edge, in right-to-left layouts', () => {
+    const rtl = { width: 256, rtl: true };
+    expect(computeAnchoredPosition(box(100, 200, 120), viewport, layout, rtl).left).toBe(200);
+    // Still kept on screen: a trigger near the right edge clamps to the 8px gap.
+    expect(computeAnchoredPosition(box(100, 900, 60), viewport, layout, rtl).left).toBe(736);
+  });
+
+  it('keeps the panel inside the usable viewport when its trigger scrolled out of it', () => {
+    // Trigger scrolled above the screen: the panel opens down from the top edge, not at -52.
+    const above = computeAnchoredPosition(box(-100, 200, 300), viewport, layout);
+    expect(above).toMatchObject({ side: 'bottom', offset: 8, maxHeight: PREFERRED_PANEL_HEIGHT });
+    // Trigger scrolled below the usable bottom (above a tab bar at 700): it opens up from that edge.
+    const below = computeAnchoredPosition(box(760, 200, 300), { top: 0, bottom: 700 }, layout);
+    expect(below).toMatchObject({ side: 'top', offset: 800 - 700 + 8 });
   });
 });

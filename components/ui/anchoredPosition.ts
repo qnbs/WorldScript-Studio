@@ -23,24 +23,37 @@ export interface TriggerBox extends VerticalBounds {
   width: number;
 }
 
+export interface PanelOptions {
+  /** A fixed width aligned to the trigger's end edge; the trigger's own width when absent. */
+  width?: number | undefined;
+  /** Right-to-left: the end edge is the trigger's left edge. */
+  rtl?: boolean | undefined;
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
 /**
  * Fixed coordinates for a portalled panel: the vertical rules of computePopoverPlacement, the
- * trigger's width (or `panelWidth` aligned to the trigger's end edge), kept inside the viewport.
+ * trigger's width (or a fixed width aligned to the trigger's end edge), kept inside the viewport.
  */
 export function computeAnchoredPosition(
   trigger: TriggerBox,
   viewport: VerticalBounds,
   layout: { width: number; height: number },
-  panelWidth?: number,
+  panel: PanelOptions = {},
 ): AnchoredPosition {
-  const placement = computePopoverPlacement(trigger, viewport);
-  const width = Math.min(panelWidth ?? trigger.width, layout.width - EDGE_GAP * 2);
-  const preferredLeft = panelWidth === undefined ? trigger.left : trigger.right - width;
+  // QNBS-v3 (#1397): a trigger scrolled out of the usable viewport anchors at its nearest edge, so the open panel stays on screen.
+  const anchor = {
+    top: clamp(trigger.top, viewport.top, viewport.bottom),
+    bottom: clamp(trigger.bottom, viewport.top, viewport.bottom),
+  };
+  const placement = computePopoverPlacement(anchor, viewport);
+  const width = Math.min(panel.width ?? trigger.width, layout.width - EDGE_GAP * 2);
+  const endAligned = panel.rtl ? trigger.left : trigger.right - width;
+  const preferredLeft = panel.width === undefined ? trigger.left : endAligned;
   const left = Math.max(EDGE_GAP, Math.min(preferredLeft, layout.width - width - EDGE_GAP));
   const offset =
-    placement.side === 'bottom'
-      ? trigger.bottom + EDGE_GAP
-      : layout.height - trigger.top + EDGE_GAP;
+    placement.side === 'bottom' ? anchor.bottom + EDGE_GAP : layout.height - anchor.top + EDGE_GAP;
   return { ...placement, left, width, offset };
 }
 
@@ -53,10 +66,19 @@ export function useAnchoredPosition(
   return useMeasuredWhileOpen<AnchoredPosition | null>(
     enabled,
     () => {
-      const trigger = triggerRef.current?.getBoundingClientRect();
-      if (!trigger) return null;
+      const element = triggerRef.current;
+      if (!element) return null;
       const layout = { width: window.innerWidth, height: window.innerHeight };
-      return computeAnchoredPosition(trigger, readUsableViewport(), layout, panelWidth);
+      const rtl = getComputedStyle(element).direction === 'rtl';
+      return computeAnchoredPosition(
+        element.getBoundingClientRect(),
+        readUsableViewport(),
+        layout,
+        {
+          width: panelWidth,
+          rtl,
+        },
+      );
     },
     null,
     sameFields,

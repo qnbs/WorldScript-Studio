@@ -82,9 +82,12 @@ export function useMeasuredWhileOpen<T>(
   // QNBS-v3 (#1397): measure on the first render too, so a portalled panel mounts complete and its search field can take focus.
   const [value, setValue] = useState<T>(() => (enabled ? (measure() ?? initial) : initial));
   const measureRef = useRef(measure);
-  measureRef.current = measure;
   const sameRef = useRef(same);
-  sameRef.current = same;
+  // QNBS-v3 (#1397): listeners read the callbacks through refs synced after commit, never during render.
+  useLayoutEffect(() => {
+    measureRef.current = measure;
+    sameRef.current = same;
+  });
 
   useLayoutEffect(() => {
     if (!enabled) return;

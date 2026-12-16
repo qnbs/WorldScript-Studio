@@ -16,10 +16,11 @@ export function countFullyVisibleOptions(listbox: Locator) {
     const scroller = lb.parentElement;
     if (!scroller) return 0;
     const area = scroller.getBoundingClientRect();
+    const top = Math.max(area.top, 0);
     const bottom = Math.min(area.bottom, window.innerHeight);
     return Array.from(lb.querySelectorAll<HTMLElement>('[role="option"]')).filter((opt) => {
       const r = opt.getBoundingClientRect();
-      if (r.top < area.top || r.bottom > bottom) return false;
+      if (r.top < top || r.bottom > bottom) return false;
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return hit !== null && opt.contains(hit);
     }).length;

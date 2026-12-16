@@ -141,24 +141,41 @@ describe('LanguageSelector sheet (phone widths)', () => {
   });
 });
 
+/** A matchMedia whose breakpoint can be crossed while mounted; starts narrow, like a phone. */
+function rotatableViewport() {
+  let narrow = true;
+  const listeners = new Set<() => void>();
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    get matches() {
+      return narrow && query === SHEET_MEDIA_QUERY;
+    },
+    media: query,
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  }));
+  return (next: boolean) => {
+    narrow = next;
+    act(() => {
+      for (const fn of listeners) fn();
+    });
+  };
+}
+
 describe('LanguageSelector across a rotation while open', () => {
+  it('returns focus to the trigger across a rotation when there is no search field', () => {
+    const rotate = rotatableViewport();
+    render(<LanguageSelector value="en" onChange={vi.fn()} showSearch={false} />);
+    const trigger = screen.getByRole('button', { name: /portal\.language\.groupLabel/ });
+    tap(trigger, 'touch');
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    rotate(false);
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    // Settings renders the selector without search; the focused sheet unmounts all the same.
+    expect(trigger).toHaveFocus();
+  });
+
   it('keeps search focus across a rotation, and returns non-search focus to the trigger', () => {
-    let narrow = true;
-    const listeners = new Set<() => void>();
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      get matches() {
-        return narrow && query === SHEET_MEDIA_QUERY;
-      },
-      media: query,
-      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
-      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
-    }));
-    const rotate = (next: boolean) => {
-      narrow = next;
-      act(() => {
-        for (const fn of listeners) fn();
-      });
-    };
+    const rotate = rotatableViewport();
     const { trigger } = renderSelector();
     tap(trigger, 'touch');
     rotate(false);
