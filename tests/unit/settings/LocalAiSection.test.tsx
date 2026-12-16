@@ -81,6 +81,21 @@ vi.mock('../../../services/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+// QNBS-v3 (#1402): the semantic model card has its own suite; here only its wiring to Clear matters.
+const cardProps = vi.hoisted(() => ({
+  current: null as null | {
+    storageEstimate?: unknown;
+    disabled?: boolean;
+    onBusyChange?: (busy: boolean) => void;
+  },
+}));
+vi.mock('../../../components/settings/SemanticSearchModelCard', () => ({
+  SemanticSearchModelCard: (props: NonNullable<typeof cardProps.current>) => {
+    cardProps.current = props;
+    return null;
+  },
+}));
+
 import { LocalAiSection } from '../../../components/settings/LocalAiSection';
 
 beforeEach(() => {
@@ -272,6 +287,35 @@ describe('LocalAiSection', () => {
     await waitFor(() =>
       expect(mocks.announce).toHaveBeenCalledWith('settings.ai.localAi.clearedAnnounce', 'polite'),
     );
+  });
+
+  it('locks Clear while the semantic model downloads, and the download while Clear runs', async () => {
+    let resolveClear: (v: { clearedCaches: number; failedCaches: number }) => void = () => {};
+    mocks.clear.mockReturnValue(
+      new Promise((res) => {
+        resolveClear = res;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<LocalAiSection />);
+    await screen.findByText('settings.ai.localAi.storageModelsCached');
+    const clearBtn = screen.getByText('settings.ai.localAi.clearButton').closest('button');
+    expect(cardProps.current?.storageEstimate).toEqual(SUPPORTED_ESTIMATE);
+
+    act(() => cardProps.current?.onBusyChange?.(true));
+    expect(clearBtn).toBeDisabled();
+    const estimatesBefore = mocks.estimate.mock.calls.length;
+    act(() => cardProps.current?.onBusyChange?.(false));
+    expect(clearBtn).not.toBeDisabled();
+    // QNBS-v3: a finished download refreshes storage, which hands the card a new estimate to re-check against.
+    await waitFor(() => expect(mocks.estimate.mock.calls.length).toBe(estimatesBefore + 1));
+
+    expect(cardProps.current?.disabled).toBe(false);
+    await user.click(clearBtn!);
+    await user.click(screen.getByText('settings.ai.localAi.clearConfirmYes'));
+    await waitFor(() => expect(cardProps.current?.disabled).toBe(true));
+    await act(async () => resolveClear({ clearedCaches: 1, failedCaches: 0 }));
+    await waitFor(() => expect(cardProps.current?.disabled).toBe(false));
   });
 
   it('disables Clear while a download is in flight (no clear/download race)', async () => {

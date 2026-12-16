@@ -1,0 +1,170 @@
+// QNBS-v3 (#1402): the semantic search model card — the only UI that downloads the embedding model.
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  announce: vi.fn(),
+  isDownloaded: vi.fn(),
+  download: vi.fn(),
+}));
+
+vi.mock('../../../hooks/useTranslation', () => ({
+  useTranslation: () => ({
+    t: (k: string, vars?: Record<string, string>) => (vars ? `${k} ${JSON.stringify(vars)}` : k),
+    formatNumber: (n: number) => `#${n}`,
+  }),
+}));
+vi.mock('../../../contexts/LiveRegionContext', () => ({
+  useAnnounce: () => mocks.announce,
+}));
+vi.mock('../../../services/ai/localEmbeddingService', () => ({
+  EMBEDDING_MODEL_DOWNLOAD_MB: 24,
+  EMBEDDING_MODEL_SOURCE: 'huggingface.co',
+  isEmbeddingModelDownloaded: () => mocks.isDownloaded(),
+  downloadEmbeddingModel: (opts: unknown) => mocks.download(opts),
+}));
+
+import { SemanticSearchModelCard } from '../../../components/settings/SemanticSearchModelCard';
+
+const K = 'settings.ai.localAi.';
+
+type DownloadOpts = { signal: AbortSignal; onProgress: (f: number) => void };
+
+function deferredDownload() {
+  let resolve: () => void = () => {};
+  let opts: DownloadOpts | undefined;
+  mocks.download.mockImplementation((o: DownloadOpts) => {
+    opts = o;
+    return new Promise<void>((res, rej) => {
+      resolve = res;
+      o.signal.addEventListener('abort', () => rej(new DOMException('Aborted', 'AbortError')));
+    });
+  });
+  return { resolve: () => resolve(), opts: () => opts as DownloadOpts };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.isDownloaded.mockResolvedValue(false);
+});
+
+describe('SemanticSearchModelCard', () => {
+  it('names the size and source before any download and starts nothing on its own', async () => {
+    render(<SemanticSearchModelCard />);
+    expect(screen.getByTestId('semantic-model-status').textContent).toBe(
+      `${K}semanticStatusChecking`,
+    );
+    expect(await screen.findByText(`${K}semanticStatusMissing`)).toBeTruthy();
+    expect(
+      screen.getByText(`${K}semanticDownloadNotice {"size":"#24","source":"huggingface.co"}`),
+    ).toBeTruthy();
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
+  it('shows the ready state without a download button when the model is cached', async () => {
+    mocks.isDownloaded.mockResolvedValue(true);
+    render(<SemanticSearchModelCard />);
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(screen.queryByText(`${K}semanticDownloadButton`)).toBeNull();
+  });
+
+  it('downloads on click, shows progress, announces and re-checks the cache', async () => {
+    const user = userEvent.setup();
+    const onBusyChange = vi.fn();
+    const pending = deferredDownload();
+    render(<SemanticSearchModelCard onBusyChange={onBusyChange} />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    act(() => pending.opts().onProgress(0.42));
+    const bar = screen.getByRole('progressbar');
+    expect(bar.getAttribute('value')).toBe('42');
+    expect(bar.getAttribute('aria-label')).toBe(`${K}semanticProgressLabel {"percent":"#42"}`);
+
+    mocks.isDownloaded.mockResolvedValue(true);
+    await act(async () => pending.resolve());
+
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticReadyAnnounce`, 'polite');
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('cancels a running download and announces the cancellation, not a failure', async () => {
+    const user = userEvent.setup();
+    const pending = deferredDownload();
+    render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    // QNBS-v3: the same button turns into Cancel, so keyboard focus is not dropped to the page.
+    expect(document.activeElement?.textContent).toBe(`${K}semanticCancelButton`);
+    await user.click(screen.getByText(`${K}semanticCancelButton`));
+
+    expect(pending.opts().signal.aborted).toBe(true);
+    await waitFor(() =>
+      expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticCancelledAnnounce`, 'polite'),
+    );
+    expect(screen.queryByText(`${K}semanticDownloadFailed`)).toBeNull();
+    expect(await screen.findByText(`${K}semanticDownloadButton`)).toBeTruthy();
+  });
+
+  it('reports a failed download and keeps keyword search', async () => {
+    const user = userEvent.setup();
+    mocks.download.mockRejectedValue(new Error('Forbidden'));
+    render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByText(`${K}semanticDownloadFailed`)).toBeTruthy();
+    expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticDownloadFailed`, 'polite');
+    expect(screen.getByText(`${K}semanticStatusMissing`)).toBeTruthy();
+  });
+
+  it('cancels the download when the card unmounts', async () => {
+    const user = userEvent.setup();
+    const pending = deferredDownload();
+    const { unmount } = render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    unmount();
+    expect(pending.opts().signal.aborted).toBe(true);
+  });
+
+  it('disables the download while the caller clears the model cache, and re-checks on refresh', async () => {
+    const { rerender } = render(
+      <SemanticSearchModelCard disabled storageEstimate={{ modelCacheCount: 1 }} />,
+    );
+    const button = (await screen.findByText(`${K}semanticDownloadButton`)).closest('button');
+    expect(button?.hasAttribute('disabled')).toBe(true);
+    expect(mocks.isDownloaded).toHaveBeenCalledTimes(1);
+
+    mocks.isDownloaded.mockResolvedValue(true);
+    rerender(<SemanticSearchModelCard storageEstimate={{ modelCacheCount: 2 }} />);
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(mocks.isDownloaded).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows "not downloaded" without a cache lookup when no model cache bucket exists', async () => {
+    mocks.isDownloaded.mockResolvedValue(true);
+    render(<SemanticSearchModelCard storageEstimate={{ modelCacheCount: 0 }} />);
+    expect(await screen.findByText(`${K}semanticStatusMissing`)).toBeTruthy();
+    expect(mocks.isDownloaded).not.toHaveBeenCalled();
+  });
+
+  it('ignores an older cache check that resolves after a newer one', async () => {
+    let resolveFirst: (v: boolean) => void = () => {};
+    mocks.isDownloaded.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((res) => {
+          resolveFirst = res;
+        }),
+    );
+    const { rerender } = render(
+      <SemanticSearchModelCard storageEstimate={{ modelCacheCount: 1 }} />,
+    );
+    mocks.isDownloaded.mockResolvedValue(true);
+    rerender(<SemanticSearchModelCard storageEstimate={{ modelCacheCount: 2 }} />);
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    await act(async () => resolveFirst(false));
+    expect(screen.getByText(`${K}semanticStatusReady`)).toBeTruthy();
+  });
+});

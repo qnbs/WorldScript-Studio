@@ -35,6 +35,7 @@ import { logger } from '../../services/logger';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Modal } from '../ui/Modal';
 import { LocalAiDownloadProgress } from './LocalAiDownloadProgress';
+import { SemanticSearchModelCard } from './SemanticSearchModelCard';
 
 const DEVICE_CLASS_KEY: Record<DeviceClass, string> = {
   'high-end': 'settings.ai.gpu.deviceHighEnd',
@@ -85,6 +86,8 @@ export const LocalAiSection: FC = () => {
   // QNBS-v3: reactive "a WebLLM download is running somewhere" flag (Copilot/ProForge/Writer/preload),
   //          so Clear locks out even when this section didn't start the download.
   const [externalLoading, setExternalLoading] = useState(false);
+  // QNBS-v3 (#1402): the semantic search model downloads into the same cache bucket Clear deletes.
+  const [semanticBusy, setSemanticBusy] = useState(false);
 
   useEffect(
     () =>
@@ -111,6 +114,14 @@ export const LocalAiSection: FC = () => {
     const est = await estimateLocalModelStorage();
     if (id === storageReqId.current) setStorage(est);
   }, []);
+
+  const handleSemanticBusy = useCallback(
+    (busy: boolean) => {
+      setSemanticBusy(busy);
+      if (!busy) void refreshStorage();
+    },
+    [refreshStorage],
+  );
 
   useEffect(() => {
     let active = true;
@@ -337,6 +348,12 @@ export const LocalAiSection: FC = () => {
         </CardContent>
       </Card>
 
+      <SemanticSearchModelCard
+        storageEstimate={storage}
+        disabled={clearing}
+        onBusyChange={handleSemanticBusy}
+      />
+
       {/* ── Storage management ─────────────────────────────────────────────── */}
       <Card>
         <CardHeader>
@@ -390,7 +407,11 @@ export const LocalAiSection: FC = () => {
             // QNBS-v3: never clear while a download is in flight — that would race clearLocalModels()
             //          against active worker preload/download work and corrupt the cache state.
             disabled={
-              !storage || storage.modelCacheCount === 0 || downloadingId !== null || externalLoading
+              !storage ||
+              storage.modelCacheCount === 0 ||
+              downloadingId !== null ||
+              externalLoading ||
+              semanticBusy
             }
             className="rounded-lg border border-[var(--sc-danger-border)] px-3 py-1.5 text-xs font-medium text-[var(--sc-danger-fg)] hover:bg-[var(--sc-danger-bg)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
           >

@@ -1,0 +1,193 @@
+// QNBS-v3 (#1402): the only UI that downloads the semantic search model; size and source show before the click.
+import type { FC } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAnnounce } from '../../contexts/LiveRegionContext';
+import { useTranslation } from '../../hooks/useTranslation';
+import {
+  downloadEmbeddingModel,
+  EMBEDDING_MODEL_DOWNLOAD_MB,
+  EMBEDDING_MODEL_SOURCE,
+  isEmbeddingModelDownloaded,
+} from '../../services/ai/localEmbeddingService';
+import { logger } from '../../services/logger';
+import { Card, CardContent, CardHeader } from '../ui/Card';
+
+type ModelStatus = 'checking' | 'missing' | 'ready';
+
+export interface SemanticSearchModelCardProps {
+  /** The section's model-cache estimate; a new one (after a download or "Clear local models") re-checks the cache. */
+  readonly storageEstimate?: { readonly modelCacheCount: number } | null;
+  /** True while another operation (clearing the model cache) must not overlap a download. */
+  readonly disabled?: boolean;
+  /** Reports whether a download is running, so the caller can lock out clearing the cache. */
+  readonly onBusyChange?: (busy: boolean) => void;
+}
+
+const BUTTON_CLASS =
+  'rounded-lg border border-[var(--sc-border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-overlay)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]';
+
+function useModelStatus(storageEstimate: SemanticSearchModelCardProps['storageEstimate']) {
+  const [status, setStatus] = useState<ModelStatus>('checking');
+  // QNBS-v3: monotonic request id — an older, slower cache check must not overwrite a newer one.
+  const requestId = useRef(0);
+  const refresh = useCallback(async () => {
+    const id = ++requestId.current;
+    const downloaded = await isEmbeddingModelDownloaded();
+    if (id === requestId.current) setStatus(downloaded ? 'ready' : 'missing');
+  }, []);
+  useEffect(() => {
+    // QNBS-v3: no model cache bucket at all means nothing to look up; an older check in flight is invalidated.
+    if (storageEstimate?.modelCacheCount === 0) {
+      requestId.current += 1;
+      setStatus('missing');
+      return;
+    }
+    void refresh();
+  }, [refresh, storageEstimate]);
+  return { status, refresh };
+}
+
+const STATUS_KEY: Record<ModelStatus, string> = {
+  checking: 'settings.ai.localAi.semanticStatusChecking',
+  missing: 'settings.ai.localAi.semanticStatusMissing',
+  ready: 'settings.ai.localAi.semanticStatusReady',
+};
+
+interface DownloadState {
+  /** Fraction 0–1 while a download runs; null otherwise. */
+  readonly fraction: number | null;
+  readonly failed: boolean;
+  readonly start: () => void;
+  readonly cancel: () => void;
+}
+
+function useSemanticModelDownload(
+  refresh: () => Promise<void>,
+  onBusyChange: ((busy: boolean) => void) | undefined,
+): DownloadState {
+  const { t } = useTranslation();
+  const announce = useAnnounce();
+  const [fraction, setFraction] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+  const onBusyChangeRef = useRef(onBusyChange);
+  useEffect(() => {
+    onBusyChangeRef.current = onBusyChange;
+  }, [onBusyChange]);
+
+  // QNBS-v3: leaving the section cancels a running download, as the WebLLM model manager does.
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  const run = useCallback(async () => {
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setFailed(false);
+    setFraction(0);
+    onBusyChangeRef.current?.(true);
+    try {
+      await downloadEmbeddingModel({ signal: controller.signal, onProgress: setFraction });
+      announce(t('settings.ai.localAi.semanticReadyAnnounce'), 'polite');
+    } catch (err) {
+      if (controller.signal.aborted) {
+        announce(t('settings.ai.localAi.semanticCancelledAnnounce'), 'polite');
+      } else {
+        logger.warn('SemanticSearchModelCard: download failed', { err: String(err) });
+        setFailed(true);
+        announce(t('settings.ai.localAi.semanticDownloadFailed'), 'polite');
+      }
+    } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
+      setFraction(null);
+      onBusyChangeRef.current?.(false);
+      void refresh();
+    }
+  }, [announce, refresh, t]);
+
+  const start = useCallback(() => void run(), [run]);
+  const cancel = useCallback(() => controllerRef.current?.abort(), []);
+  return { fraction, failed, start, cancel };
+}
+
+interface ActionsProps {
+  readonly status: ModelStatus;
+  readonly download: DownloadState;
+  readonly disabled: boolean;
+}
+
+// QNBS-v3: one button switches between Download and Cancel, so keyboard focus survives the start of a download.
+const SemanticModelActions: FC<ActionsProps> = ({ status, download, disabled }) => {
+  const { t, formatNumber } = useTranslation();
+  const downloading = download.fraction !== null;
+  if (!downloading && status !== 'missing') return null;
+  const percent = Math.round((download.fraction ?? 0) * 100);
+  return (
+    <>
+      {downloading && (
+        <progress
+          className="mt-2 h-2 w-full"
+          max={100}
+          value={percent}
+          aria-label={t('settings.ai.localAi.semanticProgressLabel', {
+            percent: formatNumber(percent),
+          })}
+        />
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={BUTTON_CLASS}
+          disabled={!downloading && disabled}
+          onClick={downloading ? download.cancel : download.start}
+        >
+          {t(
+            downloading
+              ? 'settings.ai.localAi.semanticCancelButton'
+              : 'settings.ai.localAi.semanticDownloadButton',
+          )}
+        </button>
+      </div>
+    </>
+  );
+};
+
+export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
+  storageEstimate,
+  disabled = false,
+  onBusyChange,
+}) => {
+  const { t, formatNumber } = useTranslation();
+  const { status, refresh } = useModelStatus(storageEstimate);
+  const download = useSemanticModelDownload(refresh, onBusyChange);
+
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="text-base font-semibold text-[var(--sc-text-primary)]">
+          {t('settings.ai.localAi.semanticTitle')}
+        </h3>
+        <p className="mt-1 text-sm text-[var(--sc-text-secondary)]">
+          {t('settings.ai.localAi.semanticDescription')}
+        </p>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-[var(--sc-text-primary)]" data-testid="semantic-model-status">
+          {t(STATUS_KEY[status])}
+        </p>
+        {status === 'missing' && (
+          <p className="mt-1 text-xs text-[var(--sc-text-muted)]">
+            {t('settings.ai.localAi.semanticDownloadNotice', {
+              size: formatNumber(EMBEDDING_MODEL_DOWNLOAD_MB),
+              source: EMBEDDING_MODEL_SOURCE,
+            })}
+          </p>
+        )}
+        {download.failed && (
+          <p className="mt-1 text-xs text-[var(--sc-warning-fg)]" role="status">
+            {t('settings.ai.localAi.semanticDownloadFailed')}
+          </p>
+        )}
+        <SemanticModelActions status={status} download={download} disabled={disabled} />
+      </CardContent>
+    </Card>
+  );
+};
