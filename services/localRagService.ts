@@ -260,6 +260,102 @@ async function batchCosineGpu(
 // retrieveContext — unified entry point
 // ---------------------------------------------------------------------------
 
+type ScoredChunk = RagChunk & { _raw: number };
+
+interface ScoringContext {
+  activeMode: RagMode;
+  queryEmbedding: Float32Array | undefined;
+  queryBow: number[];
+  queryTokens: string[];
+  gpuScores: Map<number, number> | null;
+  minTs: number;
+  tsRange: number;
+}
+
+// QNBS-v3: Fall back to lexical when no embedding supplied (model not loaded).
+function resolveRagMode(mode: RagMode, queryEmbedding: Float32Array | undefined): RagMode {
+  const needsEmbedding = mode === 'semantic' || mode === 'hybrid';
+  return needsEmbedding && !queryEmbedding ? 'lexical' : mode;
+}
+
+/** Oldest timestamp used to normalise recency (at least one hour back), and the span up to now. */
+function recencyRange(raw: HybridRagRecord[], now: number): { minTs: number; tsRange: number } {
+  const timestamps = raw.map((r) => r.indexedAt ?? now).filter(Boolean);
+  const minTs = Math.min(...timestamps, now - 3_600_000);
+  return { minTs, tsRange: now - minTs || 1 };
+}
+
+// QNBS-v3: B1 — when useGpuSimilarity=true and WebGPU is available, scores all semantic embeddings in one dispatch instead of per-doc CPU loops.
+async function gpuSemanticScores(
+  raw: HybridRagRecord[],
+  activeMode: RagMode,
+  queryEmbedding: Float32Array | undefined,
+  useGpuSimilarity: boolean,
+): Promise<Map<number, number> | null> {
+  if (!useGpuSimilarity || !queryEmbedding || activeMode === 'lexical') return null;
+  const semVecsWithIndex: Array<[number, Float32Array]> = raw
+    .map((r, i): [number, Float32Array | undefined] => [i, r.semanticVec])
+    .filter((pair): pair is [number, Float32Array] => pair[1] !== undefined);
+  if (semVecsWithIndex.length === 0) return null;
+  const gpuScores = await batchCosineGpu(
+    queryEmbedding,
+    semVecsWithIndex.map(([, v]) => v),
+  );
+  if (!gpuScores) return null;
+  return new Map(semVecsWithIndex.map(([idx], i) => [idx, gpuScores[i] ?? 0]));
+}
+
+/** GPU-batched score when available; otherwise CPU cosine. */
+function semanticScore(r: HybridRagRecord, rawIdx: number, ctx: ScoringContext): number {
+  const gpu = ctx.gpuScores?.get(rawIdx);
+  if (gpu !== undefined) return gpu;
+  return r.semanticVec && ctx.queryEmbedding ? cosineSim(r.semanticVec, ctx.queryEmbedding) : 0;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+}
+
+function toScoredChunk(r: HybridRagRecord, score: number, now: number): ScoredChunk {
+  const indexedAt = r.indexedAt ?? now;
+  return {
+    score,
+    text: r.text,
+    sectionId: r.sectionId,
+    chunkIndex: r.chunkIndex,
+    indexedAt,
+    _raw: indexedAt,
+  };
+}
+
+function scoreRecord(r: HybridRagRecord, rawIdx: number, ctx: ScoringContext): number {
+  if (ctx.activeMode === 'lexical') {
+    // Pure BoW cosine on number[] vectors
+    const bowVec =
+      Array.isArray(r.vector) && r.vector.length === ctx.queryBow.length ? r.vector : null;
+    return bowVec ? bowCosineSim(bowVec, ctx.queryBow) : 0;
+  }
+  if (!ctx.queryEmbedding) return 0;
+  const semScore = semanticScore(r, rawIdx, ctx);
+  if (ctx.activeMode === 'semantic') return semScore;
+  const lexScore = tokenOverlapScore(ctx.queryTokens, r.text);
+  const recencyScore = ((r.indexedAt ?? ctx.minTs) - ctx.minTs) / ctx.tsRange;
+  return W_SEMANTIC * semScore + W_LEXICAL * lexScore + W_RECENCY * recencyScore;
+}
+
+/** Always include the SLIDING_WINDOW_RECENCY most-recent chunks, then fill up with the best-scored rest. */
+function mergeWithRecencyWindow(scored: ScoredChunk[], topK: number): ScoredChunk[] {
+  const slidingWindow = [...scored]
+    .sort((a, b) => b._raw - a._raw)
+    .slice(0, SLIDING_WINDOW_RECENCY);
+  const slidingIds = new Set(slidingWindow.map((c) => `${c.sectionId}:${c.chunkIndex}`));
+  const ranked = scored
+    .filter((c) => !slidingIds.has(`${c.sectionId}:${c.chunkIndex}`))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.max(0, topK - slidingWindow.length));
+  return [...slidingWindow, ...ranked].sort((a, b) => b.score - a.score).slice(0, topK);
+}
+
 /**
  * Retrieve the most relevant context chunks for `query` from `projectId`.
  *
@@ -284,99 +380,34 @@ export async function retrieveContext(
   useGpuSimilarity = false,
   signal?: AbortSignal,
 ): Promise<RagChunk[]> {
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  throwIfAborted(signal);
   // DuckDB path: vector similarity via list_dot_product; text fetched from IDB after ranking.
   if (ranksInDuckDb(useDuckDb, queryEmbedding)) {
     return retrieveContextViaDuckDb(projectId, topK, queryEmbedding, signal);
   }
 
   const raw = (await storageService.getRagVectors(projectId)) as HybridRagRecord[];
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  throwIfAborted(signal);
   if (!raw.length) return [];
 
-  // QNBS-v3: Fall back to lexical when no embedding supplied (model not loaded).
-  const activeMode =
-    (mode === 'semantic' || mode === 'hybrid') && !queryEmbedding ? 'lexical' : mode;
-
-  const queryBow = hashEmbedText(query);
-  const queryTokens = tokenize(query);
-
+  const activeMode = resolveRagMode(mode, queryEmbedding);
   const now = Date.now();
-  // Oldest timestamp we'll use for normalising recency (or 1h ago floor)
-  const timestamps = raw.map((r) => r.indexedAt ?? now).filter(Boolean);
-  const minTs = Math.min(...timestamps, now - 3_600_000);
-  const tsRange = now - minTs || 1;
+  const gpuScores = await gpuSemanticScores(raw, activeMode, queryEmbedding, useGpuSimilarity);
+  throwIfAborted(signal);
 
-  // QNBS-v3: B1 — GPU batch cosine pre-computation. When useGpuSimilarity=true and
-  // WebGPU is available, scores all semantic embeddings in one dispatch instead of per-doc CPU loops.
-  let gpuScoresByIndex: Map<number, number> | null = null;
-  if (
-    useGpuSimilarity &&
-    queryEmbedding &&
-    (activeMode === 'semantic' || activeMode === 'hybrid')
-  ) {
-    const semVecsWithIndex: Array<[number, Float32Array]> = raw
-      .map((r, i): [number, Float32Array | undefined] => [i, r.semanticVec])
-      .filter((pair): pair is [number, Float32Array] => pair[1] !== undefined);
+  const context: ScoringContext = {
+    activeMode,
+    queryEmbedding,
+    queryBow: hashEmbedText(query),
+    queryTokens: tokenize(query),
+    gpuScores,
+    ...recencyRange(raw, now),
+  };
+  const scored = raw.map((r, rawIdx) => toScoredChunk(r, scoreRecord(r, rawIdx, context), now));
+  throwIfAborted(signal);
 
-    if (semVecsWithIndex.length > 0) {
-      const gpuScores = await batchCosineGpu(
-        queryEmbedding,
-        semVecsWithIndex.map(([, v]) => v),
-      );
-      if (gpuScores) {
-        gpuScoresByIndex = new Map(semVecsWithIndex.map(([idx], i) => [idx, gpuScores[i] ?? 0]));
-      }
-    }
-  }
-
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-  const scored = raw.map((r, rawIdx): RagChunk & { _raw: number } => {
-    let score = 0;
-
-    if (activeMode === 'lexical') {
-      // Pure BoW cosine on number[] vectors
-      const bowVec =
-        Array.isArray(r.vector) && r.vector.length === queryBow.length ? r.vector : null;
-      score = bowVec ? bowCosineSim(bowVec, queryBow) : 0;
-    } else if (activeMode === 'semantic' && queryEmbedding) {
-      // GPU-batched score when available; otherwise CPU cosine
-      score =
-        gpuScoresByIndex?.get(rawIdx) ??
-        (r.semanticVec ? cosineSim(r.semanticVec, queryEmbedding) : 0);
-    } else if (activeMode === 'hybrid' && queryEmbedding) {
-      const semScore =
-        gpuScoresByIndex?.get(rawIdx) ??
-        (r.semanticVec ? cosineSim(r.semanticVec, queryEmbedding) : 0);
-      const lexScore = tokenOverlapScore(queryTokens, r.text);
-      const recencyScore = ((r.indexedAt ?? minTs) - minTs) / tsRange;
-      score = W_SEMANTIC * semScore + W_LEXICAL * lexScore + W_RECENCY * recencyScore;
-    }
-
-    return {
-      score,
-      text: r.text,
-      sectionId: r.sectionId,
-      chunkIndex: r.chunkIndex,
-      indexedAt: r.indexedAt ?? now,
-      _raw: r.indexedAt ?? now,
-    };
-  });
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-  // Always include the SLIDING_WINDOW_RECENCY most-recent chunks
-  const sortedByRecency = [...scored].sort((a, b) => b._raw - a._raw);
-  const slidingWindow = sortedByRecency.slice(0, SLIDING_WINDOW_RECENCY);
-  const slidingIds = new Set(slidingWindow.map((c) => `${c.sectionId}:${c.chunkIndex}`));
-
-  const ranked = scored
-    .filter((c) => !slidingIds.has(`${c.sectionId}:${c.chunkIndex}`))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.max(0, topK - slidingWindow.length));
-
-  const merged = [...slidingWindow, ...ranked].sort((a, b) => b.score - a.score).slice(0, topK);
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const merged = mergeWithRecencyWindow(scored, topK);
+  throwIfAborted(signal);
 
   return merged.map(({ _raw: _r, ...rest }) => rest);
 }

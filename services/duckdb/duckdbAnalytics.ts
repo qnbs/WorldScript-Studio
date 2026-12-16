@@ -290,19 +290,17 @@ export async function duckdbDualWrite(
   }
 
   // Upsert section word counts + scene_start for timeline overlap view
-  if (sections.length > 0) {
-    for (const s of sections) {
-      await execOrThrow(
-        `INSERT INTO sections (section_id, project_id, title, word_count, status, position, scene_start, indexed_at)
-         VALUES ('${esc(s.id)}', '${esc(projectId)}', '${esc(s.title)}',
-           ${s.wordCount}, '${esc(s.status ?? 'draft')}', ${s.position},
-           ${s.scene_start ? `'${esc(s.scene_start)}'` : 'NULL'}, '${now}')
-         ON CONFLICT (section_id) DO UPDATE SET
-           word_count = EXCLUDED.word_count, status = EXCLUDED.status,
-           position = EXCLUDED.position, scene_start = EXCLUDED.scene_start,
-           indexed_at = EXCLUDED.indexed_at`,
-      );
-    }
+  for (const s of sections) {
+    await execOrThrow(
+      `INSERT INTO sections (section_id, project_id, title, word_count, status, position, scene_start, indexed_at)
+       VALUES ('${esc(s.id)}', '${esc(projectId)}', '${esc(s.title)}',
+         ${s.wordCount}, '${esc(s.status ?? 'draft')}', ${s.position},
+         ${s.scene_start ? `'${esc(s.scene_start)}'` : 'NULL'}, '${now}')
+       ON CONFLICT (section_id) DO UPDATE SET
+         word_count = EXCLUDED.word_count, status = EXCLUDED.status,
+         position = EXCLUDED.position, scene_start = EXCLUDED.scene_start,
+         indexed_at = EXCLUDED.indexed_at`,
+    );
   }
 }
 
