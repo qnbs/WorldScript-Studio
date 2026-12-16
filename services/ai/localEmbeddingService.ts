@@ -2,6 +2,7 @@
 // QNBS-v3 (#1402): embedding loads are cache-only in every AI mode; only downloadEmbeddingModel() may fetch the weights.
 
 import { ensureInferencePool } from '../workerBusManager';
+import { EMBEDDING_MAX_INPUT_CHARS as MAX_INPUT_CHARS } from './embeddingLimits';
 import { hasCachedModelFiles } from './modelFetchGate';
 
 export const EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
@@ -17,12 +18,12 @@ export const EMBEDDING_MODEL_FILES: readonly string[] = [
 ];
 // QNBS-v3: the bucket transformers.js writes to (packages/ai-core/src/vendor-transformers.ts env.cacheKey).
 const MODEL_CACHE_NAME = 'worldscript-transformers-cache';
-const MAX_INPUT_CHARS = 512;
 const MICRO_BATCH_SIZE = 8;
 
 // QNBS-v3: LRU cache — eliminates ~400ms re-embedding per RAG query on unchanged sections.
 //          Map preserves insertion order; we evict the first (oldest) entry at capacity.
-const EMBEDDING_CACHE_MAX = 1_000;
+// QNBS-v3 (#1350): holds every chunk of a full RAG index (MAX_CHUNKS) plus query headroom, so unchanged chunks never re-embed.
+const EMBEDDING_CACHE_MAX = 2_500;
 const embeddingCache = new Map<string, EmbeddingVector>();
 
 /** Build a stable cache key from the model and truncated text. */

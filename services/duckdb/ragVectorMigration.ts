@@ -1,25 +1,11 @@
 // QNBS-v3: Migrate rag_chunks from 64-dim BoW vectors to 384-dim semantic embeddings in DuckDB.
 
 import type { StorySection } from '../../types';
-import { embedText } from '../ai/localEmbeddingService';
-import { rebuildHybridRagIndex } from '../localRagService';
+import { rebuildHybridRagIndexWithMirror } from '../localRagService';
 import { logger } from '../logger';
-import { storageService } from '../storageService';
-import { duckdbRagWrite } from './duckdbAnalytics';
 import { duckdbClient } from './duckdbClient';
-import { RAG_EMBEDDING_DIM } from './duckdbSchema';
 
 const RAG_VECTORS_V2_KEY = 'rag_vectors_v2_migrated';
-
-interface StoredRagRecord {
-  id: string;
-  sectionId: string;
-  chunkIndex: number;
-  text: string;
-  vector: number[];
-  indexedAt?: number;
-  semanticVec?: Float32Array;
-}
 
 export async function isRagVectorMigrationDone(): Promise<boolean> {
   const res = await duckdbClient.query(
@@ -28,18 +14,24 @@ export async function isRagVectorMigrationDone(): Promise<boolean> {
   return Boolean(res.ok && res.rows?.length);
 }
 
+/** Returns the open project's current manuscript, or null once a different project (or none) is open. */
+export type OpenManuscriptReader = () => StorySection[] | null;
+
 /**
- * Re-embed IDB chunks and upsert 384-dim vectors into DuckDB. Idempotent via _meta marker.
+ * Rebuild the project's RAG index from the current manuscript, which replaces the DuckDB mirror with 384-dim vectors.
+ * Idempotent via the _meta marker, written only after this migration's own mirror replacement has succeeded.
+ *
+ * `aborted: true` means the run stopped before the marker without a fault — an analytics opt-out, another project
+ * opened, or a newer rebuild took over the index — so callers MUST keep the status retryable (not 'done').
+ * A failed mirror replacement or marker write rejects.
  */
 export async function runRagVectorMigration(
   projectId: string,
-  manuscript: StorySection[],
+  readManuscript: OpenManuscriptReader,
   // QNBS-v3: SEC — re-checked before each DuckDB write so an analytics opt-out toggled during the
   // (async, looped) migration aborts before persisting, and WITHOUT writing the done-marker so it
   // retries on re-opt-in. Defaults to always-allow for callers without a privacy context.
   shouldPersist: () => boolean = () => true,
-  // QNBS-v3: SEC — `aborted: true` means a privacy opt-out stopped the run before the done-marker was
-  // written; callers MUST keep migration status retryable (not 'done') so re-opt-in re-runs the backfill.
 ): Promise<{ migrated: number; aborted: boolean }> {
   if (await isRagVectorMigrationDone()) {
     return { migrated: 0, aborted: false };
@@ -48,67 +40,36 @@ export async function runRagVectorMigration(
   if (!shouldPersist()) {
     return { migrated: 0, aborted: true };
   }
-
+  // QNBS-v3 (#1350): read after the last await, in the step that starts the rebuild, so later edits supersede it.
+  const manuscript = readManuscript();
+  if (!manuscript) {
+    return { migrated: 0, aborted: true };
+  }
   logger.debug('[ragVectorMigration] Starting semantic vector migration for', projectId);
-  let migrated = 0;
-
-  const raw = (await storageService.getRagVectors(projectId)) as StoredRagRecord[];
-  if (raw.length === 0 && manuscript.length > 0) {
-    // Pass the gate through — rebuildHybridRagIndex re-checks it at its own DuckDB write site.
-    await rebuildHybridRagIndex(projectId, manuscript, shouldPersist);
-    // Only record the migration as done if persistence is still allowed; else retry on re-opt-in.
-    if (!shouldPersist()) return { migrated: 0, aborted: true };
-    await duckdbClient.exec(
-      `INSERT INTO _meta (key, value) VALUES ('${RAG_VECTORS_V2_KEY}', '1')
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-    );
-    return { migrated: 0, aborted: false };
+  const { chunkCount, mirror } = await rebuildHybridRagIndexWithMirror(
+    projectId,
+    manuscript,
+    shouldPersist,
+  );
+  const outcome = await mirror;
+  if (outcome === 'failed') {
+    throw new Error('RAG vector migration: the DuckDB mirror could not be replaced');
   }
-
-  const batch: Parameters<typeof duckdbRagWrite>[1] = [];
-  for (const r of raw) {
-    if (!r.text?.trim()) continue;
-    let emb = r.semanticVec;
-    if (!emb || emb.length !== RAG_EMBEDDING_DIM) {
-      try {
-        emb = await embedText(r.text);
-      } catch {
-        continue;
-      }
-    }
-    batch.push({
-      id: r.id,
-      sectionId: r.sectionId,
-      chunkIndex: r.chunkIndex,
-      embedding: emb,
-      vector: r.vector,
-    });
-    migrated++;
-    if (migrated % 10 === 0) await Promise.resolve();
+  // Only record the migration as done if this run's mirror is in place and persistence is still allowed.
+  if (outcome !== 'replaced' || !shouldPersist()) {
+    return { migrated: chunkCount, aborted: true };
   }
-
-  // QNBS-v3: SEC — final gate check at the write site; abort without the done-marker on opt-out.
-  if (!shouldPersist()) {
-    return { migrated, aborted: true };
-  }
-
-  if (batch.length > 0) {
-    await duckdbRagWrite(projectId, batch);
-  }
-
-  // QNBS-v3: SEC — re-check immediately before the done-marker: an opt-out landing during the awaited
-  // vector write above must not let us record the migration as complete (else re-opt-in never reruns).
-  if (!shouldPersist()) {
-    return { migrated, aborted: true };
-  }
-
-  await duckdbClient.exec(
+  const marker = await duckdbClient.exec(
     `INSERT INTO _meta (key, value) VALUES ('${RAG_VECTORS_V2_KEY}', '1')
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
   );
-
-  logger.debug('[ragVectorMigration] Complete:', migrated, 'chunks');
-  return { migrated, aborted: false };
+  if (!marker.ok) {
+    throw new Error(
+      `RAG vector migration: the completion marker was not written (${marker.error ?? 'unknown error'})`,
+    );
+  }
+  logger.debug('[ragVectorMigration] Complete:', chunkCount, 'chunks');
+  return { migrated: chunkCount, aborted: false };
 }
 
 /**
