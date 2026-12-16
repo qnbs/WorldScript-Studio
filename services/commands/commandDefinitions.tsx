@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTransientUiStore } from '../../app/transientUiStore';
+import { PROJECT_HEALTH_HEADING_ID } from '../../components/dashboard/dashboardAnchors';
 import { ICONS } from '../../constants';
 import { projectActions } from '../../features/project/projectSlice';
 import { settingsActions } from '../../features/settings/settingsSlice';
@@ -7,6 +8,7 @@ import { statusActions } from '../../features/status/statusSlice';
 import { isCircuitOpen, resetOpenRouterCircuit } from '../ai/providers/openrouterProvider';
 import { startSpotlightTour } from '../spotlightTour';
 import type { CommandDefinition, CommandRuntimeDeps } from './commandTypes';
+import { revealWhenMounted } from './revealElement';
 
 const SparkIcon = () => (
   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -27,6 +29,7 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       view: import('../../types').View;
       labelKey: string;
       iconKey: keyof typeof ICONS;
+      keywords?: string[];
     }[],
   ): CommandDefinition[] =>
     items.map((item) => ({
@@ -38,6 +41,7 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
           .replace(/([A-Z])/g, ' $1')
           .trim()
           .toLowerCase(),
+        ...(item.keywords ?? []),
       ],
       icon: iconBtn(ICONS[item.iconKey]),
       run: (deps) => {
@@ -47,7 +51,13 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
 
   const baseNav = nav([
     { id: 'nav-dashboard', view: 'dashboard', labelKey: 'sidebar.dashboard', iconKey: 'DASHBOARD' },
-    { id: 'nav-manuscript', view: 'manuscript', labelKey: 'sidebar.manuscript', iconKey: 'WRITER' },
+    {
+      id: 'nav-manuscript',
+      view: 'manuscript',
+      labelKey: 'sidebar.manuscript',
+      iconKey: 'WRITER',
+      keywords: ['editor', 'write', 'draft'],
+    },
     { id: 'nav-writer', view: 'writer', labelKey: 'sidebar.writer', iconKey: 'SPARKLES' },
     { id: 'nav-templates', view: 'templates', labelKey: 'sidebar.templates', iconKey: 'TEMPLATES' },
     { id: 'nav-outline', view: 'outline', labelKey: 'sidebar.outline', iconKey: 'OUTLINE' },
@@ -60,12 +70,19 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
     { id: 'nav-world', view: 'world', labelKey: 'sidebar.world', iconKey: 'WORLD' },
     { id: 'nav-export', view: 'export', labelKey: 'sidebar.export', iconKey: 'EXPORT' },
     { id: 'nav-settings', view: 'settings', labelKey: 'sidebar.settings', iconKey: 'SETTINGS' },
-    { id: 'nav-help', view: 'help', labelKey: 'sidebar.help', iconKey: 'HELP' },
+    {
+      id: 'nav-help',
+      view: 'help',
+      labelKey: 'sidebar.help',
+      iconKey: 'HELP',
+      keywords: ['faq', 'guide', 'documentation'],
+    },
     {
       id: 'nav-sceneboard',
       view: 'sceneboard',
       labelKey: 'sidebar.sceneboard',
       iconKey: 'OUTLINE',
+      keywords: ['cards', 'scenes', 'board'],
     },
     {
       id: 'nav-character-graph',
@@ -82,11 +99,12 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
     { id: 'nav-critic', view: 'critic', labelKey: 'sidebar.critic', iconKey: 'CRITIC' },
   ]);
 
+  // QNBS-v3: the views' "Add Manually" labels read the same for both entries in the palette; name what each one creates.
   const quick: CommandDefinition[] = [
     {
       id: 'act-new-char',
       category: 'projectManagement',
-      titleKey: 'characters.addNewManually',
+      titleKey: 'characters.newCharacterName',
       keywords: ['character', 'person', 'protagonist'],
       icon: iconBtn(ICONS.ADD),
       run: (deps) => {
@@ -97,7 +115,7 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
     {
       id: 'act-new-world',
       category: 'projectManagement',
-      titleKey: 'worlds.addNewManually',
+      titleKey: 'worlds.newWorldName',
       keywords: ['world', 'setting', 'lore'],
       icon: iconBtn(ICONS.ADD),
       run: (deps) => {
@@ -170,6 +188,8 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       category: 'editor',
       titleKey: 'sidebar.manuscript',
       keywords: ['editor', 'write', 'draft'],
+      // QNBS-v3: same view as the navigation entry; kept runnable by id for voice commands, listed once in the palette.
+      hideInPalette: true,
       icon: iconBtn(ICONS.WRITER),
       run: (deps) => deps.navigate('manuscript'),
     },
@@ -178,6 +198,8 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       category: 'editor',
       titleKey: 'sidebar.sceneboard',
       keywords: ['cards', 'scenes', 'board'],
+      // QNBS-v3: same view as the navigation entry; kept runnable by id for voice commands, listed once in the palette.
+      hideInPalette: true,
       icon: iconBtn(ICONS.OUTLINE),
       run: (deps) => deps.navigate('sceneboard'),
     },
@@ -623,6 +645,8 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       category: 'help',
       titleKey: 'sidebar.help',
       keywords: ['faq', 'guide', 'documentation'],
+      // QNBS-v3: same view as the navigation entry; kept runnable by id for voice commands, listed once in the palette.
+      hideInPalette: true,
       icon: iconBtn(ICONS.HELP),
       run: (deps) => deps.navigate('help'),
     },
@@ -648,6 +672,8 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       titleKey: 'palette.command.openPalette',
       keywords: ['palette', 'command', 'search', 'k'],
       icon: iconBtn(ICONS.DASHBOARD),
+      // QNBS-v3: inside the open palette this entry could only close it again; shortcuts, the menu and toast actions still run it.
+      hideInPalette: true,
       run: () => {
         useTransientUiStore.getState().setCommandPaletteOpen(true);
       },
@@ -667,15 +693,10 @@ export function getStaticCommandDefinitions(): CommandDefinition[] {
       keywords: ['health', 'score', 'progress'],
       icon: <SparkIcon />,
       when: (deps) => deps.featureFlags.enableProjectHealthScore,
+      // QNBS-v3: the card is already on when this command shows; take the user to it instead of a hint about enabling it.
       run: (deps) => {
         deps.navigate('dashboard');
-        deps.dispatch(
-          statusActions.addNotification({
-            type: 'info',
-            title: deps.t('palette.labs.healthScoreToastTitle'),
-            description: deps.t('palette.labs.healthScoreToastBody'),
-          }),
-        );
+        revealWhenMounted(PROJECT_HEALTH_HEADING_ID);
       },
     },
     {

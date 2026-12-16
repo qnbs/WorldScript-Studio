@@ -11,6 +11,7 @@ import {
   searchAcrossProjectIndex,
   searchAcrossProjects,
 } from '../services/crossProjectSearchService';
+import { lastInputExpectsTyping } from './ui/inputModality';
 
 // QNBS-v3: debounce search input to avoid running fuzzy score on every keystroke
 function useDebounce<T>(value: T, delayMs: number): T {
@@ -74,10 +75,11 @@ export const CrossProjectSearchPanel: React.FC<CrossProjectSearchPanelProps> = R
       setQuery('');
     }, [setOpen]);
 
-    // Focus input when panel opens; load project index
+    // QNBS-v3 (#1393 rule): a touch-opened panel focuses the dialog, not the field, so no keyboard covers it; mouse and keys focus the field.
     useEffect(() => {
       if (isOpen) {
-        requestAnimationFrame(() => inputRef.current?.focus());
+        const target = lastInputExpectsTyping() ? inputRef : panelRef;
+        requestAnimationFrame(() => target.current?.focus());
         setIndexLoading(true);
         listIndexedProjects()
           .then(setIndexes)
@@ -142,7 +144,8 @@ export const CrossProjectSearchPanel: React.FC<CrossProjectSearchPanelProps> = R
           role="dialog"
           aria-modal="true"
           aria-label={t('crossSearch.panelLabel')}
-          className="w-full max-w-xl bg-[var(--sc-surface-base)] border border-[var(--sc-border-subtle)] rounded-xl shadow-2xl overflow-hidden"
+          tabIndex={-1}
+          className="focus:outline-none w-full max-w-xl bg-[var(--sc-surface-base)] border border-[var(--sc-border-subtle)] rounded-xl shadow-2xl overflow-hidden"
         >
           {/* Search input */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--sc-border-subtle)]">
