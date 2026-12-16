@@ -96,8 +96,24 @@ function fold(lines) {
 }
 
 /**
- * Reads a `>` or `|` block scalar, blank lines included. Returns `value: undefined` for a block
- * whose lines are not equally indented: YAML keeps those more-indented lines literally.
+ * Why this checker cannot read a block's lines exactly as YAML does, or null. YAML keeps
+ * more-indented lines and trailing whitespace as content, reads a whitespace-only line by its
+ * indentation, and forbids tabs in indentation; this checker reads none of those, so it refuses
+ * them instead of measuring a different value than agents receive (#1400).
+ */
+function blockProblem(body) {
+  const content = body.filter((line) => line !== '');
+  if (content.some((line) => /[ \t]$/.test(line)))
+    return 'has trailing whitespace inside a block value; remove it';
+  if (content.some((line) => /^ *\t/.test(line))) return 'indents a block value with a tab';
+  if (new Set(content.map(indentOf)).size > 1)
+    return 'indents a block value unevenly; YAML keeps the extra indentation';
+  return null;
+}
+
+/**
+ * Reads a `>` or `|` block scalar, blank lines included, removing only the structural indentation.
+ * Returns `value: undefined` and the reason when its lines cannot be read exactly (blockProblem).
  */
 function readBlockScalar(lines, start, style) {
   let end = start;
@@ -109,9 +125,10 @@ function readBlockScalar(lines, start, style) {
     if (lines[i].trim() !== '') end = i;
   }
   const body = lines.slice(start + 1, end + 1);
-  const indents = new Set(body.filter((line) => line.trim() !== '').map(indentOf));
-  const text = body.map((line) => line.trim());
-  if (indents.size > 1) return { value: undefined, end };
+  const reason = blockProblem(body);
+  if (reason) return { value: undefined, end, reason };
+  const indent = Math.min(...body.filter((line) => line !== '').map(indentOf));
+  const text = body.map((line) => line.slice(indent));
   return { value: style.startsWith('|') ? text.join('\n') : fold(text), end };
 }
 
@@ -127,9 +144,10 @@ const readsAsData = (key, raw) =>
   STRING_KEYS.has(key) && quotedValue(raw) === null && NON_STRING_PLAIN.test(raw);
 
 /** Why a field cannot be trusted, or null: duplicate, unreadable, or text that YAML reads as data. */
-function fieldProblem(key, raw, value, fields) {
+function fieldProblem(key, raw, scalar, fields) {
   if (Object.hasOwn(fields, key)) return 'appears more than once';
-  if (value === undefined)
+  if (scalar.reason) return scalar.reason;
+  if (scalar.value === undefined)
     return 'is not plain YAML; quote it (it has ": ", " #" or a leading indicator)';
   if (readsAsData(key, raw))
     return 'must be text; quote it (YAML reads it as a number, boolean or null)';
@@ -143,13 +161,14 @@ function frontmatterFields(text) {
   const problems = [];
   const lines = block.split('\n');
   for (let i = 0; i < lines.length; i += 1) {
-    const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(lines[i]);
+    // Trailing whitespace ends a single-line value in YAML; it is never part of it.
+    const field = /^([A-Za-z][\w-]*):\s*(.*?)[ \t]*$/.exec(lines[i]);
     if (!field) continue;
     const [, key, raw] = field;
     const scalar = BLOCK_SCALARS.has(raw)
       ? readBlockScalar(lines, i, raw)
       : { value: lineScalar(raw), end: i };
-    const problem = fieldProblem(key, raw, scalar.value, fields);
+    const problem = fieldProblem(key, raw, scalar, fields);
     if (problem) problems.push(`frontmatter "${key}" ${problem}`);
     fields[key] = scalar.value ?? raw;
     i = scalar.end;

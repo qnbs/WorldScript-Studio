@@ -123,6 +123,10 @@ describe('frontmatter YAML', () => {
       '---\nname: demo\ndescription: >\n  Use when the description\n  spans lines.\n---\n',
       '---\nname: demo\ndescription: >\n  Use when one\n  paragraph\n\n  meets another.\n---\n',
       '---\nname: demo\ndescription: |\n  Use when\n  testing.\n---\n',
+      '---\nname: demo\ndescription: |-\n  Use when one line\n\n  meets another.\n---\n',
+      // Trailing whitespace after a single-line value ends it; YAML never keeps it.
+      skill('demo', 'Use when testing.   '),
+      skill('demo', '"Use when testing."  '),
       ...fs
         .readdirSync(path.join(repoRoot, '.agents/skills'))
         .map((name) =>
@@ -131,8 +135,22 @@ describe('frontmatter YAML', () => {
     ];
     for (const text of accepted) {
       expect(validateSkill(parseFrontmatter(text)?.name ?? '', text)).toEqual([]);
-      expect(parseFrontmatter(text)?.description).toBe(yamlDescription(text)?.trim());
+      // Exact equality; the one allowed difference is the final newline of clip chomping.
+      expect(parseFrontmatter(text)?.description).toBe(yamlDescription(text)?.replace(/\n$/, ''));
     }
+  });
+
+  it('refuses block whitespace it cannot read exactly, so no description escapes the limit', () => {
+    // #1400: YAML keeps the 24 trailing spaces, so this description has 1,025 characters.
+    const padded = `---\nname: demo\ndescription: |-\n  ${'a'.repeat(500)}${' '.repeat(24)}\n  ${'b'.repeat(500)}\n---\n`;
+    expect(yamlDescription(padded)).toHaveLength(1025);
+    expect(validateSkill('demo', padded).join()).toMatch(
+      /"description" has trailing whitespace inside a block value/,
+    );
+    const blankWithSpaces = '---\nname: demo\ndescription: |\n  Use when\n    \n  testing.\n---\n';
+    expect(validateSkill('demo', blankWithSpaces).join()).toMatch(/trailing whitespace/);
+    const tabbed = '---\nname: demo\ndescription: |\n\tUse when testing.\n---\n';
+    expect(validateSkill('demo', tabbed).join()).toMatch(/indents a block value with a tab/);
   });
 });
 
@@ -156,7 +174,7 @@ describe('frontmatter edge cases', () => {
     const literal = '---\nname: demo\ndescription: |\n  Use when\n  testing.\n---\n';
     expect(parseFrontmatter(literal)?.description).toBe('Use when\ntesting.');
     const uneven = '---\nname: demo\ndescription: >\n  Use when\n    indented.\n---\n';
-    expect(validateSkill('demo', uneven).join()).toMatch(/not plain YAML/);
+    expect(validateSkill('demo', uneven).join()).toMatch(/indents a block value unevenly/);
   });
 
   it('counts lines without the final newline, so exactly 500 lines pass', () => {
