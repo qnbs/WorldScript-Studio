@@ -32,11 +32,11 @@ function useModelStatus(storageEstimate: SemanticSearchModelCardProps['storageEs
   const [status, setStatus] = useState<ModelStatus>('checking');
   // QNBS-v3: monotonic request id — an older, slower cache check must not overwrite a newer one.
   const requestId = useRef(0);
-  const refresh = useCallback(async (): Promise<ModelStatus | null> => {
+  // QNBS-v3: only the newest check sets the shown status, but every caller gets its own cache result.
+  const refresh = useCallback(async (): Promise<ModelStatus> => {
     const id = ++requestId.current;
     const next: ModelStatus = (await isEmbeddingModelDownloaded()) ? 'ready' : 'missing';
-    if (id !== requestId.current) return null;
-    setStatus(next);
+    if (id === requestId.current) setStatus(next);
     return next;
   }, []);
   useEffect(() => {

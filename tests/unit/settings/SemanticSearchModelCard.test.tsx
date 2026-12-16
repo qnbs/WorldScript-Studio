@@ -98,6 +98,27 @@ describe('SemanticSearchModelCard', () => {
     expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
   });
 
+  it('rebuilds and moves focus even when a newer storage estimate supersedes the post-download check', async () => {
+    const user = userEvent.setup();
+    const pending = deferredDownload();
+    const checks: Array<(v: boolean) => void> = [];
+    const estimate = { modelCacheCount: 1 };
+    const { rerender } = render(<SemanticSearchModelCard storageEstimate={estimate} />);
+    await waitFor(() => expect(mocks.isDownloaded).toHaveBeenCalledTimes(1));
+    mocks.isDownloaded.mockImplementation(() => new Promise<boolean>((res) => checks.push(res)));
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    await act(async () => pending.resolve());
+    // QNBS-v3: the section's refreshed estimate starts a newer check before the post-download one resolves.
+    rerender(<SemanticSearchModelCard storageEstimate={{ modelCacheCount: 2 }} />);
+    expect(checks).toHaveLength(2);
+    await act(async () => checks[0]?.(true));
+    await act(async () => checks[1]?.(true));
+
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
+    expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
+  });
+
   it('neither rebuilds nor moves focus when the cache check after a download still finds files missing', async () => {
     const user = userEvent.setup();
     mocks.download.mockResolvedValue(undefined);
