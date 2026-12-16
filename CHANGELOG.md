@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.9 -->
 
+- **Contribution rules:** pull requests now have a separate budget of 1,200 test lines next to the 1,200 lines of code, so thorough tests no longer force a split; the 3,000-line ceiling still counts every line (PR #1442).
 - **Code health:** the AI context retrieval code is split into small, separately readable steps with no change in behaviour (issue #1350, PR #1440).
 - **CI reliability:** container builds now pull BuildKit and the digest-pinned base images through Google's Docker Hub mirror, so a Docker Hub rate limit on shared runners no longer fails them (PR #1441).
 - **Command palette:** "Lab: Project health score" now opens the Dashboard and scrolls to the health card. Until now it showed a hint to switch the card on in a settings path that does not exist, although the command only appears while the card is on (the switch is under Settings → Early Access Features). "Search current project" no longer brings up the on-screen keyboard when it is opened by a tap; tap the search field to type. A mouse click or the keyboard still puts the cursor in the field. The palette no longer lists "Open command palette" inside the open palette, and it no longer lists Manuscript, Scene Board and Help twice. The two "Add Manually" entries are now called "New Character" and "New World". A test now fails if two palette entries share a title (PR #1436).

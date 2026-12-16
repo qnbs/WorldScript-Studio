@@ -13,6 +13,20 @@ import {
   selectBudgetMode,
 } from './check-pr-size.mjs';
 
+/** The hard-advisory line budget as printed: code and tests apart, or one shared budget in the docs/governance profile. */
+export function hardLineFields({ lineCount, testLineCount = 0, allDocs = false }) {
+  if (allDocs) {
+    return [
+      `hard_code_lines=${lineCount}/${PR_SIZE_TIERS.docsGovernance.lines}`,
+      'hard_test_lines=n/a (docs/governance profile counts every line together)',
+    ];
+  }
+  return [
+    `hard_code_lines=${lineCount - testLineCount}/${PR_SIZE_TIERS.hard.lines}`,
+    `hard_test_lines=${testLineCount}/${PR_SIZE_TIERS.hard.testLines}`,
+  ];
+}
+
 export const PR_BUDGET_EXIT_CODES = {
   OK: 0,
   BLOCKED: 1,
@@ -170,6 +184,7 @@ function printBudget(result, { base, head, subject }) {
   const mode = selectBudgetMode({
     fileCount: result.fileCount,
     lineCount,
+    testLineCount: result.testLineCount,
     commitCount: result.commitCount,
     allDocs: result.allDocs,
   });
@@ -181,6 +196,7 @@ function printBudget(result, { base, head, subject }) {
   console.log(`subject=${subject}`);
   console.log(`files=${result.fileCount}`);
   console.log(`meaningful_lines=${lineCount}`);
+  console.log(`test_lines=${result.testLineCount}`);
   console.log(`commits=${result.commitCount}`);
   console.log(`limit_files=${limits.files}`);
   console.log(`limit_meaningful_lines=${limits.lines}`);
@@ -188,6 +204,7 @@ function printBudget(result, { base, head, subject }) {
   console.log(`reserve_files=${limits.files - result.fileCount}`);
   console.log(`reserve_meaningful_lines=${limits.lines - lineCount}`);
   console.log(`reserve_commits=${limits.commits - result.commitCount}`);
+  for (const line of hardLineFields({ ...result, lineCount })) console.log(line);
   console.log(`mode=${mode}`);
   console.log(`status=${status}`);
   if (result.report) console.log(`canonical_report=${result.report}`);
