@@ -45,7 +45,7 @@ describe('downloadEmbeddingModel', () => {
     const [taskType, payload, opts] = mockEnqueue.mock.calls[0] as [
       string,
       unknown,
-      Record<string, unknown>,
+      { capabilities?: unknown; retryPolicy?: unknown; onProgress?: unknown },
     ];
     expect(taskType).toBe('inference.download');
     expect(payload).toEqual({ task: 'feature-extraction', modelId: EMBEDDING_MODEL });

@@ -225,15 +225,15 @@ describe('inference.worker (v2) model download gate', () => {
   it('downloads only the requested model, reports progress, disposes the pipeline and revokes access', async () => {
     const dispose = vi.fn();
     const emitProgress = vi.fn();
-    let options: Record<string, unknown> = {};
+    let options: { dtype?: string; progress_callback?: (e: unknown) => void } = {};
     let otherModel: Response | undefined;
     mockPipelineFactory.mockImplementation(async (_task, _model, opts) => {
-      options = opts as Record<string, unknown>;
+      options = opts as typeof options;
       await transformersEnv.fetch?.(MODEL_URL);
       otherModel = await transformersEnv.fetch?.(
         'https://huggingface.co/Xenova/other/resolve/main/model.onnx',
       );
-      const progress = options.progress_callback as (e: unknown) => void;
+      const progress = options.progress_callback ?? (() => {});
       progress({ status: 'progress', progress: 90 });
       progress({ status: 'progress_total', progress: 50 });
       progress({ status: 'progress_total', progress: 250 });
