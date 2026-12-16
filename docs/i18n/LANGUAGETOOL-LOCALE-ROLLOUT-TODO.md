@@ -1,7 +1,7 @@
 # TODO — LanguageTool program: new-locale rollout + closing items
 
 > **Status: NOT STARTED — deferred for later execution.** This is the remaining tail of the
-> "i18n hardening + 5 new locales + real LanguageTool" program. The LanguageTool *engine* work is
+> "i18n hardening + 5 new locales + real LanguageTool" program. The LanguageTool _engine_ work is
 > **done and merged** (see below); what remains is the **language curation / addition** half plus the
 > locale-dependent closing docs. Pick this up after the other planned work — do **not** start it
 > inline. This file is self-contained; the original execution plan file may be overwritten in the
@@ -9,14 +9,14 @@
 
 ## 0. What is already DONE (merged to `main`, 2026-06-24/25)
 
-| PR | Scope |
-|----|-------|
+| PR   | Scope                                                                                                                                                                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #234 | Phase-0 report (`ADAPTIVE_CURRENT_STATE_REPORT_v3.md`) + Workstream B: SSOT `i18n/locales.ts` enriched with `languageToolSupport` + `languageToolCode` (all 19 locales) + helpers; Review & Elevation Log seeded in `TRANSLATION_STATUS.md` |
-| #235 | `services/languageToolService.ts` — real `checkText` + offset-safe `applyMatchReplacement` (13 tests) |
-| #236 | PR-C1 MVP: `useLanguageToolCheck` hook + `GrammarCheckPanel` ("Check this scene") + 14 `writer.grammar.*` i18n keys ×19 locales |
-| #237 | DeepSource runbook updated (inline resolvable threads) |
-| #238 | PR-C2: live inline grammar overlay + popover in `ManuscriptEditor` |
-| #239 | Docs: `docs/LANGUAGETOOL.md`, ADR 0010, CHANGELOG, README |
+| #235 | `services/languageToolService.ts` — real `checkText` + offset-safe `applyMatchReplacement` (13 tests)                                                                                                                                       |
+| #236 | PR-C1 MVP: `useLanguageToolCheck` hook + `GrammarCheckPanel` ("Check this scene") + 14 `writer.grammar.*` i18n keys ×19 locales                                                                                                             |
+| #237 | DeepSource runbook updated (inline resolvable threads)                                                                                                                                                                                      |
+| #238 | PR-C2: live inline grammar overlay + popover in `ManuscriptEditor`                                                                                                                                                                          |
+| #239 | Docs: `docs/LANGUAGETOOL.md`, ADR 0010, CHANGELOG, README                                                                                                                                                                                   |
 
 **Net:** real self-hosted LanguageTool grammar/spell checking is live for all currently-supported
 locales. The remaining work below is **purely the 5 new UI locales + the locale-dependent closing
@@ -57,21 +57,25 @@ Follow [`ADDING_A_NEW_LANGUAGE.md`](./ADDING_A_NEW_LANGUAGE.md). For each locale
 7. **Elevation log** — append a row to the Review & Elevation Log in `TRANSLATION_STATUS.md` (status
    `beta`, basis = MT + parity, no native review yet — honest tiering).
 8. **Per-PR gate** (one heavy shell at a time): `pnpm run lint && pnpm run typecheck && pnpm run i18n:check`
-   + `pnpm exec vitest run tests/unit/i18n/localesRegistry.test.ts tests/unit/i18nPlaceholders.test.ts`.
+   - `pnpm exec vitest run tests/unit/i18n/localesRegistry.test.ts tests/unit/i18nPlaceholders.test.ts`.
 
 ### Glossary
+
 Before bulk-MT, extend [`../I18N-GLOSSARY.md`](../I18N-GLOSSARY.md) with anchor terms for each new
 locale (the canonical Manuscript/Outline/Snapshot/Co-Pilot/etc. translations) so `bulk-translate` stays
 consistent.
 
 ### PR sequencing
-One **stacked** PR per locale (D–H): `pl` → `nl` → `tr` → `uk` → `ro`. i18n fan-out is the heaviest of
-the program (each locale = ~20 module JSON + rebuilt bundles), so **one locale per PR** keeps each diff
-reviewable and under the ~100-file limit that the review bot needs. Run the **DeepSource correction
+
+One locale at a time (D–H): `pl` → `nl` → `tr` → `uk` → `ro`. i18n fan-out is the heaviest of the
+program (each locale = ~20 module JSON + rebuilt bundles), so each locale lands in **sequential
+slices against `main`** inside the PR budget, as
+[`ADDING_A_NEW_LANGUAGE.md`](ADDING_A_NEW_LANGUAGE.md) describes. Run the **DeepSource correction
 loop** on each (fix status-red findings, resolve inline `deepsource-io` threads — see
 [`../DEEPSOURCE-REVIEW-LOOP.md`](../DEEPSOURCE-REVIEW-LOOP.md)).
 
 ### Deferred (do NOT add now → ROADMAP only)
+
 `pt-BR` and additional Chinese variants — add to `ROADMAP.md` as future locale work, not this program.
 
 ## 2. Closing / locale-dependent docs (after the 5 locales land)

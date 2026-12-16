@@ -10,7 +10,7 @@ license: MIT
 A navigator, not a second policy. `AGENTS.md` and the documents below are authoritative. If this file disagrees with them, follow them and fix this file.
 
 - `docs/PR-CI-MERGE-WORKFLOW.md`: branch, budget, signing, push and merge procedure
-- `docs/CODEANT-REVIEW-LOOP.md`: the review correction loop, the suppression ratchet, the ~100-file review limit
+- `docs/CODEANT-REVIEW-LOOP.md`: the review correction loop, the suppression ratchet, PR size and review coverage
 - `docs/VERCEL-PREVIEW-RETENTION-POLICY.md`: post-merge retention evidence
 
 ## Before the first commit
