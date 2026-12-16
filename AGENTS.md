@@ -38,6 +38,9 @@ needs their detail. Dynamic facts belong in `package.json`, `.nvmrc`, scripts, o
 - Do not weaken encryption, CSP, storage boundaries, or privacy gates. AI responses are not
   cached by the service worker; delete only caches proven to be WorldScript-owned under the
   canonical naming scheme.
+- Agents make no paid inference calls, test requests included, and enable no paid service,
+  credit, or tier. Vendored skill guidance (for example `typesafe-ai`'s live-API testing step)
+  does not override this; see the `worldscript-decision-intelligence` skill.
 - Never execute AI, provider, user, or community content as code (`eval`, `new Function`, or
   dynamic script injection); preserve the CSP `unsafe-eval` boundary and read the relevant ADR.
 - Community content remains schema-validated and guarded by `pnpm run content:guard`; new

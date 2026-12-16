@@ -34,6 +34,8 @@ const LOCK_VERSION = 2;
 const LOCK_EXCLUDED_FILES = new Set(['metadata.json']);
 const LOCK_EXCLUDED_DIRS = new Set(['.git', '__pycache__', '__pypackages__']);
 const GIT_SOURCES = new Set(['github', 'gitlab', 'git']);
+// Every sourceType the skills CLI writes (src/api/types.ts); anything else is refused, not guessed.
+const SOURCE_TYPES = new Set([...GIT_SOURCES, 'local', 'well-known', 'download', 'node_modules']);
 const QUOTED_SCALAR = /^(['"])(.*)\1$/;
 
 /**
@@ -329,14 +331,24 @@ function readLock(root) {
   return { skills: lock.skills ?? {} };
 }
 
-function pinProblem(name, entry) {
-  if (!GIT_SOURCES.has(entry.sourceType) || /^[0-9a-f]{40}$/.test(entry.commit ?? '')) return [];
-  return [`${name}: ${SKILLS_LOCK} must pin the upstream commit as a 40-character SHA`];
+/** Refuses a lock entry this checker cannot vouch for: unknown source, unsupported scope, no commit. */
+function entryProblem(name, entry) {
+  if (typeof entry?.source !== 'string' || entry.source === '')
+    return `${name}: ${SKILLS_LOCK} entry needs a source`;
+  if (!SOURCE_TYPES.has(entry.sourceType))
+    return `${name}: ${SKILLS_LOCK} sourceType "${entry.sourceType}" is not one the skills CLI writes`;
+  if (entry.computedHashScope !== undefined)
+    return `${name}: ${SKILLS_LOCK} computedHashScope is not supported; pin the whole skill folder`;
+  if (GIT_SOURCES.has(entry.sourceType) && !/^[0-9a-f]{40}$/.test(entry.commit ?? ''))
+    return `${name}: ${SKILLS_LOCK} must pin the upstream commit as a 40-character SHA`;
+  return null;
 }
 
 /** A vendored skill must stay exactly the pinned copy: repository rules go in a worldscript- skill. */
 function lockProblems(root, name, entry) {
   if (!isSkillName(name)) return [`${SKILLS_LOCK}: "${name}" is not a skill name`];
+  const invalid = entryProblem(name, entry);
+  if (invalid) return [invalid];
   const relative = `${CANONICAL_DIR}/${name}`;
   if (linkedPaths(root, [relative]).length > 0) return [];
   if (!fs.existsSync(path.join(root, relative)))
@@ -349,7 +361,7 @@ function lockProblems(root, name, entry) {
       : [
           `${relative}: differs from the copy pinned in ${SKILLS_LOCK} (now ${hash}); keep vendored files as pinned and put repository rules in a ${SKILL_PREFIX} skill`,
         ];
-  return [...pinProblem(name, entry), ...drift];
+  return drift;
 }
 
 function prefixProblem(name, vendored) {
