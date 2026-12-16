@@ -87,12 +87,13 @@ cumulative PR budget keeps every PR far below that: its absolute ceiling is 30 f
 `PR-CI-MERGE-WORKFLOW.md`, which also records when the hard-advisory tier is binding). Follow the
 budget, not a file count against ~100.
 
-i18n fan-out counts against the budget: any user-facing string change touches **19 locale source
-files + 19 rebuilt `public/locales/**/bundle.json`** _per module touched_. Plan it before the
-first commit:
+i18n fan-out counts against the budget: any user-facing string change touches the **19 locale
+source files** of each module it changes. The rebuilt `public/locales/*/bundle.json` files are
+generated and excluded from the budget. Plan the fan-out before the first commit:
 
-1. Measure: `pnpm run pr:budget -- --base origin/main --prospective`, and see how much is
-   fan-out with `git diff --name-only origin/main | grep -c '^locales/'`.
+1. Measure against the PR's real base (normally `origin/main`):
+   `pnpm run pr:budget -- --base <base> --prospective`, and see how much is locale source with
+   `git diff --name-only <base> | grep -c '^locales/'`.
 2. If the work does not fit, cut it into the **fewest** slices that each form a complete unit,
    grouped by the locale module files each touches. Keep commits **atomic per concern** so a
    slice is a clean branch operation, not a re-edit.
