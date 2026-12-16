@@ -1,9 +1,10 @@
 // QNBS-v3 (#1402): the worker's transformers.js fetch gate — network only for a model the user is downloading.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createModelDownloadAuthorizations,
   createModelFetchGate,
   type FetchLike,
+  hasCachedModelWeights,
   MODEL_DOWNLOAD_NOT_AUTHORIZED,
   modelIdOfRemoteUrl,
 } from '../../../services/ai/modelFetchGate';
@@ -174,5 +175,45 @@ describe('createModelFetchGate', () => {
     await expectRefused(gate(MODEL_URL));
     await gate(`https://mirror.example/${MODEL}/resolve/main/model.onnx`);
     expect(baseFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('hasCachedModelWeights', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubCache(urls: string[]) {
+    const open = vi.fn(async () => ({ keys: async () => urls.map((url) => new Request(url)) }));
+    vi.stubGlobal('caches', { open });
+    return open;
+  }
+
+  it('finds the ONNX weights of exactly this model in the named bucket', async () => {
+    const open = stubCache([`${HF}${MODEL}/resolve/main/config.json`, MODEL_URL]);
+    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
+      true,
+    );
+    expect(open).toHaveBeenCalledWith('bucket');
+    await expect(
+      hasCachedModelWeights({ modelId: 'Xenova/other', cacheName: 'bucket' }),
+    ).resolves.toBe(false);
+  });
+
+  it('is false with configs only, without the Cache API, or when it fails', async () => {
+    stubCache([`${HF}${MODEL}/resolve/main/config.json`]);
+    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
+      false,
+    );
+    vi.stubGlobal('caches', undefined);
+    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
+      false,
+    );
+    vi.stubGlobal('caches', {
+      open: async () => {
+        throw new Error('SecurityError');
+      },
+    });
+    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
+      false,
+    );
   });
 });

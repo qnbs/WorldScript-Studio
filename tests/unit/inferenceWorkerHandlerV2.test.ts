@@ -19,7 +19,11 @@ vi.mock('@huggingface/transformers', () => ({
 }));
 
 // QNBS-v3: [Imported after the mock is declared so the worker picks up the mocked factory.]
-import { handleInference, handleModelDownload } from '../../workers/v2/inference.worker';
+import {
+  handleInference,
+  handleModelDownload,
+  MODEL_NOT_STORED,
+} from '../../workers/v2/inference.worker';
 
 function makeCtx(overrides: Partial<WorkerHandlerContext> = {}): WorkerHandlerContext {
   return {
@@ -184,11 +188,21 @@ describe('inference.worker (v2) model download gate', () => {
   const MODEL = 'Xenova/all-MiniLM-L6-v2';
   const MODEL_URL = `https://huggingface.co/${MODEL}/resolve/main/onnx/model_quantized.onnx`;
   let networkFetch: ReturnType<typeof vi.fn>;
+  let cachedUrls: string[];
+  let openedCaches: string[];
 
   beforeEach(() => {
     vi.resetAllMocks();
     networkFetch = vi.fn(async () => new Response('weights', { status: 200 }));
     vi.stubGlobal('fetch', networkFetch);
+    cachedUrls = [MODEL_URL];
+    openedCaches = [];
+    vi.stubGlobal('caches', {
+      open: async (name: string) => {
+        openedCaches.push(name);
+        return { keys: async () => cachedUrls.map((url) => new Request(url)) };
+      },
+    });
   });
 
   afterEach(() => {
@@ -257,6 +271,17 @@ describe('inference.worker (v2) model download gate', () => {
     const afterwards = await transformersEnv.fetch?.(MODEL_URL);
     expect(afterwards?.status).toBe(403);
     expect(networkFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails when transformers.js could not store the weights (quota or blocked storage)', async () => {
+    cachedUrls = [];
+    const emitProgress = vi.fn();
+    mockPipelineFactory.mockResolvedValue(Object.assign(vi.fn(), { dispose: vi.fn() }));
+    await expect(handleModelDownload(downloadCtx({ emitProgress }))).rejects.toThrow(
+      MODEL_NOT_STORED,
+    );
+    expect(openedCaches).toEqual(['worldscript-transformers-cache']);
+    expect(emitProgress).not.toHaveBeenCalledWith('done', 1, 'Complete');
   });
 
   it('revokes access when the download fails', async () => {

@@ -105,3 +105,23 @@ export function createModelFetchGate(options: ModelFetchGateOptions): FetchLike 
     return baseFetch(input, withDownloadSignal(init, signal));
   };
 }
+
+/**
+ * Whether a model's ONNX weights are stored in a Cache API bucket. False when the Cache API is
+ * missing or fails, which is also what a cache-only load would find.
+ */
+export async function hasCachedModelWeights(model: {
+  readonly modelId: string;
+  readonly cacheName: string;
+}): Promise<boolean> {
+  const { modelId, cacheName } = model;
+  if (typeof caches === 'undefined' || typeof caches.open !== 'function') return false;
+  try {
+    const cache = await caches.open(cacheName);
+    const requests = await cache.keys();
+    const modelPath = `/${modelId}/resolve/`;
+    return requests.some(({ url }) => url.includes(modelPath) && url.endsWith('.onnx'));
+  } catch {
+    return false;
+  }
+}

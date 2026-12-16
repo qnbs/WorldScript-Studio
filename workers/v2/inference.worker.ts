@@ -10,12 +10,13 @@ import {
   createModelDownloadAuthorizations,
   createModelFetchGate,
   type FetchLike,
+  hasCachedModelWeights,
 } from '../../services/ai/modelFetchGate';
 import { PipelineLruCache } from '../../services/ai/pipelineLruCache';
 
 interface TransformersModule {
   pipeline: (...args: unknown[]) => Promise<unknown>;
-  env: { fetch?: FetchLike; remoteHost?: string };
+  env: { fetch?: FetchLike; remoteHost?: string; cacheKey?: string };
 }
 
 // QNBS-v3 (#1402): model downloads need an explicit 'inference.download' task; every other load is cache-only.
@@ -24,23 +25,33 @@ const downloadAuthorizations = createModelDownloadAuthorizations();
 // QNBS-v3: Lazy import transformers.js to keep worker spawn fast.
 let transformersModule: TransformersModule | null = null;
 
+// QNBS-v3 (#1402): gate before the first pipeline runs; this worker owns its own transformers instance.
+function installFetchGate(env: TransformersModule['env']): void {
+  const baseFetch: FetchLike = env.fetch ?? ((input, init) => fetch(input, init));
+  env.fetch = createModelFetchGate({
+    baseFetch,
+    authorizations: downloadAuthorizations,
+    origin: globalThis.location?.origin ?? 'null',
+    remoteHost: () => env.remoteHost ?? 'https://huggingface.co/',
+  });
+}
+
 async function getTransformers(): Promise<TransformersModule> {
   if (!transformersModule) {
     const mod = (await import(
       '../../packages/ai-core/src/vendor-transformers'
     )) as unknown as TransformersModule;
-    // QNBS-v3 (#1402): gate before the first pipeline runs; this worker owns its own transformers instance.
-    const baseFetch: FetchLike = mod.env.fetch ?? ((input, init) => fetch(input, init));
-    mod.env.fetch = createModelFetchGate({
-      baseFetch,
-      authorizations: downloadAuthorizations,
-      origin: globalThis.location?.origin ?? 'null',
-      remoteHost: () => mod.env.remoteHost ?? 'https://huggingface.co/',
-    });
+    installFetchGate(mod.env);
     transformersModule = mod;
   }
   return transformersModule;
 }
+
+function assertNotAborted(signal: AbortSignal): void {
+  if (signal.aborted) throw new Error('Aborted');
+}
+
+export const MODEL_NOT_STORED = 'The model could not be stored on this device';
 
 function preferredDevice(): 'webgpu' | 'wasm' {
   return typeof globalThis.navigator !== 'undefined' && 'gpu' in globalThis.navigator
@@ -74,11 +85,11 @@ export async function handleInference(ctx: WorkerHandlerContext): Promise<unknow
     inferenceOptions?: Record<string, unknown>;
   };
 
-  if (signal.aborted) throw new Error('Aborted');
+  assertNotAborted(signal);
   emitProgress('loading', 0.2, 'Loading model');
 
   const pipe = await loadPipeline(req.task, req.modelId, req.pipelineOptions?.quantized ?? true);
-  if (signal.aborted) throw new Error('Aborted');
+  assertNotAborted(signal);
   emitProgress('inference', 0.6, 'Running inference');
 
   const opts = req.inferenceOptions ?? {};
@@ -138,25 +149,46 @@ function downloadProgressReporter(emitProgress: WorkerHandlerContext['emitProgre
   };
 }
 
-export async function handleModelDownload(ctx: WorkerHandlerContext): Promise<true> {
-  const { payload, signal, emitProgress } = ctx;
-  const req = payload as { task: string; modelId: string; quantized?: boolean };
-  if (signal.aborted) throw new Error('Aborted');
-  const { pipeline } = await getTransformers();
-  const release = downloadAuthorizations.authorize(req.modelId, signal);
+interface DownloadRequest {
+  readonly task: string;
+  readonly modelId: string;
+  readonly quantized?: boolean;
+}
+
+// QNBS-v3: loads the pipeline once with network access for this model only, so transformers.js stores its files.
+async function fetchModelIntoCache(
+  transformers: TransformersModule,
+  req: DownloadRequest,
+  ctx: WorkerHandlerContext,
+): Promise<void> {
+  const release = downloadAuthorizations.authorize(req.modelId, ctx.signal);
   try {
-    emitProgress('download', 0, 'Downloading model');
-    const pipe = (await pipeline(req.task, req.modelId, {
+    ctx.emitProgress('download', 0, 'Downloading model');
+    const pipe = (await transformers.pipeline(req.task, req.modelId, {
       dtype: req.quantized === false ? 'fp32' : 'q8',
       device: preferredDevice(),
-      progress_callback: downloadProgressReporter(emitProgress),
+      progress_callback: downloadProgressReporter(ctx.emitProgress),
     })) as { dispose?: () => void | Promise<void> };
     await pipe.dispose?.();
   } finally {
     release();
   }
-  if (signal.aborted) throw new Error('Aborted');
-  emitProgress('done', 1, 'Complete');
+}
+
+// QNBS-v3: transformers.js swallows a failed cache write (quota, blocked storage); later loads are cache-only, so verify.
+async function verifyModelStored(transformers: TransformersModule, modelId: string): Promise<void> {
+  const cacheName = transformers.env.cacheKey ?? '';
+  if (!(await hasCachedModelWeights({ modelId, cacheName }))) throw new Error(MODEL_NOT_STORED);
+}
+
+export async function handleModelDownload(ctx: WorkerHandlerContext): Promise<true> {
+  const req = ctx.payload as DownloadRequest;
+  assertNotAborted(ctx.signal);
+  const transformers = await getTransformers();
+  await fetchModelIntoCache(transformers, req, ctx);
+  assertNotAborted(ctx.signal);
+  await verifyModelStored(transformers, req.modelId);
+  ctx.emitProgress('done', 1, 'Complete');
   return true;
 }
 

@@ -2,6 +2,7 @@
 // QNBS-v3 (#1402): embedding loads are cache-only in every AI mode; only downloadEmbeddingModel() may fetch the weights.
 
 import { ensureInferencePool } from '../workerBusManager';
+import { hasCachedModelWeights } from './modelFetchGate';
 
 export const EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
 // QNBS-v3 (#1402): measured 2026-12-16 at revision 751bff37 (Apache-2.0): 22,972,370 B ONNX weights (sha256 afdb6f1a…bdb1) + 711,661 B tokenizer + configs ≈ 23.7 MB.
@@ -145,19 +146,8 @@ export async function embedText(
  * cache-only, so this is what decides between semantic and keyword ranking. False when the Cache
  * API is missing or fails: the status then says "not downloaded", which is what loading would find.
  */
-export async function isEmbeddingModelDownloaded(): Promise<boolean> {
-  if (typeof caches === 'undefined' || typeof caches.open !== 'function') return false;
-  try {
-    const cache = await caches.open(MODEL_CACHE_NAME);
-    const requests = await cache.keys();
-    const modelPath = `/${EMBEDDING_MODEL}/resolve/`;
-    return requests.some((request) => {
-      const url = request.url;
-      return url.includes(modelPath) && url.endsWith('.onnx');
-    });
-  } catch {
-    return false;
-  }
+export function isEmbeddingModelDownloaded(): Promise<boolean> {
+  return hasCachedModelWeights({ modelId: EMBEDDING_MODEL, cacheName: MODEL_CACHE_NAME });
 }
 
 export interface EmbeddingModelDownloadOptions {
