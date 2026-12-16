@@ -13,6 +13,10 @@ function mountTarget(id: string): HTMLElement {
   return el;
 }
 
+function frames(count: number): void {
+  for (let i = 0; i < count; i++) vi.advanceTimersToNextFrame();
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
   scrollIntoView.mockClear();
@@ -22,33 +26,53 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
+  document.body.className = '';
 });
 
 describe('revealWhenMounted', () => {
-  it('waits for the element, then scrolls it into view and focuses it', () => {
+  it('waits for the element, then scrolls it into view and focuses it one frame later', () => {
     revealWhenMounted('card', 10);
-    vi.advanceTimersToNextFrame();
-    vi.advanceTimersToNextFrame();
+    frames(2);
     expect(scrollIntoView).not.toHaveBeenCalled();
     const el = mountTarget('card');
-    vi.advanceTimersToNextFrame();
+    frames(1);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    frames(1);
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'center', behavior: 'smooth' });
     expect(document.activeElement).toBe(el);
   });
 
-  it('scrolls without animation when the user prefers reduced motion', () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
+  // QNBS-v3: App.tsx focuses <main> in a frame scheduled when the new view commits; the reveal must land after it.
+  it('keeps focus on the target when the navigation focuses <main> in the frame the view mounts', () => {
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    document.body.appendChild(main);
+    const el = mountTarget('card');
+    revealWhenMounted('card', 10);
+    requestAnimationFrame(() => main.focus());
+    frames(2);
+    expect(document.activeElement).toBe(el);
+  });
+
+  it.each([
+    [
+      'the OS setting',
+      () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') })),
+    ],
+    ['the app setting', () => document.body.classList.add('worldscript-reduced-motion')],
+  ])('scrolls instantly under %s for reduced motion', (_label, enable) => {
+    enable();
     mountTarget('card');
     revealWhenMounted('card', 10);
-    vi.advanceTimersToNextFrame();
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+    frames(2);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' });
   });
 
   it('gives up after the frame budget when the element never mounts', () => {
     revealWhenMounted('card', 3);
-    for (let i = 0; i < 3; i++) vi.advanceTimersToNextFrame();
+    frames(3);
     mountTarget('card');
-    for (let i = 0; i < 5; i++) vi.advanceTimersToNextFrame();
+    frames(5);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

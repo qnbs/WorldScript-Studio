@@ -5,6 +5,7 @@ import App from './App';
 import { flushPersistedState } from './app/persistedStateFlush';
 import { type AppDispatch, appStoreRef, type RootState, setupStore } from './app/store';
 import { IdbUnlockModal } from './components/settings/IdbUnlockModal';
+import { trackInputModality } from './components/ui/inputModality';
 import { I18nProvider } from './contexts/I18nContext';
 import { versionControlActions } from './features/versionControl/versionControlSlice';
 import { DEFAULT_OPENROUTER_MODEL_ID } from './services/ai/cloudModelCatalog';
@@ -97,6 +98,8 @@ const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Could not find root element to mount to');
 }
+// QNBS-v3 (#1393 rule): record touch vs mouse/keyboard from the start, so lazily loaded panels opened by a tap skip the keyboard.
+trackInputModality();
 const root = ReactDOM.createRoot(rootElement);
 
 // QNBS-v3: Render a last-resort recovery screen when React never mounts (#root still empty).
