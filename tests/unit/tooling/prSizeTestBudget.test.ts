@@ -10,6 +10,7 @@ import {
   selectBudgetMode,
   selectSeverity,
 } from '../../../scripts/check-pr-size.mjs';
+import { hardLineFields } from '../../../scripts/pr-budget.mjs';
 
 const normal = (lineCount: number, testLineCount: number) => ({
   fileCount: 10,
@@ -121,6 +122,35 @@ describe('formatReport with test lines', () => {
     expect(report).toContain(
       `≤${PR_SIZE_TIERS.hard.lines} code lines / ≤${PR_SIZE_TIERS.hard.testLines} test lines`,
     );
+  });
+});
+
+// CodeAnt on #1442: a limit printed beside the total must say which lines it limits.
+describe('limit labels', () => {
+  const report = (input: ReturnType<typeof normal>) =>
+    formatReport({ ...input, totalFileCount: input.fileCount, severity: selectSeverity(input) });
+
+  it('labels the target limit as code lines in the normal profile', () => {
+    expect(report({ ...normal(600, 300), fileCount: 5 })).toContain('/ ≤400 code lines /');
+    expect(report({ ...normal(900, 300), fileCount: 5 })).toMatch(
+      /over the target tier.*≤400 code lines/,
+    );
+  });
+
+  it('labels the absolute ceiling and the docs/governance profile as every line', () => {
+    expect(report(normal(3100, 1000))).toContain('≤3000 lines');
+    expect(report({ ...normal(300, 0), fileCount: 5, allDocs: true })).toContain('/ ≤400 lines /');
+  });
+
+  it('prints one shared hard budget for a docs/governance PR', () => {
+    expect(hardLineFields({ lineCount: 900, testLineCount: 200, allDocs: true })).toEqual([
+      `hard_code_lines=900/${PR_SIZE_TIERS.docsGovernance.lines}`,
+      'hard_test_lines=n/a (docs/governance profile counts every line together)',
+    ]);
+    expect(hardLineFields({ lineCount: 900, testLineCount: 200 })).toEqual([
+      `hard_code_lines=700/${PR_SIZE_TIERS.hard.lines}`,
+      `hard_test_lines=200/${PR_SIZE_TIERS.hard.testLines}`,
+    ]);
   });
 });
 

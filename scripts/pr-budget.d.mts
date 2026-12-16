@@ -12,6 +12,12 @@ export interface BudgetBaseResolution {
   error?: string;
 }
 
+export function hardLineFields(input: {
+  lineCount: number;
+  testLineCount?: number;
+  allDocs?: boolean;
+}): string[];
+
 export const PR_BUDGET_EXIT_CODES: {
   OK: 0;
   BLOCKED: 1;

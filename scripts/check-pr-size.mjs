@@ -564,10 +564,12 @@ function linesText(lineCount, testLineCount, allDocs) {
   return `${lineCount} meaningful lines (${lineCount - testLineCount} code, ${testLineCount} test)`;
 }
 
-function lineLimitText(limits) {
-  return limits.testLines === undefined
-    ? `≤${limits.lines} lines`
-    : `≤${limits.lines} code lines / ≤${limits.testLines} test lines`;
+// In the normal profile every tier but absolute limits code lines; absolute and the docs/governance profile count every line.
+function lineLimitText(limits, allDocs) {
+  if (limits.testLines !== undefined)
+    return `≤${limits.lines} code lines / ≤${limits.testLines} test lines`;
+  const codeOnly = !allDocs && limits !== TIERS.absolute;
+  return `≤${limits.lines} ${codeOnly ? 'code lines' : 'lines'}`;
 }
 
 export function formatReport({
@@ -583,11 +585,11 @@ export function formatReport({
   const filesNote = totalFileCount > fileCount ? ` (${totalFileCount} total incl. generated)` : '';
   const lines = linesText(lineCount, testLineCount, allDocs);
   if (tier === 'ok') {
-    return `PR size within target: ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits (limit: ≤${limits.files}/≤${limits.lines}/≤${limits.commits}).`;
+    return `PR size within target: ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits (limit: ≤${limits.files} files / ${lineLimitText(limits, allDocs)} / ≤${limits.commits} commits).`;
   }
   const kind = blocking ? 'exceeds the absolute ceiling' : `is over the ${tier} tier`;
   const profile = allDocs ? 'docs/governance' : 'normal';
-  return `PR size ${kind} (${profile} profile): ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits — limit ≤${limits.files} files / ${lineLimitText(limits)} / ≤${limits.commits} commits. ${blocking ? 'Split this PR into smaller, independently reviewable PRs before merge.' : 'Consider splitting into smaller, independently reviewable PRs.'}`;
+  return `PR size ${kind} (${profile} profile): ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits — limit ≤${limits.files} files / ${lineLimitText(limits, allDocs)} / ≤${limits.commits} commits. ${blocking ? 'Split this PR into smaller, independently reviewable PRs before merge.' : 'Consider splitting into smaller, independently reviewable PRs.'}`;
 }
 
 function formatExceptionReport({
