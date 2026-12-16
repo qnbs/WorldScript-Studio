@@ -89,6 +89,40 @@ describe('rebuildHybridRagIndex — DuckDB dual-write', () => {
     expect(mockRagWrite).toHaveBeenCalledOnce();
   });
 
+  // QNBS-v3 (#1350): an older rebuild that finishes its embeddings last must not overwrite a newer one's index or mirror.
+  it('lets only the newest rebuild of a project write the index and the mirror', async () => {
+    let releaseOlder: () => void = () => {};
+    mockEmbed.mockImplementationOnce(
+      () => new Promise((res) => (releaseOlder = () => res(new Float32Array(384).fill(0.2)))),
+    );
+    const older = rebuildHybridRagIndex(
+      'p1',
+      [{ id: 'old', title: 'A', content: 'Old text.' }],
+      true,
+    );
+    await Promise.resolve();
+    await rebuildHybridRagIndex('p1', [{ id: 'new', title: 'A', content: 'New text.' }], true);
+    releaseOlder();
+    await older;
+    expect(mockSaveRagVectors).toHaveBeenCalledOnce();
+    expect(mockSaveRagVectors.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ sectionId: 'new' }),
+    ]);
+    expect(mockRagWrite).toHaveBeenCalledOnce();
+    expect(mockRagWrite.mock.calls[0]?.[1]).toEqual([
+      expect.objectContaining({ sectionId: 'new' }),
+    ]);
+  });
+
+  it('closes a queued mirror write once a newer rebuild of the same project starts, not of another project', async () => {
+    await rebuildHybridRagIndex('p1', manuscript, true);
+    const gate = mockRagWrite.mock.calls[0]?.[2] as () => boolean;
+    await rebuildHybridRagIndex('p2', manuscript, true);
+    expect(gate()).toBe(true);
+    await rebuildHybridRagIndex('p1', manuscript, true);
+    expect(gate()).toBe(false);
+  });
+
   // SEC: the replacement may wait in a queue, so it receives the live gate to re-read when it actually writes.
   it('hands the live privacy gate to the queued replacement', async () => {
     let enabled = true;

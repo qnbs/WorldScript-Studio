@@ -1,25 +1,12 @@
 // QNBS-v3: Migrate rag_chunks from 64-dim BoW vectors to 384-dim semantic embeddings in DuckDB.
 
 import type { StorySection } from '../../types';
-import { embedText } from '../ai/localEmbeddingService';
 import { rebuildHybridRagIndex } from '../localRagService';
 import { logger } from '../logger';
-import { storageService } from '../storageService';
-import { duckdbRagWrite } from './duckdbAnalytics';
+import { duckdbRagReplaceSettled } from './duckdbAnalytics';
 import { duckdbClient } from './duckdbClient';
-import { RAG_EMBEDDING_DIM } from './duckdbSchema';
 
 const RAG_VECTORS_V2_KEY = 'rag_vectors_v2_migrated';
-
-interface StoredRagRecord {
-  id: string;
-  sectionId: string;
-  chunkIndex: number;
-  text: string;
-  vector: number[];
-  indexedAt?: number;
-  semanticVec?: Float32Array;
-}
 
 export async function isRagVectorMigrationDone(): Promise<boolean> {
   const res = await duckdbClient.query(
@@ -29,7 +16,8 @@ export async function isRagVectorMigrationDone(): Promise<boolean> {
 }
 
 /**
- * Re-embed IDB chunks and upsert 384-dim vectors into DuckDB. Idempotent via _meta marker.
+ * Rebuild the project's RAG index from the current manuscript, which replaces the DuckDB mirror with 384-dim vectors.
+ * Idempotent via the _meta marker, written only after the mirror write has settled.
  */
 export async function runRagVectorMigration(
   projectId: string,
@@ -50,63 +38,17 @@ export async function runRagVectorMigration(
   }
 
   logger.debug('[ragVectorMigration] Starting semantic vector migration for', projectId);
-  let migrated = 0;
-
-  const raw = (await storageService.getRagVectors(projectId)) as StoredRagRecord[];
-  if (raw.length === 0 && manuscript.length > 0) {
-    // Pass the gate through — rebuildHybridRagIndex re-checks it at its own DuckDB write site.
-    await rebuildHybridRagIndex(projectId, manuscript, shouldPersist);
-    // Only record the migration as done if persistence is still allowed; else retry on re-opt-in.
-    if (!shouldPersist()) return { migrated: 0, aborted: true };
-    await duckdbClient.exec(
-      `INSERT INTO _meta (key, value) VALUES ('${RAG_VECTORS_V2_KEY}', '1')
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-    );
-    return { migrated: 0, aborted: false };
-  }
-
-  const batch: Parameters<typeof duckdbRagWrite>[1] = [];
-  for (const r of raw) {
-    if (!r.text?.trim()) continue;
-    let emb = r.semanticVec;
-    if (!emb || emb.length !== RAG_EMBEDDING_DIM) {
-      try {
-        emb = await embedText(r.text);
-      } catch {
-        continue;
-      }
-    }
-    batch.push({
-      id: r.id,
-      sectionId: r.sectionId,
-      chunkIndex: r.chunkIndex,
-      embedding: emb,
-      vector: r.vector,
-    });
-    migrated++;
-    if (migrated % 10 === 0) await Promise.resolve();
-  }
-
-  // QNBS-v3: SEC — final gate check at the write site; abort without the done-marker on opt-out.
+  // QNBS-v3 (#1350): rebuild from the manuscript, never upsert the stored snapshot: it can predate the paragraph chunks or a newer rebuild and would mix old vectors in under reused ids.
+  const migrated = await rebuildHybridRagIndex(projectId, manuscript, shouldPersist);
+  await duckdbRagReplaceSettled();
+  // Only record the migration as done if persistence is still allowed; else retry on re-opt-in.
   if (!shouldPersist()) {
     return { migrated, aborted: true };
   }
-
-  if (batch.length > 0) {
-    await duckdbRagWrite(projectId, batch);
-  }
-
-  // QNBS-v3: SEC — re-check immediately before the done-marker: an opt-out landing during the awaited
-  // vector write above must not let us record the migration as complete (else re-opt-in never reruns).
-  if (!shouldPersist()) {
-    return { migrated, aborted: true };
-  }
-
   await duckdbClient.exec(
     `INSERT INTO _meta (key, value) VALUES ('${RAG_VECTORS_V2_KEY}', '1')
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
   );
-
   logger.debug('[ragVectorMigration] Complete:', migrated, 'chunks');
   return { migrated, aborted: false };
 }

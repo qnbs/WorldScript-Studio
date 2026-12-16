@@ -317,6 +317,11 @@ export interface DuckdbRagChunkWrite {
 // QNBS-v3 (#1350): replacements run one at a time, so two rebuilds cannot interleave their upserts and deletes.
 let ragReplaceQueue: Promise<void> = Promise.resolve();
 
+/** Resolves once every replacement queued so far has finished, successfully or not (#1350). */
+export function duckdbRagReplaceSettled(): Promise<void> {
+  return ragReplaceQueue;
+}
+
 /**
  * Replace a project's RAG chunk vectors with exactly `chunks` (#1350).
  * Upserts first, then drops the project's rows whose chunk no longer exists, so a reader never sees an

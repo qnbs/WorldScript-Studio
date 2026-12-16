@@ -78,6 +78,16 @@ interface HybridRagRecord extends LocalRagChunkRecord {
  * Records carry an `indexedAt` timestamp so recency scoring works correctly.
  * Falls back to the BoW rebuilder signature for backward compat.
  */
+// QNBS-v3 (#1350): the newest rebuild per project; a superseded one writes neither the IndexedDB index nor the mirror.
+const rebuildGenerations = new Map<string, number>();
+
+/** Register a rebuild of `projectId`; the returned check stays true until a later rebuild of the project starts. */
+function startRebuild(projectId: string): () => boolean {
+  const generation = (rebuildGenerations.get(projectId) ?? 0) + 1;
+  rebuildGenerations.set(projectId, generation);
+  return () => rebuildGenerations.get(projectId) === generation;
+}
+
 export async function rebuildHybridRagIndex(
   projectId: string,
   manuscript: StorySection[],
@@ -87,6 +97,7 @@ export async function rebuildHybridRagIndex(
   // leak one stale mirror write). A plain boolean is still accepted for simple/synchronous callers.
   duckDbEnabled: boolean | (() => boolean) = false,
 ): Promise<number> {
+  const isCurrent = startRebuild(projectId);
   const records: HybridRagRecord[] = [];
 
   for (let i = 0; i < manuscript.length; i++) {
@@ -121,6 +132,8 @@ export async function rebuildHybridRagIndex(
     if (i % 5 === 4) await Promise.resolve();
   }
 
+  // QNBS-v3 (#1350): a rebuild that started later owns the index; an older one finishing its embeddings last must not overwrite it.
+  if (!isCurrent()) return records.length;
   await storageService.saveRagVectors(projectId, records);
 
   // QNBS-v3: Mirror vector-only data to DuckDB; text stays in IDB to avoid BLOB encryption.
@@ -128,8 +141,9 @@ export async function rebuildHybridRagIndex(
   // mirror write (after the async embedding loop AND after building duckChunks), so a mid-rebuild
   // opt-out is honored. The only irreducible window is an opt-out landing during the in-flight DB
   // insert itself, which cannot be interrupted without transactional rollback.
-  const gateAllows: () => boolean =
+  const privacyAllows: () => boolean =
     typeof duckDbEnabled === 'function' ? duckDbEnabled : () => duckDbEnabled;
+  const gateAllows = () => privacyAllows() && isCurrent();
   // QNBS-v3 (#1350): the mirror is replaced, not upserted, so no vector of a removed or re-cut chunk survives; an empty set clears it.
   if (gateAllows()) {
     const duckChunks = records

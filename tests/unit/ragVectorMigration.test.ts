@@ -9,14 +9,11 @@ vi.mock('../../services/duckdb/duckdbClient', () => ({
 
 vi.mock('../../services/duckdb/duckdbAnalytics', () => ({
   duckdbRagWrite: vi.fn(),
-}));
-
-vi.mock('../../services/ai/localEmbeddingService', () => ({
-  embedText: vi.fn().mockResolvedValue(new Float32Array(384).fill(0.1)),
+  duckdbRagReplaceSettled: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../services/localRagService', () => ({
-  rebuildHybridRagIndex: vi.fn(),
+  rebuildHybridRagIndex: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock('../../services/storageService', () => ({
@@ -105,6 +102,10 @@ describe('isRagVectorMigrationDone', () => {
 // runRagVectorMigration
 // ---------------------------------------------------------------------------
 describe('runRagVectorMigration', () => {
+  const manuscript = [{ id: 's1', title: 'Ch1', content: 'Text.' }];
+  const markerWritten = () =>
+    mockExec.mock.calls.some(([sql]) => String(sql).includes('rag_vectors_v2_migrated'));
+
   it('returns { migrated: 0 } when migration already done', async () => {
     // _meta query returns a row → migration already done
     mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [{ value: '1' }] });
@@ -113,96 +114,63 @@ describe('runRagVectorMigration', () => {
     expect(mockExec).not.toHaveBeenCalled();
   });
 
-  it('rebuilds RAG index when IDB has no vectors but manuscript has sections', async () => {
+  // QNBS-v3 (#1350): the stored IDB snapshot can predate the paragraph chunks or a newer rebuild; it is never upserted.
+  it('rebuilds from the current manuscript with the live gate instead of upserting stored chunks', async () => {
     const { rebuildHybridRagIndex } = await import('../../services/localRagService');
-    // migration not done
+    const { duckdbRagWrite } = await import('../../services/duckdb/duckdbAnalytics');
+    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] }); // migration not done
+    vi.mocked(rebuildHybridRagIndex).mockResolvedValueOnce(3);
+    let allowed = true;
+    const result = await runRagVectorMigration('proj-1', manuscript as never, () => allowed);
+    const [projectId, passedManuscript, gate] =
+      vi.mocked(rebuildHybridRagIndex).mock.calls[0] ?? [];
+    expect(projectId).toBe('proj-1');
+    expect(passedManuscript).toBe(manuscript);
+    expect((gate as () => boolean)()).toBe(true);
+    allowed = false;
+    expect((gate as () => boolean)()).toBe(false);
+    expect(result).toEqual({ migrated: 3, aborted: false });
+    expect(mockGetRagVectors).not.toHaveBeenCalled();
+    expect(vi.mocked(duckdbRagWrite)).not.toHaveBeenCalled();
+    expect(markerWritten()).toBe(true);
+  });
+
+  it('writes the done-marker only after the queued mirror replacement has settled', async () => {
+    const { duckdbRagReplaceSettled } = await import('../../services/duckdb/duckdbAnalytics');
     mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
-    mockGetRagVectors.mockResolvedValueOnce([]);
-    const manuscript = [{ id: 's1', title: 'Ch1', content: 'Text.' }];
-    await runRagVectorMigration('proj-1', manuscript as never);
-    // QNBS-v3: SEC — the gate is now threaded through as a callback (default () => true) so the rebuild
-    // re-checks the analytics opt-out at its own DuckDB write site rather than receiving a fixed boolean.
-    const ragCall = vi.mocked(rebuildHybridRagIndex).mock.calls.at(-1);
-    expect(ragCall?.[0]).toBe('proj-1');
-    expect(ragCall?.[1]).toBe(manuscript);
-    expect(typeof ragCall?.[2]).toBe('function');
-    const migrateGate = ragCall?.[2];
-    expect((migrateGate as () => boolean)()).toBe(true);
-    expect(mockExec).toHaveBeenCalledWith(expect.stringContaining('rag_vectors_v2_migrated'));
+    let settle: () => void = () => {};
+    vi.mocked(duckdbRagReplaceSettled).mockReturnValueOnce(
+      new Promise<void>((res) => (settle = res)),
+    );
+    const run = runRagVectorMigration('proj-1', manuscript as never);
+    await vi.waitFor(() => expect(vi.mocked(duckdbRagReplaceSettled)).toHaveBeenCalledOnce());
+    expect(markerWritten()).toBe(false);
+    settle();
+    await run;
+    expect(markerWritten()).toBe(true);
   });
 
   // QNBS-v3: SEC — opt-out aborts the migration WITHOUT writing the done-marker (so it retries on opt-in).
-  it('aborts without marking done when the shouldPersist gate returns false', async () => {
-    const { duckdbRagWrite } = await import('../../services/duckdb/duckdbAnalytics');
+  it('aborts before rebuilding and without marking done when the gate is already closed', async () => {
+    const { rebuildHybridRagIndex } = await import('../../services/localRagService');
     mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] }); // migration not done
-    const result = await runRagVectorMigration('proj-1', [] as never, () => false);
+    const result = await runRagVectorMigration('proj-1', manuscript as never, () => false);
     expect(result).toEqual({ migrated: 0, aborted: true });
-    expect(vi.mocked(duckdbRagWrite)).not.toHaveBeenCalled();
-    expect(mockExec).not.toHaveBeenCalledWith(expect.stringContaining('rag_vectors_v2_migrated'));
+    expect(vi.mocked(rebuildHybridRagIndex)).not.toHaveBeenCalled();
+    expect(markerWritten()).toBe(false);
   });
 
-  it('migrates stored IDB chunks into DuckDB and marks migration done', async () => {
-    const { duckdbRagWrite } = await import('../../services/duckdb/duckdbAnalytics');
-    const { embedText } = await import('../../services/ai/localEmbeddingService');
-    // migration not done
+  // QNBS-v3: SEC — an opt-out landing during the rebuild must NOT let the done-marker be written (else re-opt-in never reruns).
+  it('does NOT write the done-marker when the gate flips off during the rebuild', async () => {
+    const { rebuildHybridRagIndex } = await import('../../services/localRagService');
     mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
-    mockGetRagVectors.mockResolvedValueOnce([
-      {
-        id: 'c1',
-        sectionId: 's1',
-        chunkIndex: 0,
-        text: 'Some scene text.',
-        vector: [0.1, 0.2],
-      },
-    ]);
-    await runRagVectorMigration('proj-1', []);
-    expect(vi.mocked(embedText)).toHaveBeenCalledWith('Some scene text.');
-    expect(vi.mocked(duckdbRagWrite)).toHaveBeenCalledWith(
-      'proj-1',
-      expect.arrayContaining([expect.objectContaining({ id: 'c1', sectionId: 's1' })]),
-    );
-    expect(mockExec).toHaveBeenCalledWith(expect.stringContaining('rag_vectors_v2_migrated'));
-  });
-
-  // QNBS-v3: SEC — an opt-out landing during the awaited vector write must NOT let the done-marker be
-  // written (else re-opt-in never reruns). The gate flips false right after duckdbRagWrite is invoked.
-  it('does NOT write the done-marker when the gate flips off during the vector write', async () => {
-    const { duckdbRagWrite } = await import('../../services/duckdb/duckdbAnalytics');
-    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] }); // migration not done
-    mockGetRagVectors.mockResolvedValueOnce([
-      { id: 'c1', sectionId: 's1', chunkIndex: 0, text: 'Some scene text.', vector: [0.1, 0.2] },
-    ]);
     let allowed = true;
-    vi.mocked(duckdbRagWrite).mockImplementationOnce(async () => {
-      allowed = false; // user opts out while the vectors are being written
-      return true;
+    vi.mocked(rebuildHybridRagIndex).mockImplementationOnce(async () => {
+      allowed = false; // user opts out while the index is being rebuilt
+      return 2;
     });
-    const result = await runRagVectorMigration('proj-1', [], () => allowed);
-    expect(vi.mocked(duckdbRagWrite)).toHaveBeenCalledOnce(); // vector write started while allowed
-    expect(result.aborted).toBe(true);
-    expect(mockExec).not.toHaveBeenCalledWith(expect.stringContaining('rag_vectors_v2_migrated'));
-  });
-
-  it('skips blank-text chunks during migration', async () => {
-    const { embedText } = await import('../../services/ai/localEmbeddingService');
-    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
-    mockGetRagVectors.mockResolvedValueOnce([
-      { id: 'c-blank', sectionId: 's1', chunkIndex: 0, text: '   ', vector: [] },
-    ]);
-    const result = await runRagVectorMigration('proj-1', []);
-    expect(vi.mocked(embedText)).not.toHaveBeenCalled();
-    expect(result.migrated).toBe(0);
-  });
-
-  it('skips chunk and continues when embedText throws', async () => {
-    const { embedText } = await import('../../services/ai/localEmbeddingService');
-    vi.mocked(embedText).mockRejectedValueOnce(new Error('embed failed'));
-    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
-    mockGetRagVectors.mockResolvedValueOnce([
-      { id: 'c1', sectionId: 's1', chunkIndex: 0, text: 'Good text.', vector: [] },
-    ]);
-    const result = await runRagVectorMigration('proj-1', []);
-    // chunk was skipped due to embed error — migrated stays 0
-    expect(result.migrated).toBe(0);
+    const result = await runRagVectorMigration('proj-1', manuscript as never, () => allowed);
+    expect(result).toEqual({ migrated: 2, aborted: true });
+    expect(markerWritten()).toBe(false);
   });
 });
