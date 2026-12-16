@@ -1,19 +1,19 @@
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { I18nContext } from '../../contexts/I18nContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { usePopoverPlacement } from './selectPlacement';
+import {
+  SHEET_MEDIA_QUERY,
+  shouldFocusSearchOnOpen,
+  useSearchFocus,
+  useSelectionPopup,
+} from './useSelectionPopup';
+
+// QNBS-v3 (#1397): re-exported so existing imports keep working; the shared popup hook owns them.
+export { SHEET_MEDIA_QUERY, shouldFocusSearchOnOpen };
 
 export interface SelectOption {
   value: string;
@@ -39,160 +39,6 @@ interface SelectProps {
   /** QNBS-v3: When true, renders a search input to filter options by label. */
   searchable?: boolean;
   searchPlaceholder?: string;
-}
-
-/** Whether `node` is inside the control: its own container or its portalled sheet layer. */
-function isInControl(
-  node: Node | null,
-  ...roots: ReadonlyArray<{ current: HTMLElement | null }>
-): boolean {
-  return node !== null && roots.some((root) => root.current?.contains(node) === true);
-}
-
-function useSelectDropdown() {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // QNBS-v3 (#1397): the mobile sheet is portalled to <body>, outside containerRef.
-  const sheetLayerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
-      if (!isInControl(event.target as Node, containerRef, sheetLayerRef)) setIsOpen(false);
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // In a browser React commits this close before the sheet's own Escape listener runs, and the
-      // unmounted sheet's listener never restores focus, so this one must.
-      // QNBS-v3: focus inside the panel (or the portalled sheet) would be lost on unmount; hand it back to the trigger.
-      if (isInControl(document.activeElement, containerRef, sheetLayerRef))
-        triggerRef.current?.focus();
-      setIsOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, []);
-
-  return { isOpen, setIsOpen, containerRef, triggerRef, sheetLayerRef };
-}
-
-/** Viewports narrower than `md`, where the mobile tab bar shows: a searchable list opens as a sheet. */
-export const SHEET_MEDIA_QUERY = '(max-width: 767px)';
-
-/**
- * Whether opening the list should move focus into its search field. Keyboard activation (a click
- * with `detail === 0`) and a mouse expect to type; a touch or pen tap is browsing, and focusing an
- * editable field there summons the on-screen keyboard over the list (#1393). Unknown pointer types
- * get no implicit focus; the search field is always one tap or Tab away.
- */
-export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string | null): boolean {
-  if (clickDetail === 0) return true;
-  return pointerType === 'mouse';
-}
-
-type FocusZone = 'search' | 'control' | 'outside';
-type ElementRef<T extends HTMLElement = HTMLElement> = { current: T | null };
-
-/**
- * Focuses the search field after an open that expects typing (shouldFocusSearchOnOpen), and keeps
- * focus meaningful when the open list switches presentation (sheet and popover, e.g. a phone
- * rotated past the breakpoint) and the focused surface unmounts: a focused search field moves to
- * its replacement; other focus inside the control (the sheet itself after a touch open, an option)
- * returns to the trigger, the control's focus home, when the popover takes over, and the sheet
- * focuses itself when it takes over. Search is never focused unless it was, so a touch open never
- * gains the keyboard.
- */
-interface SearchFocusOptions {
-  isOpen: boolean;
-  enabled: boolean;
-  /** Which surface shows the list; a change while open is a presentation switch. */
-  presentation: 'sheet' | 'popover';
-  focusSearchOnOpenRef: { current: boolean };
-  inputRef: ElementRef<HTMLInputElement>;
-  triggerRef: ElementRef;
-  /** The control's own container and its portalled layer: focus there belongs to the control. */
-  containerRef: ElementRef;
-  layerRef: ElementRef;
-}
-
-function focusZoneOf(target: EventTarget | null, options: SearchFocusOptions): FocusZone {
-  if (target === options.inputRef.current) return 'search';
-  const node = target instanceof Node ? target : null;
-  const owners = [options.containerRef.current, options.layerRef.current];
-  return node && owners.some((owner) => owner?.contains(node)) ? 'control' : 'outside';
-}
-
-function restoreFocusAfterSwitch(zone: FocusZone, options: SearchFocusOptions) {
-  if (zone === 'search') options.inputRef.current?.focus();
-  else if (zone === 'control' && options.presentation === 'popover')
-    options.triggerRef.current?.focus();
-}
-
-/**
- * Tracks which zone holds focus: focusin, a blur to a non-focusable area (focusout only), and the
- * focus loss when the list closes (its panel unmounts without any focus event).
- */
-function useFocusZone(optionsRef: { current: SearchFocusOptions }, isOpen: boolean) {
-  const focusZoneRef = useRef<FocusZone>('outside');
-  const resync = useCallback(() => {
-    focusZoneRef.current = focusZoneOf(document.activeElement, optionsRef.current);
-  }, [optionsRef]);
-
-  useEffect(() => {
-    const track = (event: FocusEvent) => {
-      focusZoneRef.current = focusZoneOf(event.target, optionsRef.current);
-    };
-    // Some browsers also blur a field as it is removed; deferring past the commit lets a switch
-    // record its zone first, and a target that is gone by then was unmounted, not left by the user.
-    const trackBlur = (event: FocusEvent) => {
-      const target = event.target as Node | null;
-      if (event.relatedTarget === null) queueMicrotask(() => target?.isConnected && resync());
-    };
-    document.addEventListener('focusin', track);
-    document.addEventListener('focusout', trackBlur);
-    return () => {
-      document.removeEventListener('focusin', track);
-      document.removeEventListener('focusout', trackBlur);
-    };
-  }, [optionsRef, resync]);
-
-  useEffect(() => {
-    if (!isOpen) resync();
-  }, [isOpen, resync]);
-
-  return focusZoneRef;
-}
-
-function useSearchFocus(options: SearchFocusOptions) {
-  const { isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef } = options;
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
-  const focusZoneRef = useFocusZone(optionsRef, isOpen);
-  const zoneAtSwitchRef = useRef<FocusZone>('outside');
-  const layoutPresentationRef = useRef(presentation);
-  const effectPresentationRef = useRef(presentation);
-
-  // Layout phase: the unmounted surface fired no focus event, and a newly mounted sheet has not
-  // focused itself yet, so this still records where focus was before the switch.
-  useLayoutEffect(() => {
-    if (layoutPresentationRef.current === presentation) return;
-    layoutPresentationRef.current = presentation;
-    zoneAtSwitchRef.current = focusZoneRef.current;
-  }, [presentation, focusZoneRef]);
-
-  useEffect(() => {
-    const switched = effectPresentationRef.current !== presentation;
-    effectPresentationRef.current = presentation;
-    if (!(isOpen && enabled)) return;
-    if (switched) restoreFocusAfterSwitch(zoneAtSwitchRef.current, optionsRef.current);
-    else if (focusSearchOnOpenRef.current) inputRef.current?.focus();
-  }, [isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef]);
 }
 
 type OptionMatcher = (option: SelectOption) => boolean;
@@ -393,16 +239,23 @@ export const Select = React.memo(
     // QNBS-v3: Graceful fallback when rendered outside an I18nProvider (e.g. isolated unit tests).
     const i18n = useContext(I18nContext);
     const t = i18n?.t ?? ((key: string) => key);
-    const { isOpen, setIsOpen, containerRef, triggerRef, sheetLayerRef } = useSelectDropdown();
+    const {
+      isOpen,
+      setIsOpen,
+      closeAndRestoreFocus,
+      containerRef,
+      triggerRef,
+      layerRef,
+      focusSearchOnOpenRef,
+      triggerHandlers,
+    } = useSelectionPopup();
     // QNBS-v3 (#1397): on phone-width layouts a searchable list opens as a bottom sheet (width only, no UA/pointer sniffing).
     const isNarrowViewport = useMediaQuery(SHEET_MEDIA_QUERY);
     const sheetMode = searchable && isNarrowViewport;
     const placement = usePopoverPlacement(isOpen && !sheetMode, triggerRef);
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
-    const lastPointerTypeRef = useRef<string | null>(null);
     const groupIdBase = useId();
-    const focusSearchOnOpenRef = useRef(false);
 
     // QNBS-v3: Reset search whenever the dropdown closes so reopening shows the full list.
     useEffect(() => {
@@ -418,7 +271,7 @@ export const Select = React.memo(
       inputRef: searchInputRef,
       triggerRef,
       containerRef,
-      layerRef: sheetLayerRef,
+      layerRef,
     });
 
     const { filteredOptions, filteredGroups, hasResults } = useFilteredOptions(
@@ -445,20 +298,6 @@ export const Select = React.memo(
       },
       [onChange, setIsOpen, triggerRef],
     );
-
-    const closeAndRestoreFocus = useCallback(() => {
-      setIsOpen(false);
-      triggerRef.current?.focus();
-    }, [setIsOpen, triggerRef]);
-
-    const handleTriggerClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-      focusSearchOnOpenRef.current = shouldFocusSearchOnOpen(
-        event.detail,
-        lastPointerTypeRef.current,
-      );
-      lastPointerTypeRef.current = null;
-      setIsOpen(!isOpen);
-    };
 
     const renderOption = (opt: SelectOption, groupHeadingId?: string) => (
       <SelectOptionRow
@@ -521,13 +360,7 @@ export const Select = React.memo(
           id={id}
           type="button"
           disabled={disabled}
-          onPointerDown={(event) => {
-            lastPointerTypeRef.current = event.pointerType;
-          }}
-          onKeyDown={() => {
-            lastPointerTypeRef.current = null;
-          }}
-          onClick={handleTriggerClick}
+          {...triggerHandlers}
           aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
           aria-label={ariaLabel}
@@ -555,7 +388,7 @@ export const Select = React.memo(
         {isOpen &&
           sheetMode &&
           createPortal(
-            <div ref={sheetLayerRef}>
+            <div ref={layerRef}>
               <BottomSheet
                 open
                 onClose={closeAndRestoreFocus}
