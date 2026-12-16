@@ -22,6 +22,8 @@
   --sc-z-sticky: 100;
   --sc-z-command: 150;
   --sc-z-modal: 200;
+  /* QNBS-v3 (#1397): selection popovers portalled to <body> sit above modals they open from, below toasts. */
+  --sc-z-popover: 250;
   --sc-z-toast: 300;
   /* QNBS-v3 (DS-6): semantic elevation roles aliased to the per-theme --sc-shadow-* scale via live var() indirection — one definition covers every theme; flat surfaces carry little/no shadow, only popovers/modals carry real elevation. */
   --sc-elevation-flat: none;

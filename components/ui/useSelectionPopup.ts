@@ -107,6 +107,7 @@ type ElementRef<T extends HTMLElement = HTMLElement> = { current: T | null };
  */
 export interface SearchFocusOptions {
   isOpen: boolean;
+  /** Whether a search field is rendered. Focus restoration across a switch runs either way. */
   enabled: boolean;
   /** Which surface shows the list; a change while open is a presentation switch. */
   presentation: 'sheet' | 'popover';
@@ -169,7 +170,9 @@ function useFocusZone(optionsRef: { current: SearchFocusOptions }, isOpen: boole
 export function useSearchFocus(options: SearchFocusOptions) {
   const { isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef } = options;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
   const focusZoneRef = useFocusZone(optionsRef, isOpen);
   const zoneAtSwitchRef = useRef<FocusZone>('outside');
   const layoutPresentationRef = useRef(presentation);
@@ -186,8 +189,9 @@ export function useSearchFocus(options: SearchFocusOptions) {
   useEffect(() => {
     const switched = effectPresentationRef.current !== presentation;
     effectPresentationRef.current = presentation;
-    if (!(isOpen && enabled)) return;
+    if (!isOpen) return;
+    // QNBS-v3 (#1397): a control without search still loses its focused surface on a switch.
     if (switched) restoreFocusAfterSwitch(zoneAtSwitchRef.current, optionsRef.current);
-    else if (focusSearchOnOpenRef.current) inputRef.current?.focus();
+    else if (enabled && focusSearchOnOpenRef.current) inputRef.current?.focus();
   }, [isOpen, enabled, presentation, focusSearchOnOpenRef, inputRef]);
 }

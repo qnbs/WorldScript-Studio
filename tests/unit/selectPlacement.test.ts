@@ -4,6 +4,7 @@
 import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computeAnchoredPosition } from '../../components/ui/anchoredPosition';
 import {
   computePopoverPlacement,
   PREFERRED_PANEL_HEIGHT,
@@ -129,5 +130,65 @@ describe('usePopoverPlacement', () => {
     expect(windowRemoveSpy).toHaveBeenCalledWith('resize', expect.any(Function), false);
     expect(windowRemoveSpy).toHaveBeenCalledWith('scroll', expect.any(Function), true);
     windowRemoveSpy.mockRestore();
+  });
+});
+
+describe('computeAnchoredPosition', () => {
+  const layout = { width: 1000, height: 800 };
+  const box = (top: number, left: number, width: number) => ({
+    top,
+    bottom: top + 40,
+    left,
+    right: left + width,
+    width,
+  });
+
+  it('opens below the trigger with its width, 8px under its bottom edge', () => {
+    const position = computeAnchoredPosition(box(100, 200, 300), viewport, layout);
+    expect(position).toEqual({
+      side: 'bottom',
+      maxHeight: PREFERRED_PANEL_HEIGHT,
+      left: 200,
+      width: 300,
+      offset: 148,
+    });
+  });
+
+  it('measures an upward panel from the bottom edge of the layout viewport', () => {
+    const position = computeAnchoredPosition(box(700, 200, 300), viewport, layout);
+    expect(position.side).toBe('top');
+    // 800 - 700 + 8: the panel's bottom sits 8px above the trigger's top.
+    expect(position.offset).toBe(108);
+  });
+
+  it('aligns a fixed-width panel to the trigger end edge and keeps it on screen', () => {
+    const fixed = { width: 256 };
+    expect(computeAnchoredPosition(box(100, 700, 120), viewport, layout, fixed).left).toBe(564);
+    // A trigger near the left edge would push the panel off screen: clamp to the 8px gap.
+    expect(computeAnchoredPosition(box(100, 4, 60), viewport, layout, fixed).left).toBe(8);
+    // Narrower than the panel: shrink to the viewport minus both gaps.
+    const narrow = computeAnchoredPosition(
+      box(100, 10, 60),
+      viewport,
+      { width: 200, height: 800 },
+      fixed,
+    );
+    expect(narrow).toMatchObject({ left: 8, width: 184 });
+  });
+
+  it('aligns a fixed-width panel to the left edge, the end edge, in right-to-left layouts', () => {
+    const rtl = { width: 256, rtl: true };
+    expect(computeAnchoredPosition(box(100, 200, 120), viewport, layout, rtl).left).toBe(200);
+    // Still kept on screen: a trigger near the right edge clamps to the 8px gap.
+    expect(computeAnchoredPosition(box(100, 900, 60), viewport, layout, rtl).left).toBe(736);
+  });
+
+  it('keeps the panel inside the usable viewport when its trigger scrolled out of it', () => {
+    // Trigger scrolled above the screen: the panel opens down from the top edge, not at -52.
+    const above = computeAnchoredPosition(box(-100, 200, 300), viewport, layout);
+    expect(above).toMatchObject({ side: 'bottom', offset: 8, maxHeight: PREFERRED_PANEL_HEIGHT });
+    // Trigger scrolled below the usable bottom (above a tab bar at 700): it opens up from that edge.
+    const below = computeAnchoredPosition(box(760, 200, 300), { top: 0, bottom: 700 }, layout);
+    expect(below).toMatchObject({ side: 'top', offset: 800 - 700 + 8 });
   });
 });

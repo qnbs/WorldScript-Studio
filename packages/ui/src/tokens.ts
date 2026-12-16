@@ -84,6 +84,7 @@ export const designTokens = {
     sticky: 'var(--sc-z-sticky)',
     command: 'var(--sc-z-command)',
     modal: 'var(--sc-z-modal)',
+    popover: 'var(--sc-z-popover)',
     toast: 'var(--sc-z-toast)',
   },
 } as const;
