@@ -276,6 +276,33 @@ describe('duckdbRagReplace', () => {
     expect(order).toEqual(['a', 'a', 'b', 'b']);
   });
 
+  // SEC: a privacy opt-out that lands while a replacement waits in the queue must stop it before any write.
+  it('writes nothing when the gate closes while the replacement waits in the queue', async () => {
+    let release: () => void = () => {};
+    mockExec.mockImplementationOnce(
+      () => new Promise((res) => (release = () => res({ messageId: 'm', ok: true }))),
+    );
+    let allowed = true;
+    const first = duckdbRagReplace('p1', [chunk('a:0')]);
+    const second = duckdbRagReplace('p1', [chunk('b:0')], () => allowed);
+    await Promise.resolve();
+    allowed = false;
+    release();
+    await Promise.all([first, second]);
+    expect(sqls().some((s) => s.includes("'b:0'"))).toBe(false);
+  });
+
+  it('stops between inserts and skips the prune when the gate closes mid-write', async () => {
+    let calls = 0;
+    const allowed = () => {
+      calls += 1;
+      return calls <= 2;
+    };
+    await duckdbRagReplace('p1', [chunk('a:0'), chunk('a:1'), chunk('a:2')], allowed);
+    expect(sqls().filter((s) => s.includes('INSERT INTO rag_chunks'))).toHaveLength(1);
+    expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
+  });
+
   it('keeps the queue usable after a failed replacement', async () => {
     mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
     await expect(duckdbRagReplace('p1', [chunk('a:0')])).rejects.toThrow('disk full');

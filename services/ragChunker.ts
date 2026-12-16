@@ -22,7 +22,8 @@ function splitSentences(text: string): string[] {
     const segments = new Segmenter(undefined, { granularity: 'sentence' }).segment(text);
     return Array.from(segments, (s) => s.segment.trim()).filter(Boolean);
   }
-  return (text.match(/[^.!?…]+(?:[.!?…]+["'”’»)\]]*|$)/gu) ?? [text])
+  // Every character belongs to a match: text up to and including a sentence end, or the unterminated rest.
+  return (text.match(/[^.!?…]*[.!?…]+["'”’»)\]]*|[^.!?…]+$/gu) ?? [text])
     .map((s) => s.trim())
     .filter(Boolean);
 }

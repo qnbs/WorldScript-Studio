@@ -98,6 +98,14 @@ describe('buildParagraphChunks', () => {
     expect(chunks.flatMap(words)).toEqual(words(text));
   });
 
+  it('keeps leading punctuation of an overlong paragraph in the regex fallback', () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+    const text = `... ${'word '.repeat(200).trim()}. Then “quiet”… and more`;
+    const chunks = buildParagraphChunks(text, MAX);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.flatMap(words)).toEqual(words(text));
+  });
+
   it('joins paragraphs with a line break and ignores blank lines', () => {
     expect(buildParagraphChunks('\n\nFirst line.\n\n\nSecond line.\n', MAX)).toEqual([
       'First line.\nSecond line.',

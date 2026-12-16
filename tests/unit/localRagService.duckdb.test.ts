@@ -78,7 +78,7 @@ describe('rebuildHybridRagIndex — DuckDB dual-write', () => {
   it('clears the mirror for an empty manuscript', async () => {
     await rebuildHybridRagIndex('p1', [], true);
     await Promise.resolve();
-    expect(mockRagWrite).toHaveBeenCalledExactlyOnceWith('p1', []);
+    expect(mockRagWrite).toHaveBeenCalledExactlyOnceWith('p1', [], expect.any(Function));
   });
 
   // QNBS-v3: SEC — the gate may be a callback re-evaluated at write time (after the async embedding
@@ -87,6 +87,16 @@ describe('rebuildHybridRagIndex — DuckDB dual-write', () => {
     await rebuildHybridRagIndex('p1', manuscript, () => true);
     await Promise.resolve();
     expect(mockRagWrite).toHaveBeenCalledOnce();
+  });
+
+  // SEC: the replacement may wait in a queue, so it receives the live gate to re-read when it actually writes.
+  it('hands the live privacy gate to the queued replacement', async () => {
+    let enabled = true;
+    await rebuildHybridRagIndex('p1', manuscript, () => enabled);
+    const gate = mockRagWrite.mock.calls[0]?.[2] as () => boolean;
+    expect(gate()).toBe(true);
+    enabled = false;
+    expect(gate()).toBe(false);
   });
 
   it('does NOT call duckdbRagReplace when the duckDbEnabled callback returns false at write time', async () => {

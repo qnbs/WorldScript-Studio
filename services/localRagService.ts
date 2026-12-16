@@ -142,7 +142,7 @@ export async function rebuildHybridRagIndex(
         vector: r.vector,
       }));
     if (gateAllows()) {
-      void duckdbRagReplace(projectId, duckChunks).catch((err: unknown) =>
+      void duckdbRagReplace(projectId, duckChunks, gateAllows).catch((err: unknown) =>
         logger.warn('DuckDB RAG vector write failed (non-critical):', err),
       );
     }

@@ -175,6 +175,7 @@ describe('runRagVectorMigration', () => {
     let allowed = true;
     vi.mocked(duckdbRagWrite).mockImplementationOnce(async () => {
       allowed = false; // user opts out while the vectors are being written
+      return true;
     });
     const result = await runRagVectorMigration('proj-1', [], () => allowed);
     expect(vi.mocked(duckdbRagWrite)).toHaveBeenCalledOnce(); // vector write started while allowed

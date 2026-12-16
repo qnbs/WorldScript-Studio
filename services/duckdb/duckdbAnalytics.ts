@@ -322,9 +322,16 @@ let ragReplaceQueue: Promise<void> = Promise.resolve();
  * Upserts first, then drops the project's rows whose chunk no longer exists, so a reader never sees an
  * empty mirror; an empty `chunks` clears the project.
  */
-export function duckdbRagReplace(projectId: string, chunks: DuckdbRagChunkWrite[]): Promise<void> {
+export function duckdbRagReplace(
+  projectId: string,
+  chunks: DuckdbRagChunkWrite[],
+  isAllowed: () => boolean = () => true,
+): Promise<void> {
+  // SEC: a replacement may wait behind earlier ones, so the privacy gate is re-read when it runs and before every insert.
   const run = ragReplaceQueue.then(async () => {
-    await duckdbRagWrite(projectId, chunks);
+    if (!isAllowed()) return;
+    const written = await duckdbRagWrite(projectId, chunks, isAllowed);
+    if (!written) return;
     const keep = chunks.map((c) => `'${esc(c.id)}'`).join(', ');
     const stale = keep ? ` AND chunk_id NOT IN (${keep})` : '';
     await execOrThrow(`DELETE FROM rag_chunks WHERE project_id = '${esc(projectId)}'${stale}`);
@@ -337,10 +344,11 @@ export function duckdbRagReplace(projectId: string, chunks: DuckdbRagChunkWrite[
 export async function duckdbRagWrite(
   projectId: string,
   chunks: DuckdbRagChunkWrite[],
-): Promise<void> {
-  if (chunks.length === 0) return;
+  isAllowed: () => boolean = () => true,
+): Promise<boolean> {
   const now = new Date().toISOString();
   for (const c of chunks) {
+    if (!isAllowed()) return false;
     const embLiteral = vecToSqlLiteral(c.embedding);
     const bowLiteral = c.vector && c.vector.length > 0 ? vecToSqlLiteral(c.vector) : 'NULL';
     await execOrThrow(
@@ -353,6 +361,7 @@ export async function duckdbRagWrite(
          indexed_at = EXCLUDED.indexed_at`,
     );
   }
+  return true;
 }
 
 /** Upsert cross-project index entry (metadata + optional embedding) — P3. */
