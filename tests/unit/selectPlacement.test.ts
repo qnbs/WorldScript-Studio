@@ -4,6 +4,7 @@
 import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { computeAnchoredPosition } from '../../components/ui/anchoredPosition';
 import {
   computePopoverPlacement,
   PREFERRED_PANEL_HEIGHT,
@@ -129,5 +130,48 @@ describe('usePopoverPlacement', () => {
     expect(windowRemoveSpy).toHaveBeenCalledWith('resize', expect.any(Function), false);
     expect(windowRemoveSpy).toHaveBeenCalledWith('scroll', expect.any(Function), true);
     windowRemoveSpy.mockRestore();
+  });
+});
+
+describe('computeAnchoredPosition', () => {
+  const layout = { width: 1000, height: 800 };
+  const box = (top: number, left: number, width: number) => ({
+    top,
+    bottom: top + 40,
+    left,
+    right: left + width,
+    width,
+  });
+
+  it('opens below the trigger with its width, 8px under its bottom edge', () => {
+    const position = computeAnchoredPosition(box(100, 200, 300), viewport, layout);
+    expect(position).toEqual({
+      side: 'bottom',
+      maxHeight: PREFERRED_PANEL_HEIGHT,
+      left: 200,
+      width: 300,
+      offset: 148,
+    });
+  });
+
+  it('measures an upward panel from the bottom edge of the layout viewport', () => {
+    const position = computeAnchoredPosition(box(700, 200, 300), viewport, layout);
+    expect(position.side).toBe('top');
+    // 800 - 700 + 8: the panel's bottom sits 8px above the trigger's top.
+    expect(position.offset).toBe(108);
+  });
+
+  it('aligns a fixed-width panel to the trigger end edge and keeps it on screen', () => {
+    expect(computeAnchoredPosition(box(100, 700, 120), viewport, layout, 256).left).toBe(564);
+    // A trigger near the left edge would push the panel off screen: clamp to the 8px gap.
+    expect(computeAnchoredPosition(box(100, 4, 60), viewport, layout, 256).left).toBe(8);
+    // Narrower than the panel: shrink to the viewport minus both gaps.
+    const narrow = computeAnchoredPosition(
+      box(100, 10, 60),
+      viewport,
+      { width: 200, height: 800 },
+      256,
+    );
+    expect(narrow).toMatchObject({ left: 8, width: 184 });
   });
 });

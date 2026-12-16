@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useState } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
 /** Where a dropdown panel opens relative to its trigger, and how tall it may grow. */
 export interface PopoverPlacement {
@@ -14,7 +14,7 @@ export interface VerticalBounds {
 /** Height a panel grows to when there is room (24rem). */
 export const PREFERRED_PANEL_HEIGHT = 384;
 /** Gap between trigger and panel, and between panel and the edge of the usable viewport. */
-const EDGE_GAP = 8;
+export const EDGE_GAP = 8;
 
 export const DEFAULT_PLACEMENT: PopoverPlacement = { side: 'bottom', maxHeight: 256 };
 
@@ -72,27 +72,51 @@ export function subscribeToViewportChanges(update: () => void): () => void {
   };
 }
 
-const samePlacement = (a: PopoverPlacement, b: PopoverPlacement) =>
-  a.side === b.side && a.maxHeight === b.maxHeight;
+/** Measures while `enabled` and re-measures on resize, scroll and visual-viewport changes. */
+export function useMeasuredWhileOpen<T>(
+  enabled: boolean,
+  measure: () => T | null,
+  initial: T,
+  same: (a: T, b: T) => boolean,
+): T {
+  // QNBS-v3 (#1397): measure on the first render too, so a portalled panel mounts complete and its search field can take focus.
+  const [value, setValue] = useState<T>(() => (enabled ? (measure() ?? initial) : initial));
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+  const sameRef = useRef(same);
+  sameRef.current = same;
+
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const update = () => {
+      const next = measureRef.current();
+      if (next !== null) setValue((prev) => (sameRef.current(prev, next) ? prev : next));
+    };
+    update();
+    return subscribeToViewportChanges(update);
+  }, [enabled]);
+
+  return value;
+}
+
+/** True when both values are present and every field matches. */
+export function sameFields<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === null || b === null) return false;
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
 
 /** Measures on open and keeps the placement current while the page scrolls or resizes. */
 export function usePopoverPlacement(
   enabled: boolean,
   triggerRef: RefObject<HTMLElement | null>,
 ): PopoverPlacement {
-  const [placement, setPlacement] = useState<PopoverPlacement>(DEFAULT_PLACEMENT);
-
-  useLayoutEffect(() => {
-    if (!enabled) return;
-    const update = () => {
+  return useMeasuredWhileOpen(
+    enabled,
+    () => {
       const trigger = triggerRef.current?.getBoundingClientRect();
-      if (!trigger) return;
-      const next = computePopoverPlacement(trigger, readUsableViewport());
-      setPlacement((prev) => (samePlacement(prev, next) ? prev : next));
-    };
-    update();
-    return subscribeToViewportChanges(update);
-  }, [enabled, triggerRef]);
-
-  return placement;
+      return trigger ? computePopoverPlacement(trigger, readUsableViewport()) : null;
+    },
+    DEFAULT_PLACEMENT,
+    sameFields,
+  );
 }
