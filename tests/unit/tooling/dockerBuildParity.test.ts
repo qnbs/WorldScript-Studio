@@ -322,6 +322,33 @@ const drift: Case[] = [
     },
     CHECK_PREFIX_ERROR,
   ],
+  // Docker Hub mirror: the parity rule alone would accept a foreign builder set up identically in both jobs.
+  [
+    'both jobs pull BuildKit from another image',
+    (d) => {
+      for (const steps of [checkSteps(d), publishSteps(d)]) {
+        inputs(named(steps, SETUP_BUILDX))['driver-opts'] = 'image=example.org/buildkit:latest';
+      }
+    },
+    CHECK_PREFIX_ERROR,
+  ],
+  [
+    'both jobs give the builder another input',
+    (d) => {
+      for (const steps of [checkSteps(d), publishSteps(d)]) {
+        inputs(named(steps, SETUP_BUILDX))['buildkitd-flags'] =
+          '--allow-insecure-entitlement security.insecure';
+      }
+    },
+    CHECK_PREFIX_ERROR,
+  ],
+  [
+    'both jobs drop the Docker Hub mirror',
+    (d) => {
+      for (const steps of [checkSteps(d), publishSteps(d)]) delete named(steps, SETUP_BUILDX).with;
+    },
+    CHECK_PREFIX_ERROR,
+  ],
   // #1228 review: the builder configuration must match in both directions.
   [
     'the publish job configures Buildx differently from the check',
