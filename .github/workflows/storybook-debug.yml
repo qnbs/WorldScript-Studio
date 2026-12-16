@@ -40,7 +40,8 @@ jobs:
         run: pnpm exec storybook build --output-dir storybook-static
 
       - name: Install Playwright (Chromium only)
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Serve Storybook + run test-runner
         env:

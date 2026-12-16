@@ -41,7 +41,8 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Run real Whisper E2E
         id: realwhisper
