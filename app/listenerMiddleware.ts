@@ -40,6 +40,7 @@ import { persistProjectAutosaveSnapshot } from '../services/projectAutosavePersi
 import { storageService } from '../services/storageService';
 import type { Character, StorySection, World } from '../types';
 import { isAnalyticsPersistenceAllowed } from './analyticsGate';
+import { semanticSearchModelReady } from './localAiActions';
 import {
   crossProjectIndexCoordinator,
   duckDbWriteCoordinator,
@@ -518,7 +519,9 @@ listenerMiddleware.startListening({
 });
 
 listenerMiddleware.startListening({
-  predicate: (_action, currentState, previousState) => {
+  predicate: (action, currentState, previousState) => {
+    // QNBS-v3 (#1402): records indexed before the model download have no vectors; a confirmed download rebuilds them.
+    if (semanticSearchModelReady.match(action)) return true;
     const curr = currentState as RootState;
     const prev = previousState as RootState;
     return curr.project?.present?.data?.manuscript !== prev.project?.present?.data?.manuscript;

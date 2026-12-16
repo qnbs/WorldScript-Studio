@@ -9,6 +9,7 @@ vi.mock('../../services/duckdb/duckdbAvailability', () => ({
 }));
 
 import { listenerMiddleware } from '../../app/listenerMiddleware';
+import { semanticSearchModelReady } from '../../app/localAiActions';
 import type { RootState } from '../../app/store';
 import { useTransientUiStore } from '../../app/transientUiStore';
 import analyticsReducer, { analyticsActions } from '../../features/analytics/analyticsSlice';
@@ -873,6 +874,17 @@ describe('debounce stress tests', () => {
     // Advance past the 5000ms RAG delay
     await vi.advanceTimersByTimeAsync(6000);
     expect(mockRebuildHybridRagIndex).toHaveBeenCalledTimes(1);
+  });
+
+  // QNBS-v3 (#1402): records indexed before the semantic model download have no vectors until a rebuild.
+  it('rebuilds the open project index once the semantic search model is downloaded', async () => {
+    const store = makeFullStore();
+    store.dispatch(semanticSearchModelReady());
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(mockRebuildHybridRagIndex).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(mockRebuildHybridRagIndex).toHaveBeenCalledTimes(1);
+    expect(typeof mockRebuildHybridRagIndex.mock.calls[0]?.[2]).toBe('function');
   });
 });
 
