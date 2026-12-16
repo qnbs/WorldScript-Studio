@@ -19,12 +19,20 @@ export function collectAllDefinitions(deps: CommandRuntimeDeps): CommandDefiniti
   ];
 }
 
+function isAvailable(def: CommandDefinition, deps: CommandRuntimeDeps): boolean {
+  return def.when === undefined || def.when(deps);
+}
+
+function isListedInPalette(def: CommandDefinition, deps: CommandRuntimeDeps): boolean {
+  return !def.hideInPalette && isAvailable(def, deps);
+}
+
 export function buildPaletteCommandModels(deps: CommandRuntimeDeps): PaletteCommandModel[] {
   const defs = collectAllDefinitions(deps);
   const models: PaletteCommandModel[] = [];
 
   for (const def of defs) {
-    if (def.when && !def.when(deps)) continue;
+    if (!isListedInPalette(def, deps)) continue;
     const categoryLabel = deps.t<string>(COMMAND_CATEGORY_I18N[def.category]);
     const model: PaletteCommandModel = {
       id: def.id,
@@ -48,7 +56,7 @@ export function runCommandById(id: string, deps: CommandRuntimeDeps): boolean {
   const defs = collectAllDefinitions(deps);
   const def = defs.find((d) => d.id === id);
   if (!def) return false;
-  if (def.when && !def.when(deps)) return false;
+  if (!isAvailable(def, deps)) return false;
   def.run(deps);
   return true;
 }

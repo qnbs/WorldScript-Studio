@@ -14,6 +14,7 @@ const mockDispatch = vi.fn();
 const mockNavigate = vi.fn();
 const mockSetLanguage = vi.fn();
 const mockRun = vi.fn();
+const mockHiddenRun = vi.fn();
 
 vi.mock('../../../services/commands/commandDefinitions', () => ({
   getStaticCommandDefinitions: vi.fn(() => [
@@ -42,6 +43,14 @@ vi.mock('../../../services/commands/commandDefinitions', () => ({
       icon: null,
       shortcutHint: ['Ctrl', 'K'],
       run: vi.fn(),
+    },
+    {
+      id: 'hidden-cmd',
+      category: 'global',
+      titleKey: 'palette.global.hidden',
+      icon: null,
+      hideInPalette: true,
+      run: mockHiddenRun,
     },
   ]),
   buildLanguageCommands: vi.fn(() => []),
@@ -118,6 +127,14 @@ function makeDeps(overrides: Partial<CommandRuntimeDeps> = {}): CommandRuntimeDe
 // ---------------------------------------------------------------------------
 
 describe('runCommandById', () => {
+  // QNBS-v3: a hidden command stays runnable by id (shortcuts, menu, toast actions) but is not listed.
+  it('runs a command hidden from the palette by id, and the palette does not list it', () => {
+    const deps = makeDeps();
+    expect(runCommandById('hidden-cmd', deps)).toBe(true);
+    expect(mockHiddenRun).toHaveBeenCalledOnce();
+    expect(buildPaletteCommandModels(deps).map((m) => m.id)).not.toContain('hidden-cmd');
+  });
+
   it('calls run and returns true for a known command', () => {
     const deps = makeDeps();
     const result = runCommandById('nav-dashboard', deps);

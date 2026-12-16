@@ -3,6 +3,7 @@ import { useDashboardContext } from '../../contexts/DashboardContext';
 import { useFeatureFlags } from '../../contexts/FeatureFlagsContext';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Progress } from '../ui/Progress';
+import { PROJECT_HEALTH_HEADING_ID } from './dashboardAnchors';
 
 // QNBS-v3: Radial gauge replaces the bare number — SVG stroke-dashoffset arc, no chart dependency.
 const RadialGauge: FC<{ score: number; label: string }> = ({ score, label }) => {
@@ -77,7 +78,11 @@ export const ProjectHealthCard: FC = () => {
       style={{ '--index': 3 } as React.CSSProperties}
     >
       <CardHeader className="border-b border-[var(--sc-border-subtle)] pb-4">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--sc-text-muted)]">
+        <h2
+          id={PROJECT_HEALTH_HEADING_ID}
+          tabIndex={-1}
+          className="text-xs font-bold uppercase tracking-widest text-[var(--sc-text-muted)] scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] rounded"
+        >
           {t('dashboard.healthScore.title')}
         </h2>
       </CardHeader>

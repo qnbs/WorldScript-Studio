@@ -99,6 +99,7 @@ vi.mock('../../services/crossProjectIndexService', () => ({
 // Component under test (import after mocks)
 // ---------------------------------------------------------------------------
 import { CrossProjectSearchPanel } from '../../components/CrossProjectSearchPanel';
+import { trackInputModality } from '../../components/ui/inputModality';
 
 // Flush listIndexedProjects promise + any rAF focus so effects are settled
 async function renderOpen(ui: React.ReactElement) {
@@ -160,6 +161,35 @@ describe('CrossProjectSearchPanel', () => {
       mockIsOpen = true;
       await renderOpen(<CrossProjectSearchPanel projectData={mockProjectData as never} />);
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+  });
+
+  // QNBS-v3 (#1393 rule): a tap must not summon the on-screen keyboard; a mouse click or key press focuses the field.
+  describe('focus on open', () => {
+    let uninstall: () => void = () => {};
+    beforeEach(() => {
+      uninstall = trackInputModality(document);
+      mockIsOpen = true;
+    });
+    afterEach(() => uninstall());
+
+    it('focuses the dialog, not the search field, after a touch tap', async () => {
+      fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+      await renderOpen(<CrossProjectSearchPanel projectData={mockProjectData as never} />);
+      await act(async () => {
+        vi.advanceTimersToNextFrame();
+      });
+      expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    });
+
+    it.each(['mouse', 'keyboard'])('focuses the search field after a %s open', async (input) => {
+      if (input === 'mouse') fireEvent.pointerDown(document.body, { pointerType: 'mouse' });
+      else fireEvent.keyDown(document.body, { key: 'Enter' });
+      await renderOpen(<CrossProjectSearchPanel projectData={mockProjectData as never} />);
+      await act(async () => {
+        vi.advanceTimersToNextFrame();
+      });
+      expect(document.activeElement).toBe(screen.getByRole('searchbox'));
     });
   });
 
