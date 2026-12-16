@@ -325,7 +325,23 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
     expect(screen.getByRole('dialog', { name: 'Model 03' })).toBeTruthy();
   });
 
-  it('resolves aria-label, then a <label>, then the placeholder, then the selected option', () => {
+  it('names the sheet and listbox like the trigger reads: the selection before the placeholder', () => {
+    setNarrowViewport(true);
+    render(
+      <Select
+        value="m-3"
+        onChange={vi.fn()}
+        options={MODELS}
+        placeholder="Choose model"
+        searchable
+      />,
+    );
+    tapOpen(screen.getByRole('button', { name: /Model 03/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Model 03' });
+    expect(within(dialog).getByRole('listbox', { name: 'Model 03' })).toBeTruthy();
+  });
+
+  it('resolves aria-label, then a <label>, then the selected option, then the placeholder', () => {
     const trigger = document.createElement('button');
     trigger.id = 'name-order';
     const label = Object.assign(document.createElement('label'), {
@@ -336,7 +352,8 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
     const text = { placeholder: 'Placeholder', selectedLabel: 'Selected' };
     expect(controlNameOf(trigger, { ariaLabel: 'Aria', ...text })).toBe('Aria');
     expect(controlNameOf(trigger, text)).toBe('Label');
-    expect(controlNameOf(null, text)).toBe('Placeholder');
+    expect(controlNameOf(null, text)).toBe('Selected');
+    expect(controlNameOf(null, { placeholder: 'Placeholder' })).toBe('Placeholder');
     expect(controlNameOf(null, { selectedLabel: 'Selected' })).toBe('Selected');
     expect(controlNameOf(null, {})).toBe('');
     label.remove();

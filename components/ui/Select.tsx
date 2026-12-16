@@ -57,9 +57,21 @@ function filterGroups(groups: SelectOptionGroup[] | undefined, matches: OptionMa
 }
 
 /**
+ * The trigger's visible text: the selected option's label, otherwise the placeholder. The trigger
+ * renders it and `controlNameOf` falls back to it, so the two cannot name the control differently.
+ */
+export function visibleTextOf(names: {
+  placeholder?: string | undefined;
+  selectedLabel?: string | undefined;
+}): string {
+  return names.selectedLabel ?? names.placeholder ?? '';
+}
+
+/**
  * The control's accessible name, found the way assistive tech names the trigger: aria-label, then
- * an associated `<label for=id>`, then visible text. The listbox and the mobile sheet's dialog
- * share it, so neither is announced without a name when a caller labels the control externally.
+ * an associated `<label for=id>`, then the trigger's visible text. The listbox and the mobile
+ * sheet's dialog share it, so neither is announced without a name when a caller labels the
+ * control externally, and neither contradicts what the trigger shows.
  */
 export function controlNameOf(
   trigger: HTMLButtonElement | null,
@@ -72,7 +84,7 @@ export function controlNameOf(
   const labelText = Array.from(trigger?.labels ?? [], (label) => label.textContent?.trim() ?? '')
     .filter(Boolean)
     .join(' ');
-  return names.ariaLabel || labelText || names.placeholder || names.selectedLabel || '';
+  return names.ariaLabel || labelText || visibleTextOf(names);
 }
 
 function findSelectedLabel(
@@ -210,7 +222,7 @@ function SelectTriggerContent({
   return (
     <>
       <span className={selectedLabel ? '' : 'text-[var(--sc-text-muted)]'}>
-        {selectedLabel ?? placeholder ?? ''}
+        {visibleTextOf({ selectedLabel, placeholder })}
       </span>
       <Icon
         name="chevron-down"
