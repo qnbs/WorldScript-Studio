@@ -6,7 +6,7 @@
 
 import { computeStreak } from '../../features/progressTracker/progressTrackerSlice';
 import { isIdbEncryptionReady } from '../storage/storageEncryptionService';
-import { duckdbClient } from './duckdbClient';
+import { type DuckDbAdmit, duckdbClient } from './duckdbClient';
 import { encryptDuckDbData } from './duckdbEncryption';
 
 export interface DailyProgressRow {
@@ -87,9 +87,16 @@ function esc(s: string): string {
 }
 
 /** Execute SQL or throw — enables withDuckDbRetry to detect partial write failures. */
-async function execOrThrow(sql: string, params?: readonly unknown[]): Promise<void> {
-  const res = await duckdbClient.exec(sql, params);
+/** Run a statement; with `admit`, resolves false when that live gate was closed at dispatch (#1350). Throws when DuckDB fails. */
+async function execOrThrow(
+  sql: string,
+  params?: readonly unknown[],
+  admit?: DuckDbAdmit,
+): Promise<boolean> {
+  const res = await duckdbClient.exec(sql, params, undefined, admit);
+  if (res.denied) return false;
   if (!res.ok) throw new Error(`DuckDB exec failed: ${res.error ?? 'unknown'}`);
+  return true;
 }
 
 /** Convert a number/Float32Array vector to a DuckDB FLOAT[] literal. */
@@ -348,8 +355,8 @@ async function replaceRagChunks(
   if (!isAllowed()) return 'denied';
   const keep = chunks.map((c) => `'${esc(c.id)}'`).join(', ');
   const stale = keep ? ` AND chunk_id NOT IN (${keep})` : '';
-  await execOrThrow(`DELETE FROM rag_chunks WHERE project_id = '${esc(projectId)}'${stale}`);
-  return 'replaced';
+  const prune = `DELETE FROM rag_chunks WHERE project_id = '${esc(projectId)}'${stale}`;
+  return (await execOrThrow(prune, undefined, isAllowed)) ? 'replaced' : 'denied';
 }
 
 /** Upsert RAG chunk vectors (text stays in IDB; semantic embedding in DuckDB) — P2. */
@@ -363,15 +370,14 @@ export async function duckdbRagWrite(
     if (!isAllowed()) return false;
     const embLiteral = vecToSqlLiteral(c.embedding);
     const bowLiteral = c.vector && c.vector.length > 0 ? vecToSqlLiteral(c.vector) : 'NULL';
-    await execOrThrow(
-      `INSERT INTO rag_chunks (chunk_id, project_id, section_id, chunk_index, vector, embedding, indexed_at)
+    const upsert = `INSERT INTO rag_chunks (chunk_id, project_id, section_id, chunk_index, vector, embedding, indexed_at)
        VALUES ('${esc(c.id)}', '${esc(projectId)}', '${esc(c.sectionId)}', ${c.chunkIndex},
          ${bowLiteral}, ${embLiteral}, '${now}')
        ON CONFLICT (chunk_id) DO UPDATE SET
          vector = EXCLUDED.vector,
          embedding = EXCLUDED.embedding,
-         indexed_at = EXCLUDED.indexed_at`,
-    );
+         indexed_at = EXCLUDED.indexed_at`;
+    if (!(await execOrThrow(upsert, undefined, isAllowed))) return false;
   }
   return true;
 }

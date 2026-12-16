@@ -325,14 +325,36 @@ describe('retrieveContext — DuckDB path', () => {
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('returns empty when DuckDB row has no matching IDB record', async () => {
+  // QNBS-v3 (#1350): a mirror with no usable match must not hide the IndexedDB index.
+  it('falls back to IndexedDB scoring when the DuckDB rows match no IndexedDB record', async () => {
     mockRagSimilarity.mockResolvedValue([
       { chunk_id: 'missing:0', section_id: 'missing', chunk_index: 0, score: 0.8 },
     ]);
 
     const embedding = new Float32Array(64).fill(0.5);
     const results = await retrieveContext('p1', 'hero', 5, 'semantic', embedding, true);
-    expect(results).toHaveLength(0);
+    expect(results.map((r) => r.text)).toContain('The hero arrived at dawn.');
+  });
+
+  it('serves the lexical index after a rebuild whose embeddings all failed left the mirror empty', async () => {
+    mockEmbed.mockRejectedValue(new Error('model not downloaded'));
+    const manuscript = [{ id: 's1', title: 'Chapter 1', content: 'The lighthouse keeper waited.' }];
+    await rebuildHybridRagIndexWithMirror('p1', manuscript, true);
+    mockGetRagVectors.mockResolvedValue(mockSaveRagVectors.mock.calls[0]?.[1] ?? []);
+    mockRagSimilarity.mockResolvedValue([]);
+
+    const embedding = new Float32Array(64).fill(0.5);
+    const results = await retrieveContext('p1', 'lighthouse', 5, 'hybrid', embedding, true);
+    expect(results.map((r) => r.text)).toEqual(['The lighthouse keeper waited.']);
+  });
+
+  it('returns nothing for a project with neither mirror rows nor IndexedDB records', async () => {
+    mockRagSimilarity.mockResolvedValue([]);
+    mockGetRagVectors.mockResolvedValue([]);
+    const embedding = new Float32Array(64).fill(0.5);
+    await expect(retrieveContext('p1', 'hero', 5, 'semantic', embedding, true)).resolves.toEqual(
+      [],
+    );
   });
 
   it('falls back to JS path when useDuckDb=false', async () => {
@@ -346,5 +368,84 @@ describe('retrieveContext — DuckDB path', () => {
     await retrieveContext('p1', 'hero', 5, 'lexical', undefined, true);
     expect(mockRagSimilarity).not.toHaveBeenCalled();
     expect(mockGetRagVectors).toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// IndexedDB save order (#1350)
+// ---------------------------------------------------------------------------
+describe('rebuildHybridRagIndexWithMirror — IndexedDB save order', () => {
+  // The durable store: a save takes effect when it resolves, so a slow older save could land last.
+  const durable = new Map<string, unknown[]>();
+  const durableTexts = (projectId: string) =>
+    (durable.get(projectId) as { text: string }[] | undefined)?.map((r) => r.text);
+  const section = (content: string) => [{ id: 's1', title: 'Chapter 1', content }];
+  const settleMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  function holdNextSave(): () => void {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockSaveRagVectors.mockImplementationOnce(async (projectId, records) => {
+      await released;
+      durable.set(projectId, records);
+    });
+    return release;
+  }
+
+  beforeEach(() => {
+    durable.clear();
+    mockSaveRagVectors.mockImplementation(async (projectId, records) => {
+      durable.set(projectId, records);
+    });
+  });
+
+  it('keeps the newer rebuild when an older save is still being written', async () => {
+    const releaseOlder = holdNextSave();
+    const older = rebuildHybridRagIndexWithMirror('p1', section('Old draft text.'));
+    await vi.waitFor(() => expect(mockSaveRagVectors).toHaveBeenCalledOnce());
+    const newer = rebuildHybridRagIndexWithMirror('p1', section('New draft text.'));
+    await settleMicrotasks();
+    expect(mockSaveRagVectors).toHaveBeenCalledOnce();
+
+    releaseOlder();
+    await expect((await older).mirror).resolves.toBe('superseded');
+    await expect((await newer).mirror).resolves.toBe('denied');
+    expect(durableTexts('p1')).toEqual(['New draft text.']);
+  });
+
+  it('skips a queued save whose rebuild was superseded while it waited', async () => {
+    const releaseFirst = holdNextSave();
+    const first = rebuildHybridRagIndexWithMirror('p1', section('First text.'));
+    await vi.waitFor(() => expect(mockSaveRagVectors).toHaveBeenCalledOnce());
+    const second = rebuildHybridRagIndexWithMirror('p1', section('Second text.'));
+    await settleMicrotasks();
+    const third = rebuildHybridRagIndexWithMirror('p1', section('Third text.'));
+    await settleMicrotasks();
+
+    releaseFirst();
+    await Promise.all([first, third]);
+    await expect((await second).mirror).resolves.toBe('superseded');
+    expect(mockSaveRagVectors).toHaveBeenCalledTimes(2);
+    expect(durableTexts('p1')).toEqual(['Third text.']);
+  });
+
+  it('keeps projects independent and recovers after a newer save fails', async () => {
+    const releaseOlder = holdNextSave();
+    const older = rebuildHybridRagIndexWithMirror('p1', section('Old draft text.'));
+    await vi.waitFor(() => expect(mockSaveRagVectors).toHaveBeenCalledOnce());
+    await rebuildHybridRagIndexWithMirror('p2', section('Other project text.'));
+    expect(durableTexts('p2')).toEqual(['Other project text.']);
+
+    mockSaveRagVectors.mockRejectedValueOnce(new Error('quota exceeded'));
+    const failing = rebuildHybridRagIndexWithMirror('p1', section('Failing text.'));
+    await settleMicrotasks();
+    releaseOlder();
+    await older;
+    await expect(failing).rejects.toThrow('quota exceeded');
+
+    await rebuildHybridRagIndexWithMirror('p1', section('Recovered text.'));
+    expect(durableTexts('p1')).toEqual(['Recovered text.']);
   });
 });

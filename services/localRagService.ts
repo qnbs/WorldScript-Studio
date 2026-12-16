@@ -88,6 +88,32 @@ function startRebuild(projectId: string): () => boolean {
   return () => rebuildGenerations.get(projectId) === generation;
 }
 
+// QNBS-v3 (#1350): a project's saves run in start order; same-tab only, other tabs keep their own queue.
+const ragSaveQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * Save `records` as the project's index once the saves queued before it settled, but only if the rebuild still owns
+ * the project then: an older rebuild that waited behind a newer one can never commit after it. Resolves whether it
+ * saved; rejects when the storage write fails, and the queue still runs the next save.
+ */
+function saveIfCurrent(
+  projectId: string,
+  records: HybridRagRecord[],
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  const run = (ragSaveQueues.get(projectId) ?? Promise.resolve()).then(async () => {
+    if (!isCurrent()) return false;
+    await storageService.saveRagVectors(projectId, records);
+    return true;
+  });
+  const settled = run.catch(() => undefined);
+  ragSaveQueues.set(projectId, settled);
+  void settled.then(() => {
+    if (ragSaveQueues.get(projectId) === settled) ragSaveQueues.delete(projectId);
+  });
+  return run;
+}
+
 /**
  * What a rebuild did with the DuckDB mirror (#1350): `incomplete` means the replacement ran but some chunks have no
  * semantic vector (embedding model unavailable); `superseded` means a newer rebuild of the project took over.
@@ -130,9 +156,9 @@ export async function rebuildHybridRagIndexWithMirror(
   const isCurrent = startRebuild(projectId);
   const records = await embedManuscript(manuscript);
 
-  // QNBS-v3 (#1350): a rebuild that started later owns the index; an older one finishing its embeddings last must not overwrite it.
-  if (!isCurrent()) return { chunkCount: records.length, mirror: Promise.resolve('superseded') };
-  await storageService.saveRagVectors(projectId, records);
+  // QNBS-v3 (#1350): a rebuild that started later owns the index; an older one finishing its embeddings or its save last must not overwrite it.
+  if (!(await saveIfCurrent(projectId, records, isCurrent)))
+    return { chunkCount: records.length, mirror: Promise.resolve('superseded') };
 
   // QNBS-v3: SEC — mirror vectors only (text stays in IDB); the queued replacement re-reads this gate before each write.
   const privacyAllows: () => boolean =
@@ -427,7 +453,9 @@ export async function retrieveContext(
   throwIfAborted(signal);
   // DuckDB path: vector similarity via list_dot_product; text fetched from IDB after ranking.
   if (ranksInDuckDb(useDuckDb, queryEmbedding)) {
-    return retrieveContextViaDuckDb(projectId, topK, queryEmbedding, signal);
+    const ranked = await retrieveContextViaDuckDb(projectId, topK, queryEmbedding, signal);
+    // QNBS-v3 (#1350): an empty or stale mirror (no semantic vectors yet, a failed query) must not hide the IndexedDB index.
+    if (ranked.length > 0) return ranked;
   }
 
   const raw = (await storageService.getRagVectors(projectId)) as HybridRagRecord[];

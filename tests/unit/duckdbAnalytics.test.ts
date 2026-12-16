@@ -303,6 +303,19 @@ describe('duckdbRagReplace', () => {
     expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
   });
 
+  it('reports denied without pruning when the client refuses the last insert at dispatch', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, denied: true });
+    await expect(duckdbRagReplace('p1', [chunk('c1')], () => true)).resolves.toBe('denied');
+    expect(mockExec).toHaveBeenCalledOnce();
+    expect(mockExec.mock.calls[0]?.[3]).toBeTypeOf('function');
+  });
+
+  it('reports denied when the client refuses the prune of an empty replacement at dispatch', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, denied: true });
+    await expect(duckdbRagReplace('p1', [], () => true)).resolves.toBe('denied');
+    expect(mockExec.mock.calls[0]?.[0]).toContain('DELETE FROM rag_chunks');
+  });
+
   // SEC: the opt-out can land while the last insert is in flight; the prune is a write too and must not follow.
   it('skips the prune when the gate closes during the final insert', async () => {
     let allowed = true;

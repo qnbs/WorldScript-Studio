@@ -16,7 +16,15 @@ export interface DuckDbResponse {
   rows?: Record<string, unknown>[];
   error?: string;
   latencyMs?: number;
+  /** True when the caller's `admit` gate was closed at dispatch, so nothing was sent (#1350). */
+  denied?: boolean;
 }
+
+/**
+ * A live gate re-read immediately before a statement is handed to the WorkerBus (#1350). A statement the bus has
+ * already accepted is not recalled; that queued or in-flight work is the residual boundary.
+ */
+export type DuckDbAdmit = () => boolean;
 
 const TASK_TYPE: Record<DuckDbRequestType, string> = {
   INIT: 'db.duckdb.init',
@@ -45,6 +53,7 @@ async function send(
   params?: readonly unknown[],
   signal?: AbortSignal,
   isReinitRetry = false,
+  admit?: DuckDbAdmit,
 ): Promise<DuckDbResponse> {
   const messageId = generateMessageId();
   const start = Date.now();
@@ -64,6 +73,9 @@ async function send(
   try {
     const bus = await ensureDuckDbPool();
     if (!bus) return { messageId, ok: false, error: 'WorkerBus v2 unavailable' };
+    // SEC (#1350): pool admission awaits, so the gate is re-read here, after it and before the bus gets the statement.
+    if (admit && !admit())
+      return { messageId, ok: false, denied: true, error: 'Refused at dispatch' };
 
     // QNBS-v3: v1 never retried a failed QUERY/EXEC (caller decided) — disabling the bus's
     //          default 2-retry here keeps that behavior instead of silently stacking under
@@ -107,9 +119,9 @@ async function send(
         type !== 'SHUTDOWN' &&
         message === 'DuckDB not initialized'
       ) {
-        const reinit = await send('INIT', undefined, undefined, signal, true);
-        if (reinit.ok) {
-          return send(type, sql, params, signal, true);
+        const reinit = await send('INIT', undefined, undefined, signal, true, admit);
+        if (reinit.ok || reinit.denied) {
+          return reinit.ok ? send(type, sql, params, signal, true, admit) : reinit;
         }
       }
       return { messageId, ok: false, error: message, latencyMs };
@@ -131,6 +143,7 @@ function request(
   sql?: string,
   params?: readonly unknown[],
   signal?: AbortSignal,
+  admit?: DuckDbAdmit,
 ): Promise<DuckDbResponse> {
   if (!DUCKDB_ANALYTICS_AVAILABLE) {
     return Promise.resolve({
@@ -139,7 +152,7 @@ function request(
       error: DUCKDB_UNAVAILABLE_REASON,
     });
   }
-  return send(type, sql, params, signal);
+  return send(type, sql, params, signal, false, admit);
 }
 
 export const duckdbClient = {
@@ -153,9 +166,14 @@ export const duckdbClient = {
     return request('QUERY', sql, params, signal);
   },
 
-  /** Run a DDL / DML statement — no rows returned. */
-  exec(sql: string, params?: readonly unknown[], signal?: AbortSignal): Promise<DuckDbResponse> {
-    return request('EXEC', sql, params, signal);
+  /** Run a DDL / DML statement — no rows returned. With `admit`, it is refused (`denied`) when the gate is closed at dispatch. */
+  exec(
+    sql: string,
+    params?: readonly unknown[],
+    signal?: AbortSignal,
+    admit?: DuckDbAdmit,
+  ): Promise<DuckDbResponse> {
+    return request('EXEC', sql, params, signal, admit);
   },
 
   /** Gracefully terminate the worker. */
