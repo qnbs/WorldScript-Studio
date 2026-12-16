@@ -13,9 +13,10 @@ import { pathToFileURL } from 'node:url';
 import { classifyFile } from './ci-prepush-classifier.mjs';
 
 // QNBS-v3: a distinct, stricter gate from CLAUDE.md's ~100-file CodeAnt-visibility rule (different purpose).
+// QNBS-v3: owner decision 2026-12-16 — in the normal profile `lines` counts code and `testLines` budgets tests separately, so thorough tests never use up the code budget; absolute counts every line.
 export const PR_SIZE_TIERS = {
   target: { files: 8, lines: 400, commits: 6 },
-  hard: { files: 20, lines: 1200, commits: 10 },
+  hard: { files: 20, lines: 1200, testLines: 1200, commits: 10 },
   docsGovernance: { files: 15, lines: 2400, commits: 8 },
   absolute: { files: 30, lines: 3000, commits: 15 },
 };
@@ -203,6 +204,23 @@ function isGovernanceExcluded(path) {
   if (path.split('/').pop() === 'pnpm-lock.yaml') return true;
   if (GENERATED_ARTIFACT_EXACT_PATHS.includes(path)) return true;
   return LOCALE_BUNDLE_PATTERN.test(path);
+}
+
+// QNBS-v3: test lines are every file under a tests/ or __tests__/ directory and every *.test.* or *.spec.* script.
+const TEST_DIRECTORY = /(?:^|\/)(?:tests|__tests__)\//;
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+export function isTestPath(path) {
+  return TEST_DIRECTORY.test(path) || TEST_FILE.test(path);
+}
+
+/** Meaningful lines in test files, outside generated artifacts and outside an exception's supplemental allowances. */
+export function computeTestMeaningfulLines(rows, exception) {
+  const allowances = allowanceMap(exception);
+  return rows
+    .filter((row) => isTestPath(row.path) && !isGovernanceExcluded(row.path))
+    .filter((row) => !allowances.has(row.path))
+    .reduce((total, row) => total + row.added + row.removed, 0);
 }
 
 export function computeMeaningfulLines(rows) {
@@ -498,68 +516,78 @@ export function isAllDocs(rows) {
   return rows.every((row) => classifyFile(row.path) === 'DOCS');
 }
 
+// Every line against the absolute ceiling, which has no separate test budget.
+function totalCounts({ fileCount, lineCount, commitCount }) {
+  return { files: fileCount, code: lineCount, tests: 0, commits: commitCount };
+}
+
+// Code and test lines apart; the docs/governance profile has no test budget, so all its lines count as one.
+function budgetCounts({ fileCount, lineCount, testLineCount = 0, commitCount, allDocs }) {
+  const tests = allDocs ? 0 : testLineCount;
+  return { files: fileCount, code: lineCount - tests, tests, commits: commitCount };
+}
+
+function exceeds(limits, counts, atLimit) {
+  const over = (value, limit) => limit !== undefined && (atLimit ? value >= limit : value > limit);
+  return (
+    over(counts.files, limits.files) ||
+    over(counts.code, limits.lines) ||
+    over(counts.tests, limits.testLines) ||
+    over(counts.commits, limits.commits)
+  );
+}
+
 // QNBS-v3: absolute is a fixed ceiling; docsGovernance replaces hard (not target) for all-DOCS PRs.
-export function selectSeverity({ fileCount, lineCount, commitCount, allDocs }) {
-  const overAbsolute =
-    fileCount > TIERS.absolute.files ||
-    lineCount > TIERS.absolute.lines ||
-    commitCount > TIERS.absolute.commits;
-  if (overAbsolute) return { tier: 'absolute', blocking: true, limits: TIERS.absolute };
-
-  const midTier = allDocs ? 'docsGovernance' : 'hard';
-  const midLimits = TIERS[midTier];
-  const overMid =
-    fileCount > midLimits.files || lineCount > midLimits.lines || commitCount > midLimits.commits;
-  if (overMid) return { tier: midTier, blocking: false, limits: midLimits };
-
-  const overTarget =
-    fileCount > TIERS.target.files ||
-    lineCount > TIERS.target.lines ||
-    commitCount > TIERS.target.commits;
-  if (overTarget) return { tier: 'target', blocking: false, limits: TIERS.target };
-
+export function selectSeverity(input) {
+  if (exceeds(TIERS.absolute, totalCounts(input), false))
+    return { tier: 'absolute', blocking: true, limits: TIERS.absolute };
+  const counts = budgetCounts(input);
+  const midTier = input.allDocs ? 'docsGovernance' : 'hard';
+  if (exceeds(TIERS[midTier], counts, false))
+    return { tier: midTier, blocking: false, limits: TIERS[midTier] };
+  if (exceeds(TIERS.target, counts, false))
+    return { tier: 'target', blocking: false, limits: TIERS.target };
   return { tier: 'ok', blocking: false, limits: TIERS.target };
 }
 
-export function selectBudgetMode({ fileCount, lineCount, commitCount, allDocs }) {
-  const absolute = TIERS.absolute;
-  if (fileCount >= absolute.files || lineCount >= absolute.lines || commitCount >= absolute.commits)
-    return 'SATURATED';
-
-  const convergence = allDocs ? TIERS.docsGovernance : TIERS.hard;
-  if (
-    fileCount >= convergence.files ||
-    lineCount >= convergence.lines ||
-    commitCount >= convergence.commits
-  )
+export function selectBudgetMode(input) {
+  if (exceeds(TIERS.absolute, totalCounts(input), true)) return 'SATURATED';
+  const counts = budgetCounts(input);
+  if (exceeds(input.allDocs ? TIERS.docsGovernance : TIERS.hard, counts, true))
     return 'CONVERGENCE';
-
-  if (
-    fileCount > TIERS.target.files ||
-    lineCount > TIERS.target.lines ||
-    commitCount > TIERS.target.commits
-  )
-    return 'CAUTION';
-
+  if (exceeds(TIERS.target, counts, false)) return 'CAUTION';
   return 'NORMAL';
+}
+
+function linesText(lineCount, testLineCount, allDocs) {
+  if (allDocs || testLineCount === 0) return `${lineCount} meaningful lines`;
+  return `${lineCount} meaningful lines (${lineCount - testLineCount} code, ${testLineCount} test)`;
+}
+
+function lineLimitText(limits) {
+  return limits.testLines === undefined
+    ? `≤${limits.lines} lines`
+    : `≤${limits.lines} code lines / ≤${limits.testLines} test lines`;
 }
 
 export function formatReport({
   fileCount,
   totalFileCount,
   lineCount,
+  testLineCount = 0,
   commitCount,
   allDocs,
   severity,
 }) {
   const { tier, blocking, limits } = severity;
   const filesNote = totalFileCount > fileCount ? ` (${totalFileCount} total incl. generated)` : '';
+  const lines = linesText(lineCount, testLineCount, allDocs);
   if (tier === 'ok') {
-    return `PR size within target: ${fileCount} files${filesNote}, ${lineCount} meaningful lines, ${commitCount} commits (limit: ≤${limits.files}/≤${limits.lines}/≤${limits.commits}).`;
+    return `PR size within target: ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits (limit: ≤${limits.files}/≤${limits.lines}/≤${limits.commits}).`;
   }
   const kind = blocking ? 'exceeds the absolute ceiling' : `is over the ${tier} tier`;
   const profile = allDocs ? 'docs/governance' : 'normal';
-  return `PR size ${kind} (${profile} profile): ${fileCount} files${filesNote}, ${lineCount} meaningful lines, ${commitCount} commits — limit ≤${limits.files} files / ≤${limits.lines} lines / ≤${limits.commits} commits. ${blocking ? 'Split this PR into smaller, independently reviewable PRs before merge.' : 'Consider splitting into smaller, independently reviewable PRs.'}`;
+  return `PR size ${kind} (${profile} profile): ${fileCount} files${filesNote}, ${lines}, ${commitCount} commits — limit ≤${limits.files} files / ${lineLimitText(limits)} / ≤${limits.commits} commits. ${blocking ? 'Split this PR into smaller, independently reviewable PRs before merge.' : 'Consider splitting into smaller, independently reviewable PRs.'}`;
 }
 
 function formatExceptionReport({
@@ -623,6 +651,7 @@ export function evaluatePrSizeSnapshot(
   const nonExemptLineCount = exception.entry
     ? computeNonExemptMeaningfulLines(rows, exception.entry)
     : lineCount;
+  const testLineCount = computeTestMeaningfulLines(rows, exception.entry);
   const supplementalReportLines = exception.entry
     ? computeSupplementalReportLines(rows, exception.entry)
     : {};
@@ -648,12 +677,19 @@ export function evaluatePrSizeSnapshot(
           commits: exception.entry.maxCommits,
         },
       }
-    : selectSeverity({ fileCount, lineCount: nonExemptLineCount, commitCount, allDocs });
+    : selectSeverity({
+        fileCount,
+        lineCount: nonExemptLineCount,
+        testLineCount,
+        commitCount,
+        allDocs,
+      });
   return {
     ok: true,
     fileCount,
     totalFileCount,
     lineCount,
+    testLineCount,
     commitCount,
     allDocs,
     nonExemptLineCount,
@@ -676,7 +712,15 @@ export function evaluatePrSizeSnapshot(
           exception,
           blocking: severity.blocking,
         })
-      : formatReport({ fileCount, totalFileCount, lineCount, commitCount, allDocs, severity }),
+      : formatReport({
+          fileCount,
+          totalFileCount,
+          lineCount,
+          testLineCount,
+          commitCount,
+          allDocs,
+          severity,
+        }),
   };
 }
 

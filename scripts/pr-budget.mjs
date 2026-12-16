@@ -170,6 +170,7 @@ function printBudget(result, { base, head, subject }) {
   const mode = selectBudgetMode({
     fileCount: result.fileCount,
     lineCount,
+    testLineCount: result.testLineCount,
     commitCount: result.commitCount,
     allDocs: result.allDocs,
   });
@@ -181,6 +182,7 @@ function printBudget(result, { base, head, subject }) {
   console.log(`subject=${subject}`);
   console.log(`files=${result.fileCount}`);
   console.log(`meaningful_lines=${lineCount}`);
+  console.log(`test_lines=${result.testLineCount}`);
   console.log(`commits=${result.commitCount}`);
   console.log(`limit_files=${limits.files}`);
   console.log(`limit_meaningful_lines=${limits.lines}`);
@@ -188,6 +190,8 @@ function printBudget(result, { base, head, subject }) {
   console.log(`reserve_files=${limits.files - result.fileCount}`);
   console.log(`reserve_meaningful_lines=${limits.lines - lineCount}`);
   console.log(`reserve_commits=${limits.commits - result.commitCount}`);
+  console.log(`hard_code_lines=${lineCount - result.testLineCount}/${PR_SIZE_TIERS.hard.lines}`);
+  console.log(`hard_test_lines=${result.testLineCount}/${PR_SIZE_TIERS.hard.testLines}`);
   console.log(`mode=${mode}`);
   console.log(`status=${status}`);
   if (result.report) console.log(`canonical_report=${result.report}`);

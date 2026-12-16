@@ -28,7 +28,10 @@ export function getCommitCount(
 
 export function getStagedNumstat(base: string, dependencies?: GitDependencies): string | null;
 
-export function getStagedChangedPaths(base: string, dependencies?: GitDependencies): string[] | null;
+export function getStagedChangedPaths(
+  base: string,
+  dependencies?: GitDependencies,
+): string[] | null;
 
 export function hasStagedChanges(dependencies?: GitDependencies): boolean | null;
 
@@ -41,6 +44,8 @@ export interface NumstatRow {
 export function parseNumstat(numstatOutput: string): NumstatRow[];
 
 export function computeMeaningfulLines(rows: NumstatRow[]): number;
+
+export function isTestPath(path: string): boolean;
 
 export interface SupplementalLineAllowance {
   path: string;
@@ -72,13 +77,18 @@ export function computeSupplementalReportLines(
   exception: PrSizeException,
 ): Record<string, number>;
 
+export function computeTestMeaningfulLines(rows: NumstatRow[], exception?: PrSizeException): number;
+
 export function computeGovernedFileCount(rows: NumstatRow[]): number;
 
 export function isAllDocs(rows: NumstatRow[]): boolean;
 
 export interface SizeTierLimits {
   files: number;
+  /** Code lines in a tier with `testLines`, otherwise every meaningful line. */
   lines: number;
+  /** Separate test-line budget; only the hard tier has one. */
+  testLines?: number;
   commits: number;
 }
 
@@ -98,6 +108,7 @@ export interface SizeSeverity {
 export function selectSeverity(input: {
   fileCount: number;
   lineCount: number;
+  testLineCount?: number;
   commitCount: number;
   allDocs: boolean;
 }): SizeSeverity;
@@ -107,6 +118,7 @@ export type BudgetMode = 'NORMAL' | 'CAUTION' | 'CONVERGENCE' | 'SATURATED';
 export function selectBudgetMode(input: {
   fileCount: number;
   lineCount: number;
+  testLineCount?: number;
   commitCount: number;
   allDocs: boolean;
 }): BudgetMode;
@@ -115,6 +127,7 @@ export function formatReport(input: {
   fileCount: number;
   totalFileCount: number;
   lineCount: number;
+  testLineCount?: number;
   commitCount: number;
   allDocs: boolean;
   severity: SizeSeverity;
@@ -126,6 +139,7 @@ export interface PrSizeEvaluation {
   fileCount?: number;
   totalFileCount?: number;
   lineCount?: number;
+  testLineCount?: number;
   commitCount?: number;
   allDocs?: boolean;
   nonExemptLineCount?: number;
