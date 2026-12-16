@@ -10,8 +10,9 @@ import {
   encodeSimilarityUniforms,
   getComputeDevice,
 } from './ai/computeShaderFactory';
+import { EMBEDDING_MAX_INPUT_CHARS } from './ai/embeddingLimits';
 import { embedText } from './ai/localEmbeddingService';
-import { duckdbRagWrite, queryRagSimilarity } from './duckdb/duckdbAnalytics';
+import { duckdbRagReplace, queryRagSimilarity } from './duckdb/duckdbAnalytics';
 import { DUCKDB_ANALYTICS_AVAILABLE } from './duckdb/duckdbAvailability';
 import {
   hashEmbedText,
@@ -20,6 +21,7 @@ import {
   searchLocalRag,
 } from './localRagIndex';
 import { logger } from './logger';
+import { buildParagraphChunks } from './ragChunker';
 import { storageService } from './storageService';
 
 export type { LocalRagChunkRecord };
@@ -44,10 +46,8 @@ export interface RagChunk {
 // Constants
 // ---------------------------------------------------------------------------
 
-const MAX_CHUNKS = 500;
-// QNBS-v3: Token-based chunking is more stable than paragraph-based for long chapters.
-const TOKENS_PER_CHUNK = 300;
-const TOKEN_OVERLAP = 50;
+// QNBS-v3 (#1350): chunks are at most one embedding window (512 chars); 2,000 of them cover about as much text as the former 500 overlapping 300-word windows.
+const MAX_CHUNKS = 2_000;
 const SLIDING_WINDOW_RECENCY = 3;
 
 // Hybrid weight distribution per plan spec (60/30/10)
@@ -61,20 +61,6 @@ const W_RECENCY = 0.1;
 
 function tokenize(text: string): string[] {
   return text.toLowerCase().match(/\p{L}+|\d+/gu) ?? [];
-}
-
-function buildTokenChunks(content: string): string[] {
-  const words = content.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  const chunks: string[] = [];
-  let start = 0;
-  while (start < words.length) {
-    const end = Math.min(start + TOKENS_PER_CHUNK, words.length);
-    chunks.push(words.slice(start, end).join(' '));
-    if (end >= words.length) break;
-    start = end - TOKEN_OVERLAP;
-  }
-  return chunks;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,7 +92,7 @@ export async function rebuildHybridRagIndex(
   for (let i = 0; i < manuscript.length; i++) {
     const sec = manuscript[i];
     if (!sec) continue;
-    const chunks = buildTokenChunks(sec.content ?? '');
+    const chunks = buildParagraphChunks(sec.content ?? '', EMBEDDING_MAX_INPUT_CHARS);
     for (let ci = 0; ci < chunks.length; ci++) {
       const text = chunks[ci] ?? '';
       if (!text.trim()) continue;
@@ -144,7 +130,8 @@ export async function rebuildHybridRagIndex(
   // insert itself, which cannot be interrupted without transactional rollback.
   const gateAllows: () => boolean =
     typeof duckDbEnabled === 'function' ? duckDbEnabled : () => duckDbEnabled;
-  if (gateAllows() && records.length > 0) {
+  // QNBS-v3 (#1350): the mirror is replaced, not upserted, so no vector of a removed or re-cut chunk survives; an empty set clears it.
+  if (gateAllows()) {
     const duckChunks = records
       .filter((r) => r.semanticVec && r.semanticVec.length > 0)
       .map((r) => ({
@@ -154,8 +141,8 @@ export async function rebuildHybridRagIndex(
         embedding: r.semanticVec as Float32Array,
         vector: r.vector,
       }));
-    if (duckChunks.length > 0 && gateAllows()) {
-      void duckdbRagWrite(projectId, duckChunks).catch((err: unknown) =>
+    if (gateAllows()) {
+      void duckdbRagReplace(projectId, duckChunks).catch((err: unknown) =>
         logger.warn('DuckDB RAG vector write failed (non-critical):', err),
       );
     }

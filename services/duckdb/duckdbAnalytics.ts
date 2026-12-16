@@ -316,6 +316,25 @@ export interface DuckdbRagChunkWrite {
   vector?: number[] | undefined;
 }
 
+// QNBS-v3 (#1350): replacements run one at a time, so two rebuilds cannot interleave their upserts and deletes.
+let ragReplaceQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Replace a project's RAG chunk vectors with exactly `chunks` (#1350).
+ * Upserts first, then drops the project's rows whose chunk no longer exists, so a reader never sees an
+ * empty mirror; an empty `chunks` clears the project.
+ */
+export function duckdbRagReplace(projectId: string, chunks: DuckdbRagChunkWrite[]): Promise<void> {
+  const run = ragReplaceQueue.then(async () => {
+    await duckdbRagWrite(projectId, chunks);
+    const keep = chunks.map((c) => `'${esc(c.id)}'`).join(', ');
+    const stale = keep ? ` AND chunk_id NOT IN (${keep})` : '';
+    await execOrThrow(`DELETE FROM rag_chunks WHERE project_id = '${esc(projectId)}'${stale}`);
+  });
+  ragReplaceQueue = run.catch(() => undefined);
+  return run;
+}
+
 /** Upsert RAG chunk vectors (text stays in IDB; semantic embedding in DuckDB) — P2. */
 export async function duckdbRagWrite(
   projectId: string,

@@ -15,6 +15,7 @@ import {
   duckdbCodexWrite,
   duckdbCrossProjectWrite,
   duckdbDualWrite,
+  duckdbRagReplace,
   duckdbRagWrite,
   queryCharacterCoOccurrence,
   queryCrossProjectSearch,
@@ -235,6 +236,50 @@ describe('duckdbRagWrite', () => {
   it('no-ops when chunks array is empty', async () => {
     await duckdbRagWrite('p1', []);
     expect(mockExec).not.toHaveBeenCalled();
+  });
+});
+
+// QNBS-v3 (#1350): a rebuild replaces the project's mirror, so vectors of removed or re-cut chunks never survive.
+describe('duckdbRagReplace', () => {
+  const chunk = (id: string) => ({ id, sectionId: 's1', chunkIndex: 0, embedding: [0.1, 0.2] });
+  const sqls = () => mockExec.mock.calls.map(([sql]) => sql as string);
+
+  it("upserts the new chunks first, then drops only this project's other rows", async () => {
+    await duckdbRagReplace("p'1", [chunk('s1:0'), chunk('s1:1')]);
+    const all = sqls();
+    const lastInsert = all.map((s) => s.includes('INSERT INTO rag_chunks')).lastIndexOf(true);
+    const del = all.findIndex((s) => s.startsWith('DELETE FROM rag_chunks'));
+    expect(lastInsert).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(lastInsert);
+    expect(all[del]).toBe(
+      "DELETE FROM rag_chunks WHERE project_id = 'p''1' AND chunk_id NOT IN ('s1:0', 's1:1')",
+    );
+  });
+
+  it('clears the whole project for an empty chunk set', async () => {
+    await duckdbRagReplace('p1', []);
+    expect(sqls()).toEqual(["DELETE FROM rag_chunks WHERE project_id = 'p1'"]);
+  });
+
+  it('runs one replacement at a time, so two rebuilds cannot interleave', async () => {
+    let release: () => void = () => {};
+    mockExec.mockImplementationOnce(
+      () => new Promise((res) => (release = () => res({ messageId: 'm', ok: true }))),
+    );
+    const first = duckdbRagReplace('p1', [chunk('a:0')]);
+    const second = duckdbRagReplace('p1', [chunk('b:0')]);
+    await Promise.resolve();
+    expect(sqls()).toHaveLength(1);
+    release();
+    await Promise.all([first, second]);
+    const order = sqls().map((s) => (s.includes("'a:0'") ? 'a' : s.includes("'b:0'") ? 'b' : '?'));
+    expect(order).toEqual(['a', 'a', 'b', 'b']);
+  });
+
+  it('keeps the queue usable after a failed replacement', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
+    await expect(duckdbRagReplace('p1', [chunk('a:0')])).rejects.toThrow('disk full');
+    await expect(duckdbRagReplace('p1', [])).resolves.toBeUndefined();
   });
 
   it('encodes vector as SQL FLOAT[] literal', async () => {

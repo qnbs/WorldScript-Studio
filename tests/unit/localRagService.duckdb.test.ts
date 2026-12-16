@@ -9,7 +9,7 @@ vi.mock('../../services/duckdb/duckdbAvailability', () => ({
 }));
 
 vi.mock('../../services/duckdb/duckdbAnalytics', () => ({
-  duckdbRagWrite: vi.fn().mockResolvedValue(undefined),
+  duckdbRagReplace: vi.fn().mockResolvedValue(undefined),
   queryRagSimilarity: vi.fn(),
 }));
 
@@ -26,11 +26,11 @@ vi.mock('../../services/ai/localEmbeddingService', () => ({
 }));
 
 import { embedText } from '../../services/ai/localEmbeddingService';
-import { duckdbRagWrite, queryRagSimilarity } from '../../services/duckdb/duckdbAnalytics';
+import { duckdbRagReplace, queryRagSimilarity } from '../../services/duckdb/duckdbAnalytics';
 import { rebuildHybridRagIndex, retrieveContext } from '../../services/localRagService';
 import { storageService } from '../../services/storageService';
 
-const mockRagWrite = vi.mocked(duckdbRagWrite);
+const mockRagWrite = vi.mocked(duckdbRagReplace);
 const mockRagSimilarity = vi.mocked(queryRagSimilarity);
 const mockSaveRagVectors = vi.mocked(storageService.saveRagVectors);
 const mockGetRagVectors = vi.mocked(storageService.getRagVectors);
@@ -51,7 +51,7 @@ describe('rebuildHybridRagIndex — DuckDB dual-write', () => {
     { id: 's2', title: 'Chapter 2', content: 'She crossed the river slowly under moonlight.' },
   ];
 
-  it('calls duckdbRagWrite when duckDbEnabled=true', async () => {
+  it('calls duckdbRagReplace when duckDbEnabled=true', async () => {
     await rebuildHybridRagIndex('p1', manuscript, true);
 
     expect(mockSaveRagVectors).toHaveBeenCalledOnce();
@@ -68,27 +68,28 @@ describe('rebuildHybridRagIndex — DuckDB dual-write', () => {
     expect(chunks[0]?.embedding).toBeInstanceOf(Float32Array);
   });
 
-  it('does NOT call duckdbRagWrite when duckDbEnabled=false (default)', async () => {
+  it('does NOT call duckdbRagReplace when duckDbEnabled=false (default)', async () => {
     await rebuildHybridRagIndex('p1', manuscript);
     await Promise.resolve();
     expect(mockRagWrite).not.toHaveBeenCalled();
   });
 
-  it('does NOT call duckdbRagWrite for empty manuscript', async () => {
+  // QNBS-v3 (#1350): an empty index replaces the mirror with nothing, so no vector of deleted text survives.
+  it('clears the mirror for an empty manuscript', async () => {
     await rebuildHybridRagIndex('p1', [], true);
     await Promise.resolve();
-    expect(mockRagWrite).not.toHaveBeenCalled();
+    expect(mockRagWrite).toHaveBeenCalledExactlyOnceWith('p1', []);
   });
 
   // QNBS-v3: SEC — the gate may be a callback re-evaluated at write time (after the async embedding
   // loop), so a privacy opt-out toggled mid-rebuild is honoured.
-  it('calls duckdbRagWrite when the duckDbEnabled callback returns true at write time', async () => {
+  it('calls duckdbRagReplace when the duckDbEnabled callback returns true at write time', async () => {
     await rebuildHybridRagIndex('p1', manuscript, () => true);
     await Promise.resolve();
     expect(mockRagWrite).toHaveBeenCalledOnce();
   });
 
-  it('does NOT call duckdbRagWrite when the duckDbEnabled callback returns false at write time', async () => {
+  it('does NOT call duckdbRagReplace when the duckDbEnabled callback returns false at write time', async () => {
     await rebuildHybridRagIndex('p1', manuscript, () => false);
     await Promise.resolve();
     expect(mockRagWrite).not.toHaveBeenCalled();
