@@ -200,9 +200,18 @@ describe('hasCachedModelFiles', () => {
 
   function stubCache(urls: string[]) {
     const open = vi.fn(async () => ({ keys: async () => urls.map((u) => new Request(u)) }));
-    vi.stubGlobal('caches', { open });
+    vi.stubGlobal('caches', { has: async () => true, open });
     return open;
   }
+
+  it('never opens (and so never creates) a bucket that does not exist yet', async () => {
+    const open = vi.fn();
+    const has = vi.fn(async () => false);
+    vi.stubGlobal('caches', { has, open });
+    await expect(check(FILES)).resolves.toBe(false);
+    expect(has).toHaveBeenCalledWith('bucket');
+    expect(open).not.toHaveBeenCalled();
+  });
 
   it('is true only when every listed file of this model is in the named bucket', async () => {
     const open = stubCache(FILES.map((f) => url(f)));
@@ -233,6 +242,7 @@ describe('hasCachedModelFiles', () => {
     vi.stubGlobal('caches', undefined);
     await expect(check(FILES)).resolves.toBe(false);
     vi.stubGlobal('caches', {
+      has: async () => true,
       open: async () => {
         throw new Error('SecurityError');
       },

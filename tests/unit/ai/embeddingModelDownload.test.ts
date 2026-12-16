@@ -148,7 +148,7 @@ describe('isEmbeddingModelDownloaded', () => {
     const open = vi.fn(async () => ({
       keys: async () => urls.map((url) => new Request(url)),
     }));
-    vi.stubGlobal('caches', { open });
+    vi.stubGlobal('caches', { has: async () => true, open });
     return open;
   }
 
@@ -174,6 +174,7 @@ describe('isEmbeddingModelDownloaded', () => {
     vi.stubGlobal('caches', undefined);
     await expect(isEmbeddingModelDownloaded()).resolves.toBe(false);
     vi.stubGlobal('caches', {
+      has: async () => true,
       open: async () => {
         throw new Error('SecurityError');
       },

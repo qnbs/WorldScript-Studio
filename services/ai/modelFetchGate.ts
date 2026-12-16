@@ -147,6 +147,8 @@ export async function hasCachedModelFiles(model: {
   const { modelId, cacheName, files } = model;
   if (files.length === 0 || !hasCacheApi()) return false;
   try {
+    // QNBS-v3: caches.open() creates a missing bucket; probing first leaves no empty bucket after a status check.
+    if (!(await caches.has(cacheName))) return false;
     const requests = await (await caches.open(cacheName)).keys();
     const stored = new Set(requests.map((request) => repoFileOf(request, modelId)));
     return files.every((file) => stored.has(file));

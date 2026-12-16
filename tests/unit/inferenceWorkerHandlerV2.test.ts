@@ -199,6 +199,7 @@ describe('inference.worker (v2) model download gate', () => {
     cachedUrls = REQUIRED.map((file) => `https://huggingface.co/${MODEL}/resolve/main/${file}`);
     openedCaches = [];
     vi.stubGlobal('caches', {
+      has: async () => true,
       open: async (name: string) => {
         openedCaches.push(name);
         return { keys: async () => cachedUrls.map((url) => new Request(url)) };
@@ -362,6 +363,7 @@ describe('inference.worker (v2) WebGPU fallback', () => {
 
   it('downloads on WASM even when navigator.gpu exists', async () => {
     vi.stubGlobal('caches', {
+      has: async () => true,
       open: async () => ({
         keys: async () => [new Request('https://huggingface.co/a/b/resolve/main/config.json')],
       }),
