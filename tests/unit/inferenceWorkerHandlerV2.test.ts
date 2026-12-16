@@ -273,6 +273,15 @@ describe('inference.worker (v2) model download gate', () => {
     expect(networkFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('still succeeds when disposing the download pipeline fails after the weights were stored', async () => {
+    const dispose = vi.fn().mockRejectedValue(new Error('session already released'));
+    mockPipelineFactory.mockResolvedValue(Object.assign(vi.fn(), { dispose }));
+    await expect(handleModelDownload(downloadCtx())).resolves.toBe(true);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    const afterwards = await transformersEnv.fetch?.(MODEL_URL);
+    expect(afterwards?.status).toBe(403);
+  });
+
   it('fails when transformers.js could not store the weights (quota or blocked storage)', async () => {
     cachedUrls = [];
     const emitProgress = vi.fn();

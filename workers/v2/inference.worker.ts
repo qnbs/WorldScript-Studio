@@ -155,6 +155,15 @@ interface DownloadRequest {
   readonly quantized?: boolean;
 }
 
+// QNBS-v3: freeing the download's session is best-effort; whether the files were stored is checked next.
+async function disposeQuietly(pipe: { dispose?: () => void | Promise<void> }): Promise<void> {
+  try {
+    await pipe.dispose?.();
+  } catch {
+    // The pipeline is dropped either way; verifyModelStored decides success.
+  }
+}
+
 // QNBS-v3: loads the pipeline once with network access for this model only, so transformers.js stores its files.
 async function fetchModelIntoCache(
   transformers: TransformersModule,
@@ -169,7 +178,7 @@ async function fetchModelIntoCache(
       device: preferredDevice(),
       progress_callback: downloadProgressReporter(ctx.emitProgress),
     })) as { dispose?: () => void | Promise<void> };
-    await pipe.dispose?.();
+    await disposeQuietly(pipe);
   } finally {
     release();
   }
