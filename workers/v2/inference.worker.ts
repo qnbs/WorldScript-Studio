@@ -6,17 +6,46 @@ import {
   registerTaskHandler,
   type WorkerHandlerContext,
 } from '../../packages/worker-bus/src/workerBootstrap';
+import {
+  createModelDownloadAuthorizations,
+  createModelFetchGate,
+  type FetchLike,
+} from '../../services/ai/modelFetchGate';
 import { PipelineLruCache } from '../../services/ai/pipelineLruCache';
 
-// QNBS-v3: Lazy import transformers.js to keep worker spawn fast.
-let transformersModule: { pipeline: (...args: unknown[]) => Promise<unknown> } | null = null;
+interface TransformersModule {
+  pipeline: (...args: unknown[]) => Promise<unknown>;
+  env: { fetch?: FetchLike; remoteHost?: string };
+}
 
-async function getTransformers() {
+// QNBS-v3 (#1402): model downloads need an explicit 'inference.download' task; every other load is cache-only.
+const downloadAuthorizations = createModelDownloadAuthorizations();
+
+// QNBS-v3: Lazy import transformers.js to keep worker spawn fast.
+let transformersModule: TransformersModule | null = null;
+
+async function getTransformers(): Promise<TransformersModule> {
   if (!transformersModule) {
-    const mod = await import('../../packages/ai-core/src/vendor-transformers');
-    transformersModule = mod as unknown as typeof transformersModule;
+    const mod = (await import(
+      '../../packages/ai-core/src/vendor-transformers'
+    )) as unknown as TransformersModule;
+    // QNBS-v3 (#1402): gate before the first pipeline runs; this worker owns its own transformers instance.
+    const baseFetch: FetchLike = mod.env.fetch ?? ((input, init) => fetch(input, init));
+    mod.env.fetch = createModelFetchGate({
+      baseFetch,
+      authorizations: downloadAuthorizations,
+      origin: globalThis.location?.origin ?? 'null',
+      remoteHost: () => mod.env.remoteHost ?? 'https://huggingface.co/',
+    });
+    transformersModule = mod;
   }
-  return transformersModule!;
+  return transformersModule;
+}
+
+function preferredDevice(): 'webgpu' | 'wasm' {
+  return typeof globalThis.navigator !== 'undefined' && 'gpu' in globalThis.navigator
+    ? 'webgpu'
+    : 'wasm';
 }
 
 // QNBS-v3: Phase 2.3 — shared LRU (dispose-on-evict + in-flight dedup), same instance contract
@@ -30,15 +59,7 @@ async function loadPipeline(task: string, modelId: string, quantized = true) {
   const cacheKey = `${task}::${modelId}`;
   return pipelineCache.getOrLoad(cacheKey, async () => {
     const { pipeline } = await getTransformers();
-    const device =
-      typeof globalThis.navigator !== 'undefined' && 'gpu' in globalThis.navigator
-        ? 'webgpu'
-        : 'wasm';
-    return (pipeline as (task: string, model: string, opts: unknown) => Promise<unknown>)(
-      task,
-      modelId,
-      { dtype: quantized ? 'q8' : 'fp32', device },
-    );
+    return pipeline(task, modelId, { dtype: quantized ? 'q8' : 'fp32', device: preferredDevice() });
   });
 }
 
@@ -99,5 +120,46 @@ export async function handleInference(ctx: WorkerHandlerContext): Promise<unknow
   return arr[0]?.generated_text ?? arr[0]?.summary_text ?? '';
 }
 
+interface DownloadProgressEvent {
+  status?: string;
+  progress?: number;
+}
+
+/**
+ * QNBS-v3 (#1402): the only path that may fetch model weights. It authorizes exactly the requested
+ * model for the duration of this task, lets transformers.js store the files in its Cache API bucket,
+ * and disposes the pipeline again: use happens later through the cache-only {@link handleInference}.
+ */
+// QNBS-v3: transformers.js reports aggregate progress in percent; the bus expects a 0–1 fraction.
+function downloadProgressReporter(emitProgress: WorkerHandlerContext['emitProgress']) {
+  return (event: DownloadProgressEvent) => {
+    if (event.status !== 'progress_total' || typeof event.progress !== 'number') return;
+    emitProgress('download', Math.min(1, Math.max(0, event.progress / 100)), 'Downloading');
+  };
+}
+
+export async function handleModelDownload(ctx: WorkerHandlerContext): Promise<true> {
+  const { payload, signal, emitProgress } = ctx;
+  const req = payload as { task: string; modelId: string; quantized?: boolean };
+  if (signal.aborted) throw new Error('Aborted');
+  const { pipeline } = await getTransformers();
+  const release = downloadAuthorizations.authorize(req.modelId, signal);
+  try {
+    emitProgress('download', 0, 'Downloading model');
+    const pipe = (await pipeline(req.task, req.modelId, {
+      dtype: req.quantized === false ? 'fp32' : 'q8',
+      device: preferredDevice(),
+      progress_callback: downloadProgressReporter(emitProgress),
+    })) as { dispose?: () => void | Promise<void> };
+    await pipe.dispose?.();
+  } finally {
+    release();
+  }
+  if (signal.aborted) throw new Error('Aborted');
+  emitProgress('done', 1, 'Complete');
+  return true;
+}
+
 registerTaskHandler('inference.text', handleInference, ['inference.text']);
 registerTaskHandler('inference.embed', handleInference, ['inference.embed']);
+registerTaskHandler('inference.download', handleModelDownload, ['inference.embed']);

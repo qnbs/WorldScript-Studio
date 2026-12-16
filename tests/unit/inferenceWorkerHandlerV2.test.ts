@@ -6,7 +6,11 @@ import type { WorkerHandlerContext } from '../../packages/worker-bus/src/workerB
 
 const { mockPipelineFactory, transformersEnv } = vi.hoisted(() => ({
   mockPipelineFactory: vi.fn(),
-  transformersEnv: { cacheKey: 'transformers-cache' },
+  transformersEnv: { cacheKey: 'transformers-cache' } as {
+    cacheKey: string;
+    fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+    remoteHost?: string;
+  },
 }));
 
 vi.mock('@huggingface/transformers', () => ({
@@ -15,7 +19,7 @@ vi.mock('@huggingface/transformers', () => ({
 }));
 
 // QNBS-v3: [Imported after the mock is declared so the worker picks up the mocked factory.]
-import { handleInference } from '../../workers/v2/inference.worker';
+import { handleInference, handleModelDownload } from '../../workers/v2/inference.worker';
 
 function makeCtx(overrides: Partial<WorkerHandlerContext> = {}): WorkerHandlerContext {
   return {
@@ -172,5 +176,116 @@ describe('inference.worker (v2) handleInference', () => {
     );
 
     expect(pipe).toHaveBeenCalledWith('prompt', { max_new_tokens: 32 });
+  });
+});
+
+// QNBS-v3 (#1402): model weights reach the network only through the explicit download task.
+describe('inference.worker (v2) model download gate', () => {
+  const MODEL = 'Xenova/all-MiniLM-L6-v2';
+  const MODEL_URL = `https://huggingface.co/${MODEL}/resolve/main/onnx/model_quantized.onnx`;
+  let networkFetch: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    networkFetch = vi.fn(async () => new Response('weights', { status: 200 }));
+    vi.stubGlobal('fetch', networkFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function downloadCtx(overrides: Partial<WorkerHandlerContext> = {}): WorkerHandlerContext {
+    return makeCtx({
+      taskType: 'inference.download',
+      payload: { task: 'feature-extraction', modelId: MODEL },
+      ...overrides,
+    });
+  }
+
+  it('gates transformers.js fetches: an ordinary embed load cannot reach the model host', async () => {
+    let gated: Response | undefined;
+    mockPipelineFactory.mockImplementation(async () => {
+      gated = await transformersEnv.fetch?.(MODEL_URL);
+      return vi.fn().mockResolvedValue(new Float32Array([1]));
+    });
+
+    await handleInference(
+      makeCtx({ payload: { task: 'feature-extraction', modelId: MODEL, input: 'x' } }),
+    );
+
+    expect(gated?.status).toBe(403);
+    expect(networkFetch).not.toHaveBeenCalled();
+    // QNBS-v3: same-origin files (the self-hosted ONNX Runtime WASM) stay reachable.
+    await transformersEnv.fetch?.(`${globalThis.location.origin}/assets/ort.wasm`);
+    expect(networkFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads only the requested model, reports progress, disposes the pipeline and revokes access', async () => {
+    const dispose = vi.fn();
+    const emitProgress = vi.fn();
+    let options: Record<string, unknown> = {};
+    let otherModel: Response | undefined;
+    mockPipelineFactory.mockImplementation(async (_task, _model, opts) => {
+      options = opts as Record<string, unknown>;
+      await transformersEnv.fetch?.(MODEL_URL);
+      otherModel = await transformersEnv.fetch?.(
+        'https://huggingface.co/Xenova/other/resolve/main/model.onnx',
+      );
+      const progress = options.progress_callback as (e: unknown) => void;
+      progress({ status: 'progress', progress: 90 });
+      progress({ status: 'progress_total', progress: 50 });
+      progress({ status: 'progress_total', progress: 250 });
+      return Object.assign(vi.fn(), { dispose });
+    });
+
+    await expect(handleModelDownload(downloadCtx({ emitProgress }))).resolves.toBe(true);
+
+    expect(networkFetch).toHaveBeenCalledTimes(1);
+    expect(networkFetch.mock.calls[0]?.[0]).toBe(MODEL_URL);
+    expect(otherModel?.status).toBe(403);
+    expect(options).toEqual(expect.objectContaining({ dtype: 'q8' }));
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(emitProgress.mock.calls).toEqual([
+      ['download', 0, 'Downloading model'],
+      ['download', 0.5, 'Downloading'],
+      ['download', 1, 'Downloading'],
+      ['done', 1, 'Complete'],
+    ]);
+
+    const afterwards = await transformersEnv.fetch?.(MODEL_URL);
+    expect(afterwards?.status).toBe(403);
+    expect(networkFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes access when the download fails', async () => {
+    mockPipelineFactory.mockRejectedValue(new Error('network down'));
+    await expect(handleModelDownload(downloadCtx())).rejects.toThrow('network down');
+    const afterwards = await transformersEnv.fetch?.(MODEL_URL);
+    expect(afterwards?.status).toBe(403);
+    expect(networkFetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses before loading when aborted, and reports Aborted when cancelled mid-download', async () => {
+    const before = new AbortController();
+    before.abort();
+    await expect(handleModelDownload(downloadCtx({ signal: before.signal }))).rejects.toThrow(
+      'Aborted',
+    );
+    expect(mockPipelineFactory).not.toHaveBeenCalled();
+
+    const during = new AbortController();
+    mockPipelineFactory.mockImplementation(async () => {
+      during.abort();
+      // QNBS-v3: once the download signal aborts, further model fetches are refused too.
+      const refused = await transformersEnv.fetch?.(MODEL_URL);
+      expect(refused?.status).toBe(403);
+      return vi.fn();
+    });
+    await expect(handleModelDownload(downloadCtx({ signal: during.signal }))).rejects.toThrow(
+      'Aborted',
+    );
+    expect(networkFetch).not.toHaveBeenCalled();
   });
 });

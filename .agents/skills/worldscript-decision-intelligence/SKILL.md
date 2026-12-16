@@ -21,7 +21,7 @@ Stop at the first rung that meets the measured need:
 
 1. **Code.** Exact rules, lookups, dates and arithmetic. If code decides reliably, no model is needed.
 2. **Lexical retrieval** that already exists: the bag-of-words index (`services/localRagIndex.ts`) and the `lexical` and `hybrid` modes in `services/localRagService.ts`.
-3. **Local embeddings** that already ship: `services/ai/localEmbeddingService.ts` (all-MiniLM-L6-v2 through `workers/v2/inference.worker.ts`) for similarity, reranking and duplicate candidates.
+3. **Local embeddings** that already ship: `services/ai/localEmbeddingService.ts` (all-MiniLM-L6-v2 through `workers/v2/inference.worker.ts`) for similarity, reranking and duplicate candidates. They work only after the user downloads the model (`downloadEmbeddingModel`); until then, code falls back to lexical ranking, so a feature must work on that fallback.
 4. **A compact local classifier or extractor** through the same transformers.js worker. A new model is a new download: license, provenance, digest, RAM and disk are qualified in #1402 phase B before any code depends on it. Never use pickle, `trust_remote_code` or `curl | sh` installers.
 5. **A local generative model** through the existing gateway (`services/ai/inferenceGateway.ts`, WebLLM in `workers/v2/webllm.worker.ts`, Ollama). It produces typed output only through a validated schema.
 
@@ -38,7 +38,7 @@ Reuse these runtimes. Never add a second gateway, RAG index, key store or state 
 ## Privacy and keys
 
 - Cloud inference goes through `assertCloudAiAllowed` (`services/ai/aiPolicy.ts`) and the user's consent. It is blocked in `local` and `eco` modes and allowed in the default `hybrid` mode, so prove the assertion with a test.
-- Local is not automatically zero-egress. On a cold cache, the transformers.js worker downloads model weights from Hugging Face (allowed in `config/csp-connect-src.json`) without the AI-mode gate. No user content is sent, but it is a network fetch. Treat every new local model as a declared download (source, size, consent, offline behaviour), not as offline by default (#1402).
+- Local is not automatically zero-egress. Loads through the inference worker are cache-only in every AI mode: its transformers.js fetch gate (`services/ai/modelFetchGate.ts`) refuses model fetches unless the user started a download of that model. Today only the semantic search model has such a download (`downloadEmbeddingModel` in `services/ai/localEmbeddingService.ts`). Other transformers.js callers on the main thread (local text generation, voice speech-to-text) still fetch on first use. Treat every new local model as a declared download (source, size, consent, offline behaviour), not as offline by default (#1402).
 - Evaluate only on synthetic or licensed public fixtures. Manuscripts, notes and personal data never leave the device for evaluation.
 - A user-supplied provider key lives only in the encrypted key store (`services/storage/idbKeyStore.ts`, AES-GCM with a non-extractable key). Never store keys in a parallel server-side or plaintext path.
 
