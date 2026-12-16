@@ -240,7 +240,7 @@ describe('inference.worker (v2) model download gate', () => {
   it('downloads only the requested model, reports progress, disposes the pipeline and revokes access', async () => {
     const dispose = vi.fn();
     const emitProgress = vi.fn();
-    let options: { dtype?: string; progress_callback?: (e: unknown) => void } = {};
+    let options: { dtype?: string; device?: string; progress_callback?: (e: unknown) => void } = {};
     let otherModel: Response | undefined;
     mockPipelineFactory.mockImplementation(async (_task, _model, opts) => {
       options = opts as typeof options;
@@ -260,7 +260,7 @@ describe('inference.worker (v2) model download gate', () => {
     expect(networkFetch).toHaveBeenCalledTimes(1);
     expect(networkFetch.mock.calls[0]?.[0]).toBe(MODEL_URL);
     expect(otherModel?.status).toBe(403);
-    expect(options).toEqual(expect.objectContaining({ dtype: 'q8' }));
+    expect(options).toEqual(expect.objectContaining({ dtype: 'q8', device: 'wasm' }));
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(emitProgress.mock.calls).toEqual([
       ['download', 0, 'Downloading model'],
@@ -330,5 +330,51 @@ describe('inference.worker (v2) model download gate', () => {
       'Aborted',
     );
     expect(networkFetch).not.toHaveBeenCalled();
+  });
+});
+
+// QNBS-v3: navigator.gpu can exist without a usable adapter (blocklisted GPU); the load falls back to WASM.
+describe('inference.worker (v2) WebGPU fallback', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    Object.defineProperty(globalThis.navigator, 'gpu', { value: {}, configurable: true });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis.navigator, 'gpu');
+  });
+
+  it('retries a failed WebGPU pipeline on WASM', async () => {
+    const pipe = vi.fn().mockResolvedValue(new Float32Array([1, 2]));
+    mockPipelineFactory.mockImplementation(async (_t, _m, opts: { device: string }) => {
+      if (opts.device === 'webgpu') throw new Error('No available adapters.');
+      return pipe;
+    });
+    const result = await handleInference(
+      makeCtx({ payload: { task: 'feature-extraction', modelId: 'gpu-fallback', input: 'x' } }),
+    );
+    expect(result).toEqual([1, 2]);
+    expect(mockPipelineFactory.mock.calls.map((c) => (c[2] as { device: string }).device)).toEqual([
+      'webgpu',
+      'wasm',
+    ]);
+  });
+
+  it('downloads on WASM even when navigator.gpu exists', async () => {
+    vi.stubGlobal('caches', {
+      open: async () => ({
+        keys: async () => [new Request('https://huggingface.co/a/b/resolve/main/config.json')],
+      }),
+    });
+    mockPipelineFactory.mockResolvedValue(Object.assign(vi.fn(), { dispose: vi.fn() }));
+    await handleModelDownload(
+      makeCtx({
+        taskType: 'inference.download',
+        payload: { task: 'feature-extraction', modelId: 'a/b', requiredFiles: ['config.json'] },
+      }),
+    );
+    const opts = mockPipelineFactory.mock.calls[0]?.[2] as { device?: string } | undefined;
+    expect(opts?.device).toBe('wasm');
+    vi.unstubAllGlobals();
   });
 });

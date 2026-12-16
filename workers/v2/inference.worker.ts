@@ -70,7 +70,15 @@ async function loadPipeline(task: string, modelId: string, quantized = true) {
   const cacheKey = `${task}::${modelId}`;
   return pipelineCache.getOrLoad(cacheKey, async () => {
     const { pipeline } = await getTransformers();
-    return pipeline(task, modelId, { dtype: quantized ? 'q8' : 'fp32', device: preferredDevice() });
+    const dtype = quantized ? 'q8' : 'fp32';
+    const device = preferredDevice();
+    try {
+      return await pipeline(task, modelId, { dtype, device });
+    } catch (error) {
+      // QNBS-v3: navigator.gpu can exist without a usable adapter (blocklisted GPU); WASM still works there.
+      if (device !== 'webgpu') throw error;
+      return pipeline(task, modelId, { dtype, device: 'wasm' });
+    }
   });
 }
 
@@ -177,7 +185,8 @@ async function fetchModelIntoCache(
     ctx.emitProgress('download', 0, 'Downloading model');
     const pipe = (await transformers.pipeline(req.task, req.modelId, {
       dtype: req.quantized === false ? 'fp32' : 'q8',
-      device: preferredDevice(),
+      // QNBS-v3: the stored files depend on dtype only; WASM needs no GPU session and works without an adapter.
+      device: 'wasm',
       progress_callback: downloadProgressReporter(ctx.emitProgress),
     })) as { dispose?: () => void | Promise<void> };
     await disposeQuietly(pipe);

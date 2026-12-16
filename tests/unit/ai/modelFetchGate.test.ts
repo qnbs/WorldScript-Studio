@@ -122,18 +122,29 @@ describe('createModelFetchGate', () => {
     expect(signal.aborted).toBe(true);
   });
 
-  it('keeps the caller signal when AbortSignal.any is unavailable', async () => {
-    const { baseFetch, authorizations, gate } = setup();
-    authorizations.authorize(MODEL, new AbortController().signal);
-    const caller = new AbortController();
+  it('still aborts on either signal when AbortSignal.any is unavailable', async () => {
     const original = AbortSignal.any;
     Object.defineProperty(AbortSignal, 'any', { value: undefined, configurable: true });
     try {
-      await gate(MODEL_URL, { signal: caller.signal });
+      for (const cancel of ['download', 'caller'] as const) {
+        const { baseFetch, authorizations, gate } = setup();
+        const download = new AbortController();
+        authorizations.authorize(MODEL, download.signal);
+        const caller = new AbortController();
+        await gate(MODEL_URL, { signal: caller.signal });
+        const signal = baseFetch.mock.calls[0]?.[1]?.signal as AbortSignal;
+        expect(signal.aborted).toBe(false);
+        (cancel === 'download' ? download : caller).abort();
+        expect(signal.aborted).toBe(true);
+      }
+      // QNBS-v3: a caller signal that is already aborted yields an aborted fetch signal at once.
+      const { baseFetch, authorizations, gate } = setup();
+      authorizations.authorize(MODEL, new AbortController().signal);
+      await gate(MODEL_URL, { signal: AbortSignal.abort() });
+      expect(baseFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     } finally {
       Object.defineProperty(AbortSignal, 'any', { value: original, configurable: true });
     }
-    expect(baseFetch.mock.calls[0]?.[1]?.signal).toBe(caller.signal);
   });
 
   it('stops authorizing once the download signal aborts, even before release', async () => {

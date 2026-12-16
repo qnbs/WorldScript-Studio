@@ -66,12 +66,21 @@ export function modelIdOfRemoteUrl(url: URL, remoteHost: string): string | null 
   }
 }
 
+// QNBS-v3: AbortSignal.any is missing on older engines; the manual fallback still aborts on either signal.
+function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const any = (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
+  if (any) return any([a, b]);
+  const combined = new AbortController();
+  const abort = () => combined.abort();
+  if (a.aborted || b.aborted) abort();
+  a.addEventListener('abort', abort, { once: true });
+  b.addEventListener('abort', abort, { once: true });
+  return combined.signal;
+}
+
 function withDownloadSignal(init: RequestInit | undefined, signal: AbortSignal): RequestInit {
   const own = init?.signal;
-  if (!own) return { ...init, signal };
-  // QNBS-v3: AbortSignal.any is missing on older engines; the caller's own signal then still applies.
-  const any = (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
-  return any ? { ...init, signal: any([own, signal]) } : { ...init };
+  return { ...init, signal: own ? eitherSignal(own, signal) : signal };
 }
 
 function refuse(): Response {
