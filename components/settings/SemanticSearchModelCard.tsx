@@ -1,6 +1,8 @@
 // QNBS-v3 (#1402): the only UI that downloads the semantic search model; size and source show before the click.
 import type { FC } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppDispatch } from '../../app/hooks';
+import { semanticSearchModelReady } from '../../app/localAiActions';
 import { useAnnounce } from '../../contexts/LiveRegionContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
@@ -30,10 +32,12 @@ function useModelStatus(storageEstimate: SemanticSearchModelCardProps['storageEs
   const [status, setStatus] = useState<ModelStatus>('checking');
   // QNBS-v3: monotonic request id — an older, slower cache check must not overwrite a newer one.
   const requestId = useRef(0);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<ModelStatus | null> => {
     const id = ++requestId.current;
-    const downloaded = await isEmbeddingModelDownloaded();
-    if (id === requestId.current) setStatus(downloaded ? 'ready' : 'missing');
+    const next: ModelStatus = (await isEmbeddingModelDownloaded()) ? 'ready' : 'missing';
+    if (id !== requestId.current) return null;
+    setStatus(next);
+    return next;
   }, []);
   useEffect(() => {
     // QNBS-v3: no model cache bucket at all means nothing to look up; an older check in flight is invalidated.
@@ -62,7 +66,7 @@ interface DownloadState {
 }
 
 function useSemanticModelDownload(
-  refresh: () => Promise<void>,
+  settle: (succeeded: boolean) => Promise<void>,
   onBusyChange: ((busy: boolean) => void) | undefined,
 ): DownloadState {
   const { t } = useTranslation();
@@ -84,8 +88,10 @@ function useSemanticModelDownload(
     setFailed(false);
     setFraction(0);
     onBusyChangeRef.current?.(true);
+    let succeeded = false;
     try {
       await downloadEmbeddingModel({ signal: controller.signal, onProgress: setFraction });
+      succeeded = true;
       announce(t('settings.ai.localAi.semanticReadyAnnounce'), 'polite');
     } catch (err) {
       if (controller.signal.aborted) {
@@ -99,9 +105,9 @@ function useSemanticModelDownload(
       if (controllerRef.current === controller) controllerRef.current = null;
       setFraction(null);
       onBusyChangeRef.current?.(false);
-      void refresh();
+      void settle(succeeded);
     }
-  }, [announce, refresh, t]);
+  }, [announce, settle, t]);
 
   const start = useCallback(() => void run(), [run]);
   const cancel = useCallback(() => controllerRef.current?.abort(), []);
@@ -157,7 +163,21 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
 }) => {
   const { t, formatNumber } = useTranslation();
   const { status, refresh } = useModelStatus(storageEstimate);
-  const download = useSemanticModelDownload(refresh, onBusyChange);
+  const dispatch = useAppDispatch();
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  // QNBS-v3: a finished download removes the focused button; focus then moves to the status line instead of the page.
+  const settle = useCallback(
+    async (succeeded: boolean) => {
+      const hadFocus = actionsRef.current?.contains(document.activeElement) ?? false;
+      const next = await refresh();
+      if (!succeeded || next !== 'ready') return;
+      dispatch(semanticSearchModelReady());
+      if (hadFocus) statusRef.current?.focus();
+    },
+    [dispatch, refresh],
+  );
+  const download = useSemanticModelDownload(settle, onBusyChange);
 
   return (
     <Card>
@@ -170,7 +190,12 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
         </p>
       </CardHeader>
       <CardContent>
-        <p className="text-sm text-[var(--sc-text-primary)]" data-testid="semantic-model-status">
+        <p
+          ref={statusRef}
+          tabIndex={-1}
+          className="text-sm text-[var(--sc-text-primary)]"
+          data-testid="semantic-model-status"
+        >
           {t(STATUS_KEY[status])}
         </p>
         {status === 'missing' && (
@@ -186,7 +211,9 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
             {t('settings.ai.localAi.semanticDownloadFailed')}
           </p>
         )}
-        <SemanticModelActions status={status} download={download} disabled={disabled} />
+        <div ref={actionsRef}>
+          <SemanticModelActions status={status} download={download} disabled={disabled} />
+        </div>
       </CardContent>
     </Card>
   );

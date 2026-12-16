@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   isDownloaded: vi.fn(),
   download: vi.fn(),
+  dispatch: vi.fn(),
 }));
+
+vi.mock('../../../app/hooks', () => ({ useAppDispatch: () => mocks.dispatch }));
 
 vi.mock('../../../hooks/useTranslation', () => ({
   useTranslation: () => ({
@@ -25,6 +28,7 @@ vi.mock('../../../services/ai/localEmbeddingService', () => ({
   downloadEmbeddingModel: (opts: unknown) => mocks.download(opts),
 }));
 
+import { semanticSearchModelReady } from '../../../app/localAiActions';
 import { SemanticSearchModelCard } from '../../../components/settings/SemanticSearchModelCard';
 
 const K = 'settings.ai.localAi.';
@@ -89,6 +93,21 @@ describe('SemanticSearchModelCard', () => {
     expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticReadyAnnounce`, 'polite');
     expect(onBusyChange).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole('progressbar')).toBeNull();
+    // QNBS-v3: the open project's index is rebuilt with vectors, and focus lands on the status, not the page.
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
+    expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
+  });
+
+  it('neither rebuilds nor moves focus when the cache check after a download still finds files missing', async () => {
+    const user = userEvent.setup();
+    mocks.download.mockResolvedValue(undefined);
+    render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+
+    await waitFor(() => expect(mocks.isDownloaded).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(`${K}semanticStatusMissing`)).toBeTruthy();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe(`${K}semanticDownloadButton`);
   });
 
   it('cancels a running download and announces the cancellation, not a failure', async () => {
@@ -106,6 +125,7 @@ describe('SemanticSearchModelCard', () => {
     );
     expect(screen.queryByText(`${K}semanticDownloadFailed`)).toBeNull();
     expect(await screen.findByText(`${K}semanticDownloadButton`)).toBeTruthy();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
   it('reports a failed download and keeps keyword search', async () => {
@@ -118,6 +138,7 @@ describe('SemanticSearchModelCard', () => {
     expect(screen.getByText(`${K}semanticDownloadFailed`)).toBeTruthy();
     expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticDownloadFailed`, 'polite');
     expect(screen.getByText(`${K}semanticStatusMissing`)).toBeTruthy();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
   it('cancels the download when the card unmounts', async () => {
