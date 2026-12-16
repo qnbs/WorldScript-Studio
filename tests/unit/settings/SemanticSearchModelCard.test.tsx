@@ -191,7 +191,50 @@ describe('SemanticSearchModelCard', () => {
     expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
     expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
     expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticCancelledAnnounce`, 'polite');
+    // QNBS-v3: the last announcement matches the verified cache, which is ready.
+    await waitFor(() =>
+      expect(mocks.announce).toHaveBeenLastCalledWith(`${K}semanticReadyAnnounce`, 'polite'),
+    );
     expect(screen.queryByText(`${K}semanticDownloadFailed`)).toBeNull();
+  });
+
+  it('announces ready, not a failure, when the load fails after every file was stored', async () => {
+    const user = userEvent.setup();
+    mocks.download.mockRejectedValue(new Error('pipeline init failed'));
+    // QNBS-v3: the initial check finds nothing; the check after the failed load finds every file.
+    mocks.isDownloaded.mockResolvedValueOnce(false).mockResolvedValue(true);
+    render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    await waitFor(() =>
+      expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticReadyAnnounce`, 'polite'),
+    );
+    expect(mocks.announce).not.toHaveBeenCalledWith(`${K}semanticDownloadFailed`, 'polite');
+    expect(screen.queryByText(`${K}semanticDownloadFailed`)).toBeNull();
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
+  });
+
+  it('stays busy through the cache check, so a second download cannot start before the first is settled', async () => {
+    const user = userEvent.setup();
+    const onBusyChange = vi.fn();
+    const pending = deferredDownload();
+    const checks: Array<(v: boolean) => void> = [];
+    render(<SemanticSearchModelCard onBusyChange={onBusyChange} />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    mocks.isDownloaded.mockImplementation(() => new Promise<boolean>((res) => checks.push(res)));
+    await act(async () => pending.resolve());
+
+    expect(checks).toHaveLength(1);
+    expect(screen.queryByText(`${K}semanticDownloadButton`)).toBeNull();
+    expect(screen.getByText(`${K}semanticCancelButton`)).toBeTruthy();
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    await act(async () => checks[0]?.(false));
+
+    expect(await screen.findByText(`${K}semanticDownloadButton`)).toBeTruthy();
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    expect(mocks.announce).toHaveBeenLastCalledWith(`${K}semanticDownloadFailed`, 'polite');
+    expect(mocks.download).toHaveBeenCalledTimes(1);
   });
 
   it('reports a failed download and keeps keyword search', async () => {

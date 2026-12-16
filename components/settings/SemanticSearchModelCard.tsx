@@ -65,6 +65,22 @@ interface DownloadState {
   readonly cancel: () => void;
 }
 
+type AttemptOutcome = 'done' | 'cancelled' | 'error';
+
+async function attemptDownload(
+  controller: AbortController,
+  onProgress: (fraction: number) => void,
+): Promise<AttemptOutcome> {
+  try {
+    await downloadEmbeddingModel({ signal: controller.signal, onProgress });
+    return 'done';
+  } catch (err) {
+    if (controller.signal.aborted) return 'cancelled';
+    logger.warn('SemanticSearchModelCard: download failed', { err: String(err) });
+    return 'error';
+  }
+}
+
 function useSemanticModelDownload(
   settle: () => Promise<boolean>,
   onBusyChange: ((busy: boolean) => void) | undefined,
@@ -88,31 +104,22 @@ function useSemanticModelDownload(
     setFailed(false);
     setFraction(0);
     onBusyChangeRef.current?.(true);
-    let succeeded = false;
     try {
-      await downloadEmbeddingModel({ signal: controller.signal, onProgress: setFraction });
-      succeeded = true;
-    } catch (err) {
-      if (controller.signal.aborted) {
+      const outcome = await attemptDownload(controller, setFraction);
+      if (outcome === 'cancelled')
         announce(t('settings.ai.localAi.semanticCancelledAnnounce'), 'polite');
-      } else {
-        logger.warn('SemanticSearchModelCard: download failed', { err: String(err) });
-        setFailed(true);
-        announce(t('settings.ai.localAi.semanticDownloadFailed'), 'polite');
-      }
+      // QNBS-v3: busy (and the Cancel button) last through the cache check, so no second attempt interleaves.
+      const ready = await settle();
+      // QNBS-v3: the last announcement always matches the verified cache, whatever the attempt reported.
+      const failedNow = !ready && outcome !== 'cancelled';
+      setFailed(failedNow);
+      if (ready) announce(t('settings.ai.localAi.semanticReadyAnnounce'), 'polite');
+      else if (failedNow) announce(t('settings.ai.localAi.semanticDownloadFailed'), 'polite');
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;
       setFraction(null);
       onBusyChangeRef.current?.(false);
     }
-    // QNBS-v3: success is announced only once the cache check confirms every file is stored.
-    const ready = await settle();
-    // QNBS-v3: a cancel or error after every file was stored still leaves a usable model.
-    if (ready) setFailed(false);
-    if (!succeeded) return;
-    if (!ready) setFailed(true);
-    const key = ready ? 'semanticReadyAnnounce' : 'semanticDownloadFailed';
-    announce(t(`settings.ai.localAi.${key}`), 'polite');
   }, [announce, settle, t]);
 
   const start = useCallback(() => void run(), [run]);
