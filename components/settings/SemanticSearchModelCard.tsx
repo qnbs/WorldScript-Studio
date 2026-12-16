@@ -66,7 +66,7 @@ interface DownloadState {
 }
 
 function useSemanticModelDownload(
-  settle: (succeeded: boolean) => Promise<boolean>,
+  settle: () => Promise<boolean>,
   onBusyChange: ((busy: boolean) => void) | undefined,
 ): DownloadState {
   const { t } = useTranslation();
@@ -106,7 +106,9 @@ function useSemanticModelDownload(
       onBusyChangeRef.current?.(false);
     }
     // QNBS-v3: success is announced only once the cache check confirms every file is stored.
-    const ready = await settle(succeeded);
+    const ready = await settle();
+    // QNBS-v3: a cancel or error after every file was stored still leaves a usable model.
+    if (ready) setFailed(false);
     if (!succeeded) return;
     if (!ready) setFailed(true);
     const key = ready ? 'semanticReadyAnnounce' : 'semanticDownloadFailed';
@@ -181,17 +183,15 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
   const statusRef = useRef<HTMLParagraphElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   // QNBS-v3: a finished download removes the focused button; focus then moves to the status line instead of the page.
-  const settle = useCallback(
-    async (succeeded: boolean) => {
-      const hadFocus = ownsFocus(actionsRef.current);
-      const next = await refresh();
-      if (!succeeded || next !== 'ready') return false;
-      dispatch(semanticSearchModelReady());
-      if (hadFocus && focusIsFree(actionsRef.current)) statusRef.current?.focus();
-      return true;
-    },
-    [dispatch, refresh],
-  );
+  // QNBS-v3: a complete cache after any download attempt (even a cancelled one) rebuilds the open project's index.
+  const settle = useCallback(async () => {
+    const hadFocus = ownsFocus(actionsRef.current);
+    const next = await refresh();
+    if (next !== 'ready') return false;
+    dispatch(semanticSearchModelReady());
+    if (hadFocus && focusIsFree(actionsRef.current)) statusRef.current?.focus();
+    return true;
+  }, [dispatch, refresh]);
   const download = useSemanticModelDownload(settle, onBusyChange);
 
   return (

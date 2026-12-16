@@ -179,6 +179,21 @@ describe('SemanticSearchModelCard', () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
+  it('rebuilds when a cancel comes after every file is already stored', async () => {
+    const user = userEvent.setup();
+    deferredDownload();
+    render(<SemanticSearchModelCard />);
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    mocks.isDownloaded.mockResolvedValue(true);
+    await user.click(screen.getByText(`${K}semanticCancelButton`));
+
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
+    expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
+    expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticCancelledAnnounce`, 'polite');
+    expect(screen.queryByText(`${K}semanticDownloadFailed`)).toBeNull();
+  });
+
   it('reports a failed download and keeps keyword search', async () => {
     const user = userEvent.setup();
     mocks.download.mockRejectedValue(new Error('Forbidden'));
