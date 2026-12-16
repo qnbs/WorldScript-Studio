@@ -204,6 +204,29 @@ describe('rebuildHybridRagIndexWithMirror — mirror outcome', () => {
     await expect(mirror).resolves.toBe('superseded');
   });
 
+  // QNBS-v3 (#1350): with the embedding model missing (cache-only consent), the mirror is written but not semantically complete.
+  it('reports incomplete when some chunks have no semantic vector, and replaced for an empty manuscript', async () => {
+    mockEmbed.mockRejectedValueOnce(new Error('model not downloaded'));
+    const twoSections = [
+      ...manuscript,
+      { id: 's2', title: 'Chapter 2', content: 'She left at dusk.' },
+    ];
+    const { mirror } = await rebuildHybridRagIndexWithMirror('m1', twoSections, true);
+    await expect(mirror).resolves.toBe('incomplete');
+    expect(mockRagWrite.mock.calls[0]?.[1]).toHaveLength(1);
+    const empty = await rebuildHybridRagIndexWithMirror('m1', [], true);
+    await expect(empty.mirror).resolves.toBe('replaced');
+  });
+
+  it('reports superseded when a newer rebuild starts while its replacement is being written', async () => {
+    mockRagWrite.mockImplementationOnce(async () => {
+      await rebuildHybridRagIndex('m1', manuscript, true);
+      return 'replaced';
+    });
+    const { mirror } = await rebuildHybridRagIndexWithMirror('m1', manuscript, true);
+    await expect(mirror).resolves.toBe('superseded');
+  });
+
   it('reports superseded without saving when a newer rebuild started during embedding', async () => {
     let releaseOlder: () => void = () => {};
     mockEmbed.mockImplementationOnce(

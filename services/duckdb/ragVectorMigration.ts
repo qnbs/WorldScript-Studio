@@ -22,7 +22,8 @@ export type OpenManuscriptReader = () => StorySection[] | null;
  * Idempotent via the _meta marker, written only after this migration's own mirror replacement has succeeded.
  *
  * `aborted: true` means the run stopped before the marker without a fault — an analytics opt-out, another project
- * opened, or a newer rebuild took over the index — so callers MUST keep the status retryable (not 'done').
+ * opened, a newer rebuild took over the index, or chunks still lack semantic vectors because the embedding model is
+ * not available — so callers MUST keep the status retryable (not 'done').
  * A failed mirror replacement or marker write rejects.
  */
 export async function runRagVectorMigration(

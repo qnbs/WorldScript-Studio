@@ -88,8 +88,11 @@ function startRebuild(projectId: string): () => boolean {
   return () => rebuildGenerations.get(projectId) === generation;
 }
 
-/** What a rebuild did with the DuckDB mirror (#1350); `superseded` means a newer rebuild of the project took over. */
-export type RagMirrorOutcome = 'replaced' | 'denied' | 'superseded' | 'failed';
+/**
+ * What a rebuild did with the DuckDB mirror (#1350): `incomplete` means the replacement ran but some chunks have no
+ * semantic vector (embedding model unavailable); `superseded` means a newer rebuild of the project took over.
+ */
+export type RagMirrorOutcome = 'replaced' | 'incomplete' | 'denied' | 'superseded' | 'failed';
 
 /** A finished rebuild: its chunk count, and its own mirror replacement, which settles later and never rejects. */
 export interface RagRebuildResult {
@@ -194,13 +197,15 @@ async function mirrorRecords(
     }));
   if (!gateAllows()) return isCurrent() ? 'denied' : 'superseded';
   try {
-    if ((await duckdbRagReplace(projectId, duckChunks, gateAllows)) === 'replaced')
-      return 'replaced';
+    const outcome = await duckdbRagReplace(projectId, duckChunks, gateAllows);
+    // A newer rebuild that started during the write owns the mirror now, even when this write finished.
+    if (!isCurrent()) return 'superseded';
+    if (outcome === 'denied') return 'denied';
+    return duckChunks.length < records.length ? 'incomplete' : 'replaced';
   } catch (err: unknown) {
     logger.warn('DuckDB RAG vector write failed (non-critical):', err);
     return 'failed';
   }
-  return isCurrent() ? 'denied' : 'superseded';
 }
 
 // ---------------------------------------------------------------------------

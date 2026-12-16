@@ -160,7 +160,7 @@ describe('runRagVectorMigration', () => {
     expect(markerWritten()).toBe(true);
   });
 
-  it.each(['denied', 'superseded'] as const)(
+  it.each(['incomplete', 'denied', 'superseded'] as const)(
     'stays retryable without a marker when its mirror replacement was %s',
     async (outcome) => {
       notDone();
