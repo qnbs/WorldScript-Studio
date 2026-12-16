@@ -90,6 +90,15 @@ describe('buildParagraphChunks', () => {
     expect(chunks.join('').replace(/\s+/g, '')).toBe(`${'word'.repeat(300)}${run}`);
   });
 
+  it('never cuts a surrogate pair when hard-cutting a run without spaces', () => {
+    // QNBS-v3: 'a' shifts every 😀 (two UTF-16 units) onto an odd offset, so a cut at exactly 512 units would split one.
+    const run = `a${'😀'.repeat(400)}`;
+    const chunks = buildParagraphChunks(run, MAX);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((c) => c.length <= MAX && c.isWellFormed())).toBe(true);
+    expect(chunks.join('')).toBe(run);
+  });
+
   it('splits sentences with a regex when Intl.Segmenter is unavailable', () => {
     vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
     const text = Array(8).fill(manuscript(1, 3)[0]).join(' ');

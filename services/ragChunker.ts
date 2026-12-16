@@ -28,13 +28,28 @@ function splitSentences(text: string): string[] {
     .filter(Boolean);
 }
 
+/** Cut a word longer than the window into pieces of at most `maxChars` UTF-16 units, never inside a surrogate pair. */
+function hardCut(word: string, maxChars: number): string[] {
+  if (word.length <= maxChars) return [word];
+  const pieces: string[] = [];
+  let piece = '';
+  for (const codePoint of word) {
+    if (piece.length + codePoint.length > maxChars) {
+      pieces.push(piece);
+      piece = '';
+    }
+    piece += codePoint;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
 /** Last resort for a sentence longer than the window: pack words, cutting a single overlong word. */
 function splitAtWhitespace(text: string, maxChars: number): string[] {
   const parts: string[] = [];
   let current = '';
   for (const word of text.split(' ')) {
-    for (let i = 0; i < word.length; i += maxChars) {
-      const piece = word.slice(i, i + maxChars);
+    for (const piece of hardCut(word, maxChars)) {
       if (current && current.length + 1 + piece.length > maxChars) {
         parts.push(current);
         current = '';
