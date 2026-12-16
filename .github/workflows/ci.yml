@@ -685,10 +685,12 @@ jobs:
       # QNBS-v3: The E2E suite runs `vite dev`, so prod-only rolldown bundling crashes (e.g. the
       # zod DCE "init_locales is not defined" blank screen) never surface there. This guard loads
       # the real production bundle in headless Chromium and fails if React does not mount.
+      - name: Install Playwright browser (production smoke test)
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium-headless-shell
+
       - name: Smoke-test production build (mounts, no runtime crash)
-        run: |
-          pnpm exec playwright install --with-deps chromium-headless-shell
-          pnpm run smoke:prod
+        run: pnpm run smoke:prod
 
       - name: Bundle chunk size budget
         run: pnpm run bundle:budget
@@ -877,7 +879,8 @@ jobs:
           key: apt-playwright-chromium-deps-v1
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Run E2E tests
         run: pnpm run test:e2e
@@ -956,7 +959,8 @@ jobs:
           key: apt-playwright-chromium-deps-v1
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Run deep E2E coverage
         run: pnpm run test:e2e:deep
@@ -1031,7 +1035,8 @@ jobs:
           key: apt-playwright-chromium-deps-v1
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Serve dist + run VRT
         env:
@@ -1150,7 +1155,8 @@ jobs:
 
       # QNBS-v3: Chromium-only; test-runner v0.24+ is async-compatible with Storybook v10.
       - name: Install Playwright browsers (test-runner)
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Serve Storybook + Run test-runner (cloud-optimised)
         # QNBS-v3 (F-12, 2026-07-29): the command below was invoking three flags this
