@@ -250,6 +250,9 @@ describe('vendored skills pinned in skills-lock.json', () => {
       'demo: skills-lock.json must pin the upstream commit as a 40-character SHA',
     ]);
     // Without a known source type the pin cannot be classified, so it is refused, not trusted.
+    // A null entry is reported, not dereferenced.
+    fs.writeFileSync(unpinnedLock, JSON.stringify({ ...lock, skills: { demo: null } }));
+    expect(checkAgentSkills(unpinned)).toEqual(['demo: skills-lock.json entry needs a source']);
     for (const [field, value, problem] of [
       ['sourceType', undefined, 'sourceType "undefined" is not one the skills CLI writes'],
       ['sourceType', 'ftp', 'sourceType "ftp" is not one the skills CLI writes'],

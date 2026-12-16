@@ -37,7 +37,8 @@ Reuse these runtimes. Never add a second gateway, RAG index, key store or state 
 
 ## Privacy and keys
 
-- Local and eco modes stay zero-egress. Cloud use goes through `assertCloudAiAllowed` (`services/ai/aiPolicy.ts`) and the user's consent. A default `hybrid` mode allows cloud, so prove the assertion with a test.
+- Cloud inference goes through `assertCloudAiAllowed` (`services/ai/aiPolicy.ts`) and the user's consent. It is blocked in `local` and `eco` modes and allowed in the default `hybrid` mode, so prove the assertion with a test.
+- Local is not automatically zero-egress. On a cold cache, the transformers.js worker downloads model weights from Hugging Face (allowed in `config/csp-connect-src.json`) without the AI-mode gate. No user content is sent, but it is a network fetch. Treat every new local model as a declared download (source, size, consent, offline behaviour), not as offline by default (#1402).
 - Evaluate only on synthetic or licensed public fixtures. Manuscripts, notes and personal data never leave the device for evaluation.
 - A user-supplied provider key lives only in the encrypted key store (`services/storage/idbKeyStore.ts`, AES-GCM with a non-extractable key). Never store keys in a parallel server-side or plaintext path.
 
