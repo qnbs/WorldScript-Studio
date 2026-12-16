@@ -25,17 +25,27 @@ import {
   type RagMirrorOutcome,
   rebuildHybridRagIndexWithMirror,
 } from '../../services/localRagService';
+import type { StorySection } from '../../types';
 
 const mockQuery = vi.mocked(duckdbClient.query);
 const mockExec = vi.mocked(duckdbClient.exec);
 const mockRebuild = vi.mocked(rebuildHybridRagIndexWithMirror);
+const owned = () => true;
 const rebuildEnds = (chunkCount: number, outcome: RagMirrorOutcome | Promise<RagMirrorOutcome>) =>
-  mockRebuild.mockResolvedValueOnce({ chunkCount, mirror: Promise.resolve(outcome) });
+  mockRebuild.mockResolvedValueOnce({
+    chunkCount,
+    mirror: Promise.resolve(outcome),
+    ownsIndex: owned,
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockExec.mockResolvedValue({ messageId: 'm', ok: true });
-  mockRebuild.mockResolvedValue({ chunkCount: 0, mirror: Promise.resolve('replaced') });
+  mockRebuild.mockResolvedValue({
+    chunkCount: 0,
+    mirror: Promise.resolve('replaced'),
+    ownsIndex: owned,
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -97,7 +107,7 @@ describe('isRagVectorMigrationDone', () => {
 // runRagVectorMigration
 // ---------------------------------------------------------------------------
 describe('runRagVectorMigration', () => {
-  const manuscript = [{ id: 's1', title: 'Ch1', content: 'Text.' }] as never;
+  const manuscript: StorySection[] = [{ id: 's1', title: 'Ch1', content: 'Text.' }];
   const readOpen = () => manuscript;
   const notDone = () => mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
   const markerWritten = () =>
@@ -126,13 +136,13 @@ describe('runRagVectorMigration', () => {
 
   // QNBS-v3 (#1350): an edit made while the migration waited must reach its rebuild, not the snapshot it started with.
   it('reads the manuscript after its last await, when the rebuild starts', async () => {
-    let current: unknown = [{ id: 's1', content: 'Old.' }];
-    const edited = [{ id: 's1', content: 'Edited.' }];
+    let current: StorySection[] = [{ id: 's1', title: 'Ch1', content: 'Old.' }];
+    const edited: StorySection[] = [{ id: 's1', title: 'Ch1', content: 'Edited.' }];
     mockQuery.mockImplementationOnce(async () => {
       current = edited;
       return { messageId: 'm', ok: true, rows: [] };
     });
-    await runRagVectorMigration('proj-1', () => current as never);
+    await runRagVectorMigration('proj-1', () => current);
     expect(mockRebuild.mock.calls[0]?.[1]).toBe(edited);
   });
 
@@ -150,6 +160,7 @@ describe('runRagVectorMigration', () => {
     mockRebuild.mockResolvedValueOnce({
       chunkCount: 1,
       mirror: new Promise((res) => (settle = res)),
+      ownsIndex: owned,
     });
     const run = runRagVectorMigration('proj-1', readOpen);
     await vi.waitFor(() => expect(mockRebuild).toHaveBeenCalledOnce());
@@ -182,6 +193,41 @@ describe('runRagVectorMigration', () => {
     expect(markerWritten()).toBe(false);
   });
 
+  it('stays retryable without a marker when a newer rebuild took over the index first', async () => {
+    notDone();
+    mockRebuild.mockResolvedValueOnce({
+      chunkCount: 2,
+      mirror: Promise.resolve('replaced'),
+      ownsIndex: () => false,
+    });
+    await expect(runRagVectorMigration('proj-1', readOpen)).resolves.toEqual({
+      migrated: 2,
+      aborted: true,
+    });
+    expect(markerWritten()).toBe(false);
+  });
+
+  it('carries ownership and opt-out to the marker dispatch, and stays retryable when it is refused', async () => {
+    notDone();
+    let owns = true;
+    mockRebuild.mockResolvedValueOnce({
+      chunkCount: 2,
+      mirror: Promise.resolve('replaced'),
+      ownsIndex: () => owns,
+    });
+    // Like the real client: without a gate the marker is sent; with one, it is re-read at dispatch.
+    mockExec.mockImplementationOnce(async (_sql, _params, _signal, admit) => {
+      owns = false;
+      return !admit || admit()
+        ? { messageId: 'm', ok: true }
+        : { messageId: 'm', ok: false, denied: true };
+    });
+    await expect(runRagVectorMigration('proj-1', readOpen)).resolves.toEqual({
+      migrated: 2,
+      aborted: true,
+    });
+  });
+
   it('rejects when the marker write itself fails', async () => {
     notDone();
     mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'read-only' });
@@ -205,7 +251,7 @@ describe('runRagVectorMigration', () => {
     let allowed = true;
     mockRebuild.mockImplementationOnce(async () => {
       allowed = false;
-      return { chunkCount: 2, mirror: Promise.resolve('replaced') };
+      return { chunkCount: 2, mirror: Promise.resolve('replaced'), ownsIndex: owned };
     });
     const result = await runRagVectorMigration('proj-1', readOpen, () => allowed);
     expect(result).toEqual({ migrated: 2, aborted: true });

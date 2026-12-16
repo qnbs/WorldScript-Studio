@@ -243,6 +243,7 @@ describe('rebuildHybridRagIndexWithMirror — mirror outcome', () => {
 });
 
 describe('retrieveContext — DuckDB path', () => {
+  // A healthy index: every passage has its semantic vector, so the mirror holds all of them.
   const idbChunks = [
     {
       id: 's1:0',
@@ -250,6 +251,7 @@ describe('retrieveContext — DuckDB path', () => {
       chunkIndex: 0,
       text: 'The hero arrived at dawn.',
       vector: new Array(64).fill(0.1),
+      semanticVec: new Float32Array(64).fill(0.1),
       indexedAt: Date.now(),
     },
     {
@@ -258,6 +260,7 @@ describe('retrieveContext — DuckDB path', () => {
       chunkIndex: 0,
       text: 'She crossed the river.',
       vector: new Array(64).fill(0.05),
+      semanticVec: new Float32Array(64).fill(0.1),
       indexedAt: Date.now() - 1000,
     },
   ];
@@ -346,6 +349,42 @@ describe('retrieveContext — DuckDB path', () => {
     const embedding = new Float32Array(64).fill(0.5);
     const results = await retrieveContext('p1', 'lighthouse', 5, 'hybrid', embedding, true);
     expect(results.map((r) => r.text)).toEqual(['The lighthouse keeper waited.']);
+  });
+
+  it('scores in IndexedDB when the only match has no semantic vector and the mirror holds another passage', async () => {
+    const embedded = { ...idbChunks[1], semanticVec: new Float32Array(64).fill(0.5) };
+    const lexicalOnly = {
+      ...idbChunks[0],
+      text: 'The lighthouse keeper waited.',
+      semanticVec: undefined,
+    };
+    mockGetRagVectors.mockResolvedValue([embedded, lexicalOnly]);
+    mockRagSimilarity.mockResolvedValue([
+      { chunk_id: 's2:0', section_id: 's2', chunk_index: 0, score: 0.9 },
+    ]);
+    const embedding = new Float32Array(64).fill(0.5);
+    const results = await retrieveContext('p1', 'lighthouse', 5, 'hybrid', embedding, true);
+    expect(results.map((r) => r.text)).toContain('The lighthouse keeper waited.');
+  });
+
+  it('ranks in DuckDB when every passage has a vector, including one restored from the encrypted store', async () => {
+    const decrypted = JSON.parse(
+      JSON.stringify({ ...idbChunks[0], semanticVec: new Float32Array([0.5, 0.25]) }),
+    );
+    mockGetRagVectors.mockResolvedValue([decrypted]);
+    const embedding = new Float32Array(64).fill(0.5);
+    const results = await retrieveContext('p1', 'hero', 5, 'semantic', embedding, true);
+    expect(results).toEqual([expect.objectContaining({ score: 0.92 })]);
+  });
+
+  it('scores semantic vectors that the encrypted store returned as plain objects', async () => {
+    const asStored = (text: string, vec: number[]) =>
+      JSON.parse(
+        JSON.stringify({ ...idbChunks[0], id: text, text, semanticVec: new Float32Array(vec) }),
+      );
+    mockGetRagVectors.mockResolvedValue([asStored('Far.', [0, 1]), asStored('Near.', [1, 0])]);
+    const results = await retrieveContext('p1', 'zzz', 1, 'semantic', new Float32Array([1, 0]));
+    expect(results.map((r) => r.text)).toEqual(['Near.']);
   });
 
   it('returns nothing for a project with neither mirror rows nor IndexedDB records', async () => {

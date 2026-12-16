@@ -124,6 +124,8 @@ export type RagMirrorOutcome = 'replaced' | 'incomplete' | 'denied' | 'supersede
 export interface RagRebuildResult {
   chunkCount: number;
   mirror: Promise<RagMirrorOutcome>;
+  /** Live: true while no later rebuild of the project has started. */
+  ownsIndex: () => boolean;
 }
 
 /** Rebuild the hybrid index; the DuckDB mirror is written in the background (see {@link rebuildHybridRagIndexWithMirror}). */
@@ -158,7 +160,11 @@ export async function rebuildHybridRagIndexWithMirror(
 
   // QNBS-v3 (#1350): a rebuild that started later owns the index; an older one finishing its embeddings or its save last must not overwrite it.
   if (!(await saveIfCurrent(projectId, records, isCurrent)))
-    return { chunkCount: records.length, mirror: Promise.resolve('superseded') };
+    return {
+      chunkCount: records.length,
+      mirror: Promise.resolve('superseded'),
+      ownsIndex: isCurrent,
+    };
 
   // QNBS-v3: SEC — mirror vectors only (text stays in IDB); the queued replacement re-reads this gate before each write.
   const privacyAllows: () => boolean =
@@ -167,6 +173,7 @@ export async function rebuildHybridRagIndexWithMirror(
   return {
     chunkCount: records.length,
     mirror: mirrorRecords(projectId, records, gateAllows, isCurrent),
+    ownsIndex: isCurrent,
   };
 }
 
@@ -458,7 +465,7 @@ export async function retrieveContext(
     if (ranked.length > 0) return ranked;
   }
 
-  const raw = (await storageService.getRagVectors(projectId)) as HybridRagRecord[];
+  const raw = await readRagRecords(projectId);
   throwIfAborted(signal);
   if (!raw.length) return [];
 
@@ -500,6 +507,24 @@ function ranksInDuckDb(
 }
 
 // QNBS-v3: Ranking from DuckDB list_dot_product; text resolved from IDB map to avoid BLOB decryption.
+/**
+ * The project's stored records. The encrypted store round-trips them through JSON, which turns a Float32Array into
+ * an index-keyed object, so semantic vectors are restored to Float32Array here (#1350).
+ */
+async function readRagRecords(projectId: string): Promise<HybridRagRecord[]> {
+  const raw = (await storageService.getRagVectors(projectId)) as HybridRagRecord[];
+  return raw.map(withTypedSemanticVec);
+}
+
+function withTypedSemanticVec(record: HybridRagRecord): HybridRagRecord {
+  const vec: unknown = record.semanticVec;
+  if (vec == null || vec instanceof Float32Array) return record;
+  return {
+    ...record,
+    semanticVec: Float32Array.from(Object.values(vec as Record<string, number>)),
+  };
+}
+
 async function retrieveContextViaDuckDb(
   projectId: string,
   topK: number,
@@ -511,8 +536,10 @@ async function retrieveContextViaDuckDb(
     : await queryRagSimilarity(projectId, queryEmbedding, topK);
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   if (duckRows.length === 0) return [];
-  const raw = (await storageService.getRagVectors(projectId)) as HybridRagRecord[];
+  const raw = await readRagRecords(projectId);
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  // QNBS-v3 (#1350): a passage without a semantic vector is not in the mirror, so DuckDB alone cannot rank it.
+  if (raw.some((r) => r.semanticVec == null)) return [];
   const rawById = new Map(raw.map((r) => [r.id, r]));
   const now = Date.now();
 

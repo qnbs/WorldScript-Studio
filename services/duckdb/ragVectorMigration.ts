@@ -47,7 +47,7 @@ export async function runRagVectorMigration(
     return { migrated: 0, aborted: true };
   }
   logger.debug('[ragVectorMigration] Starting semantic vector migration for', projectId);
-  const { chunkCount, mirror } = await rebuildHybridRagIndexWithMirror(
+  const { chunkCount, mirror, ownsIndex } = await rebuildHybridRagIndexWithMirror(
     projectId,
     manuscript,
     shouldPersist,
@@ -56,14 +56,19 @@ export async function runRagVectorMigration(
   if (outcome === 'failed') {
     throw new Error('RAG vector migration: the DuckDB mirror could not be replaced');
   }
-  // Only record the migration as done if this run's mirror is in place and persistence is still allowed.
-  if (outcome !== 'replaced' || !shouldPersist()) {
+  // Only record the migration as done while this run's mirror is in place, it still owns the index and persistence is allowed.
+  const markerAllowed = () => shouldPersist() && ownsIndex();
+  if (outcome !== 'replaced' || !markerAllowed()) {
     return { migrated: chunkCount, aborted: true };
   }
   const marker = await duckdbClient.exec(
     `INSERT INTO _meta (key, value) VALUES ('${RAG_VECTORS_V2_KEY}', '1')
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    undefined,
+    undefined,
+    markerAllowed,
   );
+  if (marker.denied) return { migrated: chunkCount, aborted: true };
   if (!marker.ok) {
     throw new Error(
       `RAG vector migration: the completion marker was not written (${marker.error ?? 'unknown error'})`,
