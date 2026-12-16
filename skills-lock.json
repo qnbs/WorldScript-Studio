@@ -1,11 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "typesafe-ai": {
       "source": "typesafe-ai/skills",
+      "ref": "v0.6.2",
+      "commit": "302eea662c54bca6730873fe245bec1d69ebc23d",
       "sourceType": "github",
       "skillPath": "skills/typesafe-ai/SKILL.md",
-      "computedHash": "9cd84c5e535dec8dec59917c110f9c00b4a61faadb86b432ec7e41051170af12"
+      "computedHash": "df03768819a00666f3c9a825e1efb0d1c749c12e17c0afcc1f15fda36a2df25e"
     }
   }
 }

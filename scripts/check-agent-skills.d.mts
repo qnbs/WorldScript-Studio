@@ -18,4 +18,10 @@ export function adapterFor(name: string, canonicalText: string): string;
 
 export function checkAgentSkills(root: string): string[];
 
+export function hashSkillFiles(
+  files: ReadonlyArray<{ path: string; content: string | Uint8Array }>,
+): string;
+
+export function skillFolderHash(dir: string): string | null;
+
 export function writeAdapters(root: string, extraNames?: string[]): string[];

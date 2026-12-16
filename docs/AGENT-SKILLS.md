@@ -25,15 +25,15 @@ If a skill and those sources disagree, the sources win and the skill is fixed.
 
 ## Discovery by agent
 
-| Agent                            | Reads                                                                                                                                    | Evidence                                                                                                                             |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Code (2.1.347, Linux)     | `.claude/skills/<name>/SKILL.md` ([docs](https://code.claude.com/docs/en/skills))                                                        | Verified 2026-12-15 with a probe repository: a skill only under `.agents/skills/` was not listed; one under `.claude/skills/` was.   |
-| Claude Code in a linked worktree | The worktree's own `.claude/skills` (tracked, so every worktree has it). Without one, v2.1.277+ falls back to the main checkout's skills | Documented behaviour. This repository's bare-root layout has no main checkout, so the tracked adapters are what make worktrees work. |
-| OpenAI Codex                     | `.agents/skills` from the working directory up to the repository root, plus `$HOME/.agents/skills`                                       | Documented; not yet probed here                                                                                                      |
-| Claude Code on Windows           | Same plain files as on Linux                                                                                                             | The CI job validates a default Windows checkout. Discovery by Claude Code itself on Windows is still `REAL_DEVICE_PENDING`.          |
-| Cursor and others                | Their own rule systems (`.cursor/rules`)                                                                                                 | Not claimed. Add a row only after a probe.                                                                                           |
+| Agent                            | Reads                                                                                                                                    | Evidence                                                                                                                                                                                                                                                                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code (2.1.347, Linux)     | `.claude/skills/<name>/SKILL.md` ([docs](https://code.claude.com/docs/en/skills))                                                        | Verified 2026-12-15 with a probe repository: a skill only under `.agents/skills/` was not listed; one under `.claude/skills/` was.                                                                                                                                                                                     |
+| Claude Code in a linked worktree | The worktree's own `.claude/skills` (tracked, so every worktree has it). Without one, v2.1.277+ falls back to the main checkout's skills | Documented behaviour. This repository's bare-root layout has no main checkout, so the tracked adapters are what make worktrees work.                                                                                                                                                                                   |
+| OpenAI Codex                     | `.agents/skills` from the working directory up to the repository root, plus `$HOME/.agents/skills`                                       | Verified 2026-12-16 with Codex CLI 0.177.3 on Linux: the app-server `skills/list` request (a local scan, no model call) listed all repository skills, vendored `typesafe-ai` included, with no parse errors. That request does not report the explicit-only invocation policy, so that part is documented, not probed. |
+| Claude Code on Windows           | Same plain files as on Linux                                                                                                             | The CI job validates a default Windows checkout. Discovery by Claude Code itself on Windows is still `REAL_DEVICE_PENDING`.                                                                                                                                                                                            |
+| Cursor and others                | Their own rule systems (`.cursor/rules`)                                                                                                 | Not claimed. Add a row only after a probe.                                                                                                                                                                                                                                                                             |
 
-A canonical skill without a Claude adapter is allowed. It stays visible to Codex but not to Claude Code. The vendored `typesafe-ai` skill (below) is kept that way on purpose.
+A canonical skill without a Claude adapter is allowed. It stays visible to Codex but not to Claude Code. The vendored `typesafe-ai` skill (below) is kept that way on purpose, and Codex loads it only on demand.
 
 ## Windows
 
@@ -75,14 +75,13 @@ Nothing to set up. Adapters are ordinary files, so a default checkout works with
 
 ## Vendored third-party skill: `typesafe-ai`
 
-- **Source:** `.agents/skills/typesafe-ai` comes from `typesafe-ai/skills` (MIT), pinned by hash in `skills-lock.json`.
-- **Status:** a deferred exploratory item. It has no Claude adapter, and nothing in the application uses TypeSafe.
-- **Candidate uses** to evaluate before any integration, each needing a concrete use case and qualification:
-  - structured judgments over writing metadata (scene tension or pacing labels, point-of-view and tense consistency flags)
-  - ranking retrieved passages for the RAG context
-  - routing a request between local and cloud models
-- **Blocking questions:**
-  - Manuscript text must not leave the device without explicit cloud consent.
-  - It needs offline behaviour.
-  - It has a cost.
-  - Provenance of the model output must be visible to the writer.
+- **Source:** `.agents/skills/typesafe-ai` is [`typesafe-ai/skills`](https://github.com/typesafe-ai/skills) `v0.6.2` (MIT), commit `302eea662c54bca6730873fe245bec1d69ebc23d`. `LICENSE` and `SKILL.md` are byte-identical to upstream, and a test recomputes the upstream hash.
+- **The one local file** is `agents/openai.yaml`, which sets `policy.allow_implicit_invocation: false` ([Codex skills docs](https://learn.chatgpt.com/docs/build-skills)). Codex therefore loads the skill only on an explicit `$typesafe-ai`. The skill has no Claude adapter.
+- **Why on demand:** its guidance builds integrations against the paid TypeSafe API (Jev), and paid inference is not admitted here (GH #1402). Read it as a design reference for typed judgments. `worldscript-decision-intelligence` carries the repository rules: the free-first ladder, the result contract, privacy and evaluation.
+- **Pinned and checked:** `skills-lock.json` (version 2, the format of the [`skills` CLI](https://github.com/vercel-labs/skills)) records the source, `ref`, `commit` and `computedHash`. `scripts/check-agent-skills.mjs` recomputes that hash with the CLI's published algorithm and test vectors, so any local edit to a vendored file fails CI.
+- **Never edit vendored files.** Put repository rules in a `worldscript-` skill instead. Biome does not format the folder (`biome.json`), because the Markdown formatter would break the upstream YAML frontmatter.
+- **Updating:**
+  1. Copy the new upstream tag's skill folder verbatim and keep `agents/openai.yaml`.
+  2. Set `ref`, `commit` and `computedHash` in the lock. The checker prints the new hash.
+  3. Update the upstream-identity test with the new upstream hash.
+  4. Review the changed guidance against the cost boundary.

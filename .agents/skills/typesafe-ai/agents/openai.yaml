@@ -1,0 +1,5 @@
+# WorldScript overlay, not upstream. The paid TypeSafe API is not admitted in this repository
+# (#1402), so Codex loads this skill only when it is named explicitly ($typesafe-ai).
+# Upstream: https://github.com/typesafe-ai/skills, see docs/AGENT-SKILLS.md.
+policy:
+  allow_implicit_invocation: false

@@ -6,7 +6,9 @@ import { parse as parseYaml } from 'yaml';
 import {
   adapterFor,
   checkAgentSkills,
+  hashSkillFiles,
   parseFrontmatter,
+  skillFolderHash,
   validateSkill,
   writeAdapters,
 } from '../../scripts/check-agent-skills.mjs';
@@ -16,11 +18,9 @@ const skill = (name: string, description = 'Use when testing the agent skills ch
   `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
 
 let tmpRoots: string[] = [];
-/**
- * A temporary repository. Layout tests name skills freely, so by default every fixture skill is
- * pinned in skills-lock.json like a vendored one; pass `vendored` to test the naming rule.
- */
-function fixture(skills: Record<string, string>, vendored: string[] = Object.keys(skills)): string {
+type SkillsLock = { version: number; skills: Record<string, Record<string, unknown>> };
+/** A temporary repository; `vendored` names skills to pin in skills-lock.json. */
+function fixture(skills: Record<string, string>, vendored: string[] = []): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-skills-'));
   tmpRoots.push(root);
   for (const [name, text] of Object.entries(skills)) {
@@ -28,11 +28,21 @@ function fixture(skills: Record<string, string>, vendored: string[] = Object.key
     fs.writeFileSync(path.join(root, '.agents/skills', name, 'SKILL.md'), text);
   }
   fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
-  const pinned = Object.fromEntries(vendored.map((name) => [name, { source: 'upstream/skills' }]));
-  fs.writeFileSync(
-    path.join(root, 'skills-lock.json'),
-    JSON.stringify({ version: 1, skills: pinned }),
-  );
+  // Pinned at their current content, as `skills add` records them.
+  const pinned: SkillsLock['skills'] = {};
+  for (const name of vendored) {
+    pinned[name] = {
+      source: 'upstream/skills',
+      commit: 'a'.repeat(40),
+      sourceType: 'github',
+      computedHash: skillFolderHash(path.join(root, '.agents/skills', name)),
+    };
+  }
+  if (vendored.length > 0)
+    fs.writeFileSync(
+      path.join(root, 'skills-lock.json'),
+      JSON.stringify({ version: 2, skills: pinned }),
+    );
   return root;
 }
 const adapterPath = (root: string, name: string) =>
@@ -175,80 +185,197 @@ describe('repository skill names', () => {
   });
 });
 
+describe('vendored skills pinned in skills-lock.json', () => {
+  it('computes computedHash exactly like the skills CLI (its published test vectors)', () => {
+    expect(hashSkillFiles([])).toBe(
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
+    expect(hashSkillFiles([{ path: 'SKILL.md', content: '# hi\n' }])).toBe(
+      '93c36952d8843b33e68ae970ebabcc03e1687c9bb0dd1ecaf357060318952f55',
+    );
+    const files = [
+      { path: 'docs/b.md', content: 'b\n' },
+      { path: 'SKILL.md', content: 'a\n' },
+    ];
+    const vector = 'b22c4d22aa319d2924312fa18fcbfedc88fa89c74dbd8f298c683e1caf7b7f24';
+    expect(hashSkillFiles(files)).toBe(vector);
+    // A Windows checkout (core.autocrlf) hashes like the pinned LF copy.
+    expect(
+      hashSkillFiles(files.map((f) => ({ ...f, content: f.content.replace('\n', '\r\n') }))),
+    ).toBe(vector);
+  });
+
+  it('hashes a skill folder without the files the skills CLI excludes', () => {
+    const root = fixture({ demo: '# hi\n' });
+    const dir = path.join(root, '.agents/skills/demo');
+    fs.writeFileSync(path.join(dir, 'metadata.json'), '{}');
+    for (const excluded of ['.git', '__pycache__', '__pypackages__']) {
+      fs.mkdirSync(path.join(dir, excluded));
+      fs.writeFileSync(path.join(dir, excluded, 'x'), 'x');
+    }
+    expect(skillFolderHash(dir)).toBe(
+      '93c36952d8843b33e68ae970ebabcc03e1687c9bb0dd1ecaf357060318952f55',
+    );
+  });
+
+  it('keeps the repository copy of typesafe-ai identical to upstream v0.6.2 apart from the overlay', () => {
+    const dir = path.join(repoRoot, '.agents/skills/typesafe-ai');
+    const upstreamFiles = [
+      { path: 'LICENSE', content: fs.readFileSync(path.join(dir, 'LICENSE')) },
+      { path: 'SKILL.md', content: fs.readFileSync(path.join(dir, 'SKILL.md')) },
+    ];
+    // computedHash of skills/typesafe-ai at typesafe-ai/skills@302eea66 (v0.6.2), recomputed from upstream.
+    expect(hashSkillFiles(upstreamFiles)).toBe(
+      'a6d55f954bdee91ffcb208c42fe31cfba71594bc4d6bf63c0fed22bdb81df3d9',
+    );
+    const overlay = fs.readFileSync(path.join(dir, 'agents/openai.yaml'), 'utf8');
+    expect(parseYaml(overlay)).toEqual({ policy: { allow_implicit_invocation: false } });
+    const listed = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort().join(',');
+    expect(listed.replaceAll(path.sep, '/')).toBe('LICENSE,SKILL.md,agents,agents/openai.yaml');
+  });
+
+  it('flags a vendored file edited after pinning, and a pin without its upstream commit', () => {
+    const root = fixture({ demo: skill('demo') }, ['demo']);
+    expect(checkAgentSkills(root)).toEqual([]);
+    fs.appendFileSync(path.join(root, '.agents/skills/demo/SKILL.md'), '\nA local rule.\n');
+    expect(checkAgentSkills(root).join()).toMatch(
+      /\.agents\/skills\/demo: differs from the copy pinned in skills-lock\.json/,
+    );
+    const unpinned = fixture({ demo: skill('demo') }, ['demo']);
+    const unpinnedLock = path.join(unpinned, 'skills-lock.json');
+    const lock = JSON.parse(fs.readFileSync(unpinnedLock, 'utf8')) as SkillsLock;
+    delete lock.skills['demo']?.['commit'];
+    fs.writeFileSync(unpinnedLock, JSON.stringify(lock));
+    expect(checkAgentSkills(unpinned)).toEqual([
+      'demo: skills-lock.json must pin the upstream commit as a 40-character SHA',
+    ]);
+  });
+
+  it('refuses a v1 lock, a pin without its folder, a bad pinned name and symlinks inside', () => {
+    const root = fixture({ demo: skill('demo') }, ['demo']);
+    const lockPath = path.join(root, 'skills-lock.json');
+    const original = fs.readFileSync(lockPath, 'utf8');
+    const lock = JSON.parse(original) as SkillsLock;
+    fs.writeFileSync(lockPath, JSON.stringify({ ...lock, version: 1 }));
+    expect(checkAgentSkills(root)).toEqual([
+      'skills-lock.json: version 1 is not 2, which pins the upstream commit',
+    ]);
+    const demo = lock.skills['demo'] ?? {};
+    fs.writeFileSync(
+      lockPath,
+      JSON.stringify({ ...lock, skills: { ...lock.skills, gone: demo, '../x': demo } }),
+    );
+    expect(checkAgentSkills(root)).toEqual([
+      'skills-lock.json: "gone" is pinned, but .agents/skills/gone is missing',
+      'skills-lock.json: "../x" is not a skill name',
+    ]);
+    fs.writeFileSync(lockPath, original);
+    fs.symlinkSync(os.tmpdir(), path.join(root, '.agents/skills/demo/outside'), 'dir');
+    expect(checkAgentSkills(root)).toEqual([
+      '.agents/skills/demo: a vendored skill must not contain symlinks',
+    ]);
+  });
+});
+
 describe('Claude adapters', () => {
   it('carry the canonical frontmatter verbatim and point to the canonical skill', () => {
-    const canonical = skill('alpha', 'Use when the alpha workflow applies.');
-    const adapter = adapterFor('alpha', canonical);
+    const canonical = skill(
+      'worldscript-alpha',
+      'Use when the worldscript-alpha workflow applies.',
+    );
+    const adapter = adapterFor('worldscript-alpha', canonical);
     expect(parseFrontmatter(adapter)).toEqual(parseFrontmatter(canonical));
-    expect(adapter).toContain('Read `.agents/skills/alpha/SKILL.md`');
-    expect(adapter).not.toContain('# alpha');
+    expect(adapter).toContain('Read `.agents/skills/worldscript-alpha/SKILL.md`');
+    expect(adapter).not.toContain('# worldscript-alpha');
   });
 
   it('are written for existing adapters plus named skills, never for every canonical skill', () => {
-    const root = fixture({
-      alpha: skill('alpha'),
-      beta: skill('beta'),
-      deferred: skill('deferred'),
-    });
-    expect(writeAdapters(root, ['alpha'])).toEqual(['alpha']);
-    expect(writeAdapters(root, ['beta']).sort()).toEqual(['alpha', 'beta']);
+    const root = fixture(
+      {
+        'worldscript-alpha': skill('worldscript-alpha'),
+        'worldscript-beta': skill('worldscript-beta'),
+        deferred: skill('deferred'),
+      },
+      ['deferred'],
+    );
+    expect(writeAdapters(root, ['worldscript-alpha'])).toEqual(['worldscript-alpha']);
+    expect(writeAdapters(root, ['worldscript-beta']).sort()).toEqual([
+      'worldscript-alpha',
+      'worldscript-beta',
+    ]);
     // A canonical skill without an adapter stays Codex-only (such as a deferred vendor skill).
     expect(fs.existsSync(adapterPath(root, 'deferred'))).toBe(false);
     expect(checkAgentSkills(root)).toEqual([]);
   });
 
   it('flags an adapter that drifted from its canonical skill until it is regenerated', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    writeAdapters(root, ['alpha']);
-    const canonical = path.join(root, '.agents/skills/alpha/SKILL.md');
-    fs.writeFileSync(canonical, skill('alpha', 'Use when the new description applies.'));
-    expect(checkAgentSkills(root).join()).toMatch(/alpha\/SKILL\.md: out of date; run: .*--write/);
+    const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    writeAdapters(root, ['worldscript-alpha']);
+    const canonical = path.join(root, '.agents/skills/worldscript-alpha/SKILL.md');
+    fs.writeFileSync(
+      canonical,
+      skill('worldscript-alpha', 'Use when the new description applies.'),
+    );
+    expect(checkAgentSkills(root).join()).toMatch(
+      /worldscript-alpha\/SKILL\.md: out of date; run: .*--write/,
+    );
     writeAdapters(root);
-    expect(readAdapter(root, 'alpha')).toContain('Use when the new description applies.');
+    expect(readAdapter(root, 'worldscript-alpha')).toContain(
+      'Use when the new description applies.',
+    );
     expect(checkAgentSkills(root)).toEqual([]);
   });
 
   it('accepts a CRLF checkout of an up-to-date adapter (Windows core.autocrlf)', () => {
-    const root = fixture({ alpha: skill('alpha').replace(/\n/g, '\r\n') });
-    writeAdapters(root, ['alpha']);
-    fs.writeFileSync(adapterPath(root, 'alpha'), readAdapter(root, 'alpha').replace(/\n/g, '\r\n'));
+    const root = fixture({
+      'worldscript-alpha': skill('worldscript-alpha').replace(/\n/g, '\r\n'),
+    });
+    writeAdapters(root, ['worldscript-alpha']);
+    fs.writeFileSync(
+      adapterPath(root, 'worldscript-alpha'),
+      readAdapter(root, 'worldscript-alpha').replace(/\n/g, '\r\n'),
+    );
     expect(checkAgentSkills(root)).toEqual([]);
   });
 
   it('rejects symlinked adapters, which the PR trust boundary refuses, and orphans', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    fs.symlinkSync('../../.agents/skills/alpha', path.join(root, '.claude/skills/alpha'), 'dir');
+    const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    fs.symlinkSync(
+      '../../.agents/skills/worldscript-alpha',
+      path.join(root, '.claude/skills/worldscript-alpha'),
+      'dir',
+    );
     fs.mkdirSync(path.join(root, '.claude/skills/orphan'));
     const problems = checkAgentSkills(root).join('\n');
-    expect(problems).toMatch(/alpha: must be a generated folder, not a symlink/);
+    expect(problems).toMatch(/worldscript-alpha: must be a generated folder, not a symlink/);
     expect(problems).toMatch(/orphan: no canonical/);
   });
 
   it('rejects symlinked canonical skills, skill files and skill roots', () => {
-    const elsewhere = fixture({ alpha: skill('alpha') });
+    const elsewhere = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
     const root = fixture({});
     fs.mkdirSync(path.join(root, '.agents/skills'), { recursive: true });
     fs.symlinkSync(
-      path.join(elsewhere, '.agents/skills/alpha'),
-      path.join(root, '.agents/skills/alpha'),
+      path.join(elsewhere, '.agents/skills/worldscript-alpha'),
+      path.join(root, '.agents/skills/worldscript-alpha'),
       'dir',
     );
     expect(checkAgentSkills(root).join()).toMatch(
-      /\.agents\/skills\/alpha: must be a plain file or folder, not a symlink/,
+      /\.agents\/skills\/worldscript-alpha: must be a plain file or folder, not a symlink/,
     );
 
-    const fileLinked = fixture({ beta: skill('beta') });
-    writeAdapters(fileLinked, ['beta']);
-    fs.rmSync(adapterPath(fileLinked, 'beta'));
+    const fileLinked = fixture({ 'worldscript-beta': skill('worldscript-beta') });
+    writeAdapters(fileLinked, ['worldscript-beta']);
+    fs.rmSync(adapterPath(fileLinked, 'worldscript-beta'));
     fs.symlinkSync(
-      path.join(fileLinked, '.agents/skills/beta/SKILL.md'),
-      adapterPath(fileLinked, 'beta'),
+      path.join(fileLinked, '.agents/skills/worldscript-beta/SKILL.md'),
+      adapterPath(fileLinked, 'worldscript-beta'),
     );
     expect(checkAgentSkills(fileLinked).join()).toMatch(
-      /beta\/SKILL\.md: must be a generated folder, not a symlink/,
+      /worldscript-beta\/SKILL\.md: must be a generated folder, not a symlink/,
     );
 
-    const rootLinked = fixture({ gamma: skill('gamma') });
+    const rootLinked = fixture({ 'worldscript-gamma': skill('worldscript-gamma') });
     fs.rmSync(path.join(rootLinked, '.claude/skills'), { recursive: true });
     fs.symlinkSync(
       path.join(rootLinked, '.agents/skills'),
@@ -261,9 +388,9 @@ describe('Claude adapters', () => {
   });
 
   it('reports an adapter with no SKILL.md as out of date', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    fs.mkdirSync(path.join(root, '.claude/skills/alpha'));
-    expect(checkAgentSkills(root).join()).toMatch(/alpha\/SKILL\.md: out of date/);
+    const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    fs.mkdirSync(path.join(root, '.claude/skills/worldscript-alpha'));
+    expect(checkAgentSkills(root).join()).toMatch(/worldscript-alpha\/SKILL\.md: out of date/);
   });
 });
 
@@ -272,59 +399,63 @@ describe('writeAdapters refuses before it writes', () => {
     fs.readFileSync(path.join(root, '.agents/skills', name, 'SKILL.md'), 'utf8');
 
   it('refuses a requested name without a canonical skill instead of skipping it', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    expect(() => writeAdapters(root, ['alhpa'])).toThrow(
-      /"alhpa" has no \.agents\/skills\/alhpa\/SKILL\.md/,
+    const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    expect(() => writeAdapters(root, ['worldscript-alhpa'])).toThrow(
+      /"worldscript-alhpa" has no \.agents\/skills\/worldscript-alhpa\/SKILL\.md/,
     );
-    expect(fs.existsSync(adapterPath(root, 'alpha'))).toBe(false);
+    expect(fs.existsSync(adapterPath(root, 'worldscript-alpha'))).toBe(false);
   });
 
   it('rejects a name with path segments, which would resolve to a canonical skill', () => {
-    const root = fixture({ alpha: skill('alpha') });
-    const before = canonicalOf(root, 'alpha');
-    expect(() => writeAdapters(root, ['../../.agents/skills/alpha'])).toThrow(
+    const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    const before = canonicalOf(root, 'worldscript-alpha');
+    expect(() => writeAdapters(root, ['../../.agents/skills/worldscript-alpha'])).toThrow(
       /is not a skill name/,
     );
-    expect(canonicalOf(root, 'alpha')).toBe(before);
+    expect(canonicalOf(root, 'worldscript-alpha')).toBe(before);
   });
 
   it('never writes through a symlinked adapter file or adapter root', () => {
-    const fileLinked = fixture({ alpha: skill('alpha') });
-    fs.mkdirSync(path.join(fileLinked, '.claude/skills/alpha'));
+    const fileLinked = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+    fs.mkdirSync(path.join(fileLinked, '.claude/skills/worldscript-alpha'));
     fs.symlinkSync(
-      path.join(fileLinked, '.agents/skills/alpha/SKILL.md'),
-      adapterPath(fileLinked, 'alpha'),
+      path.join(fileLinked, '.agents/skills/worldscript-alpha/SKILL.md'),
+      adapterPath(fileLinked, 'worldscript-alpha'),
     );
-    const before = canonicalOf(fileLinked, 'alpha');
-    expect(() => writeAdapters(fileLinked)).toThrow(/alpha\/SKILL\.md is a symlink/);
-    expect(canonicalOf(fileLinked, 'alpha')).toBe(before);
+    const before = canonicalOf(fileLinked, 'worldscript-alpha');
+    expect(() => writeAdapters(fileLinked)).toThrow(/worldscript-alpha\/SKILL\.md is a symlink/);
+    expect(canonicalOf(fileLinked, 'worldscript-alpha')).toBe(before);
 
-    const rootLinked = fixture({ beta: skill('beta') });
+    const rootLinked = fixture({ 'worldscript-beta': skill('worldscript-beta') });
     fs.rmSync(path.join(rootLinked, '.claude/skills'), { recursive: true });
     fs.symlinkSync(
       path.join(rootLinked, '.agents/skills'),
       path.join(rootLinked, '.claude/skills'),
       'dir',
     );
-    const beforeBeta = canonicalOf(rootLinked, 'beta');
-    expect(() => writeAdapters(rootLinked, ['beta'])).toThrow(/\.claude\/skills is a symlink/);
-    expect(canonicalOf(rootLinked, 'beta')).toBe(beforeBeta);
+    const beforeBeta = canonicalOf(rootLinked, 'worldscript-beta');
+    expect(() => writeAdapters(rootLinked, ['worldscript-beta'])).toThrow(
+      /\.claude\/skills is a symlink/,
+    );
+    expect(canonicalOf(rootLinked, 'worldscript-beta')).toBe(beforeBeta);
   });
 
   it('refuses a symlinked .claude or .agents ancestor, which would lead outside the repository', () => {
     for (const ancestor of ['.claude', '.agents']) {
-      const outside = fixture({ alpha: skill('alpha') });
-      const root = fixture({ alpha: skill('alpha') });
-      const before = canonicalOf(outside, 'alpha');
+      const outside = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+      const root = fixture({ 'worldscript-alpha': skill('worldscript-alpha') });
+      const before = canonicalOf(outside, 'worldscript-alpha');
       fs.rmSync(path.join(root, ancestor), { recursive: true });
       // The ancestor leads into another tree that holds a matching skills folder.
       fs.symlinkSync(path.join(outside, ancestor), path.join(root, ancestor), 'dir');
       expect(checkAgentSkills(root)).toContain(
         `${ancestor}: must be a plain folder, not a symlink`,
       );
-      expect(() => writeAdapters(root, ['alpha'])).toThrow(new RegExp(`${ancestor} is a symlink`));
-      expect(canonicalOf(outside, 'alpha')).toBe(before);
-      expect(fs.existsSync(adapterPath(outside, 'alpha'))).toBe(false);
+      expect(() => writeAdapters(root, ['worldscript-alpha'])).toThrow(
+        new RegExp(`${ancestor} is a symlink`),
+      );
+      expect(canonicalOf(outside, 'worldscript-alpha')).toBe(before);
+      expect(fs.existsSync(adapterPath(outside, 'worldscript-alpha'))).toBe(false);
     }
   });
 });

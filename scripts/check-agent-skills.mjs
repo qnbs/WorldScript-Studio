@@ -7,6 +7,7 @@
 // and plain files need no Developer Mode or repair step on Windows.
 // `--write` regenerates the existing adapters; `--write <name>...` also creates new ones. A
 // canonical skill without an adapter is allowed: it stays visible to Codex only.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,11 @@ const NON_STRING_PLAIN =
 const STRING_KEYS = new Set(['name', 'description']);
 export const SKILL_PREFIX = 'worldscript-';
 const SKILLS_LOCK = 'skills-lock.json';
+const LOCK_VERSION = 2;
+// Excluded from computedHash by the skills CLI (vercel-labs/skills README, "Lock File Content Hash").
+const LOCK_EXCLUDED_FILES = new Set(['metadata.json']);
+const LOCK_EXCLUDED_DIRS = new Set(['.git', '__pycache__', '__pypackages__']);
+const GIT_SOURCES = new Set(['github', 'gitlab', 'git']);
 const QUOTED_SCALAR = /^(['"])(.*)\1$/;
 
 /**
@@ -259,14 +265,91 @@ function readText(file) {
 }
 
 /** Skills vendored from upstream and pinned in skills-lock.json keep their upstream names. */
-function vendoredSkills(root) {
-  const text = readText(path.join(root, SKILLS_LOCK));
-  if (text === null) return new Set();
-  try {
-    return new Set(Object.keys(JSON.parse(text).skills ?? {}));
-  } catch {
-    return null;
+/** CRLF to LF in text (no NUL byte), so a Windows checkout hashes like the pinned copy. */
+function lfText(buffer) {
+  if (buffer.includes(0) || !buffer.includes('\r\n')) return buffer;
+  return Buffer.from(buffer.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+}
+
+/**
+ * The skills-lock.json v2 `computedHash`: SHA-256 over the files sorted by UTF-8 path bytes, each
+ * framed as `path NUL byte-length NUL content`, with CRLF read as LF in text files.
+ */
+export function hashSkillFiles(files) {
+  const entries = files.map((file) => ({
+    path: Buffer.from(file.path, 'utf8'),
+    content: lfText(Buffer.from(file.content)),
+  }));
+  entries.sort((a, b) => Buffer.compare(a.path, b.path));
+  const hash = createHash('sha256');
+  for (const entry of entries) {
+    hash.update(entry.path);
+    hash.update('\0');
+    hash.update(String(entry.content.length));
+    hash.update('\0');
+    hash.update(entry.content);
   }
+  return hash.digest('hex');
+}
+
+const isLockExcluded = (entry) =>
+  (entry.isDirectory() ? LOCK_EXCLUDED_DIRS : LOCK_EXCLUDED_FILES).has(entry.name);
+
+function collectSkillFiles(dir, prefix, found) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) found.links.push(relative);
+    else if (isLockExcluded(entry)) continue;
+    else if (entry.isDirectory()) collectSkillFiles(full, relative, found);
+    else found.files.push({ path: relative, content: fs.readFileSync(full) });
+  }
+  return found;
+}
+
+/** The computedHash of a skill folder, or null when it holds a symlink (refused, not followed). */
+export function skillFolderHash(dir) {
+  const { files, links } = collectSkillFiles(dir, '', { files: [], links: [] });
+  return links.length > 0 ? null : hashSkillFiles(files);
+}
+
+function readLock(root) {
+  const text = readText(path.join(root, SKILLS_LOCK));
+  if (text === null) return { skills: {} };
+  let lock;
+  try {
+    lock = JSON.parse(text);
+  } catch {
+    return { problem: `${SKILLS_LOCK}: not valid JSON` };
+  }
+  if (lock?.version !== LOCK_VERSION)
+    return {
+      problem: `${SKILLS_LOCK}: version ${lock?.version} is not ${LOCK_VERSION}, which pins the upstream commit`,
+    };
+  return { skills: lock.skills ?? {} };
+}
+
+function pinProblem(name, entry) {
+  if (!GIT_SOURCES.has(entry.sourceType) || /^[0-9a-f]{40}$/.test(entry.commit ?? '')) return [];
+  return [`${name}: ${SKILLS_LOCK} must pin the upstream commit as a 40-character SHA`];
+}
+
+/** A vendored skill must stay exactly the pinned copy: repository rules go in a worldscript- skill. */
+function lockProblems(root, name, entry) {
+  if (!isSkillName(name)) return [`${SKILLS_LOCK}: "${name}" is not a skill name`];
+  const relative = `${CANONICAL_DIR}/${name}`;
+  if (linkedPaths(root, [relative]).length > 0) return [];
+  if (!fs.existsSync(path.join(root, relative)))
+    return [`${SKILLS_LOCK}: "${name}" is pinned, but ${relative} is missing`];
+  const hash = skillFolderHash(path.join(root, relative));
+  if (hash === null) return [`${relative}: a vendored skill must not contain symlinks`];
+  const drift =
+    hash === entry.computedHash
+      ? []
+      : [
+          `${relative}: differs from the copy pinned in ${SKILLS_LOCK} (now ${hash}); keep vendored files as pinned and put repository rules in a ${SKILL_PREFIX} skill`,
+        ];
+  return [...pinProblem(name, entry), ...drift];
 }
 
 function prefixProblem(name, vendored) {
@@ -312,10 +395,12 @@ export function checkAgentSkills(root) {
     .filter((name) => canonical.includes(name))
     .map((name) => adapterProblem(root, name))
     .filter((problem) => problem !== null);
-  const vendored = vendoredSkills(root);
-  if (vendored === null) return [`${SKILLS_LOCK}: not valid JSON`];
+  const lock = readLock(root);
+  if (lock.problem) return [lock.problem];
+  const vendored = new Set(Object.keys(lock.skills));
   return [
     ...canonical.flatMap((name) => canonicalProblems(root, name, vendored)),
+    ...Object.entries(lock.skills).flatMap(([name, entry]) => lockProblems(root, name, entry)),
     ...orphans,
     ...stale,
   ];

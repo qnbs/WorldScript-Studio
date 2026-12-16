@@ -27,7 +27,8 @@
       "!!**/packages/collab-transport/src/y-webrtc.js",
       "!!**/packages/collab-transport/src/y-webrtc.d.ts",
       "!!**/packages/collab-transport/src/crypto.d.ts",
-      "!!**/packages/collab-transport/src/crypto.js"
+      "!!**/packages/collab-transport/src/crypto.js",
+      "!!.agents/skills/typesafe-ai"
     ]
   },
   "formatter": {
