@@ -64,6 +64,10 @@ vi.mock('../../../components/settings/LocalAiDownloadProgress', () => ({
   LocalAiDownloadProgress: () => null,
 }));
 
+// QNBS-v3 (#1402): the semantic model card has its own suite; here it would pull in the inference worker bus.
+vi.mock('../../../components/settings/SemanticSearchModelCard', () => ({
+  SemanticSearchModelCard: () => null,
+}));
 vi.mock('../../../services/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
