@@ -66,7 +66,7 @@ interface DownloadState {
 }
 
 function useSemanticModelDownload(
-  settle: (succeeded: boolean) => Promise<void>,
+  settle: (succeeded: boolean) => Promise<boolean>,
   onBusyChange: ((busy: boolean) => void) | undefined,
 ): DownloadState {
   const { t } = useTranslation();
@@ -92,7 +92,6 @@ function useSemanticModelDownload(
     try {
       await downloadEmbeddingModel({ signal: controller.signal, onProgress: setFraction });
       succeeded = true;
-      announce(t('settings.ai.localAi.semanticReadyAnnounce'), 'polite');
     } catch (err) {
       if (controller.signal.aborted) {
         announce(t('settings.ai.localAi.semanticCancelledAnnounce'), 'polite');
@@ -105,8 +104,13 @@ function useSemanticModelDownload(
       if (controllerRef.current === controller) controllerRef.current = null;
       setFraction(null);
       onBusyChangeRef.current?.(false);
-      void settle(succeeded);
     }
+    // QNBS-v3: success is announced only once the cache check confirms every file is stored.
+    const ready = await settle(succeeded);
+    if (!succeeded) return;
+    if (!ready) setFailed(true);
+    const key = ready ? 'semanticReadyAnnounce' : 'semanticDownloadFailed';
+    announce(t(`settings.ai.localAi.${key}`), 'polite');
   }, [announce, settle, t]);
 
   const start = useCallback(() => void run(), [run]);
@@ -156,6 +160,16 @@ const SemanticModelActions: FC<ActionsProps> = ({ status, download, disabled }) 
   );
 };
 
+function ownsFocus(actions: HTMLElement | null): boolean {
+  return actions?.contains(document.activeElement) ?? false;
+}
+
+/** True unless the user moved focus to another control while the cache check ran. */
+function focusIsFree(actions: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || ownsFocus(actions);
+}
+
 export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
   storageEstimate,
   disabled = false,
@@ -169,11 +183,12 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
   // QNBS-v3: a finished download removes the focused button; focus then moves to the status line instead of the page.
   const settle = useCallback(
     async (succeeded: boolean) => {
-      const hadFocus = actionsRef.current?.contains(document.activeElement) ?? false;
+      const hadFocus = ownsFocus(actionsRef.current);
       const next = await refresh();
-      if (!succeeded || next !== 'ready') return;
+      if (!succeeded || next !== 'ready') return false;
       dispatch(semanticSearchModelReady());
-      if (hadFocus) statusRef.current?.focus();
+      if (hadFocus && focusIsFree(actionsRef.current)) statusRef.current?.focus();
+      return true;
     },
     [dispatch, refresh],
   );
@@ -211,7 +226,7 @@ export const SemanticSearchModelCard: FC<SemanticSearchModelCardProps> = ({
             {t('settings.ai.localAi.semanticDownloadFailed')}
           </p>
         )}
-        <div ref={actionsRef}>
+        <div ref={actionsRef} aria-busy={download.fraction !== null}>
           <SemanticModelActions status={status} download={download} disabled={disabled} />
         </div>
       </CardContent>

@@ -196,7 +196,7 @@
   "settings.ai.localAi.webgpuLabel": "WebGPU",
   "settings.ai.localAi.webgpuUnavailable": "Non disponibile",
   "settings.ai.localAi.semanticTitle": "Modello di ricerca semantica",
-  "settings.ai.localAi.semanticDescription": "Permette alla ricerca e al contesto dell’IA di trovare passaggi in base al significato, non solo alle parole corrispondenti. Funziona su questo dispositivo e nessun testo del manoscritto ne esce. Finché non lo scarichi, viene usato l’ordinamento per parole chiave.",
+  "settings.ai.localAi.semanticDescription": "Permette alla ricerca e al contesto dell’IA di trovare passaggi in base al significato, non solo alle parole corrispondenti. Il modello funziona su questo dispositivo. Nelle modalità IA che usano provider cloud, i passaggi trovati fanno parte dei prompt inviati a loro. Finché non lo scarichi, viene usato l’ordinamento per parole chiave.",
   "settings.ai.localAi.semanticDownloadNotice": "Scarica una sola volta circa {{size}} MB da {{source}}.",
   "settings.ai.localAi.semanticStatusChecking": "Verifica della presenza del modello su questo dispositivo…",
   "settings.ai.localAi.semanticStatusMissing": "Non scaricato. La ricerca usa l’ordinamento per parole chiave.",

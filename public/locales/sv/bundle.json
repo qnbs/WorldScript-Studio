@@ -1871,7 +1871,7 @@
   "settings.ai.localAi.webgpuLabel": "WebGPU",
   "settings.ai.localAi.webgpuUnavailable": "Ej tillgängligt",
   "settings.ai.localAi.semanticTitle": "Semantic search model",
-  "settings.ai.localAi.semanticDescription": "Lets search and AI context find passages by meaning, not only by matching words. It runs on this device, and no manuscript text leaves it. Until you download it, keyword ranking is used.",
+  "settings.ai.localAi.semanticDescription": "Lets search and AI context find passages by meaning, not only by matching words. The model runs on this device. In AI modes that use cloud providers, the passages it finds are part of the prompts sent to them. Until you download it, keyword ranking is used.",
   "settings.ai.localAi.semanticDownloadNotice": "Downloads about {{size}} MB once from {{source}}.",
   "settings.ai.localAi.semanticStatusChecking": "Checking whether the model is on this device…",
   "settings.ai.localAi.semanticStatusMissing": "Not downloaded. Search uses keyword ranking.",

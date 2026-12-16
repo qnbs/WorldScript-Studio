@@ -1871,7 +1871,7 @@
   "settings.ai.localAi.webgpuLabel": "WebGPU",
   "settings.ai.localAi.webgpuUnavailable": "Nicht verfügbar",
   "settings.ai.localAi.semanticTitle": "Modell für semantische Suche",
-  "settings.ai.localAi.semanticDescription": "Damit finden Suche und KI-Kontext Passagen nach ihrer Bedeutung, nicht nur nach übereinstimmenden Wörtern. Es läuft auf diesem Gerät, und kein Manuskripttext verlässt es. Bis du es herunterlädst, wird nach Stichwörtern gerankt.",
+  "settings.ai.localAi.semanticDescription": "Damit finden Suche und KI-Kontext Passagen nach ihrer Bedeutung, nicht nur nach übereinstimmenden Wörtern. Das Modell läuft auf diesem Gerät. In KI-Modi mit Cloud-Anbietern sind die gefundenen Passagen Teil der Prompts, die an diese gesendet werden. Bis du es herunterlädst, wird nach Stichwörtern gerankt.",
   "settings.ai.localAi.semanticDownloadNotice": "Lädt einmalig etwa {{size}} MB von {{source}} herunter.",
   "settings.ai.localAi.semanticStatusChecking": "Prüfe, ob das Modell auf diesem Gerät ist…",
   "settings.ai.localAi.semanticStatusMissing": "Nicht heruntergeladen. Die Suche rankt nach Stichwörtern.",

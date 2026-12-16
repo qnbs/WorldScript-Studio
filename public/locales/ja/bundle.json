@@ -2532,7 +2532,7 @@
   "voice.modelDownload.speed": "{{speed}} MB/s",
   "voice.modelDownload.title": "音声モデルのダウンロード",
   "settings.ai.localAi.semanticTitle": "セマンティックサーチモデル",
-  "settings.ai.localAi.semanticDescription": "検索やAIの文脈で、単語の一致だけでなく意味に基づいて文章を見つけられます。このデバイス上で動作し、原稿テキストが外部に送信されることはありません。ダウンロードするまではキーワードランキングが使われます。",
+  "settings.ai.localAi.semanticDescription": "検索やAIの文脈で、単語の一致だけでなく意味に基づいて文章を見つけられます。モデルはこのデバイス上で動作します。クラウドプロバイダーを使うAIモードでは、見つかった文章がそのプロバイダーに送信されるプロンプトに含まれます。ダウンロードするまではキーワードランキングが使われます。",
   "settings.ai.localAi.semanticDownloadNotice": "{{source}} から約 {{size}} MB を一度だけダウンロードします。",
   "settings.ai.localAi.semanticStatusChecking": "このデバイスにモデルがあるかどうか確認中…",
   "settings.ai.localAi.semanticStatusMissing": "ダウンロードされていません。検索はキーワードランキングを使用します。",

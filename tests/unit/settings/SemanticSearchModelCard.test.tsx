@@ -83,6 +83,8 @@ describe('SemanticSearchModelCard', () => {
     expect(onBusyChange).toHaveBeenLastCalledWith(true);
     act(() => pending.opts().onProgress(0.42));
     const bar = screen.getByRole('progressbar');
+    const region = bar.closest('[aria-busy]');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
     expect(bar.getAttribute('value')).toBe('42');
     expect(bar.getAttribute('aria-label')).toBe(`${K}semanticProgressLabel {"percent":"#42"}`);
 
@@ -93,6 +95,7 @@ describe('SemanticSearchModelCard', () => {
     expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticReadyAnnounce`, 'polite');
     expect(onBusyChange).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(region?.getAttribute('aria-busy')).toBe('false');
     // QNBS-v3: the open project's index is rebuilt with vectors, and focus lands on the status, not the page.
     expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
     expect(document.activeElement).toBe(screen.getByTestId('semantic-model-status'));
@@ -129,6 +132,33 @@ describe('SemanticSearchModelCard', () => {
     expect(await screen.findByText(`${K}semanticStatusMissing`)).toBeTruthy();
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(document.activeElement?.textContent).toBe(`${K}semanticDownloadButton`);
+    // QNBS-v3: an unverified download is reported as failed, never announced as done.
+    await waitFor(() =>
+      expect(mocks.announce).toHaveBeenCalledWith(`${K}semanticDownloadFailed`, 'polite'),
+    );
+    expect(mocks.announce).not.toHaveBeenCalledWith(`${K}semanticReadyAnnounce`, 'polite');
+    expect(screen.getByText(`${K}semanticDownloadFailed`)).toBeTruthy();
+  });
+
+  it('leaves focus where the user moved it while the post-download check ran', async () => {
+    const user = userEvent.setup();
+    const pending = deferredDownload();
+    const checks: Array<(v: boolean) => void> = [];
+    render(
+      <>
+        <button type="button">elsewhere</button>
+        <SemanticSearchModelCard />
+      </>,
+    );
+    await user.click(await screen.findByText(`${K}semanticDownloadButton`));
+    mocks.isDownloaded.mockImplementation(() => new Promise<boolean>((res) => checks.push(res)));
+    await act(async () => pending.resolve());
+    screen.getByText('elsewhere').focus();
+    await act(async () => checks[0]?.(true));
+
+    expect(await screen.findByText(`${K}semanticStatusReady`)).toBeTruthy();
+    expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith(semanticSearchModelReady());
+    expect(document.activeElement?.textContent).toBe('elsewhere');
   });
 
   it('cancels a running download and announces the cancellation, not a failure', async () => {

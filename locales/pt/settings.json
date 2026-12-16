@@ -857,7 +857,7 @@
   "voice.modelDownload.speed": "{{speed}} MB/s",
   "voice.modelDownload.title": "Download do modelo de voz",
   "settings.ai.localAi.semanticTitle": "Modelo de pesquisa semântica",
-  "settings.ai.localAi.semanticDescription": "Permite que a pesquisa e o contexto da IA encontrem passagens pelo significado, e não apenas por palavras coincidentes. Funciona neste dispositivo e nenhum texto do manuscrito sai dele. Até ser descarregado, é usada a classificação por palavras-chave.",
+  "settings.ai.localAi.semanticDescription": "Permite que a pesquisa e o contexto da IA encontrem passagens pelo significado, e não apenas por palavras coincidentes. O modelo funciona neste dispositivo. Nos modos de IA que usam fornecedores na nuvem, as passagens encontradas fazem parte dos prompts enviados a esses fornecedores. Até ser descarregado, é usada a classificação por palavras-chave.",
   "settings.ai.localAi.semanticDownloadNotice": "Descarrega cerca de {{size}} MB uma vez de {{source}}.",
   "settings.ai.localAi.semanticStatusChecking": "A verificar se o modelo está neste dispositivo…",
   "settings.ai.localAi.semanticStatusMissing": "Não descarregado. A pesquisa usa o posicionamento por palavras-chave.",

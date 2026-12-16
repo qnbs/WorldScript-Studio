@@ -1871,7 +1871,7 @@
   "settings.ai.localAi.webgpuLabel": "WebGPU",
   "settings.ai.localAi.webgpuUnavailable": "Indisponible",
   "settings.ai.localAi.semanticTitle": "Modèle de recherche sémantique",
-  "settings.ai.localAi.semanticDescription": "Permet à la recherche et au contexte de l’IA de trouver des passages selon leur sens, et pas seulement par correspondance de mots. Il s’exécute sur cet appareil, et aucun texte du manuscrit n’en sort. Tant que vous ne l’avez pas téléchargé, le classement par mots-clés est utilisé.",
+  "settings.ai.localAi.semanticDescription": "Permet à la recherche et au contexte de l’IA de trouver des passages selon leur sens, et pas seulement par correspondance de mots. Le modèle s’exécute sur cet appareil. Dans les modes d’IA qui utilisent des fournisseurs cloud, les passages trouvés font partie des prompts qui leur sont envoyés. Tant que vous ne l’avez pas téléchargé, le classement par mots-clés est utilisé.",
   "settings.ai.localAi.semanticDownloadNotice": "Télécharge une seule fois environ {{size}} Mo depuis {{source}}.",
   "settings.ai.localAi.semanticStatusChecking": "Vérification de la présence du modèle sur cet appareil…",
   "settings.ai.localAi.semanticStatusMissing": "Non téléchargé. La recherche utilise le classement par mots-clés.",
