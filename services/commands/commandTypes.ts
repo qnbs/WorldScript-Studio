@@ -91,6 +91,8 @@ export interface CommandDefinition {
   /** Optional: bind to settings keyboard shortcut action string */
   shortcutAction?: string;
   when?: (deps: CommandRuntimeDeps) => boolean;
+  /** Runnable by id (shortcuts, menus, toast actions) but not listed in the palette. */
+  hideInPalette?: boolean;
   icon: ReactNode;
   run: (deps: CommandRuntimeDeps) => void;
 }

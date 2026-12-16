@@ -36,6 +36,7 @@ import { IdbUnlockModalGate } from './components/settings/IdbUnlockModalGate';
 import { Button } from './components/ui/Button';
 import { DuckDbMigrationBanner } from './components/ui/DuckDbMigrationBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { trackInputModality } from './components/ui/inputModality';
 import { Modal } from './components/ui/Modal';
 import { OfflineIndicator, PWAInstallBanner, PWAUpdateToast } from './components/ui/PWAComponents';
 import { Spinner } from './components/ui/Spinner';
@@ -268,6 +269,9 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
   const prevViewRef = useRef<View | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
   const shareTargetHandledRef = useRef(false);
+
+  // QNBS-v3 (#1393 rule): record touch vs mouse/keyboard from the start, so lazily loaded panels opened by a tap skip the keyboard.
+  useEffect(() => trackInputModality(), []);
 
   const isPaletteOpen = useTransientUiStore((s) => s.isCommandPaletteOpen);
   const setCommandPaletteOpen = useTransientUiStore((s) => s.setCommandPaletteOpen);

@@ -40,6 +40,11 @@ vi.mock('../../../constants', () => ({
   },
 }));
 
+const mockRevealWhenMounted = vi.fn();
+vi.mock('../../../services/commands/revealElement', () => ({
+  revealWhenMounted: (id: string) => mockRevealWhenMounted(id),
+}));
+
 // QNBS-v3: startSpotlightTour is statically imported by commandDefinitions.tsx — mock so tests
 // don't pull in the real driver.js tour implementation.
 const mockStartSpotlightTour = vi.fn();
@@ -216,6 +221,37 @@ describe('getStaticCommandDefinitions', () => {
     expect(darkCmd?.when?.({ ...baseDeps, theme: 'light' })).toBe(true);
     expect(lightCmd?.when?.({ ...baseDeps, theme: 'light' })).toBe(false);
     expect(lightCmd?.when?.({ ...baseDeps, theme: 'dark' })).toBe(true);
+  });
+
+  // QNBS-v3: the two quick actions name what they create instead of sharing the views' "Add Manually" label.
+  it('names the new-character and new-world quick actions by what they create', () => {
+    const byId = Object.fromEntries(getStaticCommandDefinitions().map((c) => [c.id, c]));
+    expect(byId['act-new-char']?.titleKey).toBe('characters.newCharacterName');
+    expect(byId['act-new-world']?.titleKey).toBe('worlds.newWorldName');
+  });
+
+  // QNBS-v3: two visible entries with one title cannot be told apart in the palette (two "Add Manually" entries did this).
+  it('gives every command listed in the palette its own title', () => {
+    const titles = getStaticCommandDefinitions()
+      .filter((c) => !c.hideInPalette)
+      .map((c) => c.inlineTitle ?? c.titleKey);
+    const duplicates = titles.filter((title, i) => titles.indexOf(title) !== i);
+    expect(duplicates).toEqual([]);
+  });
+
+  // QNBS-v3: inside the open palette this entry could only close it again, so the palette does not list it.
+  it('global-open-command-palette is hidden from the palette list', () => {
+    const cmd = getStaticCommandDefinitions().find((c) => c.id === 'global-open-command-palette');
+    expect(cmd?.hideInPalette).toBe(true);
+  });
+
+  // QNBS-v3: the command shows only while the card is on, so it takes the user to the card instead of a stale hint.
+  it('labs-project-health opens the Dashboard and reveals the health card without a toast', () => {
+    const cmd = getStaticCommandDefinitions().find((c) => c.id === 'labs-project-health');
+    cmd?.run(baseDeps);
+    expect(mockNavigate).toHaveBeenCalledWith('dashboard');
+    expect(mockRevealWhenMounted).toHaveBeenCalledWith('dashboard-project-health');
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('global-open-command-palette calls setCommandPaletteOpen(true)', () => {
