@@ -28,54 +28,61 @@ function splitSentences(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Cut a word longer than the window into pieces of at most `maxChars` UTF-16 units, never inside a surrogate pair. */
-function hardCut(word: string, maxChars: number): string[] {
-  if (word.length <= maxChars) return [word];
-  const pieces: string[] = [];
-  let piece = '';
-  for (const codePoint of word) {
-    if (piece.length + codePoint.length > maxChars) {
-      pieces.push(piece);
-      piece = '';
-    }
-    piece += codePoint;
-  }
-  if (piece) pieces.push(piece);
-  return pieces;
-}
+/** Splits text that does not fit the embedding window: at sentence ends, then between words, then between code points. */
+class WindowSplitter {
+  private readonly maxChars: number;
 
-/** Last resort for a sentence longer than the window: pack words, cutting a single overlong word. */
-function splitAtWhitespace(text: string, maxChars: number): string[] {
-  const parts: string[] = [];
-  let current = '';
-  for (const word of text.split(' ')) {
-    for (const piece of hardCut(word, maxChars)) {
-      if (current && current.length + 1 + piece.length > maxChars) {
+  constructor(maxChars: number) {
+    this.maxChars = maxChars;
+  }
+
+  paragraphUnits(paragraph: string): ChunkUnit[] {
+    const pieces =
+      paragraph.length <= this.maxChars
+        ? [paragraph]
+        : splitSentences(paragraph).flatMap((s) =>
+            s.length <= this.maxChars ? [s] : this.splitAtWhitespace(s),
+          );
+    return pieces.map((text, i) => ({ text, startsParagraph: i === 0 }));
+  }
+
+  /** Last resort for a sentence longer than the window: pack words, cutting a single overlong word. */
+  private splitAtWhitespace(text: string): string[] {
+    const parts: string[] = [];
+    let current = '';
+    for (const piece of text.split(' ').flatMap((word) => this.hardCut(word))) {
+      if (current && current.length + 1 + piece.length > this.maxChars) {
         parts.push(current);
         current = '';
       }
       current = current ? `${current} ${piece}` : piece;
     }
+    if (current) parts.push(current);
+    return parts;
   }
-  if (current) parts.push(current);
-  return parts;
-}
 
-function paragraphUnits(paragraph: string, maxChars: number): ChunkUnit[] {
-  const pieces =
-    paragraph.length <= maxChars
-      ? [paragraph]
-      : splitSentences(paragraph).flatMap((s) =>
-          s.length <= maxChars ? [s] : splitAtWhitespace(s, maxChars),
-        );
-  return pieces.map((text, i) => ({ text, startsParagraph: i === 0 }));
+  /** Cut a word longer than the window into pieces of at most `maxChars` UTF-16 units, never inside a surrogate pair. */
+  private hardCut(word: string): string[] {
+    if (word.length <= this.maxChars) return [word];
+    const pieces: string[] = [];
+    let piece = '';
+    for (const codePoint of word) {
+      if (piece.length + codePoint.length > this.maxChars) {
+        pieces.push(piece);
+        piece = '';
+      }
+      piece += codePoint;
+    }
+    if (piece) pieces.push(piece);
+    return pieces;
+  }
 }
 
 /** FNV-1a: a content-defined anchor, independent of where the unit sits in the section. */
-function isAnchor(text: string): boolean {
+function isAnchor(unit: ChunkUnit): boolean {
   let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
+  for (let i = 0; i < unit.text.length; i++) {
+    hash ^= unit.text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0) % ANCHOR_MODULUS === 0;
@@ -102,12 +109,13 @@ function join(current: string, unit: ChunkUnit): string {
 export function buildParagraphChunks(content: string, maxChars: number): string[] {
   const chunks: string[] = [];
   let current = '';
-  for (const unit of toParagraphs(content).flatMap((p) => paragraphUnits(p, maxChars))) {
+  const splitter = new WindowSplitter(maxChars);
+  for (const unit of toParagraphs(content).flatMap((p) => splitter.paragraphUnits(p))) {
     const joined = join(current, unit);
     const overflows = current !== '' && joined.length > maxChars;
     if (overflows) chunks.push(current);
     current = overflows ? unit.text : joined;
-    if (current.length >= MIN_CHUNK_CHARS && isAnchor(unit.text)) {
+    if (current.length >= MIN_CHUNK_CHARS && isAnchor(unit)) {
       chunks.push(current);
       current = '';
     }
