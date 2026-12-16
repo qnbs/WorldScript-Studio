@@ -303,10 +303,37 @@ describe('duckdbRagReplace', () => {
     expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
   });
 
+  // SEC: the opt-out can land while the last insert is in flight; the prune is a write too and must not follow.
+  it('skips the prune when the gate closes during the final insert', async () => {
+    let allowed = true;
+    mockExec.mockImplementation(async (sql) => {
+      if (String(sql).includes("'a:1'")) allowed = false;
+      return { messageId: 'm', ok: true };
+    });
+    const outcome = await duckdbRagReplace('p1', [chunk('a:0'), chunk('a:1')], () => allowed);
+    expect(outcome).toBe('denied');
+    expect(sqls().filter((s) => s.includes('INSERT INTO rag_chunks'))).toHaveLength(2);
+    expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
+  });
+
+  it('resolves replaced only after the prune ran, and denied when the gate is closed', async () => {
+    await expect(duckdbRagReplace('p1', [chunk('a:0')])).resolves.toBe('replaced');
+    expect(sqls().at(-1)).toMatch(/^DELETE FROM rag_chunks/);
+    await expect(duckdbRagReplace('p1', [chunk('a:0')], () => false)).resolves.toBe('denied');
+  });
+
   it('keeps the queue usable after a failed replacement', async () => {
     mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
     await expect(duckdbRagReplace('p1', [chunk('a:0')])).rejects.toThrow('disk full');
-    await expect(duckdbRagReplace('p1', [])).resolves.toBeUndefined();
+    await expect(duckdbRagReplace('p1', [])).resolves.toBe('replaced');
+  });
+
+  it('runs a queued replacement after the one before it failed', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
+    const failing = duckdbRagReplace('p1', [chunk('a:0')]);
+    const queued = duckdbRagReplace('p1', [chunk('b:0')]);
+    await expect(failing).rejects.toThrow('disk full');
+    await expect(queued).resolves.toBe('replaced');
   });
 
   it('encodes vector as SQL FLOAT[] literal', async () => {

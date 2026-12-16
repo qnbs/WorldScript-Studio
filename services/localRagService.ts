@@ -88,7 +88,34 @@ function startRebuild(projectId: string): () => boolean {
   return () => rebuildGenerations.get(projectId) === generation;
 }
 
+/** What a rebuild did with the DuckDB mirror (#1350); `superseded` means a newer rebuild of the project took over. */
+export type RagMirrorOutcome = 'replaced' | 'denied' | 'superseded' | 'failed';
+
+/** A finished rebuild: its chunk count, and its own mirror replacement, which settles later and never rejects. */
+export interface RagRebuildResult {
+  chunkCount: number;
+  mirror: Promise<RagMirrorOutcome>;
+}
+
+/** Rebuild the hybrid index; the DuckDB mirror is written in the background (see {@link rebuildHybridRagIndexWithMirror}). */
 export async function rebuildHybridRagIndex(
+  projectId: string,
+  manuscript: StorySection[],
+  duckDbEnabled: boolean | (() => boolean) = false,
+): Promise<number> {
+  const { chunkCount } = await rebuildHybridRagIndexWithMirror(
+    projectId,
+    manuscript,
+    duckDbEnabled,
+  );
+  return chunkCount;
+}
+
+/**
+ * Rebuild the hybrid index of `projectId` into IndexedDB, then queue the DuckDB mirror replacement.
+ * The rebuild becomes the project's newest one synchronously on call, before its first await.
+ */
+export async function rebuildHybridRagIndexWithMirror(
   projectId: string,
   manuscript: StorySection[],
   // QNBS-v3: P2 dual-write — vectors (not text) mirrored to DuckDB when analytics persistence is
@@ -96,73 +123,84 @@ export async function rebuildHybridRagIndex(
   // (the embedding loop is async — a boolean captured up-front would let an opt-out toggled mid-rebuild
   // leak one stale mirror write). A plain boolean is still accepted for simple/synchronous callers.
   duckDbEnabled: boolean | (() => boolean) = false,
-): Promise<number> {
+): Promise<RagRebuildResult> {
   const isCurrent = startRebuild(projectId);
-  const records: HybridRagRecord[] = [];
-
-  for (let i = 0; i < manuscript.length; i++) {
-    const sec = manuscript[i];
-    if (!sec) continue;
-    const chunks = buildParagraphChunks(sec.content ?? '', EMBEDDING_MAX_INPUT_CHARS);
-    for (let ci = 0; ci < chunks.length; ci++) {
-      const text = chunks[ci] ?? '';
-      if (!text.trim()) continue;
-      if (records.length >= MAX_CHUNKS) break;
-      // QNBS-v3: attempt semantic embedding; graceful degradation to BoW when model not loaded.
-      let semanticVec: Float32Array | undefined;
-      try {
-        semanticVec = await embedText(text);
-      } catch {
-        // embedding model not ready — hybrid scoring will fall back to BoW proxy
-      }
-      records.push({
-        id: `${sec.id}:${ci}`,
-        sectionId: sec.id,
-        chunkIndex: ci,
-        text,
-        vector: hashEmbedText(text),
-        // QNBS-v3: StorySection has no real updatedAt; use 1-based position monotonic pseudo-timestamp
-        //          so later sections always rank higher in recency scoring, and the value is always > 0.
-        //          Stable across re-indexing runs (unlike the previous now-relative approach).
-        indexedAt: (i + 1) * 1_000,
-        semanticVec,
-      });
-    }
-    if (records.length >= MAX_CHUNKS) break;
-    if (i % 5 === 4) await Promise.resolve();
-  }
+  const records = await embedManuscript(manuscript);
 
   // QNBS-v3 (#1350): a rebuild that started later owns the index; an older one finishing its embeddings last must not overwrite it.
-  if (!isCurrent()) return records.length;
+  if (!isCurrent()) return { chunkCount: records.length, mirror: Promise.resolve('superseded') };
   await storageService.saveRagVectors(projectId, records);
 
-  // QNBS-v3: Mirror vector-only data to DuckDB; text stays in IDB to avoid BLOB encryption.
-  // SEC: normalize the gate to a function and re-evaluate it at the LAST synchronous moment before the
-  // mirror write (after the async embedding loop AND after building duckChunks), so a mid-rebuild
-  // opt-out is honored. The only irreducible window is an opt-out landing during the in-flight DB
-  // insert itself, which cannot be interrupted without transactional rollback.
+  // QNBS-v3: SEC — mirror vectors only (text stays in IDB); the queued replacement re-reads this gate before each write.
   const privacyAllows: () => boolean =
     typeof duckDbEnabled === 'function' ? duckDbEnabled : () => duckDbEnabled;
   const gateAllows = () => privacyAllows() && isCurrent();
-  // QNBS-v3 (#1350): the mirror is replaced, not upserted, so no vector of a removed or re-cut chunk survives; an empty set clears it.
-  if (gateAllows()) {
-    const duckChunks = records
-      .filter((r) => r.semanticVec && r.semanticVec.length > 0)
-      .map((r) => ({
-        id: r.id,
-        sectionId: r.sectionId,
-        chunkIndex: r.chunkIndex,
-        embedding: r.semanticVec as Float32Array,
-        vector: r.vector,
-      }));
-    if (gateAllows()) {
-      void duckdbRagReplace(projectId, duckChunks, gateAllows).catch((err: unknown) =>
-        logger.warn('DuckDB RAG vector write failed (non-critical):', err),
-      );
-    }
-  }
+  return {
+    chunkCount: records.length,
+    mirror: mirrorRecords(projectId, records, gateAllows, isCurrent),
+  };
+}
 
-  return records.length;
+async function embedManuscript(manuscript: StorySection[]): Promise<HybridRagRecord[]> {
+  const records: HybridRagRecord[] = [];
+  for (let i = 0; i < manuscript.length && records.length < MAX_CHUNKS; i++) {
+    const sec = manuscript[i];
+    // QNBS-v3: no real updatedAt on sections; the 1-based position is a stable recency stamp that is always > 0.
+    if (sec) await embedSection(sec, (i + 1) * 1_000, records);
+    if (i % 5 === 4) await Promise.resolve();
+  }
+  return records;
+}
+
+/** Append the section's non-blank chunks to `records`, up to the index cap. */
+async function embedSection(
+  sec: StorySection,
+  indexedAt: number,
+  records: HybridRagRecord[],
+): Promise<void> {
+  const chunks = buildParagraphChunks(sec.content ?? '', EMBEDDING_MAX_INPUT_CHARS);
+  for (let ci = 0; ci < chunks.length && records.length < MAX_CHUNKS; ci++) {
+    const text = chunks[ci] ?? '';
+    if (!text.trim()) continue;
+    // QNBS-v3: attempt semantic embedding; graceful degradation to BoW when model not loaded.
+    const semanticVec = await embedText(text).catch(() => undefined);
+    records.push({
+      id: `${sec.id}:${ci}`,
+      sectionId: sec.id,
+      chunkIndex: ci,
+      text,
+      vector: hashEmbedText(text),
+      indexedAt,
+      semanticVec,
+    });
+  }
+}
+
+// QNBS-v3 (#1350): the mirror is replaced, not upserted, so no vector of a removed or re-cut chunk survives; an empty set clears it.
+async function mirrorRecords(
+  projectId: string,
+  records: HybridRagRecord[],
+  gateAllows: () => boolean,
+  isCurrent: () => boolean,
+): Promise<RagMirrorOutcome> {
+  const duckChunks = records
+    .filter((r) => r.semanticVec && r.semanticVec.length > 0)
+    .map((r) => ({
+      id: r.id,
+      sectionId: r.sectionId,
+      chunkIndex: r.chunkIndex,
+      embedding: r.semanticVec as Float32Array,
+      vector: r.vector,
+    }));
+  if (!gateAllows()) return isCurrent() ? 'denied' : 'superseded';
+  try {
+    if ((await duckdbRagReplace(projectId, duckChunks, gateAllows)) === 'replaced')
+      return 'replaced';
+  } catch (err: unknown) {
+    logger.warn('DuckDB RAG vector write failed (non-critical):', err);
+    return 'failed';
+  }
+  return isCurrent() ? 'denied' : 'superseded';
 }
 
 // ---------------------------------------------------------------------------

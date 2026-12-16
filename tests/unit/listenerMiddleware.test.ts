@@ -8,7 +8,7 @@ vi.mock('../../services/duckdb/duckdbAvailability', () => ({
   DUCKDB_UNAVAILABLE_REASON: 'unavailable',
 }));
 
-import { listenerMiddleware } from '../../app/listenerMiddleware';
+import { listenerMiddleware, openManuscriptReader } from '../../app/listenerMiddleware';
 import { semanticSearchModelReady } from '../../app/localAiActions';
 import type { RootState } from '../../app/store';
 import { useTransientUiStore } from '../../app/transientUiStore';
@@ -1275,5 +1275,35 @@ describe('AI state invalidation listener (#713)', () => {
     });
 
     expect(store.getState().proForge.currentRun).toBeNull();
+  });
+});
+
+// QNBS-v3 (#1350): the RAG migration reads the manuscript when its rebuild starts, and only of the project it began with.
+describe('openManuscriptReader', () => {
+  const present = (id: string, content: string, generation = 0) =>
+    ({ data: { id, manuscript: [{ id: 's1', title: 'A', content }] }, generation }) as never;
+  const stateWith = (p: unknown) => ({ project: { present: p } }) as unknown as RootState;
+
+  it('returns the latest manuscript of the same project', () => {
+    let state = stateWith(present('p1', 'Old.'));
+    const read = openManuscriptReader(() => state, getProjectTargetIdentity(state.project.present));
+    state = stateWith(present('p1', 'Edited.'));
+    expect(read()?.[0]?.content).toBe('Edited.');
+  });
+
+  it('returns null once another project, a reloaded one, or none is open', () => {
+    let state = stateWith(present('p1', 'Text.'));
+    const read = openManuscriptReader(() => state, getProjectTargetIdentity(state.project.present));
+    state = stateWith(present('p2', 'Other.'));
+    expect(read()).toBeNull();
+    state = stateWith(present('p1', 'Text.', 1));
+    expect(read()).toBeNull();
+    state = stateWith(null);
+    expect(read()).toBeNull();
+  });
+
+  it('returns null when the migration began without an identifiable project', () => {
+    const state = stateWith(present('p1', 'Text.'));
+    expect(openManuscriptReader(() => state, null)()).toBeNull();
   });
 });
