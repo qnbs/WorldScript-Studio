@@ -1,7 +1,7 @@
 # CodeAnt AI PR Review Correction Loop
 
 > **Canonical sub-procedure for review-comment reconciliation mechanics** (thread fetch, validate,
-> fix/justify, reply, resolve) — for how *every* agent (Claude Code, Kimi, Cursor, Copilot, Gemini,
+> fix/justify, reply, resolve) — for how _every_ agent (Claude Code, Kimi, Cursor, Copilot, Gemini,
 > human) handles inline PR review comments on this repository, from CodeAnt AI **and any other
 > reviewer or bot**. **Overall PR/CI/merge lifecycle authority — including CodeRabbit trigger
 > semantics, reviewer states, merge-readiness classification, and merge mechanics — lives in
@@ -78,44 +78,30 @@ themselves (a "wave"). Each wave is handled exactly like the first.
         (next wave, go to 1)                        DONE → merge per PR-CI-MERGE-WORKFLOW.md
 ```
 
-## 1a. Keep every PR under the ~100-file review limit (split when needed)
+## 1a. PR size and review coverage
 
-**CodeAnt does not post inline review comments on a PR that exceeds ~100 changed files** — the
-large-diff check hangs/skips, so the whole correction loop above silently never starts. This repo
-hits the limit easily: any user-facing string change fans out across **19 locale source files +
-19 rebuilt `public/locales/**/bundle.json`** *per module touched*, so a multi-feature branch can
-cross 100 files from i18n alone.
+**CodeAnt does not post inline review comments on a PR that exceeds ~100 changed files**: the
+large-diff check hangs or skips, so the correction loop above never starts. The repository's
+cumulative PR budget keeps every PR far below that: its absolute ceiling is 30 files, measured by
+`scripts/check-pr-size.mjs` (see "Cumulative PR budget and convergence modes" in
+`PR-CI-MERGE-WORKFLOW.md`, which also records when the hard-advisory tier is binding). Follow the
+budget, not a file count against ~100.
 
-**Procedure (do this BEFORE opening the PR):**
+i18n fan-out counts against the budget: any user-facing string change touches the **19 locale
+source files** of each module it changes. The rebuilt `public/locales/*/bundle.json` files are
+generated and excluded from the budget. Plan the fan-out before the first commit:
 
-1. Count the footprint: `git diff --name-only <base>...HEAD | wc -l`. Break it down with
-   `... | grep -c '^locales/'` and `... | grep -c bundle.json` to see how much is i18n fan-out.
-2. If it is **over ~100**, split into the **fewest** stacked PRs that each stay clearly under the
-   limit. Group by **which locale module-files each batch touches** (e.g. one batch that only edits
-   `writer.json`, another that only edits `common.json`/`dashboard.json`) so the per-PR fan-out is
-   minimized. Keep commits **atomic per concern** so the split is a clean branch operation, not a
-   re-edit.
-3. **Stack** them: PR1 base = `main`; PR2 base = **PR1's branch**. GitHub then shows PR2 only its
-   *incremental* diff (what CodeAnt counts), for as long as it stays based on PR1's branch. GitHub
-   retargets a stacked PR automatically only when the merged head branch is deleted, which this
-   repository no longer does, so the move to `main` is a deliberate step at merge time: follow the
-   dependent-PR rule in `PR-CI-MERGE-WORKFLOW.md` (retarget only when the composite diff against
-   `main` stays inside the review and PR-size limits, bring the dependent onto the resulting
-   `main` after the base squash, rerun CI and the review wave on that head).
-   Run the loop on PR1 to quiescence + merge first, then PR2.
-4. **Do not over-split.** If the whole change fits under ~100 in one (or two) PRs, use that — extra
-   PRs are extra review loops and CI runs. One or two is the target, never "one PR per file group"
-   for its own sake.
-
-Quick split recipe (current branch already has atomic per-concern commits):
-
-```bash
-git diff --name-only main...HEAD | wc -l        # >100? split.
-git branch <pr1-branch> <sha-of-last-PR1-commit> # PR1 = main..that commit
-git branch -m <current> <pr2-branch>             # PR2 continues, base = <pr1-branch>
-# push both; gh pr create --base main --head <pr1-branch>
-#            gh pr create --base <pr1-branch> --head <pr2-branch>
-```
+1. Measure against the PR's real base (normally `origin/main`):
+   `pnpm run pr:budget -- --base <base> --prospective`, and see how much is locale source with
+   `git diff --name-only <base> | grep -c '^locales/'`.
+2. If the work does not fit, cut it into the **fewest** slices that each form a complete unit,
+   grouped by the locale module files each touches. Keep commits **atomic per concern** so a
+   slice is a clean branch operation, not a re-edit.
+3. Land the slices **sequentially against `main`**: open the next slice's PR once the previous
+   one merges, with its branch pushed and ready. A stacked PR (base ≠ `main`) gets no hosted CI
+   and no automatic CodeRabbit review. If a stack is unavoidable, trigger each review manually,
+   verify that it ran, and follow the dependent-PR rule in `PR-CI-MERGE-WORKFLOW.md`.
+4. **Do not over-split.** Extra PRs are extra review loops and CI runs.
 
 ## 2. Fetch unresolved threads
 
@@ -167,10 +153,10 @@ for `resolveReviewThread`) paired for each finding.
 
 For **each** finding:
 
-- **Validate against the *current* code** — line anchors are often stale; the issue may already be
+- **Validate against the _current_ code** — line anchors are often stale; the issue may already be
   fixed or may have moved.
 - **If valid →** implement the **real root-cause fix** (not a suppression, not a band-aid). Fix
-  *everything that belongs to it*: code **+ tests + i18n + docs**.
+  _everything that belongs to it_: code **+ tests + i18n + docs**.
 - **If a false positive / by-design →** reply with **evidence** (cite the rule, the established
   pattern, the doc) explaining why no change is made. A reasoned dismissal is a valid resolution.
 - **No scope creep** — address the finding, not unrelated features.
@@ -282,9 +268,9 @@ force-updates `origin/*` refs and, with `fetch.prune` or `remote.origin.prune` s
 
 ### Quick reference — IDs
 
-| Purpose | Identifier | Source |
-|---------|-----------|--------|
-| Reply to a comment (REST) | `databaseId` (numeric) | `comments.nodes[0].databaseId` |
-| Resolve a thread (GraphQL) | `id` (`PRRT_…`) | `reviewThreads.nodes[].id` |
+| Purpose                    | Identifier             | Source                         |
+| -------------------------- | ---------------------- | ------------------------------ |
+| Reply to a comment (REST)  | `databaseId` (numeric) | `comments.nodes[0].databaseId` |
+| Resolve a thread (GraphQL) | `id` (`PRRT_…`)        | `reviewThreads.nodes[].id`     |
 
 **Owner/repo:** `qnbs` / `WorldScript-Studio`.

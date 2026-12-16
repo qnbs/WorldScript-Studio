@@ -20,13 +20,13 @@
 
 ## 2. Gaps found
 
-| # | Gap | Severity |
-|---|-----|----------|
-| G1 | **No SSOT for locale metadata** — codes/names/flags/dir/status duplicated across ~8 places (`I18nContext`, `LanguageSelector`, three `.mjs` scripts, the placeholder test, `i18nBootstrap`, `AiScratchpad`). Adding a language meant editing all of them. | High |
-| G2 | **Dead font wiring** — `--font-ui-cjk` / `--font-ui-greek` existed but no selector consumed them; ja/zh/el fell through the Latin base stack. `Noto Naskh Arabic` was in the RTL editor stack but never fetched. | Medium |
-| G3 | **No quality visibility** — parity checks key coverage only; nothing reported per-locale translation coverage, placeholder integrity, length-overflow risk, or glossary adoption. | Medium |
-| G4 | **Stale contributor docs** — `CONTRIBUTING.md` / issue templates still said "5 locales" while 17 ship. | Low |
-| G5 | **No variant support** — `Language` and all paths assume short 2-letter codes; `pt-BR`/`zh-Hant` need a BCP-47 change. | Deferred |
+| #   | Gap                                                                                                                                                                                                                                                       | Severity |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| G1  | **No SSOT for locale metadata** — codes/names/flags/dir/status duplicated across ~8 places (`I18nContext`, `LanguageSelector`, three `.mjs` scripts, the placeholder test, `i18nBootstrap`, `AiScratchpad`). Adding a language meant editing all of them. | High     |
+| G2  | **Dead font wiring** — `--font-ui-cjk` / `--font-ui-greek` existed but no selector consumed them; ja/zh/el fell through the Latin base stack. `Noto Naskh Arabic` was in the RTL editor stack but never fetched.                                          | Medium   |
+| G3  | **No quality visibility** — parity checks key coverage only; nothing reported per-locale translation coverage, placeholder integrity, length-overflow risk, or glossary adoption.                                                                         | Medium   |
+| G4  | **Stale contributor docs** — `CONTRIBUTING.md` / issue templates still said "5 locales" while 17 ship.                                                                                                                                                    | Low      |
+| G5  | **No variant support** — `Language` and all paths assume short 2-letter codes; `pt-BR`/`zh-Hant` need a BCP-47 change.                                                                                                                                    | Deferred |
 
 ## 3. What this program does
 
@@ -46,4 +46,4 @@
   fallback for Beta locales (tag-dense HTML the free endpoint mangles).
 - The `Language` union must stay a literal union (derived via `as const`) for exhaustiveness — the
   typecheck gate enforces this.
-- PR-size ≤ ~100 files so CodeAnt reviews each PR; language content fans out, so they are stacked.
+- PR size stays inside the cumulative PR budget (`scripts/check-pr-size.mjs`); language content fans out, so it lands in sequential slices against `main`.
