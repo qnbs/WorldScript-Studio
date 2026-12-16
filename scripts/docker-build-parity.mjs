@@ -8,6 +8,11 @@ export const BUNDLE_CHECK = 'scripts/check-image-bundle.mjs';
 
 const BUILD_PUSH = 'docker/build-push-action@';
 const SETUP_BUILDX = 'docker/setup-buildx-action@';
+// The builder's only inputs, exactly: BuildKit and the digest-pinned Docker Hub base images come through Google's Docker Hub mirror, because Docker Hub rate-limits shared runners (429).
+export const BUILDX_INPUTS = Object.freeze({
+  'driver-opts': 'image=mirror.gcr.io/moby/buildkit:buildx-stable-1',
+  'buildkitd-config-inline': '[registry."docker.io"]\n  mirrors = ["mirror.gcr.io"]\n',
+});
 const CHECKOUT = 'actions/checkout@';
 const LOGIN = 'docker/login-action@';
 const EXTRACT = 'docker cp';
@@ -193,7 +198,10 @@ function canonicalErrors(job, name) {
 const CHECK_PREFIX = [
   (step) => onlyKeys(step, ['name', 'uses', 'with']) && usesOf(step).startsWith(CHECKOUT),
   (step) => onlyKeys(step, ['name', 'run']) && runOf(step) === CONTEXT_CHECK_RUN,
-  (step) => onlyKeys(step, ['name', 'uses']) && usesOf(step).startsWith(SETUP_BUILDX),
+  (step) =>
+    onlyKeys(step, ['name', 'uses', 'with']) &&
+    usesOf(step).startsWith(SETUP_BUILDX) &&
+    sameJson(step.with, BUILDX_INPUTS),
 ];
 
 function checkPrefixErrors(check) {
