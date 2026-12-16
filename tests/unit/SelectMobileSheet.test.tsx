@@ -341,6 +341,23 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
     expect(within(dialog).getByRole('listbox', { name: 'Model 03' })).toBeTruthy();
   });
 
+  it('names the sheet by the placeholder when the selected option has an empty label', () => {
+    setNarrowViewport(true);
+    const options = [{ value: 'none', label: '' }, ...MODELS];
+    render(
+      <Select
+        value="none"
+        onChange={vi.fn()}
+        options={options}
+        placeholder="Choose model"
+        searchable
+      />,
+    );
+    tapOpen(screen.getByRole('button', { name: /Choose model/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Choose model' });
+    expect(within(dialog).getByRole('listbox', { name: 'Choose model' })).toBeTruthy();
+  });
+
   it('resolves aria-label, then a <label>, then the selected option, then the placeholder', () => {
     const trigger = document.createElement('button');
     trigger.id = 'name-order';
@@ -355,6 +372,9 @@ describe('Select accessible name without ariaLabel (#1397)', () => {
     expect(controlNameOf(null, text)).toBe('Selected');
     expect(controlNameOf(null, { placeholder: 'Placeholder' })).toBe('Placeholder');
     expect(controlNameOf(null, { selectedLabel: 'Selected' })).toBe('Selected');
+    expect(controlNameOf(null, { selectedLabel: '', placeholder: 'Placeholder' })).toBe(
+      'Placeholder',
+    );
     expect(controlNameOf(null, {})).toBe('');
     label.remove();
     trigger.remove();

@@ -57,14 +57,15 @@ function filterGroups(groups: SelectOptionGroup[] | undefined, matches: OptionMa
 }
 
 /**
- * The trigger's visible text: the selected option's label, otherwise the placeholder. The trigger
- * renders it and `controlNameOf` falls back to it, so the two cannot name the control differently.
+ * The trigger's visible text: the selected option's label, otherwise the placeholder (also when
+ * the selected label is empty). The trigger renders it and `controlNameOf` falls back to it, so
+ * the two cannot name the control differently.
  */
 export function visibleTextOf(names: {
   placeholder?: string | undefined;
   selectedLabel?: string | undefined;
 }): string {
-  return names.selectedLabel ?? names.placeholder ?? '';
+  return names.selectedLabel || names.placeholder || '';
 }
 
 /**
