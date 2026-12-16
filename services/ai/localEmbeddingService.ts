@@ -2,12 +2,19 @@
 // QNBS-v3 (#1402): embedding loads are cache-only in every AI mode; only downloadEmbeddingModel() may fetch the weights.
 
 import { ensureInferencePool } from '../workerBusManager';
-import { hasCachedModelWeights } from './modelFetchGate';
+import { hasCachedModelFiles } from './modelFetchGate';
 
 export const EMBEDDING_MODEL = 'Xenova/all-MiniLM-L6-v2';
 // QNBS-v3 (#1402): measured 2026-12-16 at revision 751bff37 (Apache-2.0): 22,972,370 B ONNX weights (sha256 afdb6f1a…bdb1) + 711,661 B tokenizer + configs ≈ 23.7 MB.
 export const EMBEDDING_MODEL_DOWNLOAD_MB = 24;
 export const EMBEDDING_MODEL_SOURCE = 'huggingface.co';
+// QNBS-v3: every file the cache-only feature-extraction load reads (transformers.js 4.3.2: config, tokenizer pair, q8 weights).
+export const EMBEDDING_MODEL_FILES: readonly string[] = [
+  'config.json',
+  'tokenizer.json',
+  'tokenizer_config.json',
+  'onnx/model_quantized.onnx',
+];
 // QNBS-v3: the bucket transformers.js writes to (packages/ai-core/src/vendor-transformers.ts env.cacheKey).
 const MODEL_CACHE_NAME = 'worldscript-transformers-cache';
 const MAX_INPUT_CHARS = 512;
@@ -142,12 +149,16 @@ export async function embedText(
 }
 
 /**
- * QNBS-v3 (#1402): whether the embedding weights are in the app's model cache. Embedding loads are
+ * QNBS-v3 (#1402): whether every embedding model file is in the app's model cache. Embedding loads are
  * cache-only, so this is what decides between semantic and keyword ranking. False when the Cache
  * API is missing or fails: the status then says "not downloaded", which is what loading would find.
  */
 export function isEmbeddingModelDownloaded(): Promise<boolean> {
-  return hasCachedModelWeights({ modelId: EMBEDDING_MODEL, cacheName: MODEL_CACHE_NAME });
+  return hasCachedModelFiles({
+    modelId: EMBEDDING_MODEL,
+    cacheName: MODEL_CACHE_NAME,
+    files: EMBEDDING_MODEL_FILES,
+  });
 }
 
 export interface EmbeddingModelDownloadOptions {
@@ -166,9 +177,12 @@ export async function downloadEmbeddingModel(
 ): Promise<void> {
   const { signal, onProgress } = options;
   const bus = await acquireInferenceBus(signal);
-  const handle = bus.enqueue<{ task: string; modelId: string }, true>(
+  const handle = bus.enqueue<
+    { task: string; modelId: string; requiredFiles: readonly string[] },
+    true
+  >(
     'inference.download',
-    { task: 'feature-extraction', modelId: EMBEDDING_MODEL },
+    { task: 'feature-extraction', modelId: EMBEDDING_MODEL, requiredFiles: EMBEDDING_MODEL_FILES },
     {
       capabilities: ['inference.embed'],
       // QNBS-v3: a failed download is reported, never silently repeated.

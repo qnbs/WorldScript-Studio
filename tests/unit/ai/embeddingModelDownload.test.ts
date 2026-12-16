@@ -15,6 +15,7 @@ const {
   downloadEmbeddingModel,
   EMBEDDING_MODEL,
   EMBEDDING_MODEL_DOWNLOAD_MB,
+  EMBEDDING_MODEL_FILES,
   EMBEDDING_MODEL_SOURCE,
   embedText,
   clearEmbeddingCache,
@@ -48,7 +49,18 @@ describe('downloadEmbeddingModel', () => {
       { capabilities?: unknown; retryPolicy?: unknown; onProgress?: unknown },
     ];
     expect(taskType).toBe('inference.download');
-    expect(payload).toEqual({ task: 'feature-extraction', modelId: EMBEDDING_MODEL });
+    expect(payload).toEqual({
+      task: 'feature-extraction',
+      modelId: EMBEDDING_MODEL,
+      requiredFiles: EMBEDDING_MODEL_FILES,
+    });
+    // QNBS-v3: config, both tokenizer files and the q8 weights — what the cache-only load reads.
+    expect(EMBEDDING_MODEL_FILES).toEqual([
+      'config.json',
+      'tokenizer.json',
+      'tokenizer_config.json',
+      'onnx/model_quantized.onnx',
+    ]);
     expect(opts.capabilities).toEqual(['inference.embed']);
     expect(opts.retryPolicy).toEqual({ maxRetries: 0 });
     expect(opts.onProgress).toBeUndefined();
@@ -140,16 +152,17 @@ describe('isEmbeddingModelDownloaded', () => {
     return open;
   }
 
-  it('is true when the model weights are in the app cache bucket', async () => {
-    const open = stubCache([
-      `https://huggingface.co/${EMBEDDING_MODEL}/resolve/main/config.json`,
-      `https://huggingface.co/${EMBEDDING_MODEL}/resolve/main/onnx/model_quantized.onnx`,
-    ]);
+  it('is true when every model file is in the app cache bucket', async () => {
+    const open = stubCache(
+      EMBEDDING_MODEL_FILES.map(
+        (file) => `https://huggingface.co/${EMBEDDING_MODEL}/resolve/main/${file}`,
+      ),
+    );
     await expect(isEmbeddingModelDownloaded()).resolves.toBe(true);
     expect(open).toHaveBeenCalledWith('worldscript-transformers-cache');
   });
 
-  it('is false when only configs or another model are cached', async () => {
+  it('is false when the weights are missing or belong to another model', async () => {
     stubCache([
       `https://huggingface.co/${EMBEDDING_MODEL}/resolve/main/config.json`,
       'https://huggingface.co/Xenova/whisper-tiny.en/resolve/main/onnx/encoder_model_quantized.onnx',

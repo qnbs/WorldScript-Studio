@@ -106,21 +106,41 @@ export function createModelFetchGate(options: ModelFetchGateOptions): FetchLike 
   };
 }
 
+function hasCacheApi(): boolean {
+  return typeof caches !== 'undefined' && typeof caches.open === 'function';
+}
+
+/** The file path inside the model repo (`onnx/model.onnx`) of a `…/<model>/resolve/<revision>/<file>` URL. */
+function repoFileOf(request: Request, modelId: string): string | null {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(request.url).pathname);
+  } catch {
+    return null;
+  }
+  const marker = `/${modelId}/resolve/`;
+  const at = pathname.indexOf(marker);
+  if (at === -1) return null;
+  const afterRevision = pathname.slice(at + marker.length).indexOf('/');
+  if (afterRevision === -1) return null;
+  return pathname.slice(at + marker.length + afterRevision + 1);
+}
+
 /**
- * Whether a model's ONNX weights are stored in a Cache API bucket. False when the Cache API is
- * missing or fails, which is also what a cache-only load would find.
+ * Whether every listed file of a model is stored in a Cache API bucket, so a cache-only load can
+ * read it. False for an empty list, without the Cache API, or when it fails: what loading would find.
  */
-export async function hasCachedModelWeights(model: {
+export async function hasCachedModelFiles(model: {
   readonly modelId: string;
   readonly cacheName: string;
+  readonly files: readonly string[];
 }): Promise<boolean> {
-  const { modelId, cacheName } = model;
-  if (typeof caches === 'undefined' || typeof caches.open !== 'function') return false;
+  const { modelId, cacheName, files } = model;
+  if (files.length === 0 || !hasCacheApi()) return false;
   try {
-    const cache = await caches.open(cacheName);
-    const requests = await cache.keys();
-    const modelPath = `/${modelId}/resolve/`;
-    return requests.some(({ url }) => url.includes(modelPath) && url.endsWith('.onnx'));
+    const requests = await (await caches.open(cacheName)).keys();
+    const stored = new Set(requests.map((request) => repoFileOf(request, modelId)));
+    return files.every((file) => stored.has(file));
   } catch {
     return false;
   }

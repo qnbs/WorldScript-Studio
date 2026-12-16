@@ -187,6 +187,7 @@ describe('inference.worker (v2) handleInference', () => {
 describe('inference.worker (v2) model download gate', () => {
   const MODEL = 'Xenova/all-MiniLM-L6-v2';
   const MODEL_URL = `https://huggingface.co/${MODEL}/resolve/main/onnx/model_quantized.onnx`;
+  const REQUIRED = ['config.json', 'tokenizer.json', 'onnx/model_quantized.onnx'];
   let networkFetch: ReturnType<typeof vi.fn>;
   let cachedUrls: string[];
   let openedCaches: string[];
@@ -195,7 +196,7 @@ describe('inference.worker (v2) model download gate', () => {
     vi.resetAllMocks();
     networkFetch = vi.fn(async () => new Response('weights', { status: 200 }));
     vi.stubGlobal('fetch', networkFetch);
-    cachedUrls = [MODEL_URL];
+    cachedUrls = REQUIRED.map((file) => `https://huggingface.co/${MODEL}/resolve/main/${file}`);
     openedCaches = [];
     vi.stubGlobal('caches', {
       open: async (name: string) => {
@@ -213,7 +214,7 @@ describe('inference.worker (v2) model download gate', () => {
   function downloadCtx(overrides: Partial<WorkerHandlerContext> = {}): WorkerHandlerContext {
     return makeCtx({
       taskType: 'inference.download',
-      payload: { task: 'feature-extraction', modelId: MODEL },
+      payload: { task: 'feature-extraction', modelId: MODEL, requiredFiles: REQUIRED },
       ...overrides,
     });
   }
@@ -282,8 +283,9 @@ describe('inference.worker (v2) model download gate', () => {
     expect(afterwards?.status).toBe(403);
   });
 
-  it('fails when transformers.js could not store the weights (quota or blocked storage)', async () => {
-    cachedUrls = [];
+  it('fails when transformers.js could not store a required file (quota or blocked storage)', async () => {
+    // QNBS-v3: the weights alone are not enough — the cache-only load also reads the tokenizer.
+    cachedUrls = cachedUrls.filter((u) => !u.endsWith('/tokenizer.json'));
     const emitProgress = vi.fn();
     mockPipelineFactory.mockResolvedValue(Object.assign(vi.fn(), { dispose: vi.fn() }));
     await expect(handleModelDownload(downloadCtx({ emitProgress }))).rejects.toThrow(
@@ -291,6 +293,13 @@ describe('inference.worker (v2) model download gate', () => {
     );
     expect(openedCaches).toEqual(['worldscript-transformers-cache']);
     expect(emitProgress).not.toHaveBeenCalledWith('done', 1, 'Complete');
+  });
+
+  it('fails closed when the download request names no required files', async () => {
+    mockPipelineFactory.mockResolvedValue(Object.assign(vi.fn(), { dispose: vi.fn() }));
+    await expect(
+      handleModelDownload(downloadCtx({ payload: { task: 'feature-extraction', modelId: MODEL } })),
+    ).rejects.toThrow(MODEL_NOT_STORED);
   });
 
   it('revokes access when the download fails', async () => {

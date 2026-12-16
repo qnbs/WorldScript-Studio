@@ -4,7 +4,7 @@ import {
   createModelDownloadAuthorizations,
   createModelFetchGate,
   type FetchLike,
-  hasCachedModelWeights,
+  hasCachedModelFiles,
   MODEL_DOWNLOAD_NOT_AUTHORIZED,
   modelIdOfRemoteUrl,
 } from '../../../services/ai/modelFetchGate';
@@ -178,42 +178,54 @@ describe('createModelFetchGate', () => {
   });
 });
 
-describe('hasCachedModelWeights', () => {
+describe('hasCachedModelFiles', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  const FILES = ['config.json', 'tokenizer.json', 'onnx/model_quantized.onnx'];
+  const url = (file: string, model = MODEL, revision = 'main') =>
+    `${HF}${model}/resolve/${revision}/${file}`;
+  const check = (files: string[], modelId = MODEL) =>
+    hasCachedModelFiles({ modelId, cacheName: 'bucket', files });
+
   function stubCache(urls: string[]) {
-    const open = vi.fn(async () => ({ keys: async () => urls.map((url) => new Request(url)) }));
+    const open = vi.fn(async () => ({ keys: async () => urls.map((u) => new Request(u)) }));
     vi.stubGlobal('caches', { open });
     return open;
   }
 
-  it('finds the ONNX weights of exactly this model in the named bucket', async () => {
-    const open = stubCache([`${HF}${MODEL}/resolve/main/config.json`, MODEL_URL]);
-    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
-      true,
-    );
+  it('is true only when every listed file of this model is in the named bucket', async () => {
+    const open = stubCache(FILES.map((f) => url(f)));
+    await expect(check(FILES)).resolves.toBe(true);
     expect(open).toHaveBeenCalledWith('bucket');
-    await expect(
-      hasCachedModelWeights({ modelId: 'Xenova/other', cacheName: 'bucket' }),
-    ).resolves.toBe(false);
+    await expect(check(FILES, 'Xenova/other')).resolves.toBe(false);
   });
 
-  it('is false with configs only, without the Cache API, or when it fails', async () => {
-    stubCache([`${HF}${MODEL}/resolve/main/config.json`]);
-    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
-      false,
-    );
+  it('is false when one file is missing, even with the weights stored', async () => {
+    stubCache([url('config.json'), url('onnx/model_quantized.onnx')]);
+    await expect(check(FILES)).resolves.toBe(false);
+  });
+
+  it('matches whole repo paths, not suffixes, under any revision', async () => {
+    stubCache([
+      url('tokenizer_config.json'),
+      url('tokenizer.json', MODEL, '751bff37'),
+      url('onnx/model_quantized.onnx'),
+    ]);
+    // QNBS-v3: tokenizer_config.json must not satisfy config.json.
+    await expect(check(FILES)).resolves.toBe(false);
+    await expect(check(['tokenizer.json', 'onnx/model_quantized.onnx'])).resolves.toBe(true);
+  });
+
+  it('is false for an empty file list, without the Cache API, or when it fails', async () => {
+    stubCache(FILES.map((f) => url(f)));
+    await expect(check([])).resolves.toBe(false);
     vi.stubGlobal('caches', undefined);
-    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
-      false,
-    );
+    await expect(check(FILES)).resolves.toBe(false);
     vi.stubGlobal('caches', {
       open: async () => {
         throw new Error('SecurityError');
       },
     });
-    await expect(hasCachedModelWeights({ modelId: MODEL, cacheName: 'bucket' })).resolves.toBe(
-      false,
-    );
+    await expect(check(FILES)).resolves.toBe(false);
   });
 });

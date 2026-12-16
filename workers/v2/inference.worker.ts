@@ -10,7 +10,7 @@ import {
   createModelDownloadAuthorizations,
   createModelFetchGate,
   type FetchLike,
-  hasCachedModelWeights,
+  hasCachedModelFiles,
 } from '../../services/ai/modelFetchGate';
 import { PipelineLruCache } from '../../services/ai/pipelineLruCache';
 
@@ -153,6 +153,8 @@ interface DownloadRequest {
   readonly task: string;
   readonly modelId: string;
   readonly quantized?: boolean;
+  /** Repo paths a cache-only load of this model reads; the download succeeds only when all are stored. */
+  readonly requiredFiles?: readonly string[];
 }
 
 // QNBS-v3: freeing the download's session is best-effort; whether the files were stored is checked next.
@@ -185,9 +187,16 @@ async function fetchModelIntoCache(
 }
 
 // QNBS-v3: transformers.js swallows a failed cache write (quota, blocked storage); later loads are cache-only, so verify.
-async function verifyModelStored(transformers: TransformersModule, modelId: string): Promise<void> {
-  const cacheName = transformers.env.cacheKey ?? '';
-  if (!(await hasCachedModelWeights({ modelId, cacheName }))) throw new Error(MODEL_NOT_STORED);
+async function verifyModelStored(
+  transformers: TransformersModule,
+  req: DownloadRequest,
+): Promise<void> {
+  const stored = await hasCachedModelFiles({
+    modelId: req.modelId,
+    cacheName: transformers.env.cacheKey ?? '',
+    files: req.requiredFiles ?? [],
+  });
+  if (!stored) throw new Error(MODEL_NOT_STORED);
 }
 
 export async function handleModelDownload(ctx: WorkerHandlerContext): Promise<true> {
@@ -196,7 +205,7 @@ export async function handleModelDownload(ctx: WorkerHandlerContext): Promise<tr
   const transformers = await getTransformers();
   await fetchModelIntoCache(transformers, req, ctx);
   assertNotAborted(ctx.signal);
-  await verifyModelStored(transformers, req.modelId);
+  await verifyModelStored(transformers, req);
   ctx.emitProgress('done', 1, 'Complete');
   return true;
 }
