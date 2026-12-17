@@ -54,6 +54,7 @@ const mockLoggerError = vi.fn();
 const mockLoggerWarn = vi.fn();
 const mockSaveEnvelope = vi.fn((data: unknown) => data);
 const mockRebuildHybridRagIndex = vi.fn().mockResolvedValue(undefined);
+const mockDuckdbDualWrite = vi.fn().mockResolvedValue(true);
 const mockRunCodexExcerptEncryptionMigration = vi
   .fn()
   .mockResolvedValue({ migrated: 0, aborted: false });
@@ -163,7 +164,7 @@ vi.mock('../../services/duckdb/duckdbListenerLoader', () => ({
   ),
   loadDuckdbAnalytics: vi.fn(() =>
     Promise.resolve({
-      duckdbDualWrite: vi.fn().mockResolvedValue(undefined),
+      duckdbDualWrite: mockDuckdbDualWrite,
       withDuckDbRetry: vi.fn((fn: () => Promise<unknown>) => fn()),
       duckdbCodexWrite: vi.fn().mockResolvedValue(undefined),
     }),
@@ -929,6 +930,18 @@ describe('analytics privacy opt-out gating', () => {
     // Opt out AFTER the call was made — a live thunk must now report false; a captured boolean wouldn't.
     store.dispatch(settingsActions.setPrivacy({ analyticsEnabled: false }));
     expect(gate()).toBe(false);
+  });
+
+  // QNBS-v3 (#1438): the analytics dual-write re-checks the opt-out at every statement, so it receives the same live gate.
+  it('passes the analytics dual-write a live gate, not a snapshot', async () => {
+    const store = makeFullStore();
+    store.dispatch(projectActions.addManuscriptSection({ title: 'Scene' }));
+    await vi.advanceTimersByTimeAsync(6000);
+    const gate = mockDuckdbDualWrite.mock.calls.at(-1)?.[8];
+    expect(typeof gate).toBe('function');
+    expect((gate as () => boolean)()).toBe(true);
+    store.dispatch(settingsActions.setPrivacy({ analyticsEnabled: false }));
+    expect((gate as () => boolean)()).toBe(false);
   });
 });
 

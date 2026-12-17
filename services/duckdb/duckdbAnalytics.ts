@@ -251,7 +251,65 @@ export async function queryCrossProjectSearch(
   return res.ok ? (res.rows as unknown as CrossProjectSearchRow[]) : [];
 }
 
-/** Upsert project metadata and writing history rows (non-sensitive plaintext only). */
+/** A manuscript section as the analytics mirror stores it. */
+export interface DuckdbSectionWrite {
+  id: string;
+  title: string;
+  wordCount: number;
+  status?: string | undefined;
+  position: number;
+  // QNBS-v3: scene_start populated for v_scene_overlap; absent for pre-P3 callers.
+  scene_start?: string | undefined;
+}
+
+/** Rows per sections upsert statement (#1438): N sections take ceil(N / 200) worker round trips instead of N. */
+export const SECTION_UPSERT_BATCH_SIZE = 200;
+
+/** The project and timestamp every row of one dual-write shares. */
+export interface SectionUpsertContext {
+  projectId: string;
+  now: string;
+}
+
+function sectionValuesRow({ projectId, now }: SectionUpsertContext, s: DuckdbSectionWrite): string {
+  return `('${esc(s.id)}', '${esc(projectId)}', '${esc(s.title)}',
+         ${s.wordCount}, '${esc(s.status ?? 'draft')}', ${s.position},
+         ${s.scene_start ? `'${esc(s.scene_start)}'` : 'NULL'}, '${now}')`;
+}
+
+/**
+ * The sections upsert statements, at most SECTION_UPSERT_BATCH_SIZE rows each (#1438). Given one key twice in a
+ * statement, DuckDB-WASM 1.32 silently keeps the first row, while the former one-statement-per-section loop left the
+ * last one stored; so a repeated section id keeps only its last occurrence.
+ */
+export function sectionUpsertStatements(
+  context: SectionUpsertContext,
+  sections: readonly DuckdbSectionWrite[],
+): string[] {
+  const latest = new Map<string, DuckdbSectionWrite>();
+  for (const s of sections) {
+    latest.delete(s.id);
+    latest.set(s.id, s);
+  }
+  const rows = [...latest.values()].map((s) => sectionValuesRow(context, s));
+  const statements: string[] = [];
+  for (let i = 0; i < rows.length; i += SECTION_UPSERT_BATCH_SIZE) {
+    statements.push(
+      `INSERT INTO sections (section_id, project_id, title, word_count, status, position, scene_start, indexed_at)
+       VALUES ${rows.slice(i, i + SECTION_UPSERT_BATCH_SIZE).join(',\n         ')}
+       ON CONFLICT (section_id) DO UPDATE SET
+         word_count = EXCLUDED.word_count, status = EXCLUDED.status,
+         position = EXCLUDED.position, scene_start = EXCLUDED.scene_start,
+         indexed_at = EXCLUDED.indexed_at`,
+    );
+  }
+  return statements;
+}
+
+/**
+ * Upsert project metadata, writing history and section rows (non-sensitive plaintext only). `isAllowed` is re-checked
+ * at every statement's dispatch; resolves false when it closed first, so nothing after that statement was written.
+ */
 export async function duckdbDualWrite(
   projectId: string,
   title: string,
@@ -260,20 +318,13 @@ export async function duckdbDualWrite(
   targetWordCount: number | undefined,
   targetDate: string | null | undefined,
   writingHistory: { date: string; words: number }[],
-  sections: {
-    id: string;
-    title: string;
-    wordCount: number;
-    status?: string | undefined;
-    position: number;
-    // QNBS-v3: scene_start populated for v_scene_overlap; absent for pre-P3 callers.
-    scene_start?: string | undefined;
-  }[],
-): Promise<void> {
+  sections: DuckdbSectionWrite[],
+  isAllowed: () => boolean = () => true,
+): Promise<boolean> {
   const now = new Date().toISOString();
 
   // Upsert project row
-  await execOrThrow(
+  const projectWritten = await execOrThrow(
     `INSERT INTO projects (project_id, title, logline, total_word_count, target_word_count, target_date, updated_at)
      VALUES ('${esc(projectId)}', '${esc(title)}', '${esc(logline)}', ${totalWordCount},
        ${targetWordCount ?? 'NULL'}, ${targetDate ? `'${esc(targetDate)}'` : 'NULL'}, '${now}')
@@ -283,32 +334,30 @@ export async function duckdbDualWrite(
        target_word_count = EXCLUDED.target_word_count,
        target_date = EXCLUDED.target_date,
        updated_at = EXCLUDED.updated_at`,
+    undefined,
+    isAllowed,
   );
+  if (!projectWritten) return false;
 
   // Upsert writing_history rows
   if (writingHistory.length > 0) {
     const vals = writingHistory
       .map((h) => `('${esc(projectId)}', '${esc(h.date)}', ${h.words})`)
       .join(',');
-    await execOrThrow(
+    const historyWritten = await execOrThrow(
       `INSERT INTO writing_history (project_id, date, words) VALUES ${vals}
        ON CONFLICT (project_id, date) DO UPDATE SET words = EXCLUDED.words`,
+      undefined,
+      isAllowed,
     );
+    if (!historyWritten) return false;
   }
 
   // Upsert section word counts + scene_start for timeline overlap view
-  for (const s of sections) {
-    await execOrThrow(
-      `INSERT INTO sections (section_id, project_id, title, word_count, status, position, scene_start, indexed_at)
-       VALUES ('${esc(s.id)}', '${esc(projectId)}', '${esc(s.title)}',
-         ${s.wordCount}, '${esc(s.status ?? 'draft')}', ${s.position},
-         ${s.scene_start ? `'${esc(s.scene_start)}'` : 'NULL'}, '${now}')
-       ON CONFLICT (section_id) DO UPDATE SET
-         word_count = EXCLUDED.word_count, status = EXCLUDED.status,
-         position = EXCLUDED.position, scene_start = EXCLUDED.scene_start,
-         indexed_at = EXCLUDED.indexed_at`,
-    );
+  for (const sql of sectionUpsertStatements({ projectId, now }, sections)) {
+    if (!(await execOrThrow(sql, undefined, isAllowed))) return false;
   }
+  return true;
 }
 
 export interface DuckdbRagChunkWrite {

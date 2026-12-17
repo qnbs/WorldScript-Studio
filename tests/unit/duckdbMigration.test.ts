@@ -42,7 +42,7 @@ const sampleProject = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockExec.mockResolvedValue({ messageId: 'm', ok: true });
-  mockDualWrite.mockResolvedValue(undefined);
+  mockDualWrite.mockResolvedValue(true);
 });
 
 describe('isMigrated', () => {
@@ -84,6 +84,16 @@ describe('runIfNeeded', () => {
       (sql as string).includes('INSERT INTO _meta'),
     );
     expect(markerCall).toBeUndefined();
+  });
+
+  // QNBS-v3 (#1438): the gate is re-checked at each statement, so a mid-seed opt-out leaves the seed unmarked.
+  it('passes shouldPersist to the writes and writes no marker when they stop at a closed gate', async () => {
+    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
+    mockDualWrite.mockResolvedValueOnce(false);
+    const shouldPersist = () => true;
+    await expect(runIfNeeded(sampleProject, shouldPersist)).resolves.toEqual({ aborted: true });
+    expect(mockDualWrite.mock.calls[0]?.[8]).toBe(shouldPersist);
+    expect(mockExec).not.toHaveBeenCalled();
   });
 
   it('writes _meta marker after successful migration', async () => {
