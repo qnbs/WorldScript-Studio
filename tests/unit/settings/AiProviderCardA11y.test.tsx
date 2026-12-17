@@ -6,6 +6,7 @@ import { detectWebGpuDetails } from '../../../services/ai/webGpuDetectorService'
 import {
   listLocalBackendModels,
   scanLocalOpenAiCompatibleEndpoints,
+  testAIConnection,
 } from '../../../services/aiProviderService';
 import type { AdvancedAiSettings, AIProvider } from '../../../types';
 
@@ -236,6 +237,25 @@ describe('announced outcomes (desktop)', () => {
     await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsEmpty'));
     expect(list).not.toHaveTextContent('settings.ai.modelsFound');
   });
+
+  it.each([
+    ['unreachable', 'settings.ai.modelsLoadFailed'],
+    ['timeout', 'settings.ai.modelsLoadFailed'],
+    ['invalidResponse', 'settings.ai.modelsLoadFailed'],
+    ['noModels', 'settings.ai.modelsEmpty'],
+  ] as const)(
+    'an empty list from a server whose check reports %s announces %s',
+    async (kind, key) => {
+      vi.mocked(testAIConnection).mockResolvedValueOnce({ ok: false, kind });
+      await loadModels(async () => []);
+      const list = screen.getByTestId('ollama-model-list');
+      await waitFor(() => expect(list).toHaveTextContent(key));
+      expect(testAIConnection).toHaveBeenCalledWith(
+        'ollama',
+        expect.objectContaining({ ollamaBaseUrl: 'http://localhost:11434' }),
+      );
+    },
+  );
 
   it('announces a failed model load instead of swallowing it', async () => {
     await loadModels(async () => {

@@ -259,14 +259,16 @@ describe('AiProviderCard — ollama provider (#266)', () => {
 
   it('desktop: uses the LM Studio preset for the explicit model and connection diagnostics', async () => {
     setDesktopRuntime(true);
-    vi.mocked(testAIConnection).mockResolvedValueOnce({
+    const reachable: Awaited<ReturnType<typeof testAIConnection>> = {
       ok: true,
       localServer: {
         normalizedEndpoint: 'http://127.0.0.1:1234/v1',
         transport: 'tauri-http',
         modelNames: ['local-model'],
       },
-    });
+    };
+    // The same reachable server answers the empty-list probe and then the explicit connection test.
+    vi.mocked(testAIConnection).mockResolvedValueOnce(reachable).mockResolvedValueOnce(reachable);
     const user = userEvent.setup();
     render(
       <AiProviderCard
