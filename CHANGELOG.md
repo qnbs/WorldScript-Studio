@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Agent rules in English, checked automatically:** the coding rules that AI agents and review bots read are now English throughout. Paths, file names and examples that no longer existed are corrected, and new guidance covers accessible controls, translation and tests. A new check (`pnpm run rules:check`, part of the docs and pre-push checks) keeps every path, link, script and glob in these files pointing at something real (PR #1454).
+
 - **Code health: AI provider settings card restructured:** the card that configures the AI provider is split into one block per provider and a separate connection hook, with no visible change. CodeScene code health of the card rises from 6.28 to 10.0 (PR #1451; issue #1439).
 
 - **Faster analytics sync for long manuscripts:** with analytics turned on, the local analytics mirror now saves manuscript sections in batches of up to 200 instead of one write per section, about 30 times less database work for 2,000 sections in our measurement. Turning analytics off now also stops a sync that is already running before its next write (PR #1450; issue #1438).
