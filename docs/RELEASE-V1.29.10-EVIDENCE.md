@@ -28,8 +28,9 @@ model download card, PWA install metadata). Compatibility is unchanged:
 
 - **Project data:** no storage format change and no migration of authoritative data. The AI context index is derived
   from the manuscript; it keeps its record shape and uses the new chunks from its next rebuild.
-- **Dependencies:** `pnpm-lock.yaml` changes only the transitive `semver` copies (#1404). No change to either
-  `Cargo.lock`, the Rust sources or the `Dockerfile` since 1.29.9.
+- **Dependencies:** `pnpm-lock.yaml` changes only the transitive `semver` copies (#1404). `src-tauri/Cargo.lock`
+  changes only the synchronized version of the app's own `worldscript-studio` entry (1.29.9 to 1.29.10); no dependency
+  entry changes in it or in `crates/Cargo.lock`. No Rust source or `Dockerfile` change since 1.29.9.
 - **System requirements:** unchanged; confirmed against the packaged artifacts during qualification.
 
 ## Scope
