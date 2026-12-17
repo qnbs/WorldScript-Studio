@@ -175,6 +175,7 @@ function useLocalModelList(
     setModelLoadOutcome('idle');
     try {
       const models = await listLocalBackendModels(ollamaBaseUrl, localBackendPreset);
+      if (testRequestIdRef.current !== requestId) return;
       const result =
         models.length > 0
           ? { outcome: 'loaded' as const, models }
@@ -266,6 +267,7 @@ interface ConnectionTestRunnerInput {
   localDiagnosticContext: string;
   state: ConnectionTestSetters;
   probeWebGpu: (requestId: number) => void;
+  setIsLoadingModels: (loading: false) => void;
 }
 
 function useConnectionTestRunner({
@@ -275,12 +277,15 @@ function useConnectionTestRunner({
   localDiagnosticContext,
   state,
   probeWebGpu,
+  setIsLoadingModels,
 }: ConnectionTestRunnerInput): () => Promise<void> {
   const { t } = useTranslation();
   const { provider, ollamaBaseUrl, localBackendPreset, openAiCompatibleBaseUrl } = advancedAi;
 
   return useCallback(async () => {
     const requestId = ++testRequestIdRef.current;
+    // QNBS-v3: superseding the load skips its guarded cleanup, so release its busy state here.
+    setIsLoadingModels(false);
     const requestContext = localDiagnosticContext;
     state.setTestStatus('loading');
     state.setTestError('');
@@ -309,6 +314,7 @@ function useConnectionTestRunner({
     browserOllamaEnabled,
     localDiagnosticContext,
     probeWebGpu,
+    setIsLoadingModels,
     state,
     t,
   ]);
@@ -359,6 +365,7 @@ export function useAiProviderConnection({
     browserOllamaEnabled,
     localDiagnosticContext,
     state: test.setters,
+    setIsLoadingModels: models.setIsLoadingModels,
     probeWebGpu,
   });
 

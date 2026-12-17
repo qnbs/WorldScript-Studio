@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiProviderCard } from '../../../components/settings/AiProviderCard';
@@ -289,6 +289,32 @@ describe('announced outcomes (desktop)', () => {
     const list = screen.getByTestId('ollama-model-list');
     await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsLoadFailed'));
     expect(list).not.toHaveTextContent('ECONNREFUSED');
+    expect(list).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('a connection test releases a pending probe without letting it finish a newer load', async () => {
+    const probe = deferred<Awaited<ReturnType<typeof testAIConnection>>>();
+    vi.mocked(testAIConnection)
+      .mockReturnValueOnce(probe.promise)
+      .mockResolvedValueOnce({ ok: true });
+    const user = userEvent.setup();
+    await loadModels(async () => []);
+    expect(testAIConnection).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'settings.ai.testConnection' }));
+    const button = screen.getByRole('button', { name: 'settings.ai.loadModels' });
+    expect(button).toBeEnabled();
+
+    const next = deferred<string[]>();
+    vi.mocked(listLocalBackendModels).mockReturnValueOnce(next.promise);
+    await user.click(button);
+    await act(async () => {
+      probe.resolve({ ok: true });
+    });
+    const list = screen.getByTestId('ollama-model-list');
+    expect(list).toHaveAttribute('aria-busy', 'true');
+    expect(list).not.toHaveTextContent('settings.ai.modelsEmpty');
+    next.resolve(['fresh']);
+    expect(await screen.findByRole('button', { name: 'fresh' })).toBeTruthy();
     expect(list).toHaveAttribute('aria-busy', 'false');
   });
 
