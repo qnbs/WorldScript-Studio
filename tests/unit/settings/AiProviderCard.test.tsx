@@ -297,7 +297,8 @@ describe('AiProviderCard — ollama provider (#266)', () => {
     });
     expect(screen.getByText('http://127.0.0.1:1234/v1')).toBeTruthy();
     expect(screen.getByText('settings.ai.localDiagnostic.tauriHttp')).toBeTruthy();
-    expect(screen.getByText('local-model')).toBeTruthy();
+    // The probe's model becomes the list (a chip) and also appears in the connection diagnostic.
+    expect(screen.getAllByText('local-model')).toHaveLength(2);
   });
 
   // QNBS-v3: verify the browser opt-in displays metadata from its separate browser-fetch path.

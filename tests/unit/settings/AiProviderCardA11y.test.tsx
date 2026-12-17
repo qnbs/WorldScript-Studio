@@ -238,6 +238,31 @@ describe('announced outcomes (desktop)', () => {
     expect(list).not.toHaveTextContent('settings.ai.modelsFound');
   });
 
+  it("uses the probe's models when the first list failed transiently but the probe succeeds", async () => {
+    vi.mocked(testAIConnection).mockResolvedValueOnce({
+      ok: true,
+      localServer: {
+        normalizedEndpoint: 'http://localhost:11434',
+        transport: 'tauri-http',
+        modelNames: ['llama3'],
+      },
+    });
+    await loadModels(async () => []);
+    const list = screen.getByTestId('ollama-model-list');
+    await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsFound'));
+    expect(list).not.toHaveTextContent('settings.ai.modelsEmpty');
+    expect(screen.getByRole('button', { name: /llama3/ })).toBeTruthy();
+    expect(testAIConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes no second request when the first list already has models', async () => {
+    await loadModels(async () => ['llama3']);
+    await waitFor(() =>
+      expect(screen.getByTestId('ollama-model-list')).toHaveTextContent('settings.ai.modelsFound'),
+    );
+    expect(testAIConnection).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['unreachable', 'settings.ai.modelsLoadFailed'],
     ['timeout', 'settings.ai.modelsLoadFailed'],

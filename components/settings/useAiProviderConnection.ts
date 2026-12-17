@@ -132,18 +132,20 @@ export type ModelLoadOutcome = 'idle' | 'loaded' | 'failed';
 
 /**
  * The model list API turns every server failure into an empty list. Before announcing "no models",
- * the connection test (which classifies failures) tells a reachable empty server from a broken one.
+ * the connection test (which classifies failures) tells a reachable empty server from a broken one;
+ * when that probe succeeds with models (the first request failed transiently), its models are used.
  */
 async function classifyEmptyModelList(
   advancedAi: Pick<AdvancedAiSettings, 'ollamaBaseUrl' | 'localBackendPreset'>,
   browserOllamaEnabled: boolean,
-): Promise<ModelLoadOutcome> {
+): Promise<{ outcome: ModelLoadOutcome; models: string[] }> {
   const probe = await testAIConnection('ollama', {
     ollamaBaseUrl: advancedAi.ollamaBaseUrl,
     localBackendPreset: advancedAi.localBackendPreset,
     browserOllamaEnabled,
   });
-  return probe.ok || probe.kind === 'noModels' ? 'loaded' : 'failed';
+  const models = probe.ok ? (probe.localServer?.modelNames ?? []) : [];
+  return { outcome: probe.ok || probe.kind === 'noModels' ? 'loaded' : 'failed', models };
 }
 
 function useLocalModelList(
@@ -173,16 +175,16 @@ function useLocalModelList(
     setModelLoadOutcome('idle');
     try {
       const models = await listLocalBackendModels(ollamaBaseUrl, localBackendPreset);
-      const outcome =
+      const result =
         models.length > 0
-          ? 'loaded'
+          ? { outcome: 'loaded' as const, models }
           : await classifyEmptyModelList(
               { ollamaBaseUrl, localBackendPreset },
               browserOllamaEnabled,
             );
       applyIfCurrent(testRequestIdRef, requestId, () => {
-        setOllamaModels(models);
-        setModelLoadOutcome(outcome);
+        setOllamaModels(result.models);
+        setModelLoadOutcome(result.outcome);
       });
     } catch {
       applyIfCurrent(testRequestIdRef, requestId, () => {
