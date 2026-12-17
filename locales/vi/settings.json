@@ -867,5 +867,16 @@
   "settings.ai.localAi.semanticProgressLabel": "Tải xuống mô hình tìm kiếm ngữ nghĩa: {{percent}}%",
   "settings.ai.localAi.semanticDownloadFailed": "Tải xuống thất bại. Ngữ cảnh AI vẫn sử dụng xếp hạng từ khóa.",
   "settings.ai.localAi.semanticReadyAnnounce": "Đã tải về mô hình tìm kiếm ngữ nghĩa.",
-  "settings.ai.localAi.semanticCancelledAnnounce": "Tải xuống mô hình tìm kiếm ngữ nghĩa đã bị hủy."
+  "settings.ai.localAi.semanticCancelledAnnounce": "Tải xuống mô hình tìm kiếm ngữ nghĩa đã bị hủy.",
+  "settings.ai.loadingModels": "Đang tải mô hình…",
+  "settings.ai.openAiCompatUrlPlaceholder": "{{openai}} hay {{openrouter}}",
+  "settings.ai.scanningPorts": "Đang quét các cổng cục bộ…",
+  "settings.ai.webllm.gpuChecking": "Đang kiểm tra WebGPU…",
+  "settings.ai.webllm.vramTier.high": "Cao",
+  "settings.ai.webllm.vramTier.medium": "Trung bình",
+  "settings.ai.webllm.vramTier.low": "Thấp",
+  "settings.ai.modelsFound": "Các mô hình được tìm thấy: {{count}}",
+  "settings.ai.modelsEmpty": "Máy chủ không báo cáo mô hình nào.",
+  "settings.ai.modelsLoadFailed": "Không thể tải mô hình. Kiểm tra xem máy chủ đang chạy và URL có chính xác không.",
+  "settings.ai.scanFailed": "Quét cổng thất bại. Thử lại."
 }
