@@ -173,7 +173,9 @@ async function runDuckDbDualWrite(
         presentData.projectGoals?.targetDate,
         presentData.writingHistory ?? [],
         sections,
-      );
+        // QNBS-v3 (#1438): the opt-out is re-checked at each statement's dispatch, not only before the first one.
+        () => isAnalyticsPersistenceAllowed(api.getState()),
+      ).then(() => undefined);
     }).catch((err: unknown) =>
       logger.warn('DuckDB dual-write failed after retries (non-critical):', err),
     ),

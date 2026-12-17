@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Faster analytics sync for long manuscripts:** with analytics turned on, the local analytics mirror now saves manuscript sections in batches of up to 200 instead of one write per section, about 30 times less database work for 2,000 sections in our measurement. Turning analytics off now also stops a sync that is already running before its next write (PR #1450; issue #1438).
+
 - **Docs: v1.29.10 release record:** the evidence record states what was verified after publication: the packaged index and model-consent run, the release rehearsal, upgrades from the published 1.29.9 packages, cryptographically verified updater signatures, both macOS architectures and the published container image (PR #1449; issue #1444).
 
 ## [1.29.10] — 2026-12-17

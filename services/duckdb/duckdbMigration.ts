@@ -78,7 +78,7 @@ export async function runIfNeeded(
     }
 
     if (!DRY_RUN) {
-      await duckdbDualWrite(
+      const written = await duckdbDualWrite(
         projectId,
         project.title,
         project.logline,
@@ -87,7 +87,15 @@ export async function runIfNeeded(
         project.projectGoals?.targetDate,
         project.writingHistory ?? [],
         sections,
+        shouldPersist,
       );
+      // QNBS-v3 (#1438): an opt-out between statements leaves the seed incomplete, so no marker; re-opt-in retries it.
+      if (!written) {
+        logger.debug(
+          '[duckdbMigration] Seed migration stopped — analytics opt-out during the writes',
+        );
+        return { aborted: true };
+      }
 
       // Write migration marker — only after all inserts succeed
       await duckdbClient.exec(
