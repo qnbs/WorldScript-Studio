@@ -33,6 +33,22 @@ jobs:
           merge-multiple: false
           run-id: 49984496028
           github-token: ${{ github.token }}
+      - name: Write the rehearsal classifier
+        run: |
+          cat > "$RUNNER_TEMP/rehearse.mjs" <<'JS'
+          // A workflow_dispatch build skips updater signing (tauri-build.yml), so exactly the 5 installer .sig files and the 2 macOS updater archives are absent by design.
+          // Every other guard error fails, and the by-design set must be exactly those 7 entries.
+          import { readdirSync } from 'node:fs';
+          const { validateReleaseAssetNames } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/release-assets-guard.mjs`);
+          const [dir, version] = process.argv.slice(2);
+          const { errors } = validateReleaseAssetNames(readdirSync(dir), version);
+          const byDesign = (e) => /^mac(Intel)?Updater: expected exactly one matching asset, found 0$/.test(e) || /^missing release asset: .*\.(deb|rpm|AppImage|exe|msi)\.sig$/.test(e);
+          const other = errors.filter((e) => !byDesign(e));
+          const designed = errors.filter(byDesign);
+          for (const e of other) console.error(`release gate: ${e}`);
+          if (other.length > 0 || designed.length !== 7) { console.error(`unsigned-by-design entries: ${designed.length} (expected 7)`); process.exit(1); }
+          console.log(`inventory ok for ${version}: ${readdirSync(dir).length} files; only the 7 unsigned-by-design updater entries are absent`);
+          JS
       - name: Collect exactly as the release job does (verbatim copy, VERSION fixed to 1.29.10)
         run: |
           set -euo pipefail
@@ -60,35 +76,29 @@ jobs:
             fi
             cp -- "$FILE" "release-assets/$NAME"
           done < <(find downloaded -type f \( -name '*.third-party-notices.txt' -o -name '*.cdx.json' \) -print0)
-          node scripts/release-assets-guard.mjs assets "$VERSION" release-assets
-      - name: Generate and validate the signed updater manifest
+          # Rehearsal deviation: the guard runs through the classifier below, because a dispatch build is unsigned by design.
+          node "$RUNNER_TEMP/rehearse.mjs" release-assets "$VERSION"
+      - name: Record the inventory
         run: |
-          set -euo pipefail
-          node scripts/release-assets-guard.mjs generate 1.29.10 release-assets "$GITHUB_REPOSITORY"
-          node scripts/release-assets-guard.mjs validate 1.29.10 release-assets "$GITHUB_REPOSITORY"
           {
             echo "### Release rehearsal on candidate 026b742e (dispatch 49984496028)"
-            echo "- $(ls release-assets | wc -l) assets collected, guard \`assets\` passed"
-            echo "- latest.json platforms: $(node -e 'const m=require(\"./release-assets/latest.json\");console.log(Object.keys(m.platforms).length+\" (\"+Object.keys(m.platforms).sort().join(\", \")+\")\")')"
-            echo "- version in latest.json: $(node -e 'console.log(require(\"./release-assets/latest.json\").version)')"
+            echo "- $(ls release-assets | wc -l) files collected; the guard reports only the 7 entries a dispatch build leaves unsigned by design (5 installer signatures, 2 macOS updater archives)"
+            echo "- updater signing is proven separately by this dispatch's signing-key preflight (sign, tamper and wrong-key checks); latest.json is generated and validated at tag time before the draft is published"
             echo '```'; (cd release-assets && sha256sum * | sort -k2); echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Negative controls (each must be refused)
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           expect_fail() { local label="$1"; shift; if "$@" >/dev/null 2>&1; then echo "::error::accepted: $label"; return 1; fi; echo "refused as expected: $label"; echo "- refused: $label" >> "$GITHUB_STEP_SUMMARY"; }
           fails=0
-          rm -rf neg && cp -r release-assets neg && rm -f neg/latest.json
-          expect_fail "wrong version 1.29.9" node scripts/release-assets-guard.mjs assets 1.29.9 neg || fails=1
-          rm -rf neg1 && cp -r neg neg1 && rm -f "neg1/$(cd neg1 && ls *.msi | head -1)"
-          expect_fail "missing MSI installer" node scripts/release-assets-guard.mjs assets 1.29.10 neg1 || fails=1
-          rm -rf neg2 && cp -r neg neg2 && cp "neg2/$(cd neg2 && ls *.AppImage | head -1)" "neg2/WorldScript.Studio_1.29.10_extra.AppImage"
-          expect_fail "unexpected extra installer" node scripts/release-assets-guard.mjs assets 1.29.10 neg2 || fails=1
-          rm -rf neg3 && cp -r neg neg3 && mkdir -p old
-          gh release download v1.29.9 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage.sig' --dir old
-          target="$(cd neg3 && ls *_amd64.AppImage.sig | head -1)"
-          cp "old/$(ls old | head -1)" "neg3/$target"
-          expect_fail "updater signature of the published 1.29.9 under the 1.29.10 name" bash -c 'node scripts/release-assets-guard.mjs generate 1.29.10 neg3 "$GITHUB_REPOSITORY" && node scripts/release-assets-guard.mjs validate 1.29.10 neg3 "$GITHUB_REPOSITORY"' || fails=1
+          R="$RUNNER_TEMP/rehearse.mjs"
+          expect_fail "wrong version 1.29.9" node "$R" release-assets 1.29.9 || fails=1
+          rm -rf neg1 && cp -r release-assets neg1 && rm -f "neg1/$(cd neg1 && ls *.msi | head -1)"
+          expect_fail "missing MSI installer" node "$R" neg1 1.29.10 || fails=1
+          rm -rf neg2 && cp -r release-assets neg2 && cp "neg2/$(cd neg2 && ls *.AppImage | head -1)" "neg2/WorldScript.Studio_1.29.10_extra.AppImage"
+          expect_fail "unexpected extra installer" node "$R" neg2 1.29.10 || fails=1
+          rm -rf neg3 && cp -r release-assets neg3 && rm -f "neg3/$(cd neg3 && ls *.cdx.json | head -1)"
+          expect_fail "missing SBOM" node "$R" neg3 1.29.10 || fails=1
+          rm -rf neg4 && cp -r release-assets neg4 && touch "neg4/$(cd neg4 && ls *.msi | head -1).sig"
+          expect_fail "one signature present, so the by-design set is no longer exactly 7" node "$R" neg4 1.29.10 || fails=1
           exit "$fails"
