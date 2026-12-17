@@ -210,6 +210,7 @@ const PROVIDER_FIELDS: Partial<Record<AIProvider, FC<ProviderFieldsContext>>> = 
       advancedAi={c.advancedAi}
       onAdvancedAiPatch={c.onAdvancedAiPatch}
       isLoadingModels={c.connection.isLoadingModels}
+      modelLoadOutcome={c.connection.modelLoadOutcome}
       onLoadModels={c.connection.loadModels}
       ollamaModels={c.connection.ollamaModels}
       onModelSelect={c.onModelSelect}

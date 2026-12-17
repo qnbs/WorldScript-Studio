@@ -42,15 +42,19 @@ export const WebLlmProviderFields: FC<{
       <p>{t('settings.ai.webllmHint')}</p>
 
       {/* GPU status badge */}
-      <div className="flex items-center gap-2" aria-busy={isProbingGpu}>
+      {/* QNBS-v3 (#1452): one live region spans the probe and its result; the result badge alone was mounted only after the probe and not reliably announced. */}
+      <div
+        className="flex items-center gap-2"
+        aria-busy={isProbingGpu}
+        aria-live="polite"
+        data-testid="webgpu-status"
+      >
         <span className="font-medium">{t('settings.ai.webllm.gpuStatus')}:</span>
         {isProbingGpu ? (
           <Spinner className="w-3 h-3" label={t('settings.ai.webllm.gpuChecking')} />
         ) : (
           <span
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${gpuStatusBadgeClass(gpuInfo.status)}`}
-            role="status"
-            aria-live="polite"
           >
             {t(GPU_STATUS_LABEL_KEY[gpuInfo.status])}
           </span>

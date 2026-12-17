@@ -127,6 +127,9 @@ function useConnectionTestState(testRequestIdRef: RequestIdRef, localDiagnosticC
   return { testStatus, testError, visibleLocalDiagnostic, setters };
 }
 
+/** Result of the last model load: `loaded` with an empty list means the server reported none. */
+export type ModelLoadOutcome = 'idle' | 'loaded' | 'failed';
+
 function useLocalModelList(
   testRequestIdRef: RequestIdRef,
   advancedAi: Pick<AdvancedAiSettings, 'ollamaBaseUrl' | 'localBackendPreset'>,
@@ -135,6 +138,12 @@ function useLocalModelList(
   const { ollamaBaseUrl, localBackendPreset } = advancedAi;
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [modelLoadOutcome, setModelLoadOutcome] = useState<ModelLoadOutcome>('idle');
+  // QNBS-v3 (#1452): a context change clears the outcome with the list, so a stale "no models"/"failed" line never describes the new server.
+  const resetModels = useCallback((models: string[]) => {
+    setOllamaModels(models);
+    setModelLoadOutcome('idle');
+  }, []);
 
   const loadModels = useCallback(async () => {
     // QNBS-v3 (#266, ADR-0017): never probe localhost from the PWA by default — the request is CORS/PNA-blocked anyway and only produces console noise. Local servers are desktop-only unless the user has explicitly opted into the browser-Ollama flag (and configured their own server's OLLAMA_ORIGINS accordingly).
@@ -145,17 +154,31 @@ function useLocalModelList(
     // QNBS-v3: capture, don't increment — the context-change effect above owns invalidation; this only needs to detect whether ITS OWN in-flight request is still current before applying it.
     const requestId = testRequestIdRef.current;
     setIsLoadingModels(true);
+    setModelLoadOutcome('idle');
     try {
       const models = await listLocalBackendModels(ollamaBaseUrl, localBackendPreset);
-      applyIfCurrent(testRequestIdRef, requestId, () => setOllamaModels(models));
+      applyIfCurrent(testRequestIdRef, requestId, () => {
+        setOllamaModels(models);
+        setModelLoadOutcome('loaded');
+      });
     } catch {
-      applyIfCurrent(testRequestIdRef, requestId, () => setOllamaModels([]));
+      applyIfCurrent(testRequestIdRef, requestId, () => {
+        setOllamaModels([]);
+        setModelLoadOutcome('failed');
+      });
     } finally {
       applyIfCurrent(testRequestIdRef, requestId, () => setIsLoadingModels(false));
     }
   }, [testRequestIdRef, ollamaBaseUrl, localBackendPreset, browserOllamaEnabled]);
 
-  return { ollamaModels, setOllamaModels, isLoadingModels, setIsLoadingModels, loadModels };
+  return {
+    ollamaModels,
+    resetModels,
+    isLoadingModels,
+    setIsLoadingModels,
+    modelLoadOutcome,
+    loadModels,
+  };
 }
 
 function useWebGpuProbe(testRequestIdRef: RequestIdRef, provider: AIProvider) {
@@ -295,7 +318,7 @@ export function useAiProviderConnection({
     setTestStatus,
     setTestError,
     models.setIsLoadingModels,
-    models.setOllamaModels,
+    models.resetModels,
     provider,
     ollamaBaseUrl,
     localBackendPreset,
@@ -321,6 +344,7 @@ export function useAiProviderConnection({
     visibleLocalDiagnostic: test.visibleLocalDiagnostic,
     ollamaModels: models.ollamaModels,
     isLoadingModels: models.isLoadingModels,
+    modelLoadOutcome: models.modelLoadOutcome,
     loadModels: models.loadModels,
     gpuInfo: gpu.gpuInfo,
     isProbingGpu: gpu.isProbingGpu,

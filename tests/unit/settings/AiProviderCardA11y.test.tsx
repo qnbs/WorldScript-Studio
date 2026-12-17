@@ -138,14 +138,18 @@ describe('loading states', () => {
     const probe = deferred<{ status: 'available' }>();
     vi.mocked(detectWebGpuDetails).mockReturnValueOnce(probe.promise);
     renderCard('webllm');
+    const region = screen.getByTestId('webgpu-status');
+    expect(region).toHaveAttribute('aria-live', 'polite');
     const status = await screen.findByRole('status', { name: 'settings.ai.webllm.gpuChecking' });
-    expect(status.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+    expect(region.contains(status)).toBe(true);
+    expect(region).toHaveAttribute('aria-busy', 'true');
 
     probe.resolve({ status: 'available' });
-    await screen.findByText('settings.ai.webllm.gpuAvailable');
-    expect(
-      screen.getByText('settings.ai.webllm.gpuAvailable').closest('[aria-busy]'),
-    ).toHaveAttribute('aria-busy', 'false');
+    const result = await screen.findByText('settings.ai.webllm.gpuAvailable');
+    // The same live region announces the result; a badge mounted with its text is not reliably read.
+    expect(screen.getByTestId('webgpu-status')).toBe(region);
+    expect(region.contains(result)).toBe(true);
+    expect(region).toHaveAttribute('aria-busy', 'false');
   });
 
   it('desktop: loading models marks the model list busy with a translated status', async () => {
@@ -154,16 +158,22 @@ describe('loading states', () => {
     vi.mocked(listLocalBackendModels).mockReturnValueOnce(load.promise);
     const user = userEvent.setup();
     renderCard('ollama');
+    const list = screen.getByTestId('ollama-model-list');
+    expect(list).toHaveAttribute('aria-live', 'polite');
+    expect(list).toHaveAttribute('aria-busy', 'false');
     await user.click(screen.getByRole('button', { name: 'settings.ai.loadModels' }));
 
     expect(screen.getByRole('status', { name: 'settings.ai.loadingModels' })).toBeTruthy();
-    const list = screen.getByTestId('ollama-model-list');
+    expect(screen.getByTestId('ollama-model-list')).toBe(list);
     expect(list).toHaveAttribute('aria-busy', 'true');
 
     load.resolve(['llama3']);
     const chip = await screen.findByRole('button', { name: 'llama3' });
+    expect(screen.getByTestId('ollama-model-list')).toBe(list);
+    expect(list).toHaveAttribute('aria-live', 'polite');
     expect(list).toHaveAttribute('aria-busy', 'false');
     expect(list.contains(chip)).toBe(true);
+    expect(list).toHaveTextContent('settings.ai.modelsFound|1');
     expect(chip.className).toContain('min-h-touch');
   });
 
@@ -173,6 +183,8 @@ describe('loading states', () => {
     vi.mocked(scanLocalOpenAiCompatibleEndpoints).mockReturnValueOnce(scan.promise);
     const user = userEvent.setup();
     renderCard('ollama');
+    const results = screen.getByTestId('local-scan-results');
+    expect(results).toHaveAttribute('aria-live', 'polite');
     await user.click(screen.getByRole('button', { name: 'settings.ai.scanLocalPorts' }));
 
     const status = screen.getByRole('status', { name: 'settings.ai.scanningPorts' });
@@ -188,6 +200,8 @@ describe('loading states', () => {
     ]);
     const adopt = await screen.findByRole('button', { name: 'settings.ai.scanUseUrl' });
     await waitFor(() => expect(adopt.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.getByTestId('local-scan-results')).toBe(results);
+    expect(results.contains(adopt)).toBe(true);
     expect(adopt.className).toContain('min-h-touch');
   });
 
@@ -203,5 +217,93 @@ describe('loading states', () => {
     expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull();
     save.resolve();
     await waitFor(() => expect(screen.queryByRole('status', { name: 'common.saving' })).toBeNull());
+  });
+});
+
+describe('announced outcomes (desktop)', () => {
+  async function loadModels(result: () => Promise<string[]>) {
+    setDesktopRuntime(true);
+    vi.mocked(listLocalBackendModels).mockImplementationOnce(result);
+    const user = userEvent.setup();
+    const view = renderCard('ollama');
+    await user.click(screen.getByRole('button', { name: 'settings.ai.loadModels' }));
+    return view;
+  }
+
+  it('announces an empty model list instead of rendering nothing', async () => {
+    await loadModels(async () => []);
+    const list = screen.getByTestId('ollama-model-list');
+    await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsEmpty'));
+    expect(list).not.toHaveTextContent('settings.ai.modelsFound');
+  });
+
+  it('announces a failed model load instead of swallowing it', async () => {
+    await loadModels(async () => {
+      throw new Error('ECONNREFUSED');
+    });
+    const list = screen.getByTestId('ollama-model-list');
+    await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsLoadFailed'));
+    expect(list).not.toHaveTextContent('ECONNREFUSED');
+    expect(list).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('a load superseded by a server change announces nothing stale', async () => {
+    const load = deferred<string[]>();
+    const view = await loadModels(() => load.promise);
+    view.rerender(
+      <AiProviderCard
+        advancedAi={{ ...baseAi, provider: 'ollama', ollamaBaseUrl: 'http://10.0.0.5:11434' }}
+        onAdvancedAiPatch={vi.fn()}
+        onProviderChange={vi.fn()}
+        onModelSelect={vi.fn()}
+      />,
+    );
+    load.resolve(['stale-model']);
+    const list = screen.getByTestId('ollama-model-list');
+    await waitFor(() => expect(list).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.queryByRole('button', { name: 'stale-model' })).toBeNull();
+    expect(list).not.toHaveTextContent('settings.ai.models');
+  });
+
+  it('a server change clears the previous outcome', async () => {
+    const view = await loadModels(async () => {
+      throw new Error('down');
+    });
+    const list = screen.getByTestId('ollama-model-list');
+    await waitFor(() => expect(list).toHaveTextContent('settings.ai.modelsLoadFailed'));
+    view.rerender(
+      <AiProviderCard
+        advancedAi={{ ...baseAi, provider: 'ollama', ollamaBaseUrl: 'http://10.0.0.5:11434' }}
+        onAdvancedAiPatch={vi.fn()}
+        onProviderChange={vi.fn()}
+        onModelSelect={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(list).not.toHaveTextContent('settings.ai.modelsLoadFailed'));
+  });
+
+  it('a rejected port scan is announced and leaves no stale rows', async () => {
+    setDesktopRuntime(true);
+    vi.mocked(scanLocalOpenAiCompatibleEndpoints)
+      .mockResolvedValueOnce([
+        {
+          labelKey: 'settings.ai.scanLabelOllama',
+          baseUrl: 'http://localhost:11434',
+          ok: true,
+          state: 'ok',
+        },
+      ])
+      .mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderCard('ollama');
+    const scanButton = screen.getByRole('button', { name: 'settings.ai.scanLocalPorts' });
+    await user.click(scanButton);
+    await screen.findByRole('button', { name: 'settings.ai.scanUseUrl' });
+
+    await user.click(scanButton);
+    const results = screen.getByTestId('local-scan-results');
+    await waitFor(() => expect(results).toHaveTextContent('settings.ai.scanFailed'));
+    expect(screen.queryByRole('button', { name: 'settings.ai.scanUseUrl' })).toBeNull();
+    expect(scanButton).toBeEnabled();
   });
 });

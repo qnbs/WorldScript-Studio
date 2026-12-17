@@ -874,5 +874,9 @@
   "settings.ai.webllm.gpuChecking": "正在检查 WebGPU…",
   "settings.ai.webllm.vramTier.high": "高",
   "settings.ai.webllm.vramTier.medium": "中等",
-  "settings.ai.webllm.vramTier.low": "低"
+  "settings.ai.webllm.vramTier.low": "低",
+  "settings.ai.modelsFound": "找到的型号： {{count}}",
+  "settings.ai.modelsEmpty": "服务器未报告任何型号。",
+  "settings.ai.modelsLoadFailed": "无法加载模型。检查服务器是否正在运行且URL是否正确。",
+  "settings.ai.scanFailed": "端口扫描失败。请再试一次。"
 }

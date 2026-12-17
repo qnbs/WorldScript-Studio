@@ -12,6 +12,7 @@ import { Icon } from '../ui/Icon';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { Spinner } from '../ui/Spinner';
+import type { ModelLoadOutcome } from './useAiProviderConnection';
 
 // QNBS-v3 (#1439): the Ollama/local-backend block of AiProviderCard, extracted unchanged so the card's render body stays reviewable; state that the card's connection-context reset clears (model list, loading flag) stays in the card and arrives as props.
 
@@ -50,6 +51,8 @@ export function scanStateLabel(
 
 export interface LocalEndpointScan {
   busy: boolean;
+  /** True when the last scan rejected; its rows are then cleared instead of shown stale. */
+  failed: boolean;
   rows: LocalEndpointScanResult[];
   run: () => Promise<void>;
   adoptUrl: (baseUrl: string) => void;
@@ -63,12 +66,18 @@ export function useLocalEndpointScan(
   onAdvancedAiPatch: (patch: Partial<AdvancedAiSettings>) => void,
 ): LocalEndpointScan {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [rows, setRows] = useState<LocalEndpointScanResult[]>([]);
 
   const run = useCallback(async () => {
     setBusy(true);
+    setFailed(false);
+    setRows([]);
     try {
       setRows(await scanLocalOpenAiCompatibleEndpoints());
+    } catch {
+      // QNBS-v3 (#1452): each endpoint's own errors become rows; only an unexpected rejection lands here, announced instead of escaping as an unhandled rejection from the click handler.
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -88,7 +97,7 @@ export function useLocalEndpointScan(
     [onAdvancedAiPatch],
   );
 
-  return { busy, rows, run, adoptUrl };
+  return { busy, failed, rows, run, adoptUrl };
 }
 
 interface OllamaProviderFieldsProps {
@@ -98,6 +107,7 @@ interface OllamaProviderFieldsProps {
   advancedAi: AdvancedAiSettings;
   onAdvancedAiPatch: (patch: Partial<AdvancedAiSettings>) => void;
   isLoadingModels: boolean;
+  modelLoadOutcome: ModelLoadOutcome;
   onLoadModels: () => void;
   ollamaModels: string[];
   onModelSelect?: ((model: string) => void) | undefined;
@@ -199,8 +209,12 @@ const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
           t('settings.ai.scanLocalPorts')
         )}
       </Button>
-      {scan.rows.length > 0 && (
-        <ul className="text-xs text-[var(--sc-text-muted)] space-y-1" aria-live="polite">
+      {/* QNBS-v3 (#1452): the live region stays mounted across scans; one created together with its rows is not reliably announced. */}
+      <div aria-live="polite" data-testid="local-scan-results">
+        {scan.failed && (
+          <p className="text-xs text-[var(--sc-danger-fg)]">{t('settings.ai.scanFailed')}</p>
+        )}
+        <ul className="text-xs text-[var(--sc-text-muted)] space-y-1">
           {scan.rows.map((row) => (
             <li key={row.baseUrl} className="flex items-center gap-2 flex-wrap">
               <span>
@@ -223,9 +237,24 @@ const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
             </li>
           ))}
         </ul>
-      )}
+      </div>
     </div>
   );
+};
+
+/** The announced result of a model load: how many models, none, or a failure. */
+export function modelLoadStatusKey(outcome: ModelLoadOutcome, count: number): string | null {
+  if (outcome === 'failed') return 'settings.ai.modelsLoadFailed';
+  if (outcome === 'idle') return null;
+  return count > 0 ? 'settings.ai.modelsFound' : 'settings.ai.modelsEmpty';
+}
+
+const ModelLoadStatus: FC<{ outcome: ModelLoadOutcome; count: number }> = ({ outcome, count }) => {
+  const { t } = useTranslation();
+  const key = modelLoadStatusKey(outcome, count);
+  if (!key) return null;
+  const tone = outcome === 'failed' ? 'text-[var(--sc-danger-fg)]' : 'text-[var(--sc-text-muted)]';
+  return <p className={`text-xs ${tone}`}>{t(key, { count: String(count) })}</p>;
 };
 
 const OllamaModelChips: FC<{
@@ -260,6 +289,7 @@ export const OllamaProviderFields: FC<OllamaProviderFieldsProps> = ({
   advancedAi,
   onAdvancedAiPatch,
   isLoadingModels,
+  modelLoadOutcome,
   onLoadModels,
   ollamaModels,
   onModelSelect,
@@ -302,6 +332,7 @@ export const OllamaProviderFields: FC<OllamaProviderFieldsProps> = ({
       {isDesktop && <LocalEndpointScanPanel scan={scan} />}
       {/* QNBS-v3 (#1452): a persistent live region, so the model list that a load fills in is announced and its busy state exposed. */}
       <div aria-busy={isLoadingModels} aria-live="polite" data-testid="ollama-model-list">
+        <ModelLoadStatus outcome={modelLoadOutcome} count={ollamaModels.length} />
         <OllamaModelChips models={ollamaModels} onModelSelect={onModelSelect} />
       </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.ollamaHint')}</p>
