@@ -1,0 +1,94 @@
+# Throwaway evidence workflow for the v1.29.10 qualification. It lives only on an evidence branch and is never merged.
+# It rehearses the tag-time asset collection and updater manifest checks of tauri-build.yml on the candidate's dispatch artifacts, with negative controls. Nothing is published.
+
+name: Release rehearsal evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/release-rehearsal-*'
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: Asset collection and updater manifest rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 026b742e6b901d8b4e66412344f4b58d2805069f
+          persist-credentials: false
+      - name: Download the candidate bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: tauri-bundle-*
+          path: downloaded
+          merge-multiple: false
+          run-id: 49984496028
+          github-token: ${{ github.token }}
+      - name: Collect exactly as the release job does (verbatim copy, VERSION fixed to 1.29.10)
+        run: |
+          set -euo pipefail
+          VERSION=1.29.10
+          test -d downloaded
+          mkdir -p release-assets
+          # QNBS-v3 (#573): installers are taken only from directly inside bundle/<kind>/; deeper files are bundler scratch (Tauri 2.13's appimage/tools/), others strays.
+          while IFS= read -r -d '' FILE; do
+            NAME="$(basename "$FILE")"
+            if [ -e "release-assets/$NAME" ]; then
+              echo "::error::duplicate release asset name: $NAME"
+              exit 1
+            fi
+            cp -- "$FILE" "release-assets/$NAME"
+          done < <(find downloaded -type f -path '*/bundle/*/*' -not -path '*/bundle/*/*/*' \( \
+            -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' \
+            -o -name '*.msi' -o -name '*.exe' \
+            -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' \
+            \) -print0)
+          while IFS= read -r -d '' FILE; do
+            NAME="$(basename "$FILE")"
+            if [ -e "release-assets/$NAME" ]; then
+              echo "::error::duplicate release asset name: $NAME"
+              exit 1
+            fi
+            cp -- "$FILE" "release-assets/$NAME"
+          done < <(find downloaded -type f \( -name '*.third-party-notices.txt' -o -name '*.cdx.json' \) -print0)
+          node scripts/release-assets-guard.mjs assets "$VERSION" release-assets
+      - name: Generate and validate the signed updater manifest
+        run: |
+          set -euo pipefail
+          node scripts/release-assets-guard.mjs generate 1.29.10 release-assets "$GITHUB_REPOSITORY"
+          node scripts/release-assets-guard.mjs validate 1.29.10 release-assets "$GITHUB_REPOSITORY"
+          {
+            echo "### Release rehearsal on candidate 026b742e (dispatch 49984496028)"
+            echo "- $(ls release-assets | wc -l) assets collected, guard \`assets\` passed"
+            echo "- latest.json platforms: $(node -e 'const m=require(\"./release-assets/latest.json\");console.log(Object.keys(m.platforms).length+\" (\"+Object.keys(m.platforms).sort().join(\", \")+\")\")')"
+            echo "- version in latest.json: $(node -e 'console.log(require(\"./release-assets/latest.json\").version)')"
+            echo '```'; (cd release-assets && sha256sum * | sort -k2); echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Negative controls (each must be refused)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          expect_fail() { local label="$1"; shift; if "$@" >/dev/null 2>&1; then echo "::error::accepted: $label"; return 1; fi; echo "refused as expected: $label"; echo "- refused: $label" >> "$GITHUB_STEP_SUMMARY"; }
+          fails=0
+          rm -rf neg && cp -r release-assets neg && rm -f neg/latest.json
+          expect_fail "wrong version 1.29.9" node scripts/release-assets-guard.mjs assets 1.29.9 neg || fails=1
+          rm -rf neg1 && cp -r neg neg1 && rm -f "neg1/$(cd neg1 && ls *.msi | head -1)"
+          expect_fail "missing MSI installer" node scripts/release-assets-guard.mjs assets 1.29.10 neg1 || fails=1
+          rm -rf neg2 && cp -r neg neg2 && cp "neg2/$(cd neg2 && ls *.AppImage | head -1)" "neg2/WorldScript.Studio_1.29.10_extra.AppImage"
+          expect_fail "unexpected extra installer" node scripts/release-assets-guard.mjs assets 1.29.10 neg2 || fails=1
+          rm -rf neg3 && cp -r neg neg3 && mkdir -p old
+          gh release download v1.29.9 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.AppImage.sig' --dir old
+          target="$(cd neg3 && ls *_amd64.AppImage.sig | head -1)"
+          cp "old/$(ls old | head -1)" "neg3/$target"
+          expect_fail "updater signature of the published 1.29.9 under the 1.29.10 name" bash -c 'node scripts/release-assets-guard.mjs generate 1.29.10 neg3 "$GITHUB_REPOSITORY" && node scripts/release-assets-guard.mjs validate 1.29.10 neg3 "$GITHUB_REPOSITORY"' || fails=1
+          exit "$fails"
