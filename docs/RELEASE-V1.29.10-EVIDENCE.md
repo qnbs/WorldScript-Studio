@@ -1,10 +1,9 @@
 # v1.29.10 release evidence
 
-**Status: in preparation.** `PREPARED` is reached only when the version-preparation PR is merged and the
-resulting-main gates pass; its merge commit is the release candidate. Gate results for that exact SHA are collected on
-#1444 and written into this record by the post-release truth PR, because any later change to this file would change the
-candidate. Nothing is tagged or published. The owner authorized one ordinary, fully qualified interim release on
-2026-12-16 (#1444); that authorization keeps every release safeguard in force and does not cover v1.30 or R-15.
+**Status: VERIFIED (2026-12-17).** Signed annotated tag `v1.29.10` (tag object `d5e8c701`) on
+`026b742e6b901d8b4e66412344f4b58d2805069f`, published 2026-12-17 06:49 UTC. The owner authorized one ordinary, fully
+qualified interim release on 2026-12-16 (#1444); that authorization kept every release safeguard in force and does not
+cover v1.30 or R-15. The detailed gate records are on #1444.
 
 ## Why 1.29.10
 
@@ -49,11 +48,40 @@ model download card, PWA install metadata). Compatibility is unchanged:
 
 ## State ladder
 
-| State       | Required evidence                                                                                               | Status  |
-| ----------- | --------------------------------------------------------------------------------------------------------------- | ------- |
-| `PREPARED`  | Signed version-preparation PR merged; version metadata synchronized; resulting-main gates complete              | pending |
-| `CANDIDATE` | Exact protected main SHA frozen after push CI/CD, CodeQL, Pages, Production, build check and retention          | pending |
-| `QUALIFIED` | Container precheck, fresh exact-candidate OSV, 4-leg packaging, arch checks, release rehearsal, upgrade checks  | pending |
-| `TAGGED`    | Signed annotated `v1.29.10` tag verified against the qualified SHA                                              | pending |
-| `PUBLISHED` | All three tag workflows succeed: Tauri (desktop assets), Docker (GHCR image) and tag CI/CD                      | pending |
-| `VERIFIED`  | Release inventory, `latest.json` and signatures, checksums, both macOS architectures, GHCR image serves the app | pending |
+| State       | Evidence                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `PREPARED`  | #1447 merged as `026b742e`, the release candidate                                                                               |
+| `CANDIDATE` | `026b742e`: CI/CD 49984364537, CodeQL 49984364556, build check 49984364614, Pages and Vercel serving 1.29.10, retention dry run |
+| `QUALIFIED` | OSV 49984500256, gate proofs 49984597653 and 49984620187, packaging 49984496028, rehearsal, packaged scenario and upgrade below |
+| `TAGGED`    | Fresh OSV 49991398545 right before the tag; signed annotated tag on the qualified SHA                                           |
+| `PUBLISHED` | CI/CD 49991824518, Docker 49991824435 and Tauri 49991824326 succeeded on the first attempt                                      |
+| `VERIFIED`  | 25 assets, updater manifest and signatures, macOS architectures, GHCR image, upgrade from the published 1.29.9 packages         |
+
+## Packaged-application evidence
+
+- **AI context index and model consent** (installed candidate .deb driven through WebDriver, every DNS query captured,
+  49990869676): with a fresh profile the model status reads "Not downloaded", rebuilding the index without the model
+  indexes the demo chapter, and no model host is looked up and no model file is cached until the explicit download
+  click. That click, the positive control, looks up `huggingface.co`, downloads the model and a rebuild with it
+  succeeds. Linux only; retrieval ranking itself is covered by unit and integration tests, not by this run.
+- **Release rehearsal** (49988726444): the release job's collection step and the asset guard accept the candidate
+  bundles; a wrong version, a missing installer, an extra installer, a missing SBOM and a partial signature set are each
+  refused. A dispatch build is unsigned by design, so signatures and `latest.json` are checked after publication below.
+- **Upgrade from the published 1.29.9 packages** (49987841509 with candidate packages, 49997277043 with published
+  ones): DEB, RPM, NSIS, MSI and both macOS architectures. The MSI path checks identity and a data marker without
+  launching the app. Data is what a first start creates plus marker files, not a user-authored project.
+- **Owner check:** the owner installed the published AppImage and .deb locally and clicked through the app without
+  finding a problem. This is a manual spot check, not a test record.
+
+## Published artifacts
+
+- **Release:** 25 assets, each SHA-256 equal to its API digest; the asset guard passes on the downloaded files.
+  `latest.json` names 1.29.10 with seven platform entries; the seven minisign signatures verify against the shipped key
+  and are bound to 1.29.10.
+- **macOS updater payloads:** `com.worldscript.studio` 1.29.10, thin arm64 and thin x86_64.
+- **GHCR:** `1.29.10`, `1.29` and `latest` are
+  `sha256:b02bbd3f2a679b65df63145e24d6df09f3ddb5b67e54ddbfbfc62bf995628a00`; the container smoke test passed against
+  it (49997881778). `1.29.9` is unchanged.
+- **Advisory finding, noticed after publication:** since the candidate run, the advisory `pnpm audit` step reports GHSA-mrhx-c7xc-m3w5 in zod 3, reached
+  only through the build-time `@codecov/vite-plugin`; the app ships zod 4.6.7 and the enforced OSV gates passed. Tracked
+  in #1448.

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Docs: v1.29.10 release record:** the evidence record states what was verified after publication: the packaged index and model-consent run, the release rehearsal, upgrades from the published 1.29.9 packages, cryptographically verified updater signatures, both macOS architectures and the published container image (issue #1444).
+
 ## [1.29.10] — 2026-12-17
 
 - **Release status:** 1.29.10 is a maintenance release after 1.29.9. It adds Vietnamese as a Beta language and a Settings card that downloads the semantic search model only when you ask; the model no longer downloads by itself. AI context retrieval reads whole paragraphs and keeps working without the model. Settings, the language picker and the command palette work better by touch, and transitive `semver` copies are patched (GHSA-rfgr-cjwv-66j6). Project data keeps its storage format; the AI context index, which is derived from the manuscript, uses the new chunks from its next rebuild and holds at most 2,000 chunks (see AI context retrieval).
