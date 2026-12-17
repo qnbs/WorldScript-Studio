@@ -144,8 +144,10 @@ try {
   step('Cache Storage before the download click', cachesNegative);
   await click('settings: local AI', await byCss('[data-testid="settings-nav-local-ai"]'));
   const stillMissing = await waitFor(
-    'model status',
-    'return document.querySelector(\'[data-testid="semantic-model-status"]\')?.textContent || null;',
+    'model status settled after the rebuild',
+    "const t = document.querySelector('[data-testid=\"semantic-model-status\"]')?.textContent ?? ''; return t && !t.startsWith('Checking') ? t : null;",
+    [],
+    60000,
   );
   step('model status after the rebuild', stillMissing);
   if (!stillMissing.startsWith('Not downloaded'))
