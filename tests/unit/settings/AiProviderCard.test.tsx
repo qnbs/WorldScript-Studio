@@ -167,6 +167,9 @@ describe('AiProviderCard — ollama provider (#266)', () => {
     });
     expect(listLocalBackendModels).not.toHaveBeenCalled();
     expect(testAIConnection).not.toHaveBeenCalled();
+    // QNBS-v3 (#1439): without the opt-in, neither manual probe can be started from the browser.
+    expect(screen.getByRole('button', { name: 'settings.ai.loadModels' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'settings.ai.testConnection' })).toBeDisabled();
   });
 
   it('PWA: status badge shows "unavailable in browser", never the idle "Ready" label (matches the desktop-only banner instead of contradicting it)', () => {
