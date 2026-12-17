@@ -51,7 +51,8 @@ alwaysApply: false
 
 <example>
 An oversized settings card: `components/settings/AiProviderCard.tsx` keeps the layout, while
-`OllamaProviderFields.tsx`, `CloudProviderFields.tsx` and `useAiProviderConnection.ts` take the
+`components/settings/OllamaProviderFields.tsx`,
+`components/settings/CloudProviderFields.tsx` and `components/settings/useAiProviderConnection.ts` take the
 per-provider fields and the connection logic, each with its own tests.
 </example>
 

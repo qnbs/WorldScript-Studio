@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   checkAgentRules,
+  fileInventory,
   globToRegExp,
+  headingSlugs,
   isInstructionFile,
   parseFrontmatter,
 } from '../../../scripts/check-agent-rules.mjs';
@@ -46,7 +48,8 @@ describe('the repository instruction files', () => {
       tracked.filter(isInstructionFile).map((path) => [path, readFileSync(path, 'utf8')]),
     );
     const scripts = new Set(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts));
-    const result = checkAgentRules({ files, tracked, scripts });
+    const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined);
+    const result = checkAgentRules({ files, tracked, scripts, read });
 
     expect(result.errors).toEqual([]);
     expect([...files.keys()]).toEqual(
@@ -68,6 +71,10 @@ describe('isInstructionFile', () => {
     ['.cursor/rules/drafts/old.mdc', false],
     ['.cursor/plans/plan.md', false],
     ['docs/CLAUDE-NOTES.md', false],
+    ['packages/ai-core/AGENTS.md', true],
+    ['.github/instructions/tests.instructions.md', true],
+    ['.github/instructions/README.md', false],
+    ['.agents/skills/x/SKILL.md', false],
   ])('%s → %s', (path, expected) => {
     expect(isInstructionFile(path)).toBe(expected);
   });
@@ -90,9 +97,10 @@ describe('globToRegExp', () => {
 
 describe('parseFrontmatter', () => {
   it('reads flat key/value lines and reports anything else', () => {
-    const parsed = parseFrontmatter('---\ndescription: x\nnot a field\n---\nbody');
+    const parsed = parseFrontmatter('---\ndescription: x\nnot a field\ndescription: y\n---\nbody');
     expect(parsed?.fields.get('description')).toBe('x');
-    expect([...(parsed?.fields.keys() ?? [])]).toContain('invalid line: not a field');
+    expect(parsed?.invalid).toEqual(['not a field']);
+    expect(parsed?.duplicates).toEqual(['description']);
     expect(parsed?.body).toBe('body');
   });
 
@@ -210,7 +218,7 @@ describe('references and language in every instruction file', () => {
   });
 
   it('resolves links relative to the file and ignores external links and anchors', () => {
-    const text = '[CI](../../docs/CI.md#tiers), [site](https://example.com), [here](#top)';
+    const text = '[CI](../../docs/CI.md#tiers), [site](https://example.com), [here](#rule)';
     expect(check({ '.cursor/rules/300-ui-components.mdc': rule(VALID_FM, text) }).errors).toEqual(
       [],
     );
@@ -223,5 +231,86 @@ describe('references and language in every instruction file', () => {
 
   it('accepts a known script', () => {
     expect(check({ 'CLAUDE.md': 'Run `pnpm run i18n:check`.' }).errors).toEqual([]);
+  });
+});
+
+describe('hardening', () => {
+  it('reports duplicate frontmatter keys instead of keeping the last one silently', () => {
+    const errors = check({ [RULE]: rule(`${VALID_FM}\ndescription: second`) }).errors;
+    expect(errors).toContain(`${RULE}: duplicate frontmatter key "description"`);
+  });
+
+  it("resolves a bare file name only inside the naming file's own directory tree", () => {
+    expect(check({ 'AGENTS.md': 'See `Spinner.tsx`.' }).errors).toEqual([]);
+    expect(check({ 'components/CLAUDE.md': 'See `Spinner.tsx`.' }).errors).toEqual([]);
+    expect(check({ 'services/CLAUDE.md': 'See `Spinner.tsx`.' }).errors).toEqual([
+      'services/CLAUDE.md:1: path does not exist: Spinner.tsx',
+    ]);
+  });
+
+  it('resolves a slash path relative to the file first, then from the root', () => {
+    expect(
+      check({ 'services/CLAUDE.md': '`ai/index.ts` and `services/logger.ts`' }).errors,
+    ).toEqual([]);
+    expect(check({ 'services/CLAUDE.md': '`ui/Spinner.tsx`' }).errors).toEqual([
+      'services/CLAUDE.md:1: path does not exist: ui/Spinner.tsx',
+    ]);
+  });
+
+  describe('anchors', () => {
+    const read = (path: string) =>
+      path === 'docs/CI.md' ? '# CI\n\n## Local tiers\n## Local tiers' : undefined;
+    const run = (text: string) =>
+      checkAgentRules({
+        files: new Map([['CLAUDE.md', `# Guide\n${text}`]]),
+        tracked: TRACKED,
+        scripts: SCRIPTS,
+        read,
+      }).errors;
+
+    it('accepts links and inline paths to existing headings, including repeated ones', () => {
+      expect(
+        run(
+          '[t](docs/CI.md#local-tiers) [t](docs/CI.md#local-tiers-1) `docs/CI.md#ci` [g](#guide)',
+        ),
+      ).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a link to a missing heading',
+        '[t](docs/CI.md#gone)',
+        'anchor #gone is not a heading in docs/CI.md',
+      ],
+      [
+        'an inline path to a missing heading',
+        '`docs/CI.md#gone`',
+        'anchor #gone is not a heading in docs/CI.md',
+      ],
+      [
+        'a same-file anchor to a missing heading',
+        '[t](#gone)',
+        'anchor #gone is not a heading in CLAUDE.md',
+      ],
+    ])('reports %s', (_name, text, message) => {
+      expect(run(text)).toEqual([`CLAUDE.md:2: ${message}`]);
+    });
+
+    it('skips anchors of files it cannot read and of non-Markdown targets', () => {
+      expect(run('[t](services/logger.ts#L1)')).toEqual([]);
+    });
+  });
+
+  it('slugs headings the way GitHub does and ignores headings inside code fences', () => {
+    const slugs = headingSlugs(
+      '# Hello, World!\n## Hello, World!\n```\n# Not a heading\n```\n### `code` & Co.',
+    );
+    expect([...slugs]).toEqual(['hello-world', 'hello-world-1', 'code--co']);
+  });
+
+  it('lists tracked and untracked files but not files deleted from the working tree', () => {
+    const git = (args: string[]) =>
+      args.includes('--deleted') ? 'gone.md\0' : 'kept.md\0gone.md\0new-untracked.md\0';
+    expect(fileInventory(git)).toEqual(['kept.md', 'new-untracked.md']);
   });
 });

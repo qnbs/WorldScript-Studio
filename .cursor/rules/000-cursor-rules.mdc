@@ -38,10 +38,20 @@ alwaysApply: false
 ## Checked mechanically
 
 `pnpm run rules:check` (part of `docs:check` and `ci:prepush`) validates every instruction
-file: Cursor rules, `.cursor/index.mdc`, `.cursorrules`, `AGENTS.md`, every `CLAUDE.md` and
-`.github/copilot-instructions.md`. It checks the frontmatter, the file name, the line limit and
-both examples. It also checks that globs, inline paths, links and `pnpm run` scripts resolve, and
-that the text is English. It cannot judge whether a rule is right: that stays a review question.
+file: Cursor rules, `.cursor/index.mdc`, `.cursorrules`, every `AGENTS.md` and `CLAUDE.md`,
+`.github/copilot-instructions.md` and any `*.instructions.md` under `.github/instructions/`.
+
+- Rules: frontmatter keys (no unknown or duplicate keys), description length,
+  `alwaysApply: false`, the file name, the line limit and both examples.
+- Every glob matches a file. Inline paths resolve relative to the file first, then from the
+  repository root; a bare file name must exist inside the naming file's own directory tree.
+- Links resolve, and an `#anchor` on a Markdown link must match a heading of its target.
+- `pnpm run` scripts exist in `package.json`.
+
+Limits: the English check is a heuristic for German text only (umlauts, the sharp s and common
+German words), so other languages pass it. Anchors are matched against Markdown headings, not HTML
+ids. Skills (`.agents/skills/`, `.claude/skills/`) are validated by `scripts/check-agent-skills.mjs`.
+The checker cannot judge whether a rule is right: that stays a review question.
 
 ## Frontmatter reference
 
