@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **AI provider settings: accessibility and translations:**
+  - The selected AI provider is announced to screen readers, and the Transformers.js model field shows a visible focus ring.
+  - Loading models, scanning local ports and checking WebGPU are announced as busy, with translated status text.
+  - The URL example and the WebGPU memory tier are translated.
+  - Provider buttons, the "Use this URL" action and model chips are large enough to tap on touch screens.
+
+  (PR #1453; issue #1452)
+
 - **Code health: AI provider settings card restructured:** the card that configures the AI provider is split into one block per provider and a separate connection hook, with no visible change. CodeScene code health of the card rises from 6.28 to 10.0 (PR #1451; issue #1439).
 
 - **Faster analytics sync for long manuscripts:** with analytics turned on, the local analytics mirror now saves manuscript sections in batches of up to 200 instead of one write per section, about 30 times less database work for 2,000 sections in our measurement. Turning analytics off now also stops a sync that is already running before its next write (PR #1450; issue #1438).
