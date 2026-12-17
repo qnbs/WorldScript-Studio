@@ -1,55 +1,74 @@
 ---
-description: ALWAYS use when asked to CREATE A RULE or UPDATE A RULE or when taught a lesson to RETAIN AS NEW RULE
+description: Apply when creating or updating a Cursor rule, or when a correction should become a lasting rule
 alwaysApply: false
 ---
 
-# Meta-Regeln für Cursor-Regeln (.mdc)
+# Writing and maintaining rules
 
-## Wann diese Datei gilt
+## When this applies
 
-- Nutzer fordert **neue** oder **aktualisierte** Repo-Regel.
-- Aus Korrektur eine **dauerhafte** Leitplanke ableiten.
-- Nach Stack-Änderung (Vite, Coverage, KI-Schicht): betroffene `.mdc` **und** [`.cursor/index.mdc`](../index.mdc) abstimmen.
+- Someone asks for a new or updated repository rule.
+- A review correction should become a lasting guardrail.
+- A stack, path or workflow change makes an existing rule wrong: update every affected `.mdc`,
+  nested `CLAUDE.md` and [`.cursor/index.mdc`](../index.mdc) in the same pull request.
 
-## Verpflichtend
+## Required
 
-- Dateien nur unter **`.cursor/rules/`**; Kebab-Case + dreistelliges Präfix:
-  - `001–099` Core/Security
-  - `100–199` Integrations/APIs/KI
-  - `150–159` i18n/Content (siehe `150-i18n-and-content.mdc`)
-  - `200–299` Architektur
+- English only. CodeRabbit loads these files as coding guidelines and quotes them in review
+  comments, and every agent reads them; mixed languages split the audience.
+- Rules live in `.cursor/rules/`, named with a three-digit prefix plus kebab-case:
+  - `001–099` core and security
+  - `100–199` integrations, APIs and AI; `150–159` within it is i18n and content
+  - `200–299` architecture
   - `300–399` UI
-  - `800–899` Testing/Workflows
-- Frontmatter **`description`:** ATO (Action, Trigger, Outcome), **< 120 Zeichen**.
-- **`globs`:** optional, comma-separated patterns with **no spaces** or quotation marks — e.g.
-  `globs: services/**/*.ts,features/**/*.ts`. Omit it for description-based Apply Intelligently
-  rules; use real patterns for path-specific rules.
-- An always-applied repository rule is not needed. Use `alwaysApply: false` with precise globs or
-  a useful description.
-- **≤ 200 Zeilen** pro Datei; Code nicht duplizieren — verweise auf kanonische Pfade (`@services/logger.ts`).
-- Pflicht: `<example>` und `<example type="invalid">`.
-- Regeln mit **Plain-Text-Editor** schreiben (MDC-UI-Bugs vermeiden).
+  - `800–899` testing and workflows
+- Frontmatter `description`: action, trigger and outcome in at most 120 characters.
+- `globs` is optional: comma-separated patterns with no spaces or quotation marks, for example
+  `globs: services/**/*.ts,features/**/*.ts`. Every pattern must match at least one tracked
+  file. Omit it for description-routed rules.
+- Always `alwaysApply: false`. `AGENTS.md` is the always-loaded source; a rule is scoped by
+  globs or by its description.
+- At most 200 lines per file. Point to canonical source paths instead of copying code, counts,
+  defaults or rosters that drift.
+- Each rule ends with one `<example>` and one `<example type="invalid">`.
+- Every path, script and symbol a rule names must exist. Verify it against the code before
+  writing it down, not from memory.
+- Write rules in a plain-text editor; the MDC editor UI can corrupt frontmatter.
 
-## Frontmatter-Referenz
+## Checked mechanically
+
+`pnpm run rules:check` (part of `docs:check` and `ci:prepush`) validates every instruction
+file: Cursor rules, `.cursor/index.mdc`, `.cursorrules`, `AGENTS.md`, every `CLAUDE.md` and
+`.github/copilot-instructions.md`. It checks the frontmatter, the file name, the line limit and
+both examples. It also checks that globs, inline paths, links and `pnpm run` scripts resolve, and
+that the text is English. It cannot judge whether a rule is right: that stays a review question.
+
+## Frontmatter reference
 
 ```yaml
 ---
-description: <ATO unter 120 Zeichen>
+description: <action, trigger and outcome in at most 120 characters>
+globs: services/ai/**/*.ts,services/aiProviderService.ts
 alwaysApply: false
 ---
 ```
 
-## Pflege
+## Maintenance
 
-- Keine Secrets, keine generierten Report-Pfade in Regeln.
-- Bei neuer Domäne: eigene Nummer, nicht alles in `index.mdc` stopfen.
-- Querverweise: [`docs/BEST-PRACTICES.md`](../../docs/BEST-PRACTICES.md), [`AUDIT.md`](../../AUDIT.md).
+- No secrets, personal data, session URLs or generated report paths in rules.
+- A new domain gets its own number; do not grow `.cursor/index.mdc` into a rule.
+- Repository-wide policy belongs in `AGENTS.md`; path knowledge in a rule or the nearest nested
+  `CLAUDE.md`. Do not duplicate one in the other.
+- Further reading: [`docs/BEST-PRACTICES.md`](../../docs/BEST-PRACTICES.md),
+  [`AUDIT.md`](../../AUDIT.md).
 
 <example>
-Hybrid-KI-Regel: `101-hybrid-ai-orchestration.mdc`, `globs: services/ai/**/*.ts,services/aiProviderService.ts`, Verweis auf `services/ai/index.ts` Header-Kommentar.
+A rule for local AI routing: `100-ai-providers-and-storage.mdc` with
+`globs: services/ai/**/*.ts,services/aiProviderService.ts`, pointing at the header comment of
+`services/ai/index.ts` instead of restating it.
 </example>
 
 <example type="invalid">
-`globs: **/*` für jede Fachregel; copied architecture encyclopedias; or an always-applied
-specialist rule.
+`globs: **/*` on a specialist rule; `alwaysApply: true`; a copied architecture encyclopedia; a
+flag count or default table copied from the slice; a rule written in German.
 </example>

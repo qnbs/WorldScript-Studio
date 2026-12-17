@@ -1,45 +1,61 @@
 ---
 description: Keep files small and reuse logic via services,hooks,and feature slices
-globs: App.tsx,types.ts,types/**/*.ts,app/**/*.ts,components/**/*.tsx,contexts/**/*.ts,contexts/**/*.tsx,features/**/*.ts,hooks/**/*.ts,services/**/*.ts,packages/**/*.ts,packages/**/*.tsx,vite.config.ts
+globs: App.tsx,types.ts,types/**/*.ts,app/**/*.ts,components/**/*.tsx,contexts/**/*.ts,contexts/**/*.tsx,features/**/*.ts,hooks/**/*.ts,services/**/*.ts,packages/**/*.ts,vite.config.ts
 alwaysApply: false
 ---
 
 # Architecture limits
 
-## Prinzipien
+## Principles
 
-- **KISS:** Einfachste Lösung mit `strict` Types und testbaren Seams.
-- **DRY:** Logik in `services/`, `hooks/`, `features/*/thunks` — nicht in Views duplizieren.
+- KISS: the simplest solution with strict types and testable seams.
+- DRY: logic lives in `services/`, `hooks/` and `features/*/thunks`, never duplicated in views.
 
-## View pattern (WorldScript Studio)
+## View pattern
 
-- **Component + Hook + Context:** rendering in `components/*View.tsx`, logic in `hooks/use*View.ts`, context for child trees.
-- **Redux** für persistierten App-State; **Zustand** nur transient (`app/transientUiStore.ts`).
-- **Undo:** `redux-undo` am Projekt-Slice; Plot-Board-**Viewport** lokal — Verbindungen/Subplots im `projectSlice` wenn undo-relevant.
-- Schwere Views: `React.lazy` in `App.tsx`; Plot-Board-Subchunks, ForceGraph, Collaboration lazy; `listenerMiddleware` + `aiApi` dynamic import für DuckDB/RAG/Provider.
-- Neue schwere optionale Chunks müssen in `vite.config.ts` gemeinsam in `manualChunks` und PWA-`globIgnores` gepflegt werden; siehe ADR 0002, damit sie nicht service-worker-vorinstalliert werden.
-- ProForge orchestration stays behind `hooks/useProForgeOrchestrator.ts`; do not instantiate it in components.
-- Voice uses the existing engine abstractions and `VoiceCommandService`; honor its feature/settings gates.
+- Component, hook and context: rendering in `components/*View.tsx`, logic in
+  `hooks/use*View.ts`, a context for child trees.
+- Redux holds persisted app state; Zustand only transient UI state (`app/transientUiStore.ts`).
+- Undo: `redux-undo` wraps the project slice. The Plot Board viewport stays local; connections
+  and subplots belong in `projectSlice` when they must be undoable.
+- Heavy views load with `React.lazy` in `App.tsx`; Plot Board sub-chunks, ForceGraph and
+  collaboration are lazy; `listenerMiddleware` and `aiApi` import DuckDB, RAG and providers
+  dynamically.
+- A new heavy optional chunk goes into both `manualChunks` and the PWA `globIgnores` in
+  `vite.config.ts` (ADR 0002), so the service worker does not precache it.
+- ProForge orchestration stays behind `hooks/useProForgeOrchestrator.ts`; components never
+  instantiate it.
+- Voice uses the existing engine abstractions and `VoiceCommandService`, behind its feature and
+  settings gates.
 
-## Dateigrößen
+## File size and complexity
 
-- **Ziel:** 200–700 Zeilen. **> 700:** splitten (Hook, Subkomponente, Selektoren, Tests).
-- Reducer schlank; Thunks in `features/project/thunks/` (inkl. `aiThunkUtils` für deduplizierte KI-Requests).
+- Target 200–700 lines per file. Above 700, split into a hook, subcomponents, selectors and
+  their tests.
+- Prefer lookup tables and small components over long conditional chains. For a non-trivial
+  change, `cs review` / `cs delta` (CodeScene) shows whether a file's code health dropped;
+  a refactor must not lower it (see the admission matrix in `docs/CI.md`).
+- Keep reducers lean; thunks live in `features/project/thunks/` (with `aiThunkUtils` for
+  deduplicated AI requests).
 
-## Workspace & Typen
+## Workspace and types
 
-- Shared Code in **`packages/ai-core`**, **`packages/ui`** — nicht ungefragt in Root duplizieren.
-- Schnittstellen an `types.ts` / Feature-Typen; kein `any`-Workaround.
+- Shared code belongs in `packages/ai-core` and `packages/ui`; do not copy it into the root.
+- Interfaces live in `types.ts` or the feature types; no `any` workarounds.
 
-## Feature Flags
+## Feature flags
 
-- Experimental behavior belongs in `features/featureFlags/featureFlagsSlice.ts`; do not use scattered `if (true)` hacks.
-- Read current flag defaults from that slice; do not duplicate a stale flag count or default table in rules.
+- Experimental behaviour belongs in `features/featureFlags/featureFlagsSlice.ts`; no scattered
+  `if (true)` gates.
+- Read flag defaults from that slice; never copy a flag count or default table into a rule.
 
 <example>
-Manuskript >700 Zeilen: `ManuscriptInspector.tsx` + `hooks/useManuscript.ts`; Plot-Board-Canvas eigene Datei unter `components/plotBoard/`.
+An oversized settings card: `components/settings/AiProviderCard.tsx` keeps the layout, while
+`OllamaProviderFields.tsx`, `CloudProviderFields.tsx` and `useAiProviderConnection.ts` take the
+per-provider fields and the connection logic, each with its own tests.
 </example>
 
 <example type="invalid">
-700+ Zeilen nur mit Kommentar-Abschnitten; Plot-Subplot-State nur in localStorage ohne Undo-Strategie; drittes State-Framework neben Redux/Zustand.
+A file past 700 lines split only by comment banners; Plot Board subplot state kept in
+`localStorage` without an undo strategy; a third state library beside Redux and Zustand.
 </example>

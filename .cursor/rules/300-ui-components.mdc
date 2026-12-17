@@ -1,53 +1,73 @@
 ---
 description: Enforce accessible,i18n-ready React UI in shared components
-globs: components/**/*.tsx,hooks/**/*.ts,packages/ui/**/*.ts,packages/ui/**/*.tsx,index.css,styles/**/*.css,stories/**/*
+globs: components/**/*.tsx,hooks/**/*.ts,packages/ui/**/*.ts,index.css,styles/**/*.css,stories/**/*
 alwaysApply: false
 ---
 
-# UI-Komponenten (React 19)
+# UI components (React 19)
 
-## Paradigma
+## Paradigm
 
-- Funktionale Komponenten; Redux für App-State, lokales UI-State nur wo sinnvoll.
-- Primitive: **`components/ui/*`**; Design-Tokens optional **`@domain/ui`**.
-- **Alle** nutzersichtlichen Strings über **i18n** (`useTranslation` / Kontext).
+- Function components; Redux for app state, local UI state only where it stays local.
+- Primitives live in `components/ui/`; design tokens are optionally exposed through `@domain/ui`.
+- Every user-visible string goes through i18n (`useTranslation`), including `aria-label`s,
+  placeholders and spinner labels.
 
-## Props & Struktur
+## Props and structure
 
-- Props strikt typisiert (`exactOptionalPropertyTypes`).
-- Handler `onX`; Booleans `is*/has*`.
-- Teure Listen: `React.memo`; UI-Primitives mit `forwardRef` wo nötig.
+- Props are strictly typed (`exactOptionalPropertyTypes`).
+- Handlers are named `onX`; booleans `is*` / `has*`.
+- Expensive lists use `React.memo`; UI primitives use `forwardRef` where a ref is needed.
 
 ## Accessibility
 
-- Klick = `button` oder `role` + **Tastatur** (`useKeyWithClickEvents`).
-- Modale: Fokus-Falle (`useFocusTrap`), ESC, Backdrop als schließbarer `button` mit `aria-label` — siehe `Modal.tsx`, `CommandPalette.tsx`.
-- Formulare: `htmlFor`/ARIA; `useButtonType`.
-- Ladezustände KI: `aria-busy` + kurzes `aria-live` wo Status wechselt.
-- `dangerouslySetInnerHtml` nur sanitisiert (DOMPurify).
-- Status: `LiveRegionProvider` / `useAnnounce()` für wichtige Wechsel.
+- A clickable element is a `button`, or carries a `role` plus keyboard handling. Biome's
+  `useKeyWithClickEvents` and `useButtonType` rules enforce this.
+- A toggle or a single-choice button group exposes its state with `aria-pressed` (or a radio
+  group); colour alone is not a state.
+- Every interactive target uses `min-h-touch` (and `min-w-touch` for icon buttons), never a raw
+  `min-h-[44px]`: 44 px on touch and hybrid devices, 36 px on pure mouse devices (`index.css`).
+- Focus rings use a defined token such as `--sc-ring-focus`; an undefined variable such as
+  `var(--ring)` silently draws no ring.
+- Modals: focus trap (`hooks/useFocusTrap.ts`), Escape closes, the backdrop is a closable
+  `button` with an `aria-label`; see `components/ui/Modal.tsx` and `components/CommandPalette.tsx`.
+- Forms: `htmlFor` or ARIA labelling on every field.
+- Long-running work (AI, model loads, scans, probes) sets `aria-busy` on its region. A list that
+  fills in later sits in an `aria-live="polite"` container that is mounted before the content
+  arrives; a live region created together with its content is not announced.
+- `components/ui/Spinner.tsx` has `role="status"` and an English default label: always pass a
+  translated `label`.
+- Announce important status changes through `contexts/LiveRegionContext.tsx`
+  (`LiveRegionProvider`, `useAnnounce()`).
+- `dangerouslySetInnerHTML` only with sanitised input (DOMPurify).
 
-## Command Center & Hilfe
+## Command palette and help
 
-- Palette: keine zweite Open-State-Quelle neben `transientUiStore`.
-- Tooltips/EmptyState aus `components/ui/`; Toasts mit `commandId` wo passend.
+- The palette has no second open-state source beside `transientUiStore`.
+- Tooltips and empty states come from `components/ui/`; toasts carry a `commandId` where it fits.
 
 ## Styling and platform boundary
 
-- Tailwind; Inline nur für gemessene Werte.
+- Tailwind; inline styles only for measured values.
 - No `dark:` Tailwind classes; use body themes and semantic CSS tokens.
-- Shared UI atoms use logical Tailwind spacing/position utilities (`ps`/`pe`, `start`/`end`) for RTL; see [`docs/Design-System.md`](../../docs/Design-System.md).
-- Shared motion utilities and custom animations must honor `prefers-reduced-motion` and `.worldscript-reduced-motion`; see [`docs/Design-System.md`](../../docs/Design-System.md).
-- No `@tauri-apps/api` in UI atoms; use services/hooks and the platform abstraction.
+- Shared UI atoms use logical spacing and position utilities (`ps`/`pe`, `start`/`end`) for RTL;
+  see [`docs/Design-System.md`](../../docs/Design-System.md).
+- Shared motion utilities and custom animations honour `prefers-reduced-motion` and
+  `.worldscript-reduced-motion`; see [`docs/Design-System.md`](../../docs/Design-System.md).
+- No `@tauri-apps/api` in UI atoms; use services, hooks and the platform abstraction.
 
 ## Storybook
 
-- Neue Primitive need a story and **addon-a11y** coverage; the full Storybook runner is CI work.
+- A new primitive needs a story with addon-a11y coverage; the full Storybook runner is CI work.
 
 <example>
-Neues Panel: `Modal` + i18n-Titel; Fokus zurück auf Trigger; Tastatur-Reihenfolge in Scene Board wie `moveManuscriptSectionWithinAct`.
+A provider picker: `button` elements with `aria-pressed` and `min-h-touch`, translated names, a
+spinner with `label={t('settings.ai.loadingModels')}` inside an `aria-busy` region, and focus
+returned to the trigger when its panel closes.
 </example>
 
 <example type="invalid">
-`<div onClick>` ohne Keyboard; hardcodierter Button-Text `"Save"`; rohes HTML aus KI-Output; Tauri-FS im Button-Handler.
+`<div onClick>` without keyboard support; a hard-coded `"Save"`; a selected state shown only by
+colour; `focus-visible:ring-[var(--ring)]`; a `<Spinner />` without a label; raw HTML from AI
+output; Tauri filesystem calls in a button handler.
 </example>
