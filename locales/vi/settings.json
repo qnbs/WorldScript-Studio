@@ -875,8 +875,8 @@
   "settings.ai.webllm.vramTier.high": "Cao",
   "settings.ai.webllm.vramTier.medium": "Trung bình",
   "settings.ai.webllm.vramTier.low": "Thấp",
-  "settings.ai.modelsFound": "Các mẫu được tìm thấy: {{count}}",
-  "settings.ai.modelsEmpty": "Máy chủ không báo cáo không có mô hình nào.",
+  "settings.ai.modelsFound": "Các mô hình được tìm thấy: {{count}}",
+  "settings.ai.modelsEmpty": "Máy chủ không báo cáo mô hình nào.",
   "settings.ai.modelsLoadFailed": "Không thể tải mô hình. Kiểm tra xem máy chủ đang chạy và URL có chính xác không.",
   "settings.ai.scanFailed": "Quét cổng thất bại. Thử lại."
 }
