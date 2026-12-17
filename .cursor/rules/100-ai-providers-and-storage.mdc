@@ -16,7 +16,8 @@ alwaysApply: false
 - Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/openai`): new paths belong in `services/ai/`
   and `hooks/useWorldScriptAI.ts`; do not duplicate retry logic.
 - Cloud calls pass `assertCloudAiAllowed` / `assertCloudAiAllowedSync` from
-  `services/ai/aiPolicy.ts`, which reads the active AI mode (`local`, `eco`, `hybrid`).
+  `services/ai/aiPolicy.ts`, which reads the active AI mode: `local` and `eco` block cloud
+  calls, `hybrid` and `cloud` allow them.
 
 ## Hybrid and local inference
 

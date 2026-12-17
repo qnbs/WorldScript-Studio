@@ -257,6 +257,22 @@ describe('hardening', () => {
     ]);
   });
 
+  it('accepts CRLF line endings in frontmatter and keeps the fields clean', () => {
+    const crlf = (text: string) => text.replaceAll('\n', '\r\n');
+    expect(check({ [RULE]: crlf(rule(VALID_FM)) }).errors).toEqual([]);
+    const parsed = parseFrontmatter(crlf('---\ndescription: x\nglobs: a.ts\n---\nbody\nmore'));
+    expect(parsed?.fields.get('description')).toBe('x');
+    expect(parsed?.fields.get('globs')).toBe('a.ts');
+    expect(parsed?.body).toBe('body\nmore');
+  });
+
+  it('checks a file path that carries a dotted symbol fragment', () => {
+    expect(check({ 'AGENTS.md': 'Use `services/logger.ts#log.warn`.' }).errors).toEqual([]);
+    expect(check({ 'AGENTS.md': 'Use `services/ghost.ts#log.warn`.' }).errors).toEqual([
+      'AGENTS.md:1: path does not exist: services/ghost.ts#log.warn',
+    ]);
+  });
+
   describe('anchors', () => {
     const read = (path: string) =>
       path === 'docs/CI.md' ? '# CI\n\n## Local tiers\n## Local tiers' : undefined;

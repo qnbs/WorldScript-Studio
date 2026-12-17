@@ -12,7 +12,9 @@ const FRONTMATTER_KEYS = new Set(['description', 'globs', 'alwaysApply']);
 const MAX_DESCRIPTION = 120;
 const MAX_RULE_LINES = 200;
 const PATH_TOKEN =
-  /^@?[\w.@-]+(?:\/[\w.@*<>[\]-]+)*\.(?:ts|tsx|mts|mjs|js|json|md|mdc|css|yml|yaml|toml|html|conf|rs)(?:#[\w-]+)?$/;
+  /^@?[\w.@-]+(?:\/[\w.@*<>[\]-]+)*\.(?:ts|tsx|mts|mjs|js|json|md|mdc|css|yml|yaml|toml|html|conf|rs)(?:#[\w.-]+)?$/;
+// QNBS-v3: Windows checkouts with core.autocrlf keep a trailing \r on every line, which broke the --- delimiters.
+const LINE_BREAK = /\r?\n/;
 const DIR_TOKEN = /^[a-z][\w.-]*(?:\/[\w.-]+)*\/$/;
 const GERMAN_WORD =
   /\b(?:und|nicht|oder|für|wird|werden|keine|siehe|über|nur|bei|Datei|Regeln?)\b/i;
@@ -47,7 +49,7 @@ const GLOB_TOKENS = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
 
 /** Splits `---` frontmatter of flat `key: value` lines; null when the file has none. */
 export function parseFrontmatter(text) {
-  const lines = text.split('\n');
+  const lines = text.split(LINE_BREAK);
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
   if (end < 0) return null;
   const fields = new Map();
@@ -85,7 +87,7 @@ export function headingSlugs(text) {
 function proseLines(text) {
   const out = [];
   let fenced = false;
-  text.split('\n').forEach((line, index) => {
+  text.split(LINE_BREAK).forEach((line, index) => {
     if (line.trimStart().startsWith('```')) fenced = !fenced;
     else if (!fenced) out.push({ line, number: index + 1 });
   });
