@@ -185,7 +185,7 @@ const LocalBackendPresetSelect: FC<{
 const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-busy={scan.busy}>
       <Button
         type="button"
         onClick={() => void scan.run()}
@@ -193,7 +193,11 @@ const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
         variant="secondary"
         aria-label={t('settings.ai.scanLocalPorts')}
       >
-        {scan.busy ? <Spinner className="w-4 h-4" /> : t('settings.ai.scanLocalPorts')}
+        {scan.busy ? (
+          <Spinner className="w-4 h-4" label={t('settings.ai.scanningPorts')} />
+        ) : (
+          t('settings.ai.scanLocalPorts')
+        )}
       </Button>
       {scan.rows.length > 0 && (
         <ul className="text-xs text-[var(--sc-text-muted)] space-y-1" aria-live="polite">
@@ -211,7 +215,7 @@ const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
                 <button
                   type="button"
                   onClick={() => scan.adoptUrl(row.baseUrl)}
-                  className="underline underline-offset-2 text-[var(--sc-accent)] hover:opacity-80"
+                  className="min-h-touch px-2 py-1 underline underline-offset-2 text-[var(--sc-accent)] hover:opacity-80"
                 >
                   {t('settings.ai.scanUseUrl')}
                 </button>
@@ -239,7 +243,7 @@ const OllamaModelChips: FC<{
             type="button"
             key={m}
             onClick={() => onModelSelect?.(`ollama/${m}`)}
-            className="px-2 py-1 text-xs rounded-full bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)] hover:bg-[var(--sc-accent)] hover:text-[var(--sc-text-on-accent)] transition-colors"
+            className="min-h-touch px-2 py-1 text-xs rounded-full bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)] hover:bg-[var(--sc-accent)] hover:text-[var(--sc-text-on-accent)] transition-colors"
           >
             {m}
           </button>
@@ -288,11 +292,18 @@ export const OllamaProviderFields: FC<OllamaProviderFieldsProps> = ({
           disabled={isLoadingModels || !canAttemptOllama}
           variant="secondary"
         >
-          {isLoadingModels ? <Spinner className="w-4 h-4" /> : t('settings.ai.loadModels')}
+          {isLoadingModels ? (
+            <Spinner className="w-4 h-4" label={t('settings.ai.loadingModels')} />
+          ) : (
+            t('settings.ai.loadModels')
+          )}
         </Button>
       </div>
       {isDesktop && <LocalEndpointScanPanel scan={scan} />}
-      <OllamaModelChips models={ollamaModels} onModelSelect={onModelSelect} />
+      {/* QNBS-v3 (#1452): a persistent live region, so the model list that a load fills in is announced and its busy state exposed. */}
+      <div aria-busy={isLoadingModels} aria-live="polite" data-testid="ollama-model-list">
+        <OllamaModelChips models={ollamaModels} onModelSelect={onModelSelect} />
+      </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.ollamaHint')}</p>
     </div>
   );

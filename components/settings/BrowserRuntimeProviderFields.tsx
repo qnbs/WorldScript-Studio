@@ -25,6 +25,12 @@ const GPU_STATUS_LABEL_KEY: Record<WebGpuAdapterInfo['status'], string> = {
   unknown: 'settings.ai.webllm.gpuUnknown',
 };
 
+const VRAM_TIER_LABEL_KEY: Record<NonNullable<WebGpuAdapterInfo['vramTier']>, string> = {
+  high: 'settings.ai.webllm.vramTier.high',
+  medium: 'settings.ai.webllm.vramTier.medium',
+  low: 'settings.ai.webllm.vramTier.low',
+};
+
 export const WebLlmProviderFields: FC<{
   gpuInfo: WebGpuAdapterInfo;
   isProbingGpu: boolean;
@@ -36,10 +42,10 @@ export const WebLlmProviderFields: FC<{
       <p>{t('settings.ai.webllmHint')}</p>
 
       {/* GPU status badge */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2" aria-busy={isProbingGpu}>
         <span className="font-medium">{t('settings.ai.webllm.gpuStatus')}:</span>
         {isProbingGpu ? (
-          <Spinner className="w-3 h-3" />
+          <Spinner className="w-3 h-3" label={t('settings.ai.webllm.gpuChecking')} />
         ) : (
           <span
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${gpuStatusBadgeClass(gpuInfo.status)}`}
@@ -58,7 +64,7 @@ export const WebLlmProviderFields: FC<{
           {gpuInfo.vramTier && (
             <>
               {' '}
-              · {t('settings.ai.webllm.vramLabel')}: {gpuInfo.vramTier}
+              · {t('settings.ai.webllm.vramLabel')}: {t(VRAM_TIER_LABEL_KEY[gpuInfo.vramTier])}
             </>
           )}
         </p>
@@ -135,7 +141,7 @@ export const TransformersProviderFields: FC<{
         <input
           id="transformers-model-id"
           type="text"
-          className="w-full rounded-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] px-3 py-2 text-sm text-[var(--sc-text-primary)] font-mono focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:outline-none"
+          className="w-full rounded-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)] px-3 py-2 text-sm text-[var(--sc-text-primary)] font-mono focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] focus-visible:outline-none"
           placeholder="Xenova/distilgpt2"
           value={model}
           onChange={(e) => onModelSelect?.(e.target.value)}

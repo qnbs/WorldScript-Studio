@@ -64,7 +64,11 @@ export const AnthropicProviderFields: FC<AnthropicProviderFieldsProps> = ({
           className="flex-1 font-mono text-sm"
         />
         <Button onClick={onSaveAnthropicKey} disabled={isSavingAnthropicKey} variant="secondary">
-          {isSavingAnthropicKey ? <Spinner className="w-4 h-4" /> : t('settings.ai.save')}
+          {isSavingAnthropicKey ? (
+            <Spinner className="w-4 h-4" label={t('common.saving')} />
+          ) : (
+            t('settings.ai.save')
+          )}
         </Button>
       </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.keysEncrypted')}</p>

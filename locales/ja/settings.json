@@ -867,5 +867,12 @@
   "settings.ai.localAi.semanticProgressLabel": "セマンティックサーチモデルのダウンロード: {{percent}}%",
   "settings.ai.localAi.semanticDownloadFailed": "ダウンロードに失敗しました。AIの文脈は引き続きキーワードランキングを使用します。",
   "settings.ai.localAi.semanticReadyAnnounce": "セマンティックサーチモデルがダウンロードされました。",
-  "settings.ai.localAi.semanticCancelledAnnounce": "セマンティックサーチモデルのダウンロードがキャンセルされました。"
+  "settings.ai.localAi.semanticCancelledAnnounce": "セマンティックサーチモデルのダウンロードがキャンセルされました。",
+  "settings.ai.loadingModels": "装填モデル…",
+  "settings.ai.openAiCompatUrlPlaceholder": "{{openai}} か {{openrouter}}",
+  "settings.ai.scanningPorts": "ローカルポートをスキャン中…",
+  "settings.ai.webllm.gpuChecking": "WebGPUを確認しています…",
+  "settings.ai.webllm.vramTier.high": "高い",
+  "settings.ai.webllm.vramTier.medium": "中質",
+  "settings.ai.webllm.vramTier.low": "低い"
 }

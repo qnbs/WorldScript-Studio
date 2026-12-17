@@ -973,11 +973,12 @@ describe('AiProviderCard — WebGPU status badge', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'settings.ai.testConnection' }));
-    await waitFor(() => expect(screen.queryByText('Loading…')).toBeTruthy());
+    // QNBS-v3 (#1452): the probe spinner carries a translated label, no longer the English default.
+    await waitFor(() => expect(screen.queryByText('settings.ai.webllm.gpuChecking')).toBeTruthy());
 
     resolveProbe({ status: 'available' });
     await waitFor(() => expect(screen.getByText('settings.ai.webllm.gpuAvailable')).toBeTruthy());
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('settings.ai.webllm.gpuChecking')).toBeNull();
   });
 
   it('ignores a stale GPU probe that resolves after a newer Test Connection click', async () => {
