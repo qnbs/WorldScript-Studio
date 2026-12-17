@@ -110,21 +110,24 @@ describe('rebuildHybridRagIndex', () => {
     expect(saved[0]?.indexedAt).toBeGreaterThan(0);
   });
 
-  it('caps output at MAX_CHUNKS (500)', async () => {
-    // Build many sections each with 300-token content to force many chunks
-    const sections: StorySection[] = Array.from({ length: 10 }, (_, i) =>
-      makeSection(`s${i}`, Array(310).fill('word').join(' ')),
+  it('caps output at MAX_CHUNKS (2,000)', async () => {
+    // QNBS-v3 (#1350): 300-character paragraphs cannot share a 512-character chunk, so 50 × 60 of them make 3,000 candidates.
+    const paragraph = 'word '.repeat(60).trim();
+    const sections: StorySection[] = Array.from({ length: 50 }, (_, i) =>
+      makeSection(`s${i}`, Array(60).fill(paragraph).join('\n')),
     );
     const count = await rebuildHybridRagIndex('p1', sections);
-    expect(count).toBeLessThanOrEqual(500);
+    expect(count).toBe(2_000);
   });
 
-  it('creates multiple token chunks for long content', async () => {
+  it('cuts long content into chunks that fit the embedding window', async () => {
     const longText = Array(700).fill('story').join(' ');
     const sec = makeSection('s1', longText);
     const count = await rebuildHybridRagIndex('p1', [sec]);
-    // 700 tokens with chunk size 300 and overlap 50 → 3+ chunks
-    expect(count).toBeGreaterThanOrEqual(3);
+    const saved = mockSaveRagVectors.mock.calls[0]?.[1] as Array<{ text: string }>;
+    // QNBS-v3 (#1350): 4,199 characters in windows of at most 512 → at least 9 chunks, none longer than the window.
+    expect(count).toBeGreaterThanOrEqual(9);
+    expect(saved.every((r) => r.text.length <= 512)).toBe(true);
   });
 
   it('passes correct projectId to saveRagVectors', async () => {

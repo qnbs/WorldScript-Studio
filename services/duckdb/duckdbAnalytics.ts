@@ -6,7 +6,7 @@
 
 import { computeStreak } from '../../features/progressTracker/progressTrackerSlice';
 import { isIdbEncryptionReady } from '../storage/storageEncryptionService';
-import { duckdbClient } from './duckdbClient';
+import { type DuckDbAdmit, duckdbClient } from './duckdbClient';
 import { encryptDuckDbData } from './duckdbEncryption';
 
 export interface DailyProgressRow {
@@ -87,9 +87,16 @@ function esc(s: string): string {
 }
 
 /** Execute SQL or throw — enables withDuckDbRetry to detect partial write failures. */
-async function execOrThrow(sql: string, params?: readonly unknown[]): Promise<void> {
-  const res = await duckdbClient.exec(sql, params);
+/** Run a statement; with `admit`, resolves false when that live gate was closed at dispatch (#1350). Throws when DuckDB fails. */
+async function execOrThrow(
+  sql: string,
+  params?: readonly unknown[],
+  admit?: DuckDbAdmit,
+): Promise<boolean> {
+  const res = await duckdbClient.exec(sql, params, undefined, admit);
+  if (res.denied) return false;
   if (!res.ok) throw new Error(`DuckDB exec failed: ${res.error ?? 'unknown'}`);
+  return true;
 }
 
 /** Convert a number/Float32Array vector to a DuckDB FLOAT[] literal. */
@@ -314,26 +321,65 @@ export interface DuckdbRagChunkWrite {
   vector?: number[] | undefined;
 }
 
+// QNBS-v3 (#1350): replacements run one at a time, so two rebuilds cannot interleave their upserts and deletes.
+let ragReplaceQueue: Promise<unknown> = Promise.resolve();
+
+/** How a RAG mirror replacement ended: `denied` means the gate closed first and the stale rows were kept (#1350). */
+export type RagReplaceOutcome = 'replaced' | 'denied';
+
+/**
+ * Replace a project's RAG chunk vectors with exactly `chunks` (#1350).
+ * Upserts first, then drops the project's rows whose chunk no longer exists, so a reader never sees an
+ * empty mirror; an empty `chunks` clears the project. Rejects when a DuckDB statement fails; the queue
+ * still runs the next replacement.
+ */
+export function duckdbRagReplace(
+  projectId: string,
+  chunks: DuckdbRagChunkWrite[],
+  isAllowed: () => boolean = () => true,
+): Promise<RagReplaceOutcome> {
+  const run = ragReplaceQueue.then(() => replaceRagChunks(projectId, chunks, isAllowed));
+  ragReplaceQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function replaceRagChunks(
+  projectId: string,
+  chunks: DuckdbRagChunkWrite[],
+  isAllowed: () => boolean,
+): Promise<RagReplaceOutcome> {
+  // SEC: a replacement may wait behind earlier ones, so the privacy gate is re-read when it runs and before every write.
+  if (!isAllowed()) return 'denied';
+  if (!(await duckdbRagWrite(projectId, chunks, isAllowed))) return 'denied';
+  // SEC: the gate can close during the last insert, and the prune is a write as well.
+  if (!isAllowed()) return 'denied';
+  const keep = chunks.map((c) => `'${esc(c.id)}'`).join(', ');
+  const stale = keep ? ` AND chunk_id NOT IN (${keep})` : '';
+  const prune = `DELETE FROM rag_chunks WHERE project_id = '${esc(projectId)}'${stale}`;
+  return (await execOrThrow(prune, undefined, isAllowed)) ? 'replaced' : 'denied';
+}
+
 /** Upsert RAG chunk vectors (text stays in IDB; semantic embedding in DuckDB) — P2. */
 export async function duckdbRagWrite(
   projectId: string,
   chunks: DuckdbRagChunkWrite[],
-): Promise<void> {
-  if (chunks.length === 0) return;
+  isAllowed: () => boolean = () => true,
+): Promise<boolean> {
   const now = new Date().toISOString();
   for (const c of chunks) {
+    if (!isAllowed()) return false;
     const embLiteral = vecToSqlLiteral(c.embedding);
     const bowLiteral = c.vector && c.vector.length > 0 ? vecToSqlLiteral(c.vector) : 'NULL';
-    await execOrThrow(
-      `INSERT INTO rag_chunks (chunk_id, project_id, section_id, chunk_index, vector, embedding, indexed_at)
+    const upsert = `INSERT INTO rag_chunks (chunk_id, project_id, section_id, chunk_index, vector, embedding, indexed_at)
        VALUES ('${esc(c.id)}', '${esc(projectId)}', '${esc(c.sectionId)}', ${c.chunkIndex},
          ${bowLiteral}, ${embLiteral}, '${now}')
        ON CONFLICT (chunk_id) DO UPDATE SET
          vector = EXCLUDED.vector,
          embedding = EXCLUDED.embedding,
-         indexed_at = EXCLUDED.indexed_at`,
-    );
+         indexed_at = EXCLUDED.indexed_at`;
+    if (!(await execOrThrow(upsert, undefined, isAllowed))) return false;
   }
+  return true;
 }
 
 /** Upsert cross-project index entry (metadata + optional embedding) — P3. */

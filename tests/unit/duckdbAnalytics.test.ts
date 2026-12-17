@@ -15,6 +15,7 @@ import {
   duckdbCodexWrite,
   duckdbCrossProjectWrite,
   duckdbDualWrite,
+  duckdbRagReplace,
   duckdbRagWrite,
   queryCharacterCoOccurrence,
   queryCrossProjectSearch,
@@ -235,6 +236,117 @@ describe('duckdbRagWrite', () => {
   it('no-ops when chunks array is empty', async () => {
     await duckdbRagWrite('p1', []);
     expect(mockExec).not.toHaveBeenCalled();
+  });
+});
+
+// QNBS-v3 (#1350): a rebuild replaces the project's mirror, so vectors of removed or re-cut chunks never survive.
+describe('duckdbRagReplace', () => {
+  const chunk = (id: string) => ({ id, sectionId: 's1', chunkIndex: 0, embedding: [0.1, 0.2] });
+  const sqls = () => mockExec.mock.calls.map(([sql]) => sql as string);
+
+  it("upserts the new chunks first, then drops only this project's other rows", async () => {
+    await duckdbRagReplace("p'1", [chunk('s1:0'), chunk('s1:1')]);
+    const all = sqls();
+    const lastInsert = all.map((s) => s.includes('INSERT INTO rag_chunks')).lastIndexOf(true);
+    const del = all.findIndex((s) => s.startsWith('DELETE FROM rag_chunks'));
+    expect(lastInsert).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(lastInsert);
+    expect(all[del]).toBe(
+      "DELETE FROM rag_chunks WHERE project_id = 'p''1' AND chunk_id NOT IN ('s1:0', 's1:1')",
+    );
+  });
+
+  it('clears the whole project for an empty chunk set', async () => {
+    await duckdbRagReplace('p1', []);
+    expect(sqls()).toEqual(["DELETE FROM rag_chunks WHERE project_id = 'p1'"]);
+  });
+
+  it('runs one replacement at a time, so two rebuilds cannot interleave', async () => {
+    let release: () => void = () => {};
+    mockExec.mockImplementationOnce(
+      () => new Promise((res) => (release = () => res({ messageId: 'm', ok: true }))),
+    );
+    const first = duckdbRagReplace('p1', [chunk('a:0')]);
+    const second = duckdbRagReplace('p1', [chunk('b:0')]);
+    await Promise.resolve();
+    expect(sqls()).toHaveLength(1);
+    release();
+    await Promise.all([first, second]);
+    const order = sqls().map((s) => (s.includes("'a:0'") ? 'a' : s.includes("'b:0'") ? 'b' : '?'));
+    expect(order).toEqual(['a', 'a', 'b', 'b']);
+  });
+
+  // SEC: a privacy opt-out that lands while a replacement waits in the queue must stop it before any write.
+  it('writes nothing when the gate closes while the replacement waits in the queue', async () => {
+    let release: () => void = () => {};
+    mockExec.mockImplementationOnce(
+      () => new Promise((res) => (release = () => res({ messageId: 'm', ok: true }))),
+    );
+    let allowed = true;
+    const first = duckdbRagReplace('p1', [chunk('a:0')]);
+    const second = duckdbRagReplace('p1', [chunk('b:0')], () => allowed);
+    await Promise.resolve();
+    allowed = false;
+    release();
+    await Promise.all([first, second]);
+    expect(sqls().some((s) => s.includes("'b:0'"))).toBe(false);
+  });
+
+  it('stops between inserts and skips the prune when the gate closes mid-write', async () => {
+    let calls = 0;
+    const allowed = () => {
+      calls += 1;
+      return calls <= 2;
+    };
+    await duckdbRagReplace('p1', [chunk('a:0'), chunk('a:1'), chunk('a:2')], allowed);
+    expect(sqls().filter((s) => s.includes('INSERT INTO rag_chunks'))).toHaveLength(1);
+    expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
+  });
+
+  it('reports denied without pruning when the client refuses the last insert at dispatch', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, denied: true });
+    await expect(duckdbRagReplace('p1', [chunk('c1')], () => true)).resolves.toBe('denied');
+    expect(mockExec).toHaveBeenCalledOnce();
+    expect(mockExec.mock.calls[0]?.[3]).toBeTypeOf('function');
+  });
+
+  it('reports denied when the client refuses the prune of an empty replacement at dispatch', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, denied: true });
+    await expect(duckdbRagReplace('p1', [], () => true)).resolves.toBe('denied');
+    expect(mockExec.mock.calls[0]?.[0]).toContain('DELETE FROM rag_chunks');
+  });
+
+  // SEC: the opt-out can land while the last insert is in flight; the prune is a write too and must not follow.
+  it('skips the prune when the gate closes during the final insert', async () => {
+    let allowed = true;
+    mockExec.mockImplementation(async (sql) => {
+      if (String(sql).includes("'a:1'")) allowed = false;
+      return { messageId: 'm', ok: true };
+    });
+    const outcome = await duckdbRagReplace('p1', [chunk('a:0'), chunk('a:1')], () => allowed);
+    expect(outcome).toBe('denied');
+    expect(sqls().filter((s) => s.includes('INSERT INTO rag_chunks'))).toHaveLength(2);
+    expect(sqls().some((s) => s.startsWith('DELETE'))).toBe(false);
+  });
+
+  it('resolves replaced only after the prune ran, and denied when the gate is closed', async () => {
+    await expect(duckdbRagReplace('p1', [chunk('a:0')])).resolves.toBe('replaced');
+    expect(sqls().at(-1)).toMatch(/^DELETE FROM rag_chunks/);
+    await expect(duckdbRagReplace('p1', [chunk('a:0')], () => false)).resolves.toBe('denied');
+  });
+
+  it('keeps the queue usable after a failed replacement', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
+    await expect(duckdbRagReplace('p1', [chunk('a:0')])).rejects.toThrow('disk full');
+    await expect(duckdbRagReplace('p1', [])).resolves.toBe('replaced');
+  });
+
+  it('runs a queued replacement after the one before it failed', async () => {
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'disk full' });
+    const failing = duckdbRagReplace('p1', [chunk('a:0')]);
+    const queued = duckdbRagReplace('p1', [chunk('b:0')]);
+    await expect(failing).rejects.toThrow('disk full');
+    await expect(queued).resolves.toBe('replaced');
   });
 
   it('encodes vector as SQL FLOAT[] literal', async () => {

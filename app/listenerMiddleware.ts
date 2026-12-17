@@ -456,6 +456,19 @@ function isStaleProjectOperationRejection(action: { error?: unknown }): boolean 
   return isStaleProjectOperationError(action.error);
 }
 
+/** Reads the open manuscript while the project the caller started with is still open; null after a switch or reload (#1350). */
+export function openManuscriptReader(
+  getState: () => RootState,
+  projectTarget: string | null,
+): () => StorySection[] | null {
+  return () => {
+    const present = getState().project.present;
+    // QNBS-v3 (#1350): a legacy project without an ID or directory has a null identity, and it still migrates (as 'default').
+    if (getProjectTargetIdentity(present) !== projectTarget) return null;
+    return present?.data?.manuscript ?? null;
+  };
+}
+
 listenerMiddleware.startListening({
   predicate: (_action, currentState, previousState) => {
     const curr = currentState as RootState;
@@ -485,6 +498,7 @@ listenerMiddleware.startListening({
     // on the flag); no analytics rows are written while the Privacy opt-out is off.
     if (!isAnalyticsPersistenceAllowed(state)) return;
 
+    const projectTarget = getProjectTargetIdentity(state.project.present);
     listenerApi.dispatch(analyticsActions.setMigrationStatus('running'));
     try {
       // QNBS-v3: SEC — pass a live gate thunk so the long-running migrations re-check the analytics
@@ -494,7 +508,12 @@ listenerMiddleware.startListening({
       const seedResult = await runMigrationWithRollback(project, gate);
       const projectId = project.id || 'default';
       const { runRagVectorMigration } = await loadRagVectorMigration();
-      const ragResult = await runRagVectorMigration(projectId, project.manuscript, gate);
+      // QNBS-v3 (#1350): the migration reads the manuscript when its rebuild starts, not this effect's snapshot, and only while the same project is open.
+      const ragResult = await runRagVectorMigration(
+        projectId,
+        openManuscriptReader(listenerApi.getState as () => RootState, projectTarget),
+        gate,
+      );
       // QNBS-v3: SEC-6 — re-encrypts any pre-existing plaintext codex_mentions.excerpt rows once an
       // IDB encryption key is unlocked. Reports aborted:false (not a failure) when encryption isn't
       // active this session — see codexExcerptEncryptionMigration.ts's doc comment for why that must
