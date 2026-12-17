@@ -259,8 +259,9 @@ const ModelLoadStatus: FC<{ outcome: ModelLoadOutcome; count: number }> = ({ out
 
 const OllamaModelChips: FC<{
   models: string[];
+  selectedModel: string;
   onModelSelect?: ((model: string) => void) | undefined;
-}> = ({ models, onModelSelect }) => {
+}> = ({ models, selectedModel, onModelSelect }) => {
   const { t } = useTranslation();
   if (models.length === 0) return null;
   return (
@@ -271,6 +272,7 @@ const OllamaModelChips: FC<{
           <button
             type="button"
             key={m}
+            aria-pressed={selectedModel === `ollama/${m}`}
             onClick={() => onModelSelect?.(`ollama/${m}`)}
             className="min-h-touch px-2 py-1 text-xs rounded-full bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)] hover:bg-[var(--sc-accent)] hover:text-[var(--sc-text-on-accent)] transition-colors"
           >
@@ -333,7 +335,11 @@ export const OllamaProviderFields: FC<OllamaProviderFieldsProps> = ({
       {/* QNBS-v3 (#1452): a persistent live region, so the model list that a load fills in is announced and its busy state exposed. */}
       <div aria-busy={isLoadingModels} aria-live="polite" data-testid="ollama-model-list">
         <ModelLoadStatus outcome={modelLoadOutcome} count={ollamaModels.length} />
-        <OllamaModelChips models={ollamaModels} onModelSelect={onModelSelect} />
+        <OllamaModelChips
+          models={ollamaModels}
+          selectedModel={advancedAi.model}
+          onModelSelect={onModelSelect}
+        />
       </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.ollamaHint')}</p>
     </div>

@@ -34,8 +34,9 @@ const VRAM_TIER_LABEL_KEY: Record<NonNullable<WebGpuAdapterInfo['vramTier']>, st
 export const WebLlmProviderFields: FC<{
   gpuInfo: WebGpuAdapterInfo;
   isProbingGpu: boolean;
+  model: string;
   onModelSelect?: ModelSelectHandler;
-}> = ({ gpuInfo, isProbingGpu, onModelSelect }) => {
+}> = ({ gpuInfo, isProbingGpu, model, onModelSelect }) => {
   const { t } = useTranslation();
   return (
     <div className="p-3 rounded-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-sm text-[var(--sc-text-secondary)] space-y-3">
@@ -85,7 +86,7 @@ export const WebLlmProviderFields: FC<{
         <Select
           id="webllm-model-select"
           ariaLabel={t('settings.ai.webllm.modelSelectAriaLabel')}
-          value=""
+          value={model}
           onChange={(v) => onModelSelect?.(v)}
           placeholder={t('settings.ai.webllm.modelSelect')}
           options={WEBLLM_SUPPORTED_MODELS.map((m) => ({ value: m.id, label: m.label }))}

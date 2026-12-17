@@ -221,6 +221,7 @@ const PROVIDER_FIELDS: Partial<Record<AIProvider, FC<ProviderFieldsContext>>> = 
     <WebLlmProviderFields
       gpuInfo={c.connection.gpuInfo}
       isProbingGpu={c.connection.isProbingGpu}
+      model={c.advancedAi.model}
       onModelSelect={c.onModelSelect}
     />
   ),
