@@ -1302,7 +1302,18 @@ describe('openManuscriptReader', () => {
     expect(read()).toBeNull();
   });
 
-  it('returns null when the migration began without an identifiable project', () => {
+  it('reads a legacy project without an ID or directory until a project with an identity opens', () => {
+    const legacy = (content: string) =>
+      ({ data: { manuscript: [{ id: 's1', title: 'A', content }] } }) as never;
+    let state = stateWith(legacy('Old.'));
+    const read = openManuscriptReader(() => state, getProjectTargetIdentity(state.project.present));
+    state = stateWith(legacy('Edited.'));
+    expect(read()?.[0]?.content).toBe('Edited.');
+    state = stateWith(present('p1', 'Text.'));
+    expect(read()).toBeNull();
+  });
+
+  it('returns null for a project with an identity when the migration began without one', () => {
     const state = stateWith(present('p1', 'Text.'));
     expect(openManuscriptReader(() => state, null)()).toBeNull();
   });

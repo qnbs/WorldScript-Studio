@@ -463,7 +463,8 @@ export function openManuscriptReader(
 ): () => StorySection[] | null {
   return () => {
     const present = getState().project.present;
-    if (projectTarget === null || getProjectTargetIdentity(present) !== projectTarget) return null;
+    // QNBS-v3 (#1350): a legacy project without an ID or directory has a null identity, and it still migrates (as 'default').
+    if (getProjectTargetIdentity(present) !== projectTarget) return null;
     return present?.data?.manuscript ?? null;
   };
 }
