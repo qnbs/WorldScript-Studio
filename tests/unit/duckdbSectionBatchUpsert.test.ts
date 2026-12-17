@@ -41,8 +41,8 @@ function sections(count: number): Section[] {
 const enqueuedSql = () =>
   mockEnqueue.mock.calls.map((call) => (call[1] as { sql?: string }).sql ?? '');
 const sectionStatements = () => enqueuedSql().filter((sql) => sql.includes('INSERT INTO sections'));
-/** Number of value tuples in one sections statement: one per stored section. */
-const rowCount = (sql: string) => (sql.match(/\('s\d+', 'p1'/g) ?? []).length;
+/** The section ids of one sections statement's value tuples, in order. */
+const rowIds = (sql: string) => [...sql.matchAll(/\('(s\d+)', 'p1'/g)].map((m) => m[1]);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -64,8 +64,9 @@ describe('sections upsert batching (#1438)', () => {
       ).resolves.toBe(true);
       const sql = sectionStatements();
       expect(sql).toHaveLength(statements);
-      expect(sql.every((s) => rowCount(s) <= SECTION_UPSERT_BATCH_SIZE)).toBe(true);
-      expect(sql.reduce((n, s) => n + rowCount(s), 0)).toBe(count);
+      expect(sql.every((s) => rowIds(s).length <= SECTION_UPSERT_BATCH_SIZE)).toBe(true);
+      // Every expected id once, in manuscript order: a repeated or dropped section fails, not only a wrong total.
+      expect(sql.flatMap(rowIds)).toEqual(Array.from({ length: count }, (_, i) => `s${i}`));
       // Projects row first, then only the section batches: no per-section round trips remain.
       expect(mockEnqueue).toHaveBeenCalledTimes(1 + statements);
     },
