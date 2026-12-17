@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
-- **Docs: v1.29.10 release record:** the evidence record states what was verified after publication: the packaged index and model-consent run, the release rehearsal, upgrades from the published 1.29.9 packages, cryptographically verified updater signatures, both macOS architectures and the published container image (issue #1444).
+- **Docs: v1.29.10 release record:** the evidence record states what was verified after publication: the packaged index and model-consent run, the release rehearsal, upgrades from the published 1.29.9 packages, cryptographically verified updater signatures, both macOS architectures and the published container image (PR #1449; issue #1444).
 
 ## [1.29.10] — 2026-12-17
 
