@@ -59,7 +59,7 @@ export const WriterModeBadge: FC<WriterModeBadgeProps> = ({
         type="button"
         onClick={onReset}
         title={t('writer.modeBadge.resetTitle')}
-        className="text-xs min-h-[44px] sm:min-h-0 px-2 py-1 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors"
+        className="text-xs min-h-touch px-2 py-1 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors touch-manipulation"
       >
         <span aria-hidden="true">↺ </span>
         {t('writer.modeBadge.reset')}

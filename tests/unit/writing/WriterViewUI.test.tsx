@@ -16,6 +16,11 @@ const mockDispatch = vi.fn();
 let mockIsVCPanelOpen = false;
 let mockIsProForgeEnabled = false;
 let mockIsProForgeActive = false;
+let mockIsDesktop = false;
+
+vi.mock('../../../hooks/useMediaQuery', () => ({
+  useMediaQuery: vi.fn(() => mockIsDesktop),
+}));
 
 vi.mock('../../../app/hooks', () => ({
   useAppDispatch: vi.fn(() => mockDispatch),
@@ -93,6 +98,7 @@ describe('WriterViewUI', () => {
     mockIsVCPanelOpen = false;
     mockIsProForgeEnabled = false;
     mockIsProForgeActive = false;
+    mockIsDesktop = false;
     // QNBS-v3: reset first-use coachmark flags so badge/coachmark tests start from a clean slate.
     localStorage.clear();
   });
@@ -375,5 +381,28 @@ describe('WriterViewUI', () => {
     expect(screen.getAllByTestId('context-panel')).toHaveLength(1);
     expect(screen.getAllByTestId('tools-panel')).toHaveLength(1);
     expect(screen.getAllByTestId('ai-scratchpad')).toHaveLength(1);
+  });
+
+  it('uses named regions on desktop and marks collapsed panels inert, aria-hidden, and invisible', async () => {
+    mockIsDesktop = true;
+    const user = userEvent.setup();
+    render(<WriterViewUI />);
+    const contextPanel = document.getElementById('writer-panel-context');
+    const toolsPanel = document.getElementById('writer-panel-tools');
+    const resultPanel = document.getElementById('writer-panel-result');
+
+    expect(contextPanel).toHaveAttribute('role', 'region');
+    expect(contextPanel).toHaveAttribute('aria-label', 'writer.studio.context.title');
+    expect(contextPanel).not.toHaveAttribute('aria-labelledby');
+    expect(contextPanel).not.toHaveAttribute('aria-hidden');
+    expect(contextPanel?.hasAttribute('inert')).toBe(false);
+    expect(toolsPanel).toHaveAttribute('role', 'region');
+    expect(resultPanel).toHaveAttribute('role', 'region');
+
+    await user.click(screen.getByTitle('writer.context.hide'));
+    expect(contextPanel).toHaveAttribute('aria-hidden', 'true');
+    expect(contextPanel?.hasAttribute('inert')).toBe(true);
+    expect(contextPanel?.className).toContain('md:invisible');
+    expect(contextPanel?.className).toContain('md:pointer-events-none');
   });
 });

@@ -148,7 +148,7 @@ test.describe('AI Writer Flow (CI-only)', () => {
       await expect(ragCheckbox).toBeVisible();
 
       const generateBtn = page.locator('#writer-panel-tools').getByRole('button', {
-        name: /Generate/i,
+        name: /^Generate$/i,
       });
       await generateBtn.scrollIntoViewIfNeeded();
       await expect(generateBtn).toBeVisible();

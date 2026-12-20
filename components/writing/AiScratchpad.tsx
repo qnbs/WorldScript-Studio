@@ -1,10 +1,12 @@
 // QNBS-v3: Extracted from WriterView.tsx to keep each file ≤350 lines per architecture rules
 import type { FC } from 'react';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Language } from '../../contexts/I18nContext';
+import { useAnnounce } from '../../contexts/LiveRegionContext';
 import { useWriterViewContext } from '../../contexts/WriterViewContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useTTS } from '../../hooks/useTTS';
+import { logger } from '../../services/logger';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Spinner } from '../ui/Spinner';
@@ -37,8 +39,105 @@ const TTS_LOCALE: Record<Language, string> = {
   vi: 'vi-VN',
 };
 
+// QNBS-v3 (#1459): surface clipboard unavailability/rejection without logging manuscript text.
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  const clipboard = navigator.clipboard;
+  if (!clipboard?.writeText) {
+    logger.warn('[AiScratchpad] Clipboard API unavailable');
+    return false;
+  }
+  try {
+    await clipboard.writeText(text);
+    return true;
+  } catch (err) {
+    logger.warn('[AiScratchpad] Clipboard copy failed', {
+      reason: err instanceof Error ? err.name : 'unknown',
+    });
+    return false;
+  }
+}
+
+interface ScratchpadAcceptBarProps {
+  activeTool: string;
+  onAccept: (mode: 'insert' | 'replace') => void;
+  t: (key: string) => string;
+}
+
+const INSERT_TOOLS = new Set(['continue', 'dialogue', 'brainstorm']);
+const REPLACE_TOOLS = new Set(['improve', 'changeTone']);
+
+const ScratchpadAcceptBar: FC<ScratchpadAcceptBarProps> = ({ activeTool, onAccept, t }) => {
+  const canInsert = INSERT_TOOLS.has(activeTool);
+  const canReplace = REPLACE_TOOLS.has(activeTool);
+  return (
+    <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--sc-border-subtle)]">
+      {canInsert && (
+        <Button
+          onClick={() => onAccept('insert')}
+          className="flex-1 min-h-touch touch-manipulation"
+        >
+          {t('writer.studio.result.insert')}
+        </Button>
+      )}
+      {canReplace && (
+        <Button
+          onClick={() => onAccept('replace')}
+          className="flex-1 min-h-touch touch-manipulation"
+        >
+          {t('writer.studio.result.replace')}
+        </Button>
+      )}
+    </div>
+  );
+};
+
+interface ScratchpadTtsButtonProps {
+  isSpeaking: boolean;
+  disabled: boolean;
+  label: string;
+  onClick: () => void;
+}
+
+const ScratchpadTtsButton: FC<ScratchpadTtsButtonProps> = ({
+  isSpeaking,
+  disabled,
+  label,
+  onClick,
+}) => (
+  <Button
+    onClick={onClick}
+    variant="ghost"
+    size="sm"
+    className="min-h-touch min-w-touch px-1 touch-manipulation"
+    aria-label={label}
+    disabled={disabled}
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      strokeWidth={1.5}
+      stroke="currentColor"
+      className="w-4 h-4"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d={
+          isSpeaking
+            ? 'M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z'
+            : 'M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z'
+        }
+      />
+    </svg>
+  </Button>
+);
+
 const AiScratchpad: FC = React.memo(() => {
   const { t, language } = useTranslation();
+  const announce = useAnnounce();
+  const [copyFailed, setCopyFailed] = useState(false);
   const {
     writerState,
     handleAccept,
@@ -58,9 +157,19 @@ const AiScratchpad: FC = React.memo(() => {
     }
   }, [isLoading]);
 
+  useEffect(() => {
+    if (currentResult) setCopyFailed(false);
+  }, [currentResult]);
+
+  const handleCopy = useCallback(async () => {
+    const ok = await copyTextToClipboard(currentResult);
+    setCopyFailed(!ok);
+    if (!ok) announce(t('error.boundary.title'), 'assertive');
+  }, [announce, currentResult, t]);
+
   return (
-    <div className="md:h-full flex flex-col flex-1 min-h-0">
-      <Card className="md:h-full md:min-h-[400px] flex flex-col flex-1 min-h-0 border-0 sm:border">
+    <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
+      <Card className="md:h-full md:min-h-[400px] flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border">
         <CardHeader className="hidden md:block">
           <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.result.title')}
@@ -95,14 +204,14 @@ const AiScratchpad: FC = React.memo(() => {
           </div>
 
           <div className="flex flex-col gap-3 flex-shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1">
                 <Button
                   onClick={() => handleNavigateHistory('prev')}
                   disabled={activeHistoryIndex <= 0}
                   size="sm"
                   variant="ghost"
-                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 touch-manipulation"
+                  className="min-h-touch min-w-touch px-1 touch-manipulation"
                   aria-label={t('writer.studio.result.prev')}
                 >
                   <svg
@@ -121,7 +230,7 @@ const AiScratchpad: FC = React.memo(() => {
                     />
                   </svg>
                 </Button>
-                <span className="text-xs font-mono text-[var(--sc-text-muted)]">
+                <span className="text-xs font-mono text-[var(--sc-text-muted)] whitespace-nowrap">
                   {generationHistory.length > 0 ? activeHistoryIndex + 1 : 0} /{' '}
                   {generationHistory.length}
                 </span>
@@ -130,7 +239,7 @@ const AiScratchpad: FC = React.memo(() => {
                   disabled={activeHistoryIndex >= generationHistory.length - 1}
                   size="sm"
                   variant="ghost"
-                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 touch-manipulation"
+                  className="min-h-touch min-w-touch px-1 touch-manipulation"
                   aria-label={t('writer.studio.result.next')}
                 >
                   <svg
@@ -150,69 +259,33 @@ const AiScratchpad: FC = React.memo(() => {
                   </svg>
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {isLoading ? null : (
                   <Button
                     onClick={handleGenerate}
                     variant="secondary"
                     size="sm"
                     disabled={isLoading}
-                    className="min-h-[44px] md:min-h-0 touch-manipulation"
+                    className="min-h-touch px-2.5 touch-manipulation"
                   >
                     {t('writer.studio.result.retry')}
                   </Button>
                 )}
                 {ttsSupported && (
-                  <Button
-                    onClick={() => (isSpeaking ? stop() : speak(currentResult, ttsLang))}
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 touch-manipulation"
-                    aria-label={isSpeaking ? t('writer.tts.stop') : t('writer.tts.start')}
+                  <ScratchpadTtsButton
+                    isSpeaking={isSpeaking}
                     disabled={!currentResult || isLoading}
-                  >
-                    {isSpeaking ? (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        strokeWidth={1.5}
-                        stroke="currentColor"
-                        className="w-4 h-4"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z"
-                        />
-                      </svg>
-                    ) : (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        strokeWidth={1.5}
-                        stroke="currentColor"
-                        className="w-4 h-4"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"
-                        />
-                      </svg>
-                    )}
-                  </Button>
+                    label={isSpeaking ? t('writer.tts.stop') : t('writer.tts.start')}
+                    onClick={() => (isSpeaking ? stop() : speak(currentResult, ttsLang))}
+                  />
                 )}
                 <Button
                   onClick={() => {
-                    void navigator.clipboard?.writeText(currentResult).catch(() => {});
+                    void handleCopy();
                   }}
                   variant="ghost"
                   size="sm"
-                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 touch-manipulation"
+                  className="min-h-touch min-w-touch px-1 touch-manipulation"
                   aria-label={t('common.copyToClipboard')}
                 >
                   <svg
@@ -233,27 +306,13 @@ const AiScratchpad: FC = React.memo(() => {
                 </Button>
               </div>
             </div>
+            {copyFailed && (
+              <p role="alert" className="text-xs text-[var(--sc-danger-fg)]">
+                {t('error.boundary.title')}
+              </p>
+            )}
             {currentResult && !isLoading && activeTool !== 'synopsis' && (
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--sc-border-subtle)]">
-                {(activeTool === 'continue' ||
-                  activeTool === 'dialogue' ||
-                  activeTool === 'brainstorm') && (
-                  <Button
-                    onClick={() => handleAccept('insert')}
-                    className="flex-1 min-h-[44px] touch-manipulation"
-                  >
-                    {t('writer.studio.result.insert')}
-                  </Button>
-                )}
-                {(activeTool === 'improve' || activeTool === 'changeTone') && (
-                  <Button
-                    onClick={() => handleAccept('replace')}
-                    className="flex-1 min-h-[44px] touch-manipulation"
-                  >
-                    {t('writer.studio.result.replace')}
-                  </Button>
-                )}
-              </div>
+              <ScratchpadAcceptBar activeTool={activeTool} onAccept={handleAccept} t={t} />
             )}
           </div>
         </CardContent>

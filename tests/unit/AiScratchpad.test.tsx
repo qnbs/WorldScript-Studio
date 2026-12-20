@@ -247,7 +247,7 @@ describe('AiScratchpad', () => {
     expect(mockStop).toHaveBeenCalledTimes(1);
   });
 
-  it('announces results with localized title instead of hardcoded German and handles rejected clipboard', async () => {
+  it('announces results with localized title and surfaces an alert when clipboard copy fails', async () => {
     mockWriterState = {
       ...mockWriterState,
       generationHistory: ['Generated scene'],
@@ -262,5 +262,30 @@ describe('AiScratchpad', () => {
     expect(live?.textContent).toBe('writer.studio.result.title: Generated scene');
     await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
     expect(writeText).toHaveBeenCalledWith('Generated scene');
+    expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+  });
+
+  it('surfaces an alert when navigator.clipboard is unavailable', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Generated scene'],
+      activeHistoryIndex: 0,
+    };
+    const user = userEvent.setup();
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      render(<AiScratchpad />);
+      await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
   });
 });

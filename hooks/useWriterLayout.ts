@@ -54,9 +54,29 @@ export function getPanelVisibilityClass(
   const mobileClass = activeMobileTab === tab ? 'flex flex-col flex-1 min-h-0 min-w-0' : 'hidden';
   if (tab === 'tools' && focusMode) return `${mobileClass} md:hidden`;
   if (!focusMode && collapsedPanels[tab]) {
-    return `${mobileClass} md:block md:h-full md:w-0 md:opacity-0 md:overflow-hidden`;
+    return `${mobileClass} md:block md:h-full md:w-0 md:opacity-0 md:invisible md:pointer-events-none md:overflow-hidden`;
   }
   return `${mobileClass} md:block md:h-full md:min-h-0 md:overflow-hidden md:opacity-100`;
+}
+
+// QNBS-v3 (#1459): desktop hides the mobile tablist, so switch panels to named regions and mark collapsed panes inert/aria-hidden so keyboard focus cannot enter w-0 columns.
+export function getPanelA11yProps(
+  isDesktop: boolean,
+  tab: WriterMobileTab,
+  label: string,
+  collapsed: boolean,
+) {
+  if (!isDesktop) {
+    return {
+      role: 'tabpanel' as const,
+      'aria-labelledby': `writer-tab-${tab}`,
+    };
+  }
+  return {
+    role: 'region' as const,
+    'aria-label': label,
+    ...(collapsed ? { 'aria-hidden': true as const, inert: true } : {}),
+  };
 }
 
 export function useWriterLayout() {

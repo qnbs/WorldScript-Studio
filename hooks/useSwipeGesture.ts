@@ -30,21 +30,33 @@ interface SwipeHandlers {
   onSwipeDown: (() => void) | undefined;
 }
 
+type SwipeDirection = 'left' | 'right' | 'up' | 'down';
+
+function resolveSwipeDirection(dx: number, dy: number, threshold: number): SwipeDirection | null {
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  if (absDx < threshold && absDy < threshold) return null;
+  // QNBS-v3 (#1459): require 1.5x axis dominance so diagonal vertical scroll never flips mobile tabs.
+  if (absDx >= absDy * 1.5) return dx < 0 ? 'left' : 'right';
+  if (absDy >= absDx * 1.5) return dy < 0 ? 'up' : 'down';
+  return null;
+}
+
 function dispatchSwipeDirection(
   dx: number,
   dy: number,
   threshold: number,
   handlers: SwipeHandlers,
 ): void {
-  const absDx = Math.abs(dx);
-  const absDy = Math.abs(dy);
-  if (absDx < threshold && absDy < threshold) return;
-  // QNBS-v3 (#1459): require 1.5x axis dominance so diagonal vertical scroll never flips mobile tabs.
-  if (absDx >= absDy * 1.5) {
-    (dx < 0 ? handlers.onSwipeLeft : handlers.onSwipeRight)?.();
-  } else if (absDy >= absDx * 1.5) {
-    (dy < 0 ? handlers.onSwipeUp : handlers.onSwipeDown)?.();
-  }
+  const direction = resolveSwipeDirection(dx, dy, threshold);
+  if (!direction) return;
+  const map: Record<SwipeDirection, (() => void) | undefined> = {
+    left: handlers.onSwipeLeft,
+    right: handlers.onSwipeRight,
+    up: handlers.onSwipeUp,
+    down: handlers.onSwipeDown,
+  };
+  map[direction]?.();
 }
 
 /**

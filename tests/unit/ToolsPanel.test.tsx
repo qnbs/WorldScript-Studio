@@ -256,18 +256,23 @@ describe('ToolsPanel', () => {
       expect(header?.className).not.toContain('hidden md:block');
     });
 
-    it('renders visible full tool labels on all widths without hidden sm:block or first-word truncation', () => {
+    it('renders visible full tool labels on mobile and compact single-word labels on desktop', () => {
       render(<ToolsPanel />);
       const group = screen.getByRole('group', { name: 'writer.tools.selectLabel' });
       const buttons = group.querySelectorAll('button');
       expect(buttons.length).toBe(11);
       for (const btn of buttons) {
-        const label = btn.querySelector('span');
-        expect(label).not.toBeNull();
-        expect(label?.className).not.toContain('hidden');
-        expect(label?.textContent?.trim()).toBe(btn.getAttribute('aria-label'));
+        const spans = btn.querySelectorAll('span');
+        expect(spans.length).toBe(2);
+        const [mobileLabel, desktopLabel] = spans;
+        expect(mobileLabel?.className).toContain('md:hidden');
+        expect(mobileLabel?.textContent?.trim()).toBe(btn.getAttribute('aria-label'));
+        expect(desktopLabel?.className).toContain('hidden md:block');
+        expect(desktopLabel?.textContent?.trim()).toBe(
+          btn.getAttribute('aria-label')?.split(' ')[0],
+        );
+        expect(btn.className).toContain('min-h-touch');
       }
-      expect(screen.getByRole('button', { name: 'Image Prompt' })).toBeInTheDocument();
     });
   });
 });

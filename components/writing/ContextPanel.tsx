@@ -70,8 +70,8 @@ const ContextPanel: FC = React.memo(() => {
     (activeTool === 'continue' || activeTool === 'dialogue' || activeTool === 'brainstorm') &&
     selection.start === selection.end;
   return (
-    <div className="md:h-full flex flex-col flex-1 min-h-0">
-      <Card className="md:h-full flex flex-col flex-1 min-h-0 border-0 sm:border border-[var(--sc-border-subtle)] shadow-sc-md rounded-sc-lg">
+    <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
+      <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border border-[var(--sc-border-subtle)] shadow-sc-md rounded-sc-lg">
         <CardHeader className="hidden md:block">
           <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.context.title')}

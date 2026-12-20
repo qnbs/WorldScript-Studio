@@ -14,33 +14,22 @@ import { Select } from '../ui/Select';
 import { GrammarCheckPanel } from './GrammarCheckPanel';
 import { ToolInputs } from './ToolInputs';
 
-const ToolsPanel: FC = React.memo(() => {
-  const { t, language } = useTranslation();
-  const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
-  const { activeTool, tone, style, isLoading } = writerState;
-  // QNBS-v3: PR4 — AI transparency: expandable RAG context inspector + last-request token usage,
-  // scoped to the 'writer' surface so the badge never shows another surface's completion.
-  const [showContext, setShowContext] = React.useState(false);
-  const aiUsage = useAiUsage('writer');
+const PRESET_TONES = [
+  'More Cinematic',
+  'More Suspenseful',
+  'More Humorous',
+  'More Formal',
+  'More Poetic',
+] as const;
 
-  const presetTones = [
-    'More Cinematic',
-    'More Suspenseful',
-    'More Humorous',
-    'More Formal',
-    'More Poetic',
-  ];
-  const isCustomTone = tone && !presetTones.includes(tone);
+interface WriterToolDescriptor {
+  id: WriterTool;
+  title: string;
+  icon: React.ReactNode;
+}
 
-  const handleToneSelect = (val: string) => {
-    if (val === 'Custom') {
-      if (!isCustomTone) dispatch(writerActions.setTone(''));
-    } else {
-      dispatch(writerActions.setTone(val));
-    }
-  };
-
-  const tools = [
+function buildWriterTools(t: (key: string) => string): WriterToolDescriptor[] {
+  return [
     { id: 'continue', title: t('writer.studio.tools.continue.title'), icon: ICONS.CONTINUE },
     { id: 'improve', title: t('writer.studio.tools.improve.title'), icon: ICONS.IMPROVE },
     { id: 'changeTone', title: t('writer.studio.tools.changeTone.title'), icon: ICONS.CHANGE_TONE },
@@ -51,23 +40,42 @@ const ToolsPanel: FC = React.memo(() => {
     { id: 'critic', title: t('writer.studio.tools.critic.title'), icon: ICONS.CRITIC },
     { id: 'plotholes', title: t('writer.studio.tools.plotholes.title'), icon: ICONS.TARGET },
     { id: 'consistency', title: t('writer.studio.tools.consistency.title'), icon: ICONS.WORLD },
-    {
-      id: 'imagePrompt',
-      title: language === 'de' ? 'Bild-Prompt' : 'Image Prompt',
-      icon: ICONS.PHOTO,
-    },
+    { id: 'imagePrompt', title: 'Bild-Prompt', icon: ICONS.PHOTO },
   ];
+}
+
+const ToolsPanel: FC = React.memo(() => {
+  const { t } = useTranslation();
+  const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
+  const { activeTool, tone, style, isLoading } = writerState;
+  // QNBS-v3: PR4 — AI transparency: expandable RAG context inspector + last-request token usage,
+  // scoped to the 'writer' surface so the badge never shows another surface's completion.
+  const [showContext, setShowContext] = React.useState(false);
+  const aiUsage = useAiUsage('writer');
+
+  const isCustomTone = Boolean(tone && !(PRESET_TONES as readonly string[]).includes(tone));
+
+  const handleToneSelect = (val: string) => {
+    if (val === 'Custom') {
+      if (!isCustomTone) dispatch(writerActions.setTone(''));
+    } else {
+      dispatch(writerActions.setTone(val));
+    }
+  };
+
+  const tools = buildWriterTools(t);
+  const activeToolInfo = tools.find((tool) => tool.id === activeTool);
 
   return (
-    <div className="md:h-full flex flex-col flex-1 min-h-0">
+    <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
       {/* QNBS-v3 (#1459): mobile grows inside <main> scroll instead of clipping Generate/Grammar below overflow-hidden; desktop keeps full-height split pane. */}
-      <Card className="md:h-full flex flex-col flex-1 min-h-0 border-0 sm:border">
+      <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border">
         <CardHeader className="p-3 sm:p-4 md:p-6 space-y-2">
           <h2 className="hidden md:block text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.tools.title')}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 py-1 text-[var(--sc-text-secondary)] cursor-pointer touch-manipulation">
+            <label className="inline-flex items-center gap-2 min-h-touch py-1 text-[var(--sc-text-secondary)] cursor-pointer touch-manipulation">
               <input
                 type="checkbox"
                 checked={writerState.useRagContext}
@@ -81,7 +89,7 @@ const ToolsPanel: FC = React.memo(() => {
                 type="button"
                 onClick={() => setShowContext((v) => !v)}
                 aria-expanded={showContext}
-                className="min-h-[36px] md:min-h-0 px-2.5 py-1 md:py-0.5 rounded-full bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation"
+                className="min-h-touch px-2.5 py-1 rounded-full bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation"
                 title={t('writer.studio.rag.chunksHint')}
               >
                 {t('writer.studio.rag.chunksBadge', {
@@ -138,7 +146,7 @@ const ToolsPanel: FC = React.memo(() => {
                 key={tool.id}
                 title={tool.title}
                 onClick={() => dispatch(writerActions.setActiveTool(tool.id as WriterTool))}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-[48px] min-w-0 ${
+                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
                   activeTool === tool.id
                     ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
                     : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
@@ -149,8 +157,11 @@ const ToolsPanel: FC = React.memo(() => {
                 <CustomIcon className="w-5 h-5 md:w-6 md:h-6 mb-1 shrink-0" aria-hidden="true">
                   {tool.icon}
                 </CustomIcon>
-                <span className="text-[11px] md:text-[10px] text-center leading-tight md:leading-none line-clamp-2 md:line-clamp-1 break-words w-full">
+                <span className="md:hidden text-[11px] text-center leading-tight line-clamp-2 break-words w-full">
                   {tool.title}
+                </span>
+                <span className="hidden md:block text-[10px] text-center leading-none">
+                  {tool.title.split(' ')[0]}
                 </span>
               </button>
             ))}
@@ -158,8 +169,8 @@ const ToolsPanel: FC = React.memo(() => {
 
           <div className="flex-grow min-h-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4 md:overflow-y-auto">
             <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
-              {tools.find((t) => t.id === activeTool)?.icon}
-              {tools.find((t) => t.id === activeTool)?.title}
+              {activeToolInfo?.icon}
+              {activeToolInfo?.title}
             </h3>
             <div className="space-y-4">
               <ToolInputs
@@ -212,7 +223,7 @@ const ToolsPanel: FC = React.memo(() => {
               <Button
                 onClick={handleGenerate}
                 variant="danger"
-                className="w-full min-h-[44px] py-3 text-base shadow-lg animate-pulse motion-reduce:animate-none touch-manipulation"
+                className="w-full min-h-touch py-3 text-base shadow-lg animate-pulse motion-reduce:animate-none touch-manipulation"
               >
                 {/* QNBS-v3: button text labels the decorative stop glyph. */}
                 <CustomIcon className="w-5 h-5 me-2" aria-hidden="true">
@@ -228,7 +239,7 @@ const ToolsPanel: FC = React.memo(() => {
               <Button
                 onClick={handleGenerate}
                 disabled={isGenerateDisabled()}
-                className="w-full min-h-[44px] py-3 text-base shadow-lg touch-manipulation"
+                className="w-full min-h-touch py-3 text-base shadow-lg touch-manipulation"
               >
                 <Icon name="sparkles" size="md" className="me-2" aria-hidden="true" />
                 {t('common.generate')}
