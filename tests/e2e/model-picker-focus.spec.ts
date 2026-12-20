@@ -36,8 +36,8 @@ async function openOpenRouterSettings(page: Page): Promise<Locator> {
   return trigger;
 }
 
-// The settings page has its own "Search settings sections" field; scope to the picker's container.
-const pickerSearch = (trigger: Locator) => trigger.locator('xpath=..').getByRole('searchbox');
+// The settings page has its own "Search settings sections" field; scope to the portalled popover layer.
+const pickerSearch = (page: Page) => page.locator('[data-placement]').getByRole('searchbox');
 
 const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? '');
 
@@ -129,12 +129,12 @@ test.describe('OpenRouter model picker (#1393, #1397)', () => {
     const trigger = await openOpenRouterSettings(page);
 
     await trigger.click();
-    await expect(pickerSearch(trigger)).toBeFocused();
+    await expect(pickerSearch(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await expect(pickerSearch(trigger)).toBeFocused();
+    await expect(pickerSearch(page)).toBeFocused();
   });
   test('on desktop the popover stays fully on screen near the bottom edge', async ({
     page,
