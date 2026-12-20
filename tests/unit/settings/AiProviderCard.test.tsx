@@ -8,6 +8,7 @@ import {
   testAIConnection,
 } from '../../../services/aiProviderService';
 import { storageService } from '../../../services/storageService';
+import type { AdvancedAiSettings } from '../../../types';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -258,14 +259,16 @@ describe('AiProviderCard — ollama provider (#266)', () => {
 
   it('desktop: uses the LM Studio preset for the explicit model and connection diagnostics', async () => {
     setDesktopRuntime(true);
-    vi.mocked(testAIConnection).mockResolvedValueOnce({
+    const reachable: Awaited<ReturnType<typeof testAIConnection>> = {
       ok: true,
       localServer: {
         normalizedEndpoint: 'http://127.0.0.1:1234/v1',
         transport: 'tauri-http',
         modelNames: ['local-model'],
       },
-    });
+    };
+    // The same reachable server answers the empty-list probe and then the explicit connection test.
+    vi.mocked(testAIConnection).mockResolvedValueOnce(reachable).mockResolvedValueOnce(reachable);
     const user = userEvent.setup();
     render(
       <AiProviderCard
@@ -294,7 +297,8 @@ describe('AiProviderCard — ollama provider (#266)', () => {
     });
     expect(screen.getByText('http://127.0.0.1:1234/v1')).toBeTruthy();
     expect(screen.getByText('settings.ai.localDiagnostic.tauriHttp')).toBeTruthy();
-    expect(screen.getByText('local-model')).toBeTruthy();
+    // The probe's model becomes the list (a chip) and also appears in the connection diagnostic.
+    expect(screen.getAllByText('local-model')).toHaveLength(2);
   });
 
   // QNBS-v3: verify the browser opt-in displays metadata from its separate browser-fetch path.
@@ -973,11 +977,12 @@ describe('AiProviderCard — WebGPU status badge', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'settings.ai.testConnection' }));
-    await waitFor(() => expect(screen.queryByText('Loading…')).toBeTruthy());
+    // QNBS-v3 (#1452): the probe spinner carries a translated label, no longer the English default.
+    await waitFor(() => expect(screen.queryByText('settings.ai.webllm.gpuChecking')).toBeTruthy());
 
     resolveProbe({ status: 'available' });
     await waitFor(() => expect(screen.getByText('settings.ai.webllm.gpuAvailable')).toBeTruthy());
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('settings.ai.webllm.gpuChecking')).toBeNull();
   });
 
   it('ignores a stale GPU probe that resolves after a newer Test Connection click', async () => {
@@ -1016,5 +1021,103 @@ describe('AiProviderCard — WebGPU status badge', () => {
 
     resolveSecondProbe({ status: 'available' });
     await waitFor(() => expect(screen.getByText('settings.ai.webllm.gpuAvailable')).toBeTruthy());
+  });
+});
+
+describe('AiProviderCard — model selection stays bound to the persisted model', () => {
+  const LLAMA_1B = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+  const LLAMA_1B_LABEL = 'Llama 3.2 1B (fast, ~0.7 GB)';
+  const webllmTrigger = () => document.getElementById('webllm-model-select') as HTMLElement;
+
+  function renderWebLlm(model: string, onModelSelect = vi.fn()) {
+    const view = render(
+      <AiProviderCard
+        advancedAi={{ ...webllmAdvancedAi, model } as AdvancedAiSettings}
+        onAdvancedAiPatch={mockOnAdvancedAiPatch}
+        onProviderChange={mockOnProviderChange}
+        onModelSelect={onModelSelect}
+      />,
+    );
+    return { view, onModelSelect };
+  }
+
+  it('shows the persisted WebLLM model instead of an empty selector', () => {
+    renderWebLlm(LLAMA_1B);
+    expect(webllmTrigger()).toHaveTextContent(LLAMA_1B_LABEL);
+  });
+
+  it('shows the placeholder, not a stale id, when the persisted model is not a WebLLM model', () => {
+    renderWebLlm('gemini-2.5-flash');
+    expect(webllmTrigger()).toHaveTextContent('settings.ai.webllm.modelSelect');
+    expect(webllmTrigger()).not.toHaveTextContent('gemini');
+  });
+
+  it('desktop: a click selection reports the id and the controlled value follows it', async () => {
+    const user = userEvent.setup();
+    const { view, onModelSelect } = renderWebLlm('');
+    await user.click(webllmTrigger());
+    await user.click(screen.getByRole('option', { name: LLAMA_1B_LABEL }));
+    expect(onModelSelect).toHaveBeenCalledWith(LLAMA_1B);
+
+    view.rerender(
+      <AiProviderCard
+        advancedAi={{ ...webllmAdvancedAi, model: LLAMA_1B } as AdvancedAiSettings}
+        onAdvancedAiPatch={mockOnAdvancedAiPatch}
+        onProviderChange={mockOnProviderChange}
+        onModelSelect={onModelSelect}
+      />,
+    );
+    expect(webllmTrigger()).toHaveTextContent(LLAMA_1B_LABEL);
+  });
+
+  it('touch: a tap selection reports the same id', async () => {
+    const user = userEvent.setup();
+    const { onModelSelect } = renderWebLlm('');
+    await user.pointer({ keys: '[TouchA]', target: webllmTrigger() });
+    await user.pointer({
+      keys: '[TouchA]',
+      target: screen.getByRole('option', { name: LLAMA_1B_LABEL }),
+    });
+    expect(onModelSelect).toHaveBeenCalledWith(LLAMA_1B);
+  });
+
+  it('rehydration: a stored WebLLM model survives settings normalization and is shown', async () => {
+    const { normalizePersistedSettings } = await import(
+      '../../../services/storage/idbProjectStore'
+    );
+    const settings = normalizePersistedSettings({
+      advancedAi: { provider: 'webllm', model: LLAMA_1B },
+    });
+    expect(settings.advancedAi.model).toBe(LLAMA_1B);
+    render(
+      <AiProviderCard
+        advancedAi={settings.advancedAi}
+        onAdvancedAiPatch={mockOnAdvancedAiPatch}
+        onProviderChange={mockOnProviderChange}
+      />,
+    );
+    expect(webllmTrigger()).toHaveTextContent(LLAMA_1B_LABEL);
+  });
+
+  it('desktop: the Ollama chip of the persisted model is marked as selected', async () => {
+    setDesktopRuntime(true);
+    vi.mocked(listLocalBackendModels).mockResolvedValueOnce(['llama3', 'mistral']);
+    const user = userEvent.setup();
+    render(
+      <AiProviderCard
+        advancedAi={
+          { ...mockAdvancedAi, provider: 'ollama', model: 'ollama/mistral' } as AdvancedAiSettings
+        }
+        onAdvancedAiPatch={mockOnAdvancedAiPatch}
+        onProviderChange={mockOnProviderChange}
+        onModelSelect={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'settings.ai.loadModels' }));
+    expect(await screen.findByRole('button', { name: 'mistral' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'llama3' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

@@ -152,7 +152,8 @@ const ProviderPicker: FC<{ provider: AIProvider; onSelect: (id: AIProvider) => v
           type="button"
           key={p.id}
           onClick={() => onSelect(p.id)}
-          className={`px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${provider === p.id ? 'bg-[var(--sc-accent)] border-[var(--sc-accent)] text-[var(--sc-text-on-accent)]' : 'border-[var(--sc-border-subtle)] text-[var(--sc-text-secondary)] hover:border-[var(--border-interactive)]'}`}
+          aria-pressed={provider === p.id}
+          className={`min-h-touch px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${provider === p.id ? 'bg-[var(--sc-accent)] border-[var(--sc-accent)] text-[var(--sc-text-on-accent)]' : 'border-[var(--sc-border-subtle)] text-[var(--sc-text-secondary)] hover:border-[var(--border-interactive)]'}`}
         >
           {t(p.labelKey)}
         </button>
@@ -209,6 +210,7 @@ const PROVIDER_FIELDS: Partial<Record<AIProvider, FC<ProviderFieldsContext>>> = 
       advancedAi={c.advancedAi}
       onAdvancedAiPatch={c.onAdvancedAiPatch}
       isLoadingModels={c.connection.isLoadingModels}
+      modelLoadOutcome={c.connection.modelLoadOutcome}
       onLoadModels={c.connection.loadModels}
       ollamaModels={c.connection.ollamaModels}
       onModelSelect={c.onModelSelect}
@@ -219,6 +221,7 @@ const PROVIDER_FIELDS: Partial<Record<AIProvider, FC<ProviderFieldsContext>>> = 
     <WebLlmProviderFields
       gpuInfo={c.connection.gpuInfo}
       isProbingGpu={c.connection.isProbingGpu}
+      model={c.advancedAi.model}
       onModelSelect={c.onModelSelect}
     />
   ),
@@ -251,7 +254,11 @@ const ConnectionTestButton: FC<{ isTesting: boolean; isBlocked: boolean; onTest:
   return (
     <div className="flex items-center gap-3 pt-1">
       <Button onClick={onTest} disabled={isTesting || isBlocked} variant="secondary">
-        {isTesting ? <Spinner className="w-4 h-4" /> : t('settings.ai.testConnection')}
+        {isTesting ? (
+          <Spinner className="w-4 h-4" label={t('settings.ai.providerStatusTesting')} />
+        ) : (
+          t('settings.ai.testConnection')
+        )}
       </Button>
     </div>
   );

@@ -867,5 +867,16 @@
   "settings.ai.localAi.semanticProgressLabel": "A descarregar o modelo de pesquisa semântica: {{percent}}%",
   "settings.ai.localAi.semanticDownloadFailed": "O download falhou. O contexto da IA continua a usar a classificação por palavras-chave.",
   "settings.ai.localAi.semanticReadyAnnounce": "Modelo de pesquisa semântica descarregado.",
-  "settings.ai.localAi.semanticCancelledAnnounce": "Download do modelo de pesquisa semântica cancelado."
+  "settings.ai.localAi.semanticCancelledAnnounce": "Download do modelo de pesquisa semântica cancelado.",
+  "settings.ai.loadingModels": "A carregar modelos…",
+  "settings.ai.openAiCompatUrlPlaceholder": "{{openai}} ou {{openrouter}}",
+  "settings.ai.scanningPorts": "A escanear portas locais…",
+  "settings.ai.webllm.gpuChecking": "A verificar o WebGPU…",
+  "settings.ai.webllm.vramTier.high": "Alto",
+  "settings.ai.webllm.vramTier.medium": "Média",
+  "settings.ai.webllm.vramTier.low": "Baixo",
+  "settings.ai.modelsFound": "Modelos encontrados: {{count}}",
+  "settings.ai.modelsEmpty": "O servidor reportou que não havia modelos.",
+  "settings.ai.modelsLoadFailed": "Não foi possível carregar os modelos. Verifique se o servidor está a correr e que o URL está correto.",
+  "settings.ai.scanFailed": "A varredura da porta falhou. Tente novamente."
 }

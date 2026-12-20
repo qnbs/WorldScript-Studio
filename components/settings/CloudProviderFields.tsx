@@ -53,6 +53,12 @@ export function useStoredApiKeyDraft(provider: string): StoredApiKeyDraft {
   return { value, setValue, isSaving, save };
 }
 
+/** Example base URLs for the placeholder: data, not copy, so they stay out of translation. */
+const OPENAI_COMPAT_URL_EXAMPLES = {
+  openai: 'https://api.openai.com',
+  openrouter: 'https://openrouter.ai/api',
+};
+
 interface CloudProviderFieldsProps {
   apiKey: StoredApiKeyDraft;
   advancedAi: AdvancedAiSettings;
@@ -80,7 +86,11 @@ export const OpenAiProviderFields: FC<
           className="flex-1 font-mono text-sm"
         />
         <Button onClick={apiKey.save} disabled={apiKey.isSaving} variant="secondary">
-          {apiKey.isSaving ? <Spinner className="w-4 h-4" /> : t('settings.ai.save')}
+          {apiKey.isSaving ? (
+            <Spinner className="w-4 h-4" label={t('common.saving')} />
+          ) : (
+            t('settings.ai.save')
+          )}
         </Button>
       </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.keysEncrypted')}</p>
@@ -93,7 +103,7 @@ export const OpenAiProviderFields: FC<
       </label>
       <Input
         id="openai-compat-base-url"
-        placeholder="https://api.openai.com or https://openrouter.ai/api"
+        placeholder={t('settings.ai.openAiCompatUrlPlaceholder', OPENAI_COMPAT_URL_EXAMPLES)}
         value={advancedAi.openAiCompatibleBaseUrl}
         onChange={(e) => onAdvancedAiPatch({ openAiCompatibleBaseUrl: e.target.value })}
         className="font-mono text-sm"
@@ -151,7 +161,11 @@ export const GrokProviderFields: FC<
           className="flex-1 font-mono text-sm"
         />
         <Button onClick={apiKey.save} disabled={apiKey.isSaving} variant="secondary">
-          {apiKey.isSaving ? <Spinner className="w-4 h-4" /> : t('settings.ai.save')}
+          {apiKey.isSaving ? (
+            <Spinner className="w-4 h-4" label={t('common.saving')} />
+          ) : (
+            t('settings.ai.save')
+          )}
         </Button>
       </div>
       <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.ai.keysEncrypted')}</p>
