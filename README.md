@@ -7,7 +7,7 @@
 <h1 align="center">WorldScript Studio</h1>
 
 <p align="center">
-  <strong>Local-first, offline-capable, AI-assisted creative writing studio for novels, screenplays, worlds, characters, research, revision, and export.</strong>
+  <strong>Local-first, offline-capable, AI-assisted creative writing studio for novels, stories, worlds, characters, scenario planning, research, revision, and export.</strong>
 </p>
 
 <p align="center">
@@ -1193,6 +1193,14 @@ If encrypted-store verification reaches `recovery-required`, WorldScript does no
 ### Host deployments are not identical
 
 GitHub Pages, Vercel, Cloudflare Pages, Docker/nginx, and Tauri have different header, proxy, native-network, and persistence capabilities.
+
+### Screenplay and scriptwriting studio is planned, not yet shipped
+
+The current **Scenario** workspace is a read-only projection of the canonical story project; dedicated screenplay formatting (sluglines, dialogue pagination, Fountain/FDX import/export) and broader narrative-media studio features remain planned roadmap tracks rather than shipped capabilities.
+
+### AI context-index chunk cap
+
+The derived local AI context index currently holds at most 2,000 chunks (512 characters per chunk, in manuscript order). Authoritative manuscript storage is never truncated, but later passages in very long manuscripts can be omitted from semantic retrieval until full-corpus indexing lands.
 
 ---
 
