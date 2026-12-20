@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  collectDefinedScTokens,
   evaluateBaseline,
   findViolations,
   getTrackedSourceFiles,
@@ -471,5 +472,132 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
     const { summary, total } = findViolations([file], dir);
     expect(total).toBe(1);
     expect(summary['raw-hex']).toBe(1);
+  });
+
+  it('flags undefined --sc-* tokens via var() and Tailwind shorthand while accepting stylesheet-defined tokens', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-'));
+    writeFileSync(
+      join(dir, 'index.css'),
+      [
+        ':root {',
+        '  /* --sc-commented-out: #fff; */',
+        '  --sc-accent: #6366f1;',
+        '  --sc-text-on-accent: #ffffff;',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const file = join(dir, 'Card.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const cls = [',
+        '  "bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]",',
+        '  "bg-[var(--sc-interactive-primary)]",',
+        '  "border-[var(--sc-commented-out)]",',
+        '  "text-(--sc-text-on-interactive)",',
+        '].join(" ");',
+        '',
+      ].join('\n'),
+    );
+    const { summary, total, byFile } = findViolations([file], dir);
+    expect(total).toBe(3);
+    expect(summary['undefined-sc-token']).toBe(3);
+    expect(byFile['Card.tsx']?.map((v) => v.match)).toEqual([
+      '--sc-interactive-primary',
+      '--sc-commented-out',
+      '--sc-text-on-interactive',
+    ]);
+  });
+
+  it('collects --sc-warning-border and --sc-info-border from the repository stylesheet registry', () => {
+    const tokens = collectDefinedScTokens(root);
+    expect(tokens.has('--sc-warning-border')).toBe(true);
+    expect(tokens.has('--sc-info-border')).toBe(true);
+    expect(tokens.has('--sc-accent')).toBe(true);
+    expect(tokens.has('--sc-interactive-primary')).toBe(false);
+  });
+
+  it('catches trailing-hyphen, underscore, mixed-case, and multi-line undefined --sc-* references', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-edge-'));
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const file = join(dir, 'Edge.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const css = `',
+        '  color: var(--sc-accent-);',
+        '  background: var(--sc-accent_extra);',
+        '  border-color: var(--sc-Accent);',
+        '  outline-color: var(',
+        '    --sc-missing-multiline',
+        '  );',
+        '  fill: var(--sc-accent);',
+        '`;',
+        '',
+      ].join('\n'),
+    );
+    const { summary, byFile } = findViolations([file], dir);
+    expect(summary['undefined-sc-token']).toBe(4);
+    expect(byFile['Edge.tsx']?.map((v) => ({ match: v.match, line: v.line }))).toEqual([
+      { match: '--sc-accent-', line: 2 },
+      { match: '--sc-accent_extra', line: 3 },
+      { match: '--sc-Accent', line: 4 },
+      { match: '--sc-missing-multiline', line: 5 },
+    ]);
+  });
+
+  it('retains tracked stylesheet token definitions from the git index after an unstaged deletion', () => {
+    dir = initGitFixture();
+    const stylesDir = join(dir, 'styles');
+    mkdirSync(stylesDir, { recursive: true });
+    const paletteCss = join(stylesDir, 'palette.css');
+    writeFileSync(paletteCss, ':root { --sc-indexed-only: #123456; }\n');
+    const comp = join(dir, 'Comp.tsx');
+    writeFileSync(comp, 'export const cls = "text-[var(--sc-indexed-only)]";\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-q', '-m', 'add palette stylesheet']);
+    rmSync(paletteCss); // unstaged deletion from working tree
+    const { summary, total } = findViolations([comp], dir);
+    expect(total).toBe(0);
+    expect(summary['undefined-sc-token']).toBe(0);
+  });
+
+  it('excludes untracked stylesheets in git worktrees so local-only CSS cannot mask undefined tokens', () => {
+    dir = initGitFixture();
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const comp = join(dir, 'Comp.tsx');
+    writeFileSync(comp, 'export const cls = "text-[var(--sc-local-only)]";\n');
+    git(dir, ['add', 'index.css', 'Comp.tsx']);
+    git(dir, ['commit', '-q', '-m', 'add tracked index and comp']);
+    const stylesDir = join(dir, 'styles');
+    mkdirSync(stylesDir, { recursive: true });
+    // Untracked local stylesheet should NOT satisfy undefined-sc-token in a git worktree.
+    writeFileSync(join(stylesDir, 'local.css'), ':root { --sc-local-only: #abcdef; }\n');
+    const { summary } = findViolations([comp], dir);
+    expect(summary['undefined-sc-token']).toBe(1);
+  });
+
+  it('ignores trailing line comments outside quoted strings while keeping URLs and multiline template literals intact', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-comment-'));
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const file = join(dir, 'TrailingComment.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const ok = "https://example.com text-[var(--sc-accent)]"; // var(--sc-removed)',
+        'export const bad = "https://example.com text-[var(--sc-missing)]"; // ok comment',
+        'export const tpl = `',
+        '  background: url(https://example.com/a.svg); color: var(--sc-missing-tpl);',
+        '`; // var(--sc-ignored-after-tpl)',
+        '',
+      ].join('\n'),
+    );
+    const { summary, byFile } = findViolations([file], dir);
+    expect(summary['undefined-sc-token']).toBe(2);
+    expect(byFile['TrailingComment.tsx']?.map((v) => v.match)).toEqual([
+      '--sc-missing',
+      '--sc-missing-tpl',
+    ]);
   });
 });

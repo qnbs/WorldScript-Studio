@@ -10,6 +10,7 @@
  *   - inline <svg> elements (duplicated icons should use the shared Icon component)
  *   - raw --glass-* token usage (Visual Maturity #F, DS-6): the ambient glass tokens are reserved
  *     for the rare, transient overlay case DS-6 describes, not a primitive surface default.
+ *   - undefined --sc-* CSS custom property references (must be defined in index.css or styles/*.css)
  *
  * The candidate corpus is derived from git's own tracked-file list (see `getTrackedSourceFiles`)
  * rather than a hand-maintained directory allowlist, so a newly added runtime directory is
@@ -235,55 +236,217 @@ function readTrackedFileContent(file, repoRoot) {
   }
 }
 
+const UNDEFINED_SC_TOKEN_RULE = {
+  id: 'undefined-sc-token',
+  label: 'Undefined --sc-* design token (not declared in index.css or styles/*.css)',
+};
+
+const SC_TOKEN_DEF_REGEX = /(--sc-[A-Za-z0-9_-]+)\s*:/g;
+// QNBS-v3: matches full CSS custom-property identifiers (incl. trailing hyphen, underscore, mixed case, and multi-line var()) for both var(--sc-*) and Tailwind v4 bg-(--sc-*).
+const SC_TOKEN_REF_REGEX = /(?:var\(\s*|-\()(--sc-[A-Za-z0-9_-]+)(?=\s*[,)\]]|$)/g;
+
+function readIndexedStylesheetPaths(repoRoot) {
+  try {
+    const raw = execFileSync('git', ['ls-files', '-z', '--', 'index.css', 'styles'], {
+      cwd: repoRoot,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return raw
+      .split('\0')
+      .filter((rel) => rel === 'index.css' || /^styles\/[^/]+\.css$/.test(rel))
+      .map((rel) => path.join(repoRoot, rel));
+  } catch {
+    return null;
+  }
+}
+
+function readFilesystemStylesheetPaths(repoRoot) {
+  const paths = [];
+  const indexCss = path.join(repoRoot, 'index.css');
+  if (fs.existsSync(indexCss)) paths.push(indexCss);
+  const stylesDir = path.join(repoRoot, 'styles');
+  if (fs.existsSync(stylesDir) && fs.statSync(stylesDir).isDirectory()) {
+    for (const entry of fs.readdirSync(stylesDir)) {
+      if (entry.endsWith('.css')) paths.push(path.join(stylesDir, entry));
+    }
+  }
+  return paths;
+}
+
+function readStylesheetPaths(repoRoot) {
+  // QNBS-v3: in a git worktree, enumerate indexed stylesheets only so untracked local CSS cannot mask undefined tokens that fail CI; fall back to filesystem scan for non-git test fixtures.
+  const indexed = readIndexedStylesheetPaths(repoRoot);
+  return indexed !== null ? indexed : readFilesystemStylesheetPaths(repoRoot);
+}
+
+// QNBS-v3: reads the canonical stylesheet token registry from repoRoot (working-tree first with git-index fallback, and repo root fallback when a minimal fixture omits stylesheets).
+export function collectDefinedScTokens(repoRoot = root) {
+  const candidates = readStylesheetPaths(repoRoot);
+  const effectiveRoot = candidates.length > 0 || repoRoot === root ? repoRoot : root;
+  const effectivePaths =
+    candidates.length > 0 || repoRoot === root ? candidates : readStylesheetPaths(root);
+  const defined = new Set();
+  for (const cssPath of effectivePaths) {
+    const stripped = readTrackedFileContent(cssPath, effectiveRoot).replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+    for (const match of stripped.matchAll(SC_TOKEN_DEF_REGEX)) {
+      defined.add(match[1]);
+    }
+  }
+  return defined;
+}
+
+function lineAndColumnAt(content, offset) {
+  const before = content.slice(0, offset);
+  const lastNewline = before.lastIndexOf('\n');
+  const line = lastNewline === -1 ? 1 : before.split('\n').length;
+  const column = lastNewline === -1 ? offset + 1 : offset - lastNewline;
+  return { line, column };
+}
+
+function findUndefinedScTokenViolations(commentFreeContent, definedScTokens) {
+  const violations = [];
+  for (const match of commentFreeContent.matchAll(SC_TOKEN_REF_REGEX)) {
+    const token = match[1];
+    if (definedScTokens.has(token)) continue;
+    const { line, column } = lineAndColumnAt(commentFreeContent, match.index ?? 0);
+    violations.push({
+      line,
+      column,
+      rule: UNDEFINED_SC_TOKEN_RULE.id,
+      message: UNDEFINED_SC_TOKEN_RULE.label,
+      match: token.slice(0, 40),
+    });
+  }
+  return violations;
+}
+
+function consumeInlineBlockComments(line, scanLine) {
+  let outLine = line;
+  let outScan = scanLine;
+  while (outScan.includes('/*')) {
+    const startIdx = outScan.indexOf('/*');
+    const endIdx = outScan.indexOf('*/', startIdx + 2);
+    if (endIdx === -1) {
+      return { line: outLine.slice(0, startIdx), inBlockComment: true };
+    }
+    outLine = outLine.slice(0, startIdx) + outLine.slice(endIdx + 2);
+    outScan = outScan.slice(0, startIdx) + outScan.slice(endIdx + 2);
+  }
+  return { line: outLine, inBlockComment: false };
+}
+
+function stripBlockCommentsFromLine(rawLine, inBlockComment) {
+  // QNBS-v3: tracks /* ... */ block comments (incl. JSX {/* ... */}) via scanLine (string literals blanked, so a literal /* inside a quoted attribute can't falsely open one) — line (unblanked) is what patterns actually match against.
+  let line = rawLine;
+  let scanLine = blankStringLiterals(rawLine);
+  if (inBlockComment) {
+    const endIdx = scanLine.indexOf('*/');
+    if (endIdx === -1) return { line: '', inBlockComment: true };
+    line = line.slice(endIdx + 2);
+    scanLine = scanLine.slice(endIdx + 2);
+  }
+  return consumeInlineBlockComments(line, scanLine);
+}
+
+function findPatternViolationsOnLine(file, line, lineIndex) {
+  const violations = [];
+  for (const pattern of PATTERNS) {
+    if (pattern.shouldSkip(file)) continue;
+    const matches = line.match(pattern.regex);
+    if (!matches) continue;
+    for (const match of matches) {
+      violations.push({
+        line: lineIndex + 1,
+        column: line.indexOf(match) + 1,
+        rule: pattern.id,
+        message: pattern.label,
+        match: match.slice(0, 40),
+      });
+    }
+  }
+  return violations;
+}
+
+function updateQuote(ch, quote) {
+  if (quote !== null) return ch === quote ? null : quote;
+  if (ch === "'" || ch === '"') return ch;
+  return null;
+}
+
+function isLineCommentStart(line, index, state) {
+  if (state.inTemplate) return false;
+  if (state.quote !== null) return false;
+  if (state.escaped) return false;
+  return line[index] === '/' && line[index + 1] === '/';
+}
+
+function advanceScanState(ch, state) {
+  if (state.escaped) {
+    state.escaped = false;
+    return;
+  }
+  const inLiteral = state.quote !== null || state.inTemplate;
+  if (ch === '\\' && inLiteral) {
+    state.escaped = true;
+    return;
+  }
+  if (ch === '`' && state.quote === null) {
+    state.inTemplate = !state.inTemplate;
+    return;
+  }
+  if (!state.inTemplate) state.quote = updateQuote(ch, state.quote);
+}
+
+function stripTrailingLineComment(line, inTemplate) {
+  const state = { inTemplate, quote: null, escaped: false };
+  for (let i = 0; i < line.length; i++) {
+    if (isLineCommentStart(line, i, state)) {
+      return { code: line.slice(0, i), inTemplate: false };
+    }
+    advanceScanState(line[i], state);
+  }
+  return { code: line, inTemplate: state.inTemplate };
+}
+
 // QNBS-v3: isolates the per-line block-comment state machine and pattern matching for a single file's content, so findViolations itself stays a thin per-file orchestration loop (file discovery/skip/aggregation) instead of also carrying this function's own branching.
-function scanFileForViolations(file, content, summary) {
+function scanFileForViolations(file, content, summary, definedScTokens) {
   const fileViolations = [];
   const lines = content.split('\n');
+  const commentFreeLines = [];
 
   let inBlockComment = false;
+  let inTemplate = false;
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const rawLine = lines[lineIndex];
-    if (rawLine.trim().startsWith('//')) continue; // skip line comments
+    const isLeadingLineComment = rawLine.trim().startsWith('//');
+    if (isLeadingLineComment && !inTemplate) {
+      commentFreeLines.push('');
+      continue;
+    }
 
-    // QNBS-v3: tracks /* ... */ block comments (incl. JSX {/* ... */}) via scanLine (string literals blanked, so a literal /* inside a quoted attribute can't falsely open one) — line (unblanked) is what patterns actually match against.
-    let line = rawLine;
-    let scanLine = blankStringLiterals(rawLine);
-    if (inBlockComment) {
-      const endIdx = scanLine.indexOf('*/');
-      if (endIdx === -1) continue;
-      line = line.slice(endIdx + 2);
-      scanLine = scanLine.slice(endIdx + 2);
-      inBlockComment = false;
-    }
-    while (scanLine.includes('/*')) {
-      const startIdx = scanLine.indexOf('/*');
-      const endIdx = scanLine.indexOf('*/', startIdx + 2);
-      if (endIdx === -1) {
-        inBlockComment = true;
-        line = line.slice(0, startIdx);
-        scanLine = scanLine.slice(0, startIdx);
-        break;
-      }
-      line = line.slice(0, startIdx) + line.slice(endIdx + 2);
-      scanLine = scanLine.slice(0, startIdx) + scanLine.slice(endIdx + 2);
-    }
-    if (line.trim().length === 0) continue;
+    const stripped = stripBlockCommentsFromLine(rawLine, inBlockComment);
+    inBlockComment = stripped.inBlockComment;
+    const lineState = stripTrailingLineComment(stripped.line, inTemplate);
+    inTemplate = lineState.inTemplate;
+    commentFreeLines.push(lineState.code);
+    if (isLeadingLineComment || stripped.line.trim().length === 0) continue;
 
-    for (const pattern of PATTERNS) {
-      if (pattern.shouldSkip(file)) continue;
-      const matches = line.match(pattern.regex);
-      if (!matches) continue;
-      for (const match of matches) {
-        fileViolations.push({
-          line: lineIndex + 1,
-          column: line.indexOf(match) + 1,
-          rule: pattern.id,
-          message: pattern.label,
-          match: match.slice(0, 40),
-        });
-        summary[pattern.id] += 1;
-      }
+    for (const violation of findPatternViolationsOnLine(file, stripped.line, lineIndex)) {
+      fileViolations.push(violation);
+      summary[violation.rule] += 1;
     }
+  }
+
+  for (const violation of findUndefinedScTokenViolations(
+    commentFreeLines.join('\n'),
+    definedScTokens,
+  )) {
+    fileViolations.push(violation);
+    summary[violation.rule] += 1;
   }
 
   return fileViolations;
@@ -298,11 +461,13 @@ export function findViolations(files, repoRoot = root) {
   for (const pattern of PATTERNS) {
     summary[pattern.id] = 0;
   }
+  summary[UNDEFINED_SC_TOKEN_RULE.id] = 0;
+  const definedScTokens = collectDefinedScTokens(repoRoot);
 
   for (const file of files) {
     // QNBS-v3 (live review, PR #817): readTrackedFileContent no longer returns null — it throws when content is unavailable from both the working tree and the index, so the audit fails closed instead of silently skipping a file that may hold real violations.
     const content = readTrackedFileContent(file, repoRoot);
-    const fileViolations = scanFileForViolations(file, content, summary);
+    const fileViolations = scanFileForViolations(file, content, summary, definedScTokens);
     total += fileViolations.length;
     if (fileViolations.length > 0) {
       byFile[path.relative(repoRoot, file)] = fileViolations;
@@ -318,6 +483,19 @@ function loadBaseline() {
     return JSON.parse(data);
   } catch {
     return null;
+  }
+}
+
+function printViolationDetails(byFile) {
+  console.log('[token-audit] per-file breakdown:');
+  for (const [file, violations] of Object.entries(byFile)) {
+    console.log(`  ${file}: ${violations.length}`);
+    for (const v of violations.slice(0, 5)) {
+      console.log(`    ${v.line}:${v.column}  ${v.rule}  "${v.match}"`);
+    }
+    if (violations.length > 5) {
+      console.log(`    ... and ${violations.length - 5} more`);
+    }
   }
 }
 
@@ -340,16 +518,7 @@ function main() {
   console.log(`[token-audit] Total violations: ${audit.total}`);
 
   if (showDetails && audit.total > 0) {
-    console.log('[token-audit] per-file breakdown:');
-    for (const [file, violations] of Object.entries(audit.byFile)) {
-      console.log(`  ${file}: ${violations.length}`);
-      for (const v of violations.slice(0, 5)) {
-        console.log(`    ${v.line}:${v.column}  ${v.rule}  "${v.match}"`);
-      }
-      if (violations.length > 5) {
-        console.log(`    ... and ${violations.length - 5} more`);
-      }
-    }
+    printViolationDetails(audit.byFile);
   }
 
   console.log('[token-audit] Summary by rule:');

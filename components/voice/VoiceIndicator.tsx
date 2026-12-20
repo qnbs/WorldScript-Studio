@@ -15,7 +15,7 @@ const MODE_CONFIG: Record<VoiceModeKey, { labelKey: string; colorClass: string; 
   {
     inactive: {
       labelKey: 'voice.status.inactive',
-      colorClass: 'bg-[var(--sc-surface-subtle)]',
+      colorClass: 'bg-[var(--sc-text-muted)]',
       pulse: false,
     },
     listening: {
@@ -25,12 +25,12 @@ const MODE_CONFIG: Record<VoiceModeKey, { labelKey: string; colorClass: string; 
     },
     processing: {
       labelKey: 'voice.status.processing',
-      colorClass: 'bg-[var(--sc-info)]',
+      colorClass: 'bg-[var(--sc-info-fg)]',
       pulse: false,
     },
     speaking: {
       labelKey: 'voice.status.speaking',
-      colorClass: 'bg-[var(--sc-success)]',
+      colorClass: 'bg-[var(--sc-success-fg)]',
       pulse: false,
     },
     dictating: {

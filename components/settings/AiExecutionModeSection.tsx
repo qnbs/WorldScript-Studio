@@ -28,7 +28,7 @@ const ModeCard: FC<ModeCardProps> = ({ mode, active, icon, titleKey, descKey, on
       className={`relative block w-full cursor-pointer rounded-xl border-2 p-4 text-start transition-all duration-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--sc-border-focus)] ${
         active
           ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)]/10 shadow-md'
-          : 'border-[var(--sc-border-subtle)] bg-[var(--sc-surface-elevated)] hover:border-[var(--sc-accent)]/50 hover:bg-[var(--sc-surface-overlay)]'
+          : 'border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] hover:border-[var(--sc-accent)]/50 hover:bg-[var(--sc-surface-overlay)]'
       }`}
     >
       <input
