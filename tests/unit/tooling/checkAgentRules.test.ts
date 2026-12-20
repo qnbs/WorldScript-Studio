@@ -35,15 +35,7 @@ function check(files: Record<string, string>) {
 
 describe('the repository instruction files', () => {
   it('are all consistent', () => {
-    const tracked = execFileSync(
-      'git',
-      ['ls-files', '--cached', '--others', '--exclude-standard'],
-      {
-        encoding: 'utf8',
-      },
-    )
-      .split('\n')
-      .filter(Boolean);
+    const tracked = fileInventory((args) => execFileSync('git', args, { encoding: 'utf8' }));
     const files = new Map(
       tracked.filter(isInstructionFile).map((path) => [path, readFileSync(path, 'utf8')]),
     );
@@ -240,12 +232,42 @@ describe('hardening', () => {
     expect(errors).toContain(`${RULE}: duplicate frontmatter key "description"`);
   });
 
-  it("resolves a bare file name only inside the naming file's own directory tree", () => {
-    expect(check({ 'AGENTS.md': 'See `Spinner.tsx`.' }).errors).toEqual([]);
-    expect(check({ 'components/CLAUDE.md': 'See `Spinner.tsx`.' }).errors).toEqual([]);
-    expect(check({ 'services/CLAUDE.md': 'See `Spinner.tsx`.' }).errors).toEqual([
+  it("resolves a bare file name from the naming file's directory, the repo root, or its own subtree", () => {
+    const withRoot = [...TRACKED, 'README.md'];
+    const run = (files: Record<string, string>) =>
+      checkAgentRules({
+        files: new Map(Object.entries(files)),
+        tracked: withRoot,
+        scripts: SCRIPTS,
+      }).errors;
+    expect(run({ 'AGENTS.md': 'See `Spinner.tsx` and `README.md`.' })).toEqual([]);
+    expect(run({ 'components/CLAUDE.md': 'See `Spinner.tsx`.' })).toEqual([]);
+    expect(run({ 'services/CLAUDE.md': 'See `README.md`.' })).toEqual([]);
+    expect(run({ 'services/CLAUDE.md': 'See `Spinner.tsx`.' })).toEqual([
       'services/CLAUDE.md:1: path does not exist: Spinner.tsx',
     ]);
+  });
+
+  it('resolves leading-slash links from the repository root', () => {
+    expect(check({ 'services/CLAUDE.md': 'See [CI](/docs/CI.md).' }).errors).toEqual([]);
+    expect(check({ 'services/CLAUDE.md': 'See [Ghost](/docs/GHOST.md).' }).errors).toEqual([
+      'services/CLAUDE.md:1: link target does not exist: /docs/GHOST.md',
+    ]);
+  });
+
+  it('tracks opening fence character and length (CommonMark backtick and tilde fences)', () => {
+    const text = [
+      '````markdown',
+      '```yaml',
+      'globs: `services/ghost.ts` und Schlüssel',
+      '```',
+      'still inside four-backtick fence: `services/ghost.ts`',
+      '````',
+      '~~~yaml',
+      'globs: `services/ghost.ts` und Schlüssel',
+      '~~~',
+    ].join('\n');
+    expect(check({ 'CLAUDE.md': text }).errors).toEqual([]);
   });
 
   it('resolves a slash path relative to the file first, then from the root', () => {
@@ -319,9 +341,18 @@ describe('hardening', () => {
 
   it('slugs headings the way GitHub does and ignores headings inside code fences', () => {
     const slugs = headingSlugs(
-      '# Hello, World!\n## Hello, World!\n```\n# Not a heading\n```\n### `code` & Co.',
+      '# Hello, World!\n## Hello, World!\n```\n# Not a heading\n```\n### `code` & Co.\n## _Setup_\n## foo_bar\n## API\n## API\n## API-1',
     );
-    expect([...slugs]).toEqual(['hello-world', 'hello-world-1', 'code--co']);
+    expect([...slugs]).toEqual([
+      'hello-world',
+      'hello-world-1',
+      'code--co',
+      'setup',
+      'foo_bar',
+      'api',
+      'api-1',
+      'api-1-1',
+    ]);
   });
 
   it('lists tracked and untracked files but not files deleted from the working tree', () => {

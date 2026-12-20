@@ -65,31 +65,65 @@ export function parseFrontmatter(text) {
   return { fields, duplicates, invalid, body: lines.slice(end + 1).join('\n') };
 }
 
-/** GitHub's heading anchors: lower case, punctuation dropped, spaces to hyphens, repeats numbered. */
+function stripInlineMarkdown(text) {
+  let out = text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1');
+  const emphasis = /(^|[^\p{L}\p{N}_])(__|\*\*|~~|[_*])(?=\S)(.+?)(?<=\S)\2(?=$|[^\p{L}\p{N}_])/gu;
+  for (let prev = ''; prev !== out; ) {
+    prev = out;
+    out = out.replace(emphasis, '$1$3');
+  }
+  return out;
+}
+
+function uniqueSlug(base, slugs) {
+  if (!slugs.has(base)) return base;
+  let suffix = 1;
+  while (slugs.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
+
+/** GitHub's heading anchors: lower case, inline markup/punctuation dropped, spaces to hyphens, collisions numbered. */
 export function headingSlugs(text) {
   const slugs = new Set();
-  const seen = new Map();
   for (const { line } of proseLines(text)) {
     const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
     if (!heading) continue;
-    const base = heading[1]
+    const base = stripInlineMarkdown(heading[1])
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s_-]/gu, '')
       .replace(/\s/g, '-');
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    slugs.add(count === 0 ? base : `${base}-${count}`);
+    slugs.add(uniqueSlug(base, slugs));
   }
   return slugs;
 }
 
-/** Prose lines outside fenced code blocks, with their 1-based line numbers. */
+function matchFenceOpen(line) {
+  const match = /^[ ]{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+  if (!match) return null;
+  if (match[1][0] === '`' && match[2].includes('`')) return null;
+  return { char: match[1][0], length: match[1].length };
+}
+
+function isFenceClose(line, fence) {
+  const match = /^[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+  return match !== null && match[1][0] === fence.char && match[1].length >= fence.length;
+}
+
+/** Prose lines outside CommonMark fenced code blocks (backticks or tildes), with 1-based line numbers. */
 function proseLines(text) {
   const out = [];
-  let fenced = false;
+  let fence = null;
   text.split(LINE_BREAK).forEach((line, index) => {
-    if (line.trimStart().startsWith('```')) fenced = !fenced;
-    else if (!fenced) out.push({ line, number: index + 1 });
+    if (fence) {
+      if (isFenceClose(line, fence)) fence = null;
+      return;
+    }
+    const opened = matchFenceOpen(line);
+    if (opened) fence = opened;
+    else out.push({ line, number: index + 1 });
   });
   return out;
 }
@@ -155,7 +189,7 @@ const matchesAny = (pattern, files) => files.some((file) => pattern.test(file));
 const isFileOrDir = (path, ctx) =>
   ctx.files.has(path) || ctx.tracked.some((file) => file.startsWith(`${path}/`));
 
-/** Resolves a path as written: relative to the naming file, then from the root; a bare file name must exist in the naming file's own directory subtree. */
+/** Resolves a path as written: relative to the naming file, then from the repository root; otherwise a bare file name must exist in the naming file's own directory subtree. */
 export function resolvePath(token, dir, ctx) {
   const path = token.replace(/^@/, '').split('#')[0].replace(/\/$/, '');
   if (path.includes('<')) return path;
@@ -190,15 +224,18 @@ function pathErrors(line, dir, ctx) {
   return errors;
 }
 
+function resolveLinkTarget(file, path) {
+  if (file === '') return path;
+  const joined = file.startsWith('/') ? file.slice(1) : posix.join(posix.dirname(path), file);
+  return posix.normalize(joined).replace(/\/$/, '');
+}
+
 function linkErrors(line, path, ctx) {
   const errors = [];
   for (const [, target] of line.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^[a-z]+:/i.test(target)) continue;
     const [file, anchor] = target.split('#');
-    const resolved =
-      file === ''
-        ? path
-        : posix.normalize(posix.join(posix.dirname(path), file)).replace(/\/$/, '');
+    const resolved = resolveLinkTarget(file, path);
     if (file !== '' && !isFileOrDir(resolved, ctx))
       errors.push(`link target does not exist: ${target}`);
     else if (anchor !== undefined)
