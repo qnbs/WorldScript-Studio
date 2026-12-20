@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { LOCAL_BACKEND_PRESET_DEFAULT_URL } from '../../services/ai/localBackendPresets';
 import {
@@ -68,18 +68,29 @@ export function useLocalEndpointScan(
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [rows, setRows] = useState<LocalEndpointScanResult[]>([]);
+  // QNBS-v3 (#1452): monotonic request id prevents overlapping or post-unmount scans from clobbering newer results or busy state.
+  const scanRequestIdRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      scanRequestIdRef.current += 1;
+    },
+    [],
+  );
 
   const run = useCallback(async () => {
+    const requestId = ++scanRequestIdRef.current;
     setBusy(true);
     setFailed(false);
     setRows([]);
     try {
-      setRows(await scanLocalOpenAiCompatibleEndpoints());
+      const nextRows = await scanLocalOpenAiCompatibleEndpoints();
+      if (scanRequestIdRef.current === requestId) setRows(nextRows);
     } catch {
       // QNBS-v3 (#1452): each endpoint's own errors become rows; only an unexpected rejection lands here, announced instead of escaping as an unhandled rejection from the click handler.
-      setFailed(true);
+      if (scanRequestIdRef.current === requestId) setFailed(true);
     } finally {
-      setBusy(false);
+      if (scanRequestIdRef.current === requestId) setBusy(false);
     }
   }, []);
 
