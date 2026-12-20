@@ -1,14 +1,14 @@
 {
-  "total": 235,
+  "total": 234,
   "summary": {
     "raw-hex": 108,
     "raw-rgb": 1,
     "raw-hsl": 0,
     "dark-prefix": 0,
     "hardcoded-shadow": 0,
-    "inline-svg": 102,
+    "inline-svg": 101,
     "ambient-glass-token": 24,
     "undefined-sc-token": 0
   },
-  "updatedAt": "2026-12-20T02:19:31.980Z"
+  "updatedAt": "2026-12-20T21:55:14.980Z"
 }

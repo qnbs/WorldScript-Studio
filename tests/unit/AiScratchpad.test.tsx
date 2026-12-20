@@ -124,10 +124,10 @@ describe('AiScratchpad', () => {
     expect((textarea as HTMLTextAreaElement).value).toBe('AI generated text');
   });
 
-  it('shows spinner overlay when loading with empty result', () => {
+  it('shows spinner overlay with localized loading label when loading with empty result', () => {
     mockWriterState = { ...mockWriterState, isLoading: true, generationHistory: [''] };
     render(<AiScratchpad />);
-    expect(screen.getByText('Writing...')).toBeInTheDocument();
+    expect(screen.getByText('common.loading')).toBeInTheDocument();
   });
 
   it('disables previous button when at first history item', () => {
@@ -236,7 +236,6 @@ describe('AiScratchpad', () => {
   });
 
   it('calls stop when stop TTS button is clicked', async () => {
-    const user = userEvent.setup();
     mockIsSpeaking = true;
     mockWriterState = {
       ...mockWriterState,
@@ -244,7 +243,76 @@ describe('AiScratchpad', () => {
       activeHistoryIndex: 0,
     };
     render(<AiScratchpad />);
-    await user.click(screen.getByRole('button', { name: 'writer.tts.stop' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'writer.tts.stop' }));
     expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces results with localized title and surfaces an alert when clipboard copy fails', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Generated scene'],
+      activeHistoryIndex: 0,
+    };
+    const user = userEvent.setup();
+    const writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValue(new Error('Permission denied'));
+    render(<AiScratchpad />);
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe('writer.studio.result.title: Generated scene');
+    await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+    expect(writeText).toHaveBeenCalledWith('Generated scene');
+    expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+  });
+
+  it('surfaces an alert when navigator.clipboard is unavailable', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Generated scene'],
+      activeHistoryIndex: 0,
+    };
+    const user = userEvent.setup();
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      render(<AiScratchpad />);
+      await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
+  });
+
+  it('ignores a stale clipboard rejection after switching to another result', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Result A', 'Result B'],
+      activeHistoryIndex: 0,
+    };
+    let rejectCopy!: (err: Error) => void;
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectCopy = reject;
+        }),
+    );
+
+    const { rerender } = render(<AiScratchpad />);
+    await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+
+    mockWriterState = { ...mockWriterState, activeHistoryIndex: 1 };
+    rerender(<AiScratchpad />);
+
+    rejectCopy(new Error('Late denial'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
