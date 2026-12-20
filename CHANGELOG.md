@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Privacy-safe WorkerBus dead-letter queue and half-open circuit-breaker recovery:** `DeadLetterQueue` now strips raw task payloads, transferables, and result payloads before storing or persisting to IndexedDB, persists `clear()` durably so cleared entries cannot resurrect on reload, serializes persistence writes with transaction completion, and discards stale `load()` results. `CircuitBreaker` and `WorkerBus` now release reserved `half-open` probe slots on queue backpressure, cancellation, pool termination, or shutdown, skip circuit-breaker failures and dead-letter entries for `CANCELLED`/`SHUTDOWN` attempts, and honor `enableDeadLetter: false` (Part of #721).
+
 - **Design-token integrity & accessible contrast (LoRA, ProForge, adaptive AI, general settings):** replaced all remaining undefined `--sc-*` CSS custom properties and light-mode hex fallbacks across LoRA, ProForge, Adaptive AI Hardware, and General Settings surfaces, fixing active status button contrast in ProForge review cards (`--sc-text-on-status`) and driving the `undefined-sc-token` audit ratchet to `0` (PR #1458).
 
 - **Design-token integrity & accessible contrast (voice, encryption, settings, header):** defined `--sc-warning-border` and `--sc-info-border` across all four theme surfaces, replaced undefined `--sc-*` CSS custom properties in the Voice GDPR consent dialog, privacy status badge, voice control panel/indicator/download modal, encryption progress tracks, header voice indicator, plugin badges, AI execution mode selector, and DuckDB migration banner, and added an `undefined-sc-token` ratchet rule to `scripts/audit-tokens.mjs` (PR #1457).

@@ -178,5 +178,83 @@ describe('DeadLetterQueue', () => {
         expect(loader.list().some((e) => e.task.taskId === 'fresh')).toBe(true);
       });
     });
+
+    it('redacts task payloads, transferables, and result payloads in memory and IndexedDB', async () => {
+      const secretPayload = { manuscript: 'CONFIDENTIAL CHAPTER', apiKey: 'sk-secret' };
+      const transferBuf = new ArrayBuffer(8);
+      const dlq = new DeadLetterQueue(4);
+      dlq.add({
+        task: {
+          taskId: 'secret-task',
+          taskType: 'inference.text',
+          payload: secretPayload,
+          transferables: [transferBuf],
+        } as unknown as import('../src/types').WorkerTask,
+        result: {
+          taskId: 'secret-task',
+          success: false,
+          result: 'PARTIAL_SECRET_OUTPUT',
+          error: { code: 'FAILED', message: 'worker error', recoverable: false, retryCount: 1 },
+          latencyMs: 12,
+          queueTimeMs: 3,
+          layer: 'web',
+        },
+        retryCount: 1,
+        deadAt: 100,
+      });
+
+      const inMem = dlq.list()[0];
+      expect(inMem?.task.payload).toBeUndefined();
+      expect(inMem?.task.transferables).toBeUndefined();
+      expect(inMem?.result.result).toBeUndefined();
+      expect(inMem?.result.error?.code).toBe('FAILED');
+
+      await vi.waitFor(async () => {
+        const loader = new DeadLetterQueue(4);
+        await loader.load();
+        expect(loader.count()).toBe(1);
+        const persisted = loader.list()[0];
+        expect(persisted?.task.taskId).toBe('secret-task');
+        expect(persisted?.task.payload).toBeUndefined();
+        expect(persisted?.task.transferables).toBeUndefined();
+        expect(persisted?.result.result).toBeUndefined();
+      });
+    });
+
+    it('persists clear() to IndexedDB so cleared entries do not resurrect on reload', async () => {
+      const dlq = new DeadLetterQueue(4);
+      dlq.add(makeEntry('ephemeral-1', 1));
+      dlq.add(makeEntry('ephemeral-2', 2));
+      await vi.waitFor(async () => {
+        const loader = new DeadLetterQueue(4);
+        await loader.load();
+        expect(loader.count()).toBe(2);
+      });
+
+      dlq.clear();
+      expect(dlq.count()).toBe(0);
+
+      await vi.waitFor(async () => {
+        const loader = new DeadLetterQueue(4);
+        await loader.load();
+        expect(loader.count()).toBe(0);
+      });
+    });
+
+    it('discards stale load() results when clear() runs while load() is in flight', async () => {
+      const seed = new DeadLetterQueue(4);
+      seed.add(makeEntry('stale-entry', 1));
+      await vi.waitFor(async () => {
+        const probe = new DeadLetterQueue(4);
+        await probe.load();
+        expect(probe.count()).toBe(1);
+      });
+
+      const target = new DeadLetterQueue(4);
+      const loadPromise = target.load();
+      target.clear();
+      await loadPromise;
+      expect(target.count()).toBe(0);
+    });
   });
 });

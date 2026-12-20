@@ -46,6 +46,8 @@ interface PendingTask {
   retryTimer: ReturnType<typeof setTimeout> | undefined;
   active: ActiveAttempt | undefined;
   settled: boolean;
+  ownsHalfOpenProbe: boolean;
+  probeSettled: boolean;
 }
 
 interface DispatchSelection {
@@ -109,16 +111,22 @@ export class WorkerBus {
   ): TaskHandle<TResult> {
     const taskId = crypto.randomUUID();
     const task = this.createTask(taskId, taskType, payload, opts);
-    const rejectedHandle = this.getRejectedHandle<TResult>(task);
-    if (rejectedHandle) return rejectedHandle;
-    if (!this.queue.enqueue(task)) return this.rejectForBackpressure<TResult>(task);
+    const admission = this.admitTask<TResult>(task);
+    if (admission.rejectedHandle) return admission.rejectedHandle;
+    if (!this.queue.enqueue(task)) {
+      if (admission.ownsHalfOpenProbe) {
+        this.getCircuitBreaker(task.taskType).releaseHalfOpenProbe();
+      }
+      return this.rejectForBackpressure<TResult>(task);
+    }
 
-    return this.createPendingHandle<TResult>(task, opts);
+    return this.createPendingHandle<TResult>(task, opts, admission.ownsHalfOpenProbe);
   }
 
   private createPendingHandle<TResult>(
     task: WorkerTask,
     opts: EnqueueOptions,
+    ownsHalfOpenProbe: boolean,
   ): TaskHandle<TResult> {
     const taskId = task.taskId;
 
@@ -141,6 +149,8 @@ export class WorkerBus {
       retryTimer: undefined,
       active: undefined,
       settled: false,
+      ownsHalfOpenProbe,
+      probeSettled: false,
     };
     this.pendingTasks.set(taskId, pending);
     this.armWatchdog(pending);
@@ -252,14 +262,28 @@ export class WorkerBus {
     };
   }
 
-  private getRejectedHandle<TResult>(task: WorkerTask): TaskHandle<TResult> | undefined {
+  private admitTask<TResult>(task: WorkerTask): {
+    rejectedHandle: TaskHandle<TResult> | undefined;
+    ownsHalfOpenProbe: boolean;
+  } {
     if (!this.running) {
-      return this.rejectHandle(task.taskId, 'SHUTDOWN', 'WorkerBus is shut down');
+      return {
+        rejectedHandle: this.rejectHandle(task.taskId, 'SHUTDOWN', 'WorkerBus is shut down'),
+        ownsHalfOpenProbe: false,
+      };
     }
-    const circuitBreaker = this.getCircuitBreaker(task.taskType);
-    if (!this.options.enableCircuitBreaker || circuitBreaker.canExecute()) return undefined;
+    if (!this.options.enableCircuitBreaker) {
+      return { rejectedHandle: undefined, ownsHalfOpenProbe: false };
+    }
+    const decision = this.getCircuitBreaker(task.taskType).tryAcquireExecution();
+    if (decision !== 'rejected') {
+      return { rejectedHandle: undefined, ownsHalfOpenProbe: decision === 'probe' };
+    }
     this.emit({ kind: 'circuit-breaker-open', taskType: task.taskType });
-    return this.rejectHandle(task.taskId, 'CIRCUIT_OPEN', 'Circuit breaker is open');
+    return {
+      rejectedHandle: this.rejectHandle(task.taskId, 'CIRCUIT_OPEN', 'Circuit breaker is open'),
+      ownsHalfOpenProbe: false,
+    };
   }
 
   private rejectForBackpressure<TResult>(task: WorkerTask): TaskHandle<TResult> {
@@ -559,31 +583,55 @@ export class WorkerBus {
 
   private handleAttemptResult(pending: PendingTask, result: TaskResult): void {
     if (result.success) {
+      pending.probeSettled = true;
       this.getCircuitBreaker(pending.task.taskType).recordSuccess();
       this.recordSuccess(result.latencyMs, result.queueTimeMs);
       this.settleSuccess(pending, result.result);
       return;
     }
+    // QNBS-v3 (#721): caller cancellation or shutdown is not a worker failure — release any half-open probe in finalize() without tripping the breaker or polluting the DLQ.
+    if (this.isCancellationError(result.error?.code)) {
+      this.settleFailure(pending, result.error);
+      return;
+    }
+    pending.probeSettled = true;
     this.getCircuitBreaker(pending.task.taskType).recordFailure();
-    const canRetry =
-      result.error?.recoverable !== false &&
-      pending.retryCount < pending.task.retryPolicy.maxRetries &&
-      !pending.token.isCancelled;
-    if (canRetry) {
-      this.clearWatchdog(pending);
-      const delay = this.calculateBackoff(pending.retryCount, pending.task.retryPolicy);
-      pending.retryCount++;
-      pending.retryTimer = setTimeout(() => this.requeueRetry(pending), delay);
+    if (this.shouldRetryAttempt(pending, result)) {
+      this.scheduleRetry(pending);
       return;
     }
     this.recordFailure(result.latencyMs);
+    this.recordDeadLetterIfEnabled(pending, result);
+    this.settleFailure(pending, result.error);
+  }
+
+  private isCancellationError(code: string | undefined): boolean {
+    return code === 'CANCELLED' || code === 'SHUTDOWN';
+  }
+
+  private shouldRetryAttempt(pending: PendingTask, result: TaskResult): boolean {
+    return (
+      result.error?.recoverable !== false &&
+      pending.retryCount < pending.task.retryPolicy.maxRetries &&
+      !pending.token.isCancelled
+    );
+  }
+
+  private scheduleRetry(pending: PendingTask): void {
+    this.clearWatchdog(pending);
+    const delay = this.calculateBackoff(pending.retryCount, pending.task.retryPolicy);
+    pending.retryCount++;
+    pending.retryTimer = setTimeout(() => this.requeueRetry(pending), delay);
+  }
+
+  private recordDeadLetterIfEnabled(pending: PendingTask, result: TaskResult): void {
+    if (!this.options.enableDeadLetter) return;
     this.dlq.add({
       task: pending.task,
       result,
       retryCount: pending.retryCount,
       deadAt: Date.now(),
     });
-    this.settleFailure(pending, result.error);
   }
 
   private requeueRetry(pending: PendingTask): void {
@@ -677,6 +725,10 @@ export class WorkerBus {
   private finalize(pending: PendingTask): boolean {
     if (pending.settled) return false;
     pending.settled = true;
+    if (pending.ownsHalfOpenProbe && !pending.probeSettled) {
+      pending.probeSettled = true;
+      this.getCircuitBreaker(pending.task.taskType).releaseHalfOpenProbe();
+    }
     this.queue.remove(pending.task.taskId);
     this.clearWatchdog(pending);
     if (pending.retryTimer) clearTimeout(pending.retryTimer);

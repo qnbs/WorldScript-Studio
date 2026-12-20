@@ -62,4 +62,25 @@ describe('CircuitBreaker', () => {
     // first failure is pruned, so still closed
     expect(cb.getState()).toBe('closed');
   });
+
+  it('releases the half-open probe slot so a cancelled or backpressured probe cannot deadlock recovery', () => {
+    const cb = new CircuitBreaker(1, 60_000, 1_000);
+    expect(cb.tryAcquireExecution()).toBe('allowed');
+    cb.recordFailure();
+    expect(cb.tryAcquireExecution()).toBe('rejected');
+
+    vi.advanceTimersByTime(1_001);
+    expect(cb.tryAcquireExecution()).toBe('probe');
+    expect(cb.tryAcquireExecution()).toBe('rejected');
+
+    cb.releaseHalfOpenProbe();
+    expect(cb.getState()).toBe('half-open');
+    expect(cb.tryAcquireExecution()).toBe('probe');
+
+    cb.recordSuccess();
+    expect(cb.getState()).toBe('closed');
+    // releaseHalfOpenProbe is a safe no-op outside half-open
+    cb.releaseHalfOpenProbe();
+    expect(cb.tryAcquireExecution()).toBe('allowed');
+  });
 });

@@ -21,8 +21,23 @@ export interface DeadLetterEntry {
   readonly deadAt: number;
 }
 
+// QNBS-v3 (#721): strip raw task/result payloads and transferables so plaintext IndexedDB never stores manuscript text, prompts, or credentials.
+function sanitizeDeadLetterEntry(entry: DeadLetterEntry): DeadLetterEntry {
+  const { payload: _payload, transferables: _transferables, ...safeTask } = entry.task;
+  const { result: _result, ...safeResult } = entry.result;
+  return {
+    task: { ...safeTask, payload: undefined },
+    result: safeResult,
+    retryCount: entry.retryCount,
+    deadAt: entry.deadAt,
+  };
+}
+
 export class DeadLetterQueue {
   private entries: DeadLetterEntry[] = [];
+  private mutationVersion = 0;
+  private persistDirty = false;
+  private persisting = false;
 
   constructor(private readonly capacity = DEAD_LETTER_CAPACITY) {}
 
@@ -30,11 +45,9 @@ export class DeadLetterQueue {
     if (this.entries.length >= this.capacity) {
       this.entries.shift(); // FIFO eviction
     }
-    this.entries.push(entry);
-    // QNBS-v3: fire-and-forget persistence; never block the hot path
-    this.persist().catch(() => {
-      /* silent — DLQ is best-effort */
-    });
+    this.entries.push(sanitizeDeadLetterEntry(entry));
+    this.mutationVersion++;
+    this.schedulePersist();
   }
 
   list(): readonly DeadLetterEntry[] {
@@ -47,18 +60,45 @@ export class DeadLetterQueue {
 
   clear(): void {
     this.entries = [];
+    this.mutationVersion++;
+    // QNBS-v3 (#721): persist empty state so cleared dead-letter records cannot resurrect from IndexedDB on reload.
+    this.schedulePersist();
   }
 
-  private async persist(): Promise<void> {
+  private schedulePersist(): void {
+    this.persistDirty = true;
+    if (this.persisting) return;
+    this.persisting = true;
+    // QNBS-v3 (#721): coalesce burst mutations into one serialized flush loop so an older add() never overwrites a newer add() or clear().
+    queueMicrotask(() => {
+      void this.flushPersistLoop();
+    });
+  }
+
+  private async flushPersistLoop(): Promise<void> {
+    try {
+      while (this.persistDirty) {
+        this.persistDirty = false;
+        await this.persistSnapshot([...this.entries]);
+      }
+    } finally {
+      this.persisting = false;
+      if (this.persistDirty) this.schedulePersist();
+    }
+  }
+
+  private async persistSnapshot(snapshot: readonly DeadLetterEntry[]): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
     try {
       const db = await openDlqDb();
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
+      const done = waitForTransaction(tx);
       await storeClear(store);
-      for (const e of this.entries) {
+      for (const e of snapshot) {
         store.add(e);
       }
+      await done;
     } catch (err) {
       log.warn('DLQ persist failed', err);
     }
@@ -66,13 +106,17 @@ export class DeadLetterQueue {
 
   async load(): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
+    const versionAtStart = this.mutationVersion;
     try {
       const db = await openDlqDb();
       const tx = db.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
       const all = await storeGetAll(store);
+      if (this.mutationVersion !== versionAtStart) return;
       // Sort by deadAt descending, keep newest up to capacity
-      const sorted = (all as DeadLetterEntry[]).sort((a, b) => b.deadAt - a.deadAt);
+      const sorted = (all as DeadLetterEntry[])
+        .map(sanitizeDeadLetterEntry)
+        .sort((a, b) => b.deadAt - a.deadAt);
       this.entries = sorted.slice(0, this.capacity);
     } catch (err) {
       log.warn('DLQ load failed', err);
@@ -139,6 +183,15 @@ function openDlqDb(): Promise<IDBDatabase> {
     })
     .catch(() => {});
   return thisOpen;
+}
+
+function waitForTransaction(tx: IDBTransaction): Promise<void> {
+  if (!('oncomplete' in tx)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+  });
 }
 
 function storeClear(store: IDBObjectStore): Promise<void> {

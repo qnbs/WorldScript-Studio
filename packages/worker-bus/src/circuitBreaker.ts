@@ -34,13 +34,24 @@ export class CircuitBreaker {
   }
 
   canExecute(): boolean {
+    return this.tryAcquireExecution() !== 'rejected';
+  }
+
+  // QNBS-v3 (#721): distinguishes a half-open probe reservation from a closed-state admission so callers can release the slot if the probe is cancelled or backpressured before running.
+  tryAcquireExecution(): 'allowed' | 'probe' | 'rejected' {
     const s = this.getState();
-    if (s === 'closed') return true;
-    if (s === 'open') return false;
+    if (s === 'closed') return 'allowed';
+    if (s === 'open') return 'rejected';
     // half-open: allow exactly one test request
-    if (this.halfOpenTestPending) return false;
+    if (this.halfOpenTestPending) return 'rejected';
     this.halfOpenTestPending = true;
-    return true;
+    return 'probe';
+  }
+
+  releaseHalfOpenProbe(): void {
+    if (this.state === 'half-open') {
+      this.halfOpenTestPending = false;
+    }
   }
 
   recordSuccess(): void {
