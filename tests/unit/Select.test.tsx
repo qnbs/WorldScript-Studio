@@ -237,4 +237,62 @@ describe('Select', () => {
     expect(onChange).toHaveBeenCalledWith('c');
     expect(trigger).toHaveFocus();
   });
+
+  it('skips hidden, inert, and non-rendered elements when tabbing past portalled Select inside Modal', async () => {
+    const user = userEvent.setup();
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Hidden Controls">
+        <Select value="a" onChange={vi.fn()} options={OPTIONS} ariaLabel="Format" />
+        <input type="hidden" value="token" />
+        <div hidden>
+          <button type="button">Hidden Action</button>
+        </div>
+        <div style={{ display: 'none' }}>
+          <button type="button">Display None Action</button>
+        </div>
+        <div inert>
+          <button type="button">Inert Action</button>
+        </div>
+        <button type="button">Apply</button>
+      </Modal>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Format' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await user.tab();
+    expect(screen.getByRole('option', { name: 'Option B' })).toHaveFocus();
+
+    await user.tab();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveFocus();
+  });
+
+  it('does not wrap forward Tab back to trigger when Select is the last control outside a dialog', async () => {
+    const user = userEvent.setup();
+    let lastTabDefaultPrevented: boolean | null = null;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') lastTabDefaultPrevented = event.defaultPrevented;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    try {
+      render(
+        <>
+          <button type="button">Before</button>
+          <Select value="a" onChange={vi.fn()} options={OPTIONS} ariaLabel="Standalone" />
+        </>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Standalone' });
+      trigger.focus();
+      await user.keyboard('{Enter}');
+      await user.tab();
+      expect(screen.getByRole('option', { name: 'Option B' })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(lastTabDefaultPrevented).toBe(false);
+      expect(trigger).not.toHaveFocus();
+    } finally {
+      window.removeEventListener('keydown', onKeyDown);
+    }
+  });
 });

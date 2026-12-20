@@ -23,11 +23,24 @@ export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string
 }
 
 const FOCUSABLE_SELECTOR =
-  'button:not([tabindex="-1"]), [href]:not([tabindex="-1"]), input:not([tabindex="-1"]), select:not([tabindex="-1"]), textarea:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+  'button:not([tabindex="-1"]), [href]:not([tabindex="-1"]), input:not([type="hidden"]):not([tabindex="-1"]), select:not([tabindex="-1"]), textarea:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+function hasHiddenAncestor(el: HTMLElement): boolean {
+  if (el.closest('[hidden], [inert]') !== null) return true;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (window.getComputedStyle(node).display === 'none') return true;
+  }
+  return false;
+}
+
+function isSequentiallyFocusable(el: HTMLElement): boolean {
+  if (el.hasAttribute('disabled') || hasHiddenAncestor(el)) return false;
+  return window.getComputedStyle(el).visibility !== 'hidden';
+}
 
 function getFocusableElements(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute('disabled'),
+    isSequentiallyFocusable,
   );
 }
 
@@ -42,7 +55,7 @@ function resolvePostPopoverTabTarget(trigger: HTMLElement, layer: HTMLElement): 
   }
   const pageFocusables = getFocusableElements(document.body).filter((el) => !layer.contains(el));
   const idx = pageFocusables.indexOf(trigger);
-  return idx >= 0 ? (pageFocusables[idx + 1] ?? trigger) : trigger;
+  return idx >= 0 ? (pageFocusables[idx + 1] ?? null) : null;
 }
 
 interface PortalledTabContext {
@@ -96,10 +109,13 @@ function handleLayerForwardTab(
 ): void {
   const last = focusables[focusables.length - 1];
   if (last && document.activeElement !== last) return;
+  ctx.setIsOpen(false);
+  const next =
+    ctx.trigger && ctx.layer ? resolvePostPopoverTabTarget(ctx.trigger, ctx.layer) : null;
+  if (!next) return;
   event.preventDefault();
   event.stopPropagation();
-  ctx.setIsOpen(false);
-  if (ctx.trigger && ctx.layer) resolvePostPopoverTabTarget(ctx.trigger, ctx.layer)?.focus();
+  next.focus();
 }
 
 function handleLayerBoundaryTab(
