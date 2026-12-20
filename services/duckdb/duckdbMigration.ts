@@ -32,6 +32,10 @@ function countWords(text: string | undefined): number {
   return (text.match(/\S+/g) ?? []).length;
 }
 
+function escapeSqlLiteral(value: string): string {
+  return value.replace(/'/g, "''");
+}
+
 /** Check whether the migration has already run for this schema version. */
 export async function isMigrated(): Promise<boolean> {
   const res = await duckdbClient.query(
@@ -97,11 +101,23 @@ export async function runIfNeeded(
         return { aborted: true };
       }
 
-      // Write migration marker — only after all inserts succeed
-      await duckdbClient.exec(
+      // Write migration marker — only after all inserts succeed, still gated by shouldPersist.
+      const markerRes = await duckdbClient.exec(
         `INSERT INTO _meta (key, value) VALUES ('${MIGRATION_MARKER_KEY}', '${DUCK_DB_SCHEMA_VERSION}')
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        undefined,
+        undefined,
+        shouldPersist,
       );
+      if (markerRes.denied) {
+        logger.debug(
+          '[duckdbMigration] Seed migration marker skipped — analytics opt-out before marker dispatch',
+        );
+        return { aborted: true };
+      }
+      if (!markerRes.ok) {
+        throw new Error(`DuckDB migration marker write failed: ${markerRes.error ?? 'unknown'}`);
+      }
     } else {
       // QNBS-v3: SEC — dry-run persists nothing and writes no marker → report as not-completed so the
       // caller keeps migration status retryable rather than marking it 'done'.
@@ -143,12 +159,13 @@ export async function runMigrationWithRollback(
   try {
     return await runIfNeeded(project, shouldPersist);
   } catch (err) {
-    // QNBS-v3: Best-effort rollback — delete partial rows for this project so the next retry starts clean.
+    // QNBS-v3 (#1438): delete child rows (sections references projects.project_id) before projects, using escaped project_id and the real tables duckdbDualWrite populates.
+    const escapedProjectId = escapeSqlLiteral(projectId);
     try {
       await duckdbClient.exec(
-        `DELETE FROM writing_sessions WHERE project_id = '${projectId}';
-         DELETE FROM scene_metrics WHERE project_id = '${projectId}';
-         DELETE FROM projects WHERE id = '${projectId}';
+        `DELETE FROM sections WHERE project_id = '${escapedProjectId}';
+         DELETE FROM writing_history WHERE project_id = '${escapedProjectId}';
+         DELETE FROM projects WHERE project_id = '${escapedProjectId}';
          DELETE FROM _meta WHERE key = '${MIGRATION_MARKER_KEY}'`,
       );
       logger.debug('[duckdbMigration] Rollback complete for project', projectId);

@@ -96,13 +96,27 @@ describe('runIfNeeded', () => {
     expect(mockExec).not.toHaveBeenCalled();
   });
 
-  it('writes _meta marker after successful migration', async () => {
+  it('writes _meta marker with the live shouldPersist gate after successful migration', async () => {
     mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
-    await runIfNeeded(sampleProject);
+    const shouldPersist = () => true;
+    await runIfNeeded(sampleProject, shouldPersist);
     const markerCall = mockExec.mock.calls.find(([sql]) =>
       (sql as string).includes('INSERT INTO _meta'),
     );
     expect(markerCall).toBeDefined();
+    expect(markerCall?.[3]).toBe(shouldPersist);
+  });
+
+  it('reports aborted when shouldPersist closes before the _meta marker dispatch', async () => {
+    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, denied: true });
+    await expect(runIfNeeded(sampleProject, () => true)).resolves.toEqual({ aborted: true });
+  });
+
+  it('throws when writing the _meta marker fails', async () => {
+    mockQuery.mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'write failed' });
+    await expect(runIfNeeded(sampleProject)).rejects.toThrow('write failed');
   });
 
   it('does NOT write marker when duckdbDualWrite throws', async () => {
@@ -146,19 +160,28 @@ describe('runMigrationWithRollback', () => {
     expect(deleteCalls).toHaveLength(0);
   });
 
-  it('executes rollback DELETE statements when migration fails', async () => {
+  it('executes FK-safe rollback DELETE statements against real tables with escaped project_id when migration fails', async () => {
     // runMigrationWithRollback checks isMigrated, then runIfNeeded checks it again
     mockQuery
       .mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] })
       .mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
     mockDualWrite.mockRejectedValueOnce(new Error('disk full'));
 
-    await expect(runMigrationWithRollback(sampleProject)).rejects.toThrow('disk full');
+    const trickyProject = { ...sampleProject, id: "proj'1" };
+    await expect(runMigrationWithRollback(trickyProject)).rejects.toThrow('disk full');
 
     const execSqls = mockExec.mock.calls.map(([sql]) => sql as string);
-    const rollbackCall = execSqls.find((sql) => sql.includes('DELETE FROM writing_sessions'));
+    const rollbackCall = execSqls.find((sql) => sql.includes('DELETE FROM sections'));
     expect(rollbackCall).toBeDefined();
-    expect(rollbackCall).toContain("project_id = 'proj-1'");
+    expect(rollbackCall).toContain("DELETE FROM sections WHERE project_id = 'proj''1'");
+    expect(rollbackCall).toContain("DELETE FROM writing_history WHERE project_id = 'proj''1'");
+    expect(rollbackCall).toContain("DELETE FROM projects WHERE project_id = 'proj''1'");
+    expect(rollbackCall).not.toContain('scene_metrics');
+    expect(rollbackCall).not.toContain('WHERE id =');
+    // sections references projects(project_id), so child delete must precede parent delete.
+    expect(rollbackCall!.indexOf('DELETE FROM sections')).toBeLessThan(
+      rollbackCall!.indexOf('DELETE FROM projects'),
+    );
   });
 
   it('re-throws original error even when rollback exec also fails', async () => {
