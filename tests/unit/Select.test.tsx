@@ -81,4 +81,45 @@ describe('Select', () => {
     expect(className).toContain('bg-[var(--sc-surface-overlay)]');
     expect(className).not.toContain('glass-bg');
   });
+
+  it('portals the desktop popover to <body> on the popover layer outside transformed/overflow ancestors (#1414)', async () => {
+    const user = userEvent.setup();
+    render(
+      <div data-testid="clipping-ancestor" className="overflow-hidden animate-in">
+        <Select value="a" onChange={vi.fn()} options={OPTIONS} ariaLabel="Test" />
+      </div>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Test' }));
+    const listbox = screen.getByRole('listbox', { name: 'Test' });
+    const layer = listbox.closest('[data-placement]') as HTMLElement | null;
+    expect(layer).not.toBeNull();
+    expect(layer?.parentElement).toBe(document.body);
+    expect(screen.getByTestId('clipping-ancestor').contains(listbox)).toBe(false);
+    expect(layer?.style.position).toBe('fixed');
+    expect(layer?.className).toContain('z-[var(--sc-z-popover)]');
+  });
+
+  it('closes only the open Select on Escape without letting Escape dismiss an enclosing window listener', async () => {
+    const user = userEvent.setup();
+    const onWindowEscape = vi.fn();
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onWindowEscape();
+    };
+    window.addEventListener('keydown', handleWindowKeyDown);
+    try {
+      render(<Select value="a" onChange={vi.fn()} options={OPTIONS} ariaLabel="Test" />);
+      await user.click(screen.getByRole('button', { name: 'Test' }));
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(onWindowEscape).not.toHaveBeenCalled();
+
+      // Once closed, Escape propagates normally to enclosing modals.
+      await user.keyboard('{Escape}');
+      expect(onWindowEscape).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', handleWindowKeyDown);
+    }
+  });
 });

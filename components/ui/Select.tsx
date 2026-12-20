@@ -2,9 +2,9 @@ import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useS
 import { createPortal } from 'react-dom';
 import { I18nContext } from '../../contexts/I18nContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { AnchoredPopover } from './AnchoredPopover';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
-import { usePopoverPlacement } from './selectPlacement';
 import {
   SHEET_MEDIA_QUERY,
   shouldFocusSearchOnOpen,
@@ -265,7 +265,6 @@ export const Select = React.memo(
     // QNBS-v3 (#1397): on phone-width layouts a searchable list opens as a bottom sheet (width only, no UA/pointer sniffing).
     const isNarrowViewport = useMediaQuery(SHEET_MEDIA_QUERY);
     const sheetMode = searchable && isNarrowViewport;
-    const placement = usePopoverPlacement(isOpen && !sheetMode, triggerRef);
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
     const groupIdBase = useId();
@@ -388,15 +387,10 @@ export const Select = React.memo(
         </button>
 
         {isOpen && !sheetMode && (
-          <div
-            // QNBS-v3 (#1397): opens on the side with room and never grows past the usable viewport.
-            style={{ maxHeight: placement.maxHeight }}
-            className={`absolute start-0 w-full overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)] ${
-              placement.side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
-            }`}
-          >
+          // QNBS-v3 (#1414, #1397): portal to <body> on the popover layer so transformed/animated/overflow ancestors (e.g. ExportView's .animate-in accordion) never trap or clip the dropdown behind sibling controls.
+          <AnchoredPopover triggerRef={triggerRef} layerRef={layerRef}>
             {panelContent}
-          </div>
+          </AnchoredPopover>
         )}
         {isOpen &&
           sheetMode &&

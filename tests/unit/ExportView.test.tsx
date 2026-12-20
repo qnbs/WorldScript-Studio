@@ -159,4 +159,28 @@ describe('ExportView', () => {
     expect(screen.getByTestId('export-preview-rendered')).toBeTruthy();
     expect(screen.queryByTestId('export-preview')).toBeNull();
   });
+
+  it('portals the format dropdown to <body> on the popover layer outside the animated accordion (#1414)', () => {
+    render(<ExportView />);
+    const trigger = document.getElementById('export-format') as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    const accordionPanel = document.getElementById('accordion-panel-format');
+    expect(accordionPanel?.contains(trigger)).toBe(true);
+
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+    fireEvent.click(trigger, { detail: 1 });
+
+    const listbox = screen.getByRole('listbox');
+    const layer = listbox.closest('[data-placement]') as HTMLElement | null;
+    expect(layer).not.toBeNull();
+    expect(layer?.parentElement).toBe(document.body);
+    expect(accordionPanel?.contains(listbox)).toBe(false);
+    expect(layer?.style.position).toBe('fixed');
+    expect(layer?.className).toContain('z-[var(--sc-z-popover)]');
+
+    fireEvent.click(screen.getByRole('option', { name: 'export.format.pdf' }));
+    expect(mockSetFormat).toHaveBeenCalledWith('pdf');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
 });

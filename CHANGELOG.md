@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Export and shared dropdowns no longer hide behind accordions or action buttons:** non-sheet `Select` popovers now portal onto `<body>` through the shared `AnchoredPopover` on `--sc-z-popover`, so animated, transformed or scrolling containers (such as the Export view's format accordion) can no longer clip or trap the menu behind sibling panels and buttons. Pressing Escape while a dropdown is open inside a modal now closes only the dropdown and leaves the modal open (Part of #1414, #1397).
+
 - **Agent rules in English, checked automatically:** the coding rules that AI agents and review bots read are now English throughout. Paths, file names and examples that no longer existed are corrected, and new guidance covers accessible controls, translation and tests. A new check (`pnpm run rules:check`, part of the docs and pre-push checks) keeps every path, link, script and glob in these files pointing at something real (PR #1454).
 
 - **Governance: admit local Antigravity CLI to the Vercel preview-retention operator lease:** updated `AGENTS.md` and `docs/VERCEL-PREVIEW-RETENTION-POLICY.md` with the maintainer-authorized 2026-12-20 operator-eligibility successor adding local Antigravity CLI (`agy`) on the local workstation alongside local Claude Code CLI and local Codex CLI under the same one-at-a-time exclusive lease, Node 22 runner, SAFE-only, and Cursor Cloud `NOT_ADMITTED` invariants (PR #1455; issue #627).

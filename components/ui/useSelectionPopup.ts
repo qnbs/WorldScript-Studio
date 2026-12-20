@@ -30,12 +30,17 @@ export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string
  */
 export function useSelectionPopup() {
   const [isOpen, setIsOpen] = useState(false);
+  const isOpenRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // QNBS-v3 (#1397): sheets and portalled popovers render outside containerRef; they mark this layer.
   const layerRef = useRef<HTMLDivElement>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
   const focusSearchOnOpenRef = useRef(false);
+
+  useLayoutEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
 
   useEffect(() => {
     const isInside = (node: Node | null) =>
@@ -44,7 +49,9 @@ export function useSelectionPopup() {
       if (!isInside(event.target as Node)) setIsOpen(false);
     };
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || !isOpenRef.current) return;
+      // QNBS-v3 (#1414): consume Escape while open so dismissing a Select inside a Modal does not also close the enclosing Modal's window listener.
+      event.stopPropagation();
       // QNBS-v3: focus inside the panel would be lost when it unmounts; hand it back to the trigger.
       if (isInside(document.activeElement)) triggerRef.current?.focus();
       setIsOpen(false);
