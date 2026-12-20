@@ -241,31 +241,54 @@ const UNDEFINED_SC_TOKEN_RULE = {
   label: 'Undefined --sc-* design token (not declared in index.css or styles/*.css)',
 };
 
-const SC_TOKEN_DEF_REGEX = /(--sc-[a-z0-9-]+)\s*:/g;
-// QNBS-v3: matches both standard var(--sc-*) (with or without fallback) and Tailwind v4 bg-(--sc-*) shorthand.
-const SC_TOKEN_REF_REGEX = /(?:var\(\s*|-\()(--sc-[a-z0-9-]+)\b/g;
+const SC_TOKEN_DEF_REGEX = /(--sc-[A-Za-z0-9_-]+)\s*:/g;
+// QNBS-v3: matches full CSS custom-property identifiers (incl. trailing hyphen, underscore, mixed case, and multi-line var()) for both var(--sc-*) and Tailwind v4 bg-(--sc-*).
+const SC_TOKEN_REF_REGEX = /(?:var\(\s*|-\()(--sc-[A-Za-z0-9_-]+)(?=\s*[,)\]]|$)/g;
+
+function readIndexedStylesheetPaths(repoRoot) {
+  try {
+    const raw = execFileSync('git', ['ls-files', '-z', '--', 'index.css', 'styles'], {
+      cwd: repoRoot,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return raw
+      .split('\0')
+      .filter((rel) => rel === 'index.css' || /^styles\/[^/]+\.css$/.test(rel))
+      .map((rel) => path.join(repoRoot, rel));
+  } catch {
+    return [];
+  }
+}
 
 function readStylesheetPaths(repoRoot) {
-  const paths = [];
+  const seen = new Set();
   const indexCss = path.join(repoRoot, 'index.css');
-  if (fs.existsSync(indexCss)) paths.push(indexCss);
+  if (fs.existsSync(indexCss)) seen.add(indexCss);
   const stylesDir = path.join(repoRoot, 'styles');
   if (fs.existsSync(stylesDir) && fs.statSync(stylesDir).isDirectory()) {
     for (const entry of fs.readdirSync(stylesDir)) {
-      if (entry.endsWith('.css')) paths.push(path.join(stylesDir, entry));
+      if (entry.endsWith('.css')) seen.add(path.join(stylesDir, entry));
     }
   }
-  return paths;
+  for (const indexedPath of readIndexedStylesheetPaths(repoRoot)) {
+    seen.add(indexedPath);
+  }
+  return [...seen];
 }
 
-// QNBS-v3: reads the canonical stylesheet token registry from repoRoot (falling back to the repo's own root when a minimal test fixture omits index.css) so undefined var(--sc-*) drift is caught statically.
+// QNBS-v3: reads the canonical stylesheet token registry from repoRoot (working-tree first with git-index fallback, and repo root fallback when a minimal fixture omits stylesheets).
 export function collectDefinedScTokens(repoRoot = root) {
   const candidates = readStylesheetPaths(repoRoot);
+  const effectiveRoot = candidates.length > 0 || repoRoot === root ? repoRoot : root;
   const effectivePaths =
     candidates.length > 0 || repoRoot === root ? candidates : readStylesheetPaths(root);
   const defined = new Set();
   for (const cssPath of effectivePaths) {
-    const stripped = fs.readFileSync(cssPath, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const stripped = readTrackedFileContent(cssPath, effectiveRoot).replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
     for (const match of stripped.matchAll(SC_TOKEN_DEF_REGEX)) {
       defined.add(match[1]);
     }
@@ -273,14 +296,23 @@ export function collectDefinedScTokens(repoRoot = root) {
   return defined;
 }
 
-function findUndefinedScTokenViolations(line, lineIndex, definedScTokens) {
+function lineAndColumnAt(content, offset) {
+  const before = content.slice(0, offset);
+  const lastNewline = before.lastIndexOf('\n');
+  const line = lastNewline === -1 ? 1 : before.split('\n').length;
+  const column = lastNewline === -1 ? offset + 1 : offset - lastNewline;
+  return { line, column };
+}
+
+function findUndefinedScTokenViolations(commentFreeContent, definedScTokens) {
   const violations = [];
-  for (const match of line.matchAll(SC_TOKEN_REF_REGEX)) {
+  for (const match of commentFreeContent.matchAll(SC_TOKEN_REF_REGEX)) {
     const token = match[1];
     if (definedScTokens.has(token)) continue;
+    const { line, column } = lineAndColumnAt(commentFreeContent, match.index ?? 0);
     violations.push({
-      line: lineIndex + 1,
-      column: (match.index ?? 0) + 1,
+      line,
+      column,
       rule: UNDEFINED_SC_TOKEN_RULE.id,
       message: UNDEFINED_SC_TOKEN_RULE.label,
       match: token.slice(0, 40),
@@ -340,24 +372,33 @@ function findPatternViolationsOnLine(file, line, lineIndex) {
 function scanFileForViolations(file, content, summary, definedScTokens) {
   const fileViolations = [];
   const lines = content.split('\n');
+  const commentFreeLines = [];
 
   let inBlockComment = false;
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const rawLine = lines[lineIndex];
-    if (rawLine.trim().startsWith('//')) continue; // skip line comments
+    if (rawLine.trim().startsWith('//')) {
+      commentFreeLines.push('');
+      continue;
+    }
 
     const stripped = stripBlockCommentsFromLine(rawLine, inBlockComment);
     inBlockComment = stripped.inBlockComment;
+    commentFreeLines.push(stripped.line);
     if (stripped.line.trim().length === 0) continue;
 
-    const lineViolations = [
-      ...findPatternViolationsOnLine(file, stripped.line, lineIndex),
-      ...findUndefinedScTokenViolations(stripped.line, lineIndex, definedScTokens),
-    ];
-    for (const violation of lineViolations) {
+    for (const violation of findPatternViolationsOnLine(file, stripped.line, lineIndex)) {
       fileViolations.push(violation);
       summary[violation.rule] += 1;
     }
+  }
+
+  for (const violation of findUndefinedScTokenViolations(
+    commentFreeLines.join('\n'),
+    definedScTokens,
+  )) {
+    fileViolations.push(violation);
+    summary[violation.rule] += 1;
   }
 
   return fileViolations;

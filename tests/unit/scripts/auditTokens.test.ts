@@ -517,4 +517,49 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
     expect(tokens.has('--sc-accent')).toBe(true);
     expect(tokens.has('--sc-interactive-primary')).toBe(false);
   });
+
+  it('catches trailing-hyphen, underscore, mixed-case, and multi-line undefined --sc-* references', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-edge-'));
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const file = join(dir, 'Edge.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const css = `',
+        '  color: var(--sc-accent-);',
+        '  background: var(--sc-accent_extra);',
+        '  border-color: var(--sc-Accent);',
+        '  outline-color: var(',
+        '    --sc-missing-multiline',
+        '  );',
+        '  fill: var(--sc-accent);',
+        '`;',
+        '',
+      ].join('\n'),
+    );
+    const { summary, byFile } = findViolations([file], dir);
+    expect(summary['undefined-sc-token']).toBe(4);
+    expect(byFile['Edge.tsx']?.map((v) => ({ match: v.match, line: v.line }))).toEqual([
+      { match: '--sc-accent-', line: 2 },
+      { match: '--sc-accent_extra', line: 3 },
+      { match: '--sc-Accent', line: 4 },
+      { match: '--sc-missing-multiline', line: 5 },
+    ]);
+  });
+
+  it('retains tracked stylesheet token definitions from the git index after an unstaged deletion', () => {
+    dir = initGitFixture();
+    const stylesDir = join(dir, 'styles');
+    mkdirSync(stylesDir, { recursive: true });
+    const paletteCss = join(stylesDir, 'palette.css');
+    writeFileSync(paletteCss, ':root { --sc-indexed-only: #123456; }\n');
+    const comp = join(dir, 'Comp.tsx');
+    writeFileSync(comp, 'export const cls = "text-[var(--sc-indexed-only)]";\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-q', '-m', 'add palette stylesheet']);
+    rmSync(paletteCss); // unstaged deletion from working tree
+    const { summary, total } = findViolations([comp], dir);
+    expect(total).toBe(0);
+    expect(summary['undefined-sc-token']).toBe(0);
+  });
 });
