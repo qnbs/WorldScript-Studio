@@ -59,16 +59,16 @@ const AiScratchpad: FC = React.memo(() => {
   }, [isLoading]);
 
   return (
-    <div className="h-full flex flex-col">
-      <Card className="h-full min-h-[400px] flex flex-col border-0 sm:border">
+    <div className="md:h-full flex flex-col flex-1 min-h-0">
+      <Card className="md:h-full md:min-h-[400px] flex flex-col flex-1 min-h-0 border-0 sm:border">
         <CardHeader className="hidden md:block">
           <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.result.title')}
           </h2>
         </CardHeader>
-        <CardContent className="flex flex-col flex-grow min-h-0 p-4 sm:p-6 overflow-hidden">
+        <CardContent className="flex flex-col flex-grow min-h-0 p-3 sm:p-4 md:p-6 md:overflow-hidden">
           <div
-            className="relative flex-grow mb-4 overflow-hidden flex flex-col"
+            className="relative flex-grow mb-4 min-h-[12rem] sm:min-h-[16rem] md:min-h-0 overflow-hidden flex flex-col"
             aria-busy={isLoading}
           >
             <Textarea
@@ -82,23 +82,27 @@ const AiScratchpad: FC = React.memo(() => {
             {isLoading && currentResult === '' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-[var(--sc-text-muted)]">
                 <Spinner className="mb-2" />
-                <p className="text-sm animate-pulse">Writing...</p>
+                <p className="text-sm animate-pulse motion-reduce:animate-none">
+                  {t('common.loading')}
+                </p>
               </div>
             )}
             <div aria-live="polite" aria-atomic="true" className="sr-only">
-              {!isLoading && currentResult ? `KI-Antwort: ${currentResult.slice(0, 200)}` : ''}
+              {!isLoading && currentResult
+                ? `${t('writer.studio.result.title')}: ${currentResult.slice(0, 200)}`
+                : ''}
             </div>
           </div>
 
           <div className="flex flex-col gap-3 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   onClick={() => handleNavigateHistory('prev')}
                   disabled={activeHistoryIndex <= 0}
                   size="sm"
                   variant="ghost"
-                  className="px-2"
+                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 touch-manipulation"
                   aria-label={t('writer.studio.result.prev')}
                 >
                   <svg
@@ -126,7 +130,7 @@ const AiScratchpad: FC = React.memo(() => {
                   disabled={activeHistoryIndex >= generationHistory.length - 1}
                   size="sm"
                   variant="ghost"
-                  className="px-2"
+                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2 touch-manipulation"
                   aria-label={t('writer.studio.result.next')}
                 >
                   <svg
@@ -146,13 +150,14 @@ const AiScratchpad: FC = React.memo(() => {
                   </svg>
                 </Button>
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {isLoading ? null : (
                   <Button
                     onClick={handleGenerate}
                     variant="secondary"
                     size="sm"
                     disabled={isLoading}
+                    className="min-h-[44px] md:min-h-0 touch-manipulation"
                   >
                     {t('writer.studio.result.retry')}
                   </Button>
@@ -162,6 +167,7 @@ const AiScratchpad: FC = React.memo(() => {
                     onClick={() => (isSpeaking ? stop() : speak(currentResult, ttsLang))}
                     variant="ghost"
                     size="sm"
+                    className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 touch-manipulation"
                     aria-label={isSpeaking ? t('writer.tts.stop') : t('writer.tts.start')}
                     disabled={!currentResult || isLoading}
                   >
@@ -201,9 +207,12 @@ const AiScratchpad: FC = React.memo(() => {
                   </Button>
                 )}
                 <Button
-                  onClick={() => navigator.clipboard.writeText(currentResult)}
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(currentResult).catch(() => {});
+                  }}
                   variant="ghost"
                   size="sm"
+                  className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 touch-manipulation"
                   aria-label={t('common.copyToClipboard')}
                 >
                   <svg
@@ -225,16 +234,22 @@ const AiScratchpad: FC = React.memo(() => {
               </div>
             </div>
             {currentResult && !isLoading && activeTool !== 'synopsis' && (
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--sc-border-subtle)]">
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--sc-border-subtle)]">
                 {(activeTool === 'continue' ||
                   activeTool === 'dialogue' ||
                   activeTool === 'brainstorm') && (
-                  <Button onClick={() => handleAccept('insert')} className="w-full">
+                  <Button
+                    onClick={() => handleAccept('insert')}
+                    className="flex-1 min-h-[44px] touch-manipulation"
+                  >
                     {t('writer.studio.result.insert')}
                   </Button>
                 )}
                 {(activeTool === 'improve' || activeTool === 'changeTone') && (
-                  <Button onClick={() => handleAccept('replace')} className="w-full">
+                  <Button
+                    onClick={() => handleAccept('replace')}
+                    className="flex-1 min-h-[44px] touch-manipulation"
+                  >
                     {t('writer.studio.result.replace')}
                   </Button>
                 )}

@@ -109,4 +109,79 @@ test.describe('AI Writer Flow (CI-only)', () => {
     await waitForSpaReady(page);
     await expect(page.locator('body')).toBeVisible();
   });
+
+  // QNBS-v3 (#1459): proves real hit-test reachability (elementFromPoint) across narrow mobile and short landscape viewports so overflow-hidden or min-height clipping cannot regress silently.
+  for (const viewport of [
+    { name: '320x568', width: 320, height: 568 },
+    { name: '360x640', width: 360, height: 640 },
+    { name: '390x844', width: 390, height: 844 },
+    { name: '640x360-landscape', width: 640, height: 360 },
+  ]) {
+    test(`mobile Writer Studio panels and actions are hit-testable at ${viewport.name} (#1459)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await selectEnglish(page);
+      await ensureBlankProject(page);
+      await clickNavItem(page, /AI Writing Studio|Writer/i);
+
+      const toolsTab = page.getByTestId('writer-tab-tools');
+      await expect(toolsTab).toBeVisible();
+      await expect(toolsTab).toHaveAttribute('id', 'writer-tab-tools');
+      await expect(page.locator('#writer-panel-tools')).toHaveAttribute(
+        'aria-labelledby',
+        'writer-tab-tools',
+      );
+
+      // Zero horizontal page overflow
+      const overflowPx = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflowPx).toBeLessThanOrEqual(1);
+
+      // Single-mount DOM ID uniqueness
+      expect(await page.locator('#writer-section-select').count()).toBe(1);
+
+      // Tools tab: RAG checkbox, labelled tools, Generate button, and Grammar check are hit-testable
+      const ragCheckbox = page.locator('#writer-panel-tools input[type="checkbox"]').first();
+      await ragCheckbox.scrollIntoViewIfNeeded();
+      await expect(ragCheckbox).toBeVisible();
+
+      const generateBtn = page.locator('#writer-panel-tools').getByRole('button', {
+        name: /Generate/i,
+      });
+      await generateBtn.scrollIntoViewIfNeeded();
+      await expect(generateBtn).toBeVisible();
+      const generateHit = await generateBtn.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && (el === hit || el.contains(hit)));
+      });
+      expect(generateHit).toBe(true);
+
+      // Keyboard navigation switches to Result tab
+      await toolsTab.focus();
+      await page.keyboard.press('ArrowRight');
+      const resultTab = page.getByTestId('writer-tab-result');
+      await expect(resultTab).toHaveAttribute('aria-selected', 'true');
+      const copyBtn = page.locator('#writer-panel-result').getByRole('button', { name: /Copy/i });
+      await copyBtn.scrollIntoViewIfNeeded();
+      await expect(copyBtn).toBeVisible();
+      const copyHit = await copyBtn.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && (el === hit || el.contains(hit)));
+      });
+      expect(copyHit).toBe(true);
+
+      // Context tab: section select + editor are reachable
+      await page.getByTestId('writer-tab-context').click();
+      const sectionSelect = page.locator('#writer-panel-context #writer-section-select');
+      await sectionSelect.scrollIntoViewIfNeeded();
+      await expect(sectionSelect).toBeVisible();
+      const editor = page.locator('#writer-panel-context [data-testid="writer-studio-editor"]');
+      await editor.scrollIntoViewIfNeeded();
+      await expect(editor).toBeVisible();
+    });
+  }
 });

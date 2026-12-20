@@ -4,12 +4,64 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWriterViewContext } from '../contexts/WriterViewContext';
 import { useSwipeGesture } from './useSwipeGesture';
+import { useTranslation } from './useTranslation';
 
 const MOBILE_TABS = ['context', 'tools', 'result'] as const;
 export type WriterMobileTab = (typeof MOBILE_TABS)[number];
 
+export function getDesktopGridClass(
+  focusMode: boolean,
+  collapsedPanels: Record<string, boolean>,
+): string {
+  if (focusMode) return 'md:grid-cols-2';
+  if (collapsedPanels['context'] && collapsedPanels['tools']) return 'md:grid-cols-[0_0_1fr]';
+  if (collapsedPanels['context']) return 'md:grid-cols-[0_1fr_1fr]';
+  if (collapsedPanels['tools']) return 'md:grid-cols-[1fr_0_1fr]';
+  return 'md:grid-cols-3';
+}
+
+export function getMobileTabLabel(
+  tab: WriterMobileTab,
+  isProForgeActive: boolean,
+  t: (key: string) => string,
+): string {
+  if (tab === 'context') return t('writer.context.label');
+  if (tab === 'tools') return isProForgeActive ? 'ProForge' : t('writer.tools.label');
+  return t('writer.studio.result.title');
+}
+
+export function getNextTabOnKey(
+  current: WriterMobileTab,
+  key: string,
+  dir: 'ltr' | 'rtl' | undefined,
+): WriterMobileTab | null {
+  const index = MOBILE_TABS.indexOf(current);
+  if (key === 'Home') return MOBILE_TABS[0]!;
+  if (key === 'End') return MOBILE_TABS[MOBILE_TABS.length - 1]!;
+  const isNext = dir === 'rtl' ? key === 'ArrowLeft' : key === 'ArrowRight';
+  const isPrev = dir === 'rtl' ? key === 'ArrowRight' : key === 'ArrowLeft';
+  if (isNext) return MOBILE_TABS[(index + 1) % MOBILE_TABS.length]!;
+  if (isPrev) return MOBILE_TABS[(index - 1 + MOBILE_TABS.length) % MOBILE_TABS.length]!;
+  return null;
+}
+
+export function getPanelVisibilityClass(
+  tab: WriterMobileTab,
+  activeMobileTab: WriterMobileTab,
+  focusMode: boolean,
+  collapsedPanels: Record<string, boolean>,
+): string {
+  const mobileClass = activeMobileTab === tab ? 'flex flex-col flex-1 min-h-0 min-w-0' : 'hidden';
+  if (tab === 'tools' && focusMode) return `${mobileClass} md:hidden`;
+  if (!focusMode && collapsedPanels[tab]) {
+    return `${mobileClass} md:block md:h-full md:w-0 md:opacity-0 md:overflow-hidden`;
+  }
+  return `${mobileClass} md:block md:h-full md:min-h-0 md:overflow-hidden md:opacity-100`;
+}
+
 export function useWriterLayout() {
   const { flowMode, toggleFlowMode } = useWriterViewContext();
+  const { dir } = useTranslation();
   const [activeMobileTab, setActiveMobileTab] = useState<WriterMobileTab>('tools');
   const [collapsedPanels, setCollapsedPanels] = useState<Record<string, boolean>>({});
   const [focusMode, setFocusMode] = useState(false);
@@ -25,22 +77,20 @@ export function useWriterLayout() {
     return () => window.removeEventListener('keydown', handler);
   }, [flowMode, toggleFlowMode]);
 
-  // QNBS-v3: stable handler refs (useCallback) — useSwipeGesture's effect depends on the callbacks,
-  // so inline closures recreated every render would tear down + reattach the DOM touch listeners on
-  // each rerender (e.g. while writer state streams). Functional setState keeps these dependency-free.
+  const stepMobileTab = useCallback((delta: -1 | 1) => {
+    setActiveMobileTab((prev) => {
+      const nextIdx = MOBILE_TABS.indexOf(prev) + delta;
+      return MOBILE_TABS[nextIdx] ?? prev;
+    });
+  }, []);
+
+  // QNBS-v3: stable callback refs avoid re-binding useSwipeGesture listeners on every render and honor RTL tab order.
   const onSwipeLeft = useCallback(() => {
-    // Swipe left = next panel; derive from the latest tab so rapid swipes aren't collapsed.
-    setActiveMobileTab((prev) => {
-      const idx = MOBILE_TABS.indexOf(prev);
-      return idx < MOBILE_TABS.length - 1 ? MOBILE_TABS[idx + 1]! : prev;
-    });
-  }, []);
+    stepMobileTab(dir === 'rtl' ? -1 : 1);
+  }, [dir, stepMobileTab]);
   const onSwipeRight = useCallback(() => {
-    setActiveMobileTab((prev) => {
-      const idx = MOBILE_TABS.indexOf(prev);
-      return idx > 0 ? MOBILE_TABS[idx - 1]! : prev;
-    });
-  }, []);
+    stepMobileTab(dir === 'rtl' ? 1 : -1);
+  }, [dir, stepMobileTab]);
   useSwipeGesture(mobilePanelRef, { onSwipeLeft, onSwipeRight });
 
   const togglePanel = (panel: string) => {

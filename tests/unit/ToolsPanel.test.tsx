@@ -247,4 +247,27 @@ describe('ToolsPanel', () => {
       expect(screen.queryByTitle('writer.studio.tokens.hint')).not.toBeInTheDocument();
     });
   });
+
+  describe('mobile reachability and labelled tools (#1459)', () => {
+    it('keeps the RAG control header visible on mobile (no hidden md:block)', () => {
+      render(<ToolsPanel />);
+      const checkbox = screen.getByRole('checkbox');
+      const header = checkbox.closest('div')?.parentElement;
+      expect(header?.className).not.toContain('hidden md:block');
+    });
+
+    it('renders visible full tool labels on all widths without hidden sm:block or first-word truncation', () => {
+      render(<ToolsPanel />);
+      const group = screen.getByRole('group', { name: 'writer.tools.selectLabel' });
+      const buttons = group.querySelectorAll('button');
+      expect(buttons.length).toBe(11);
+      for (const btn of buttons) {
+        const label = btn.querySelector('span');
+        expect(label).not.toBeNull();
+        expect(label?.className).not.toContain('hidden');
+        expect(label?.textContent?.trim()).toBe(btn.getAttribute('aria-label'));
+      }
+      expect(screen.getByRole('button', { name: 'Image Prompt' })).toBeInTheDocument();
+    });
+  });
 });

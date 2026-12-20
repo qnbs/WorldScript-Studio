@@ -124,10 +124,10 @@ describe('AiScratchpad', () => {
     expect((textarea as HTMLTextAreaElement).value).toBe('AI generated text');
   });
 
-  it('shows spinner overlay when loading with empty result', () => {
+  it('shows spinner overlay with localized loading label when loading with empty result', () => {
     mockWriterState = { ...mockWriterState, isLoading: true, generationHistory: [''] };
     render(<AiScratchpad />);
-    expect(screen.getByText('Writing...')).toBeInTheDocument();
+    expect(screen.getByText('common.loading')).toBeInTheDocument();
   });
 
   it('disables previous button when at first history item', () => {
@@ -236,7 +236,6 @@ describe('AiScratchpad', () => {
   });
 
   it('calls stop when stop TTS button is clicked', async () => {
-    const user = userEvent.setup();
     mockIsSpeaking = true;
     mockWriterState = {
       ...mockWriterState,
@@ -244,7 +243,24 @@ describe('AiScratchpad', () => {
       activeHistoryIndex: 0,
     };
     render(<AiScratchpad />);
-    await user.click(screen.getByRole('button', { name: 'writer.tts.stop' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'writer.tts.stop' }));
     expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces results with localized title instead of hardcoded German and handles rejected clipboard', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Generated scene'],
+      activeHistoryIndex: 0,
+    };
+    const user = userEvent.setup();
+    const writeText = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValue(new Error('Permission denied'));
+    render(<AiScratchpad />);
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe('writer.studio.result.title: Generated scene');
+    await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+    expect(writeText).toHaveBeenCalledWith('Generated scene');
   });
 });

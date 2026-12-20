@@ -16,7 +16,8 @@ export interface WriterModeBadgeProps {
 type Chip = { key: string; label: string; tone: 'accent' | 'warning' };
 
 const CHIP_TONE: Record<Chip['tone'], string> = {
-  accent: 'bg-[var(--sc-accent)]/15 text-[var(--sc-accent)] border border-[var(--sc-accent)]/30',
+  accent:
+    'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-accent)]/35',
   warning: 'bg-[var(--sc-warning-bg)] text-[var(--sc-warning-fg)] border border-transparent',
 };
 

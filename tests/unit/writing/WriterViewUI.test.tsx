@@ -309,4 +309,71 @@ describe('WriterViewUI', () => {
     await user.click(screen.getByTitle('writer.modeBadge.resetTitle'));
     expect(screen.getByTestId('writer-tab-tools')).toHaveAttribute('aria-selected', 'true');
   });
+
+  // -------------------------------------------------------------------------
+  // Mobile Writer Studio reachability & ARIA tab contract (#1459)
+  // -------------------------------------------------------------------------
+  it('associates every tabpanel aria-labelledby with a matching tab button id and localized label', () => {
+    render(<WriterViewUI />);
+    const contextTab = screen.getByTestId('writer-tab-context');
+    const toolsTab = screen.getByTestId('writer-tab-tools');
+    const resultTab = screen.getByTestId('writer-tab-result');
+
+    expect(contextTab).toHaveAttribute('id', 'writer-tab-context');
+    expect(toolsTab).toHaveAttribute('id', 'writer-tab-tools');
+    expect(resultTab).toHaveAttribute('id', 'writer-tab-result');
+
+    expect(contextTab).toHaveTextContent('writer.context.label');
+    expect(toolsTab).toHaveTextContent('writer.tools.label');
+    expect(resultTab).toHaveTextContent('writer.studio.result.title');
+
+    expect(document.getElementById('writer-panel-context')).toHaveAttribute(
+      'aria-labelledby',
+      'writer-tab-context',
+    );
+    expect(document.getElementById('writer-panel-tools')).toHaveAttribute(
+      'aria-labelledby',
+      'writer-tab-tools',
+    );
+    expect(document.getElementById('writer-panel-result')).toHaveAttribute(
+      'aria-labelledby',
+      'writer-tab-result',
+    );
+  });
+
+  it('supports APG roving tabindex and Arrow/Home/End keyboard navigation across mobile tabs', async () => {
+    const user = userEvent.setup();
+    render(<WriterViewUI />);
+    const contextTab = screen.getByTestId('writer-tab-context');
+    const toolsTab = screen.getByTestId('writer-tab-tools');
+    const resultTab = screen.getByTestId('writer-tab-result');
+
+    expect(toolsTab).toHaveAttribute('tabindex', '0');
+    expect(contextTab).toHaveAttribute('tabindex', '-1');
+    expect(resultTab).toHaveAttribute('tabindex', '-1');
+
+    toolsTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(resultTab).toHaveAttribute('aria-selected', 'true');
+    expect(resultTab).toHaveFocus();
+
+    await user.keyboard('{Home}');
+    expect(contextTab).toHaveAttribute('aria-selected', 'true');
+    expect(contextTab).toHaveFocus();
+
+    await user.keyboard('{End}');
+    expect(resultTab).toHaveAttribute('aria-selected', 'true');
+    expect(resultTab).toHaveFocus();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(toolsTab).toHaveAttribute('aria-selected', 'true');
+    expect(toolsTab).toHaveFocus();
+  });
+
+  it('mounts each Writer panel once to prevent duplicate DOM IDs across mobile and desktop', () => {
+    render(<WriterViewUI />);
+    expect(screen.getAllByTestId('context-panel')).toHaveLength(1);
+    expect(screen.getAllByTestId('tools-panel')).toHaveLength(1);
+    expect(screen.getAllByTestId('ai-scratchpad')).toHaveLength(1);
+  });
 });

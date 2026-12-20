@@ -11,6 +11,42 @@ interface SwipeGestureOptions {
   velocityWindow?: number;
 }
 
+const INTERACTIVE_SWIPE_GUARD =
+  'textarea, input, select, [contenteditable="true"], [role="textbox"], [role="slider"]';
+
+function isSwipeBlockedTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest(INTERACTIVE_SWIPE_GUARD) !== null;
+}
+
+function hasActiveTextSelection(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.getSelection()?.toString());
+}
+
+interface SwipeHandlers {
+  onSwipeLeft: (() => void) | undefined;
+  onSwipeRight: (() => void) | undefined;
+  onSwipeUp: (() => void) | undefined;
+  onSwipeDown: (() => void) | undefined;
+}
+
+function dispatchSwipeDirection(
+  dx: number,
+  dy: number,
+  threshold: number,
+  handlers: SwipeHandlers,
+): void {
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  if (absDx < threshold && absDy < threshold) return;
+  // QNBS-v3 (#1459): require 1.5x axis dominance so diagonal vertical scroll never flips mobile tabs.
+  if (absDx >= absDy * 1.5) {
+    (dx < 0 ? handlers.onSwipeLeft : handlers.onSwipeRight)?.();
+  } else if (absDy >= absDx * 1.5) {
+    (dy < 0 ? handlers.onSwipeUp : handlers.onSwipeDown)?.();
+  }
+}
+
 /**
  * Attach swipe-gesture detection to a DOM element via PointerEvent.
  * QNBS-v3: PointerEvent unifies touch, stylus, and mouse; no separate touch/mouse branches needed.
@@ -38,7 +74,8 @@ export function useSwipeGesture(
     let activePointerId: number | null = null;
 
     function onPointerDown(e: PointerEvent) {
-      if (activePointerId !== null) return;
+      // QNBS-v3 (#1459): never hijack drags starting inside text editors/inputs so touch selection and caret movement stay native.
+      if (activePointerId !== null || isSwipeBlockedTarget(e.target)) return;
       activePointerId = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
@@ -49,24 +86,13 @@ export function useSwipeGesture(
       if (e.pointerId !== activePointerId) return;
       activePointerId = null;
 
-      const elapsed = performance.now() - startTime;
-      if (elapsed > velocityWindow) return;
-
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-
-      if (absDx < threshold && absDy < threshold) return;
-
-      // Dominant axis determines direction
-      if (absDx >= absDy) {
-        if (dx < 0) onSwipeLeft?.();
-        else onSwipeRight?.();
-      } else {
-        if (dy < 0) onSwipeUp?.();
-        else onSwipeDown?.();
-      }
+      if (hasActiveTextSelection() || performance.now() - startTime > velocityWindow) return;
+      dispatchSwipeDirection(e.clientX - startX, e.clientY - startY, threshold, {
+        onSwipeLeft,
+        onSwipeRight,
+        onSwipeUp,
+        onSwipeDown,
+      });
     }
 
     function onPointerCancel() {

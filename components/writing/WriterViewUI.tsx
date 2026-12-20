@@ -1,5 +1,5 @@
 // QNBS-v3: Extracted from WriterView.tsx to keep each file ≤350 lines per architecture rules
-import type { FC } from 'react';
+import type { FC, KeyboardEvent } from 'react';
 import { useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { proForgeActions } from '../../features/proForge/proForgeSlice';
@@ -9,7 +9,14 @@ import {
 } from '../../features/versionControl/versionControlSlice';
 import { useFirstUseFlag } from '../../hooks/useFirstUseFlag';
 import { useTranslation } from '../../hooks/useTranslation';
-import { useWriterLayout } from '../../hooks/useWriterLayout';
+import {
+  getDesktopGridClass,
+  getMobileTabLabel,
+  getNextTabOnKey,
+  getPanelVisibilityClass,
+  useWriterLayout,
+  type WriterMobileTab,
+} from '../../hooks/useWriterLayout';
 import { ProForgeDashboard } from '../proForge/ProForgeDashboard';
 import { AiScratchpad } from './AiScratchpad';
 import { ContextPanel } from './ContextPanel';
@@ -17,8 +24,10 @@ import { ToolsPanel } from './ToolsPanel';
 import { WriterModeBadge } from './WriterModeBadge';
 import { WriterModeCoachmark } from './WriterModeCoachmark';
 
+const WRITER_TABS: readonly WriterMobileTab[] = ['context', 'tools', 'result'];
+
 const WriterViewUI: FC = () => {
-  const { t } = useTranslation();
+  const { t, dir } = useTranslation();
   const dispatch = useAppDispatch();
   const isVCPanelOpen = useAppSelector(selectIsPanelOpen);
   const isProForgeEnabled = useAppSelector((s) => s.featureFlags.enableProForge);
@@ -52,6 +61,17 @@ const WriterViewUI: FC = () => {
     if (isProForgeActive) dispatch(proForgeActions.setProForgeActive(false));
   }, [resetLayout, isProForgeActive, dispatch]);
 
+  const handleTabKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLButtonElement>, current: WriterMobileTab) => {
+      const next = getNextTabOnKey(current, e.key, dir);
+      if (!next) return;
+      e.preventDefault();
+      setActiveMobileTab(next);
+      document.getElementById(`writer-tab-${next}`)?.focus();
+    },
+    [dir, setActiveMobileTab],
+  );
+
   const modeBadge = (
     <WriterModeBadge
       flowMode={flowMode}
@@ -67,7 +87,7 @@ const WriterViewUI: FC = () => {
   // X-2: Flow Mode — full-screen AiScratchpad, all panels hidden
   if (flowMode) {
     return (
-      <div className="h-full flex flex-col">
+      <div className="min-h-full md:h-full flex flex-col min-w-0 pb-[env(safe-area-inset-bottom)] md:pb-0">
         {modeBadge}
         {!seenFlow && (
           <div className="mb-2">
@@ -79,18 +99,18 @@ const WriterViewUI: FC = () => {
             />
           </div>
         )}
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className="text-xs text-[var(--sc-text-muted)]">{t('writer.flowMode.hint')}</span>
           <button
             type="button"
             onClick={toggleFlowMode}
             aria-label={t('writer.flowMode.exit')}
-            className="text-xs px-2 py-1 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors"
+            className="text-xs min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors touch-manipulation"
           >
             ⊠ {t('writer.flowMode.exitLabel')}
           </button>
         </div>
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:overflow-hidden">
           <AiScratchpad />
         </div>
       </div>
@@ -98,7 +118,7 @@ const WriterViewUI: FC = () => {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="min-h-full md:h-full flex flex-col min-w-0">
       {modeBadge}
       {/* Focus Mode Toggle + Panel Controls (Desktop) */}
       <div className="hidden md:flex items-center justify-end mb-2 gap-2">
@@ -179,8 +199,8 @@ const WriterViewUI: FC = () => {
         </button>
       </div>
 
-      {/* QNBS-v3: mobile VC + ProForge buttons — desktop equivalents are hidden md:flex, unreachable on small viewports */}
-      <div className="md:hidden flex items-center justify-end mb-1 px-1 gap-2">
+      {/* QNBS-v3: mobile toolbar — wraps cleanly at 320px/RTL/long locales with 44px touch targets */}
+      <div className="md:hidden flex flex-wrap items-center justify-end mb-2 gap-2">
         {isProForgeEnabled && (
           <button
             type="button"
@@ -199,6 +219,14 @@ const WriterViewUI: FC = () => {
             {isProForgeActive ? '🔥 ProForge' : 'ProForge'}
           </button>
         )}
+        <button
+          type="button"
+          onClick={toggleFlowMode}
+          aria-label={t('writer.flowMode.title')}
+          className="text-xs min-h-[44px] px-3 py-2 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors touch-manipulation"
+        >
+          ✦ {t('writer.flowMode.enterLabel')}
+        </button>
         <button
           type="button"
           data-testid="writer-version-control-btn"
@@ -233,106 +261,65 @@ const WriterViewUI: FC = () => {
         </div>
       )}
 
-      {/* QNBS-v3: ARIA tablist — mobile segmented control needs role/aria-selected for axe compliance + Playwright testid selectors */}
+      {/* QNBS-v3 (#1459): APG ARIA tablist with matching tab IDs, roving tabindex, RTL-aware arrow keys, and localized non-truncated labels. */}
       <div
         role="tablist"
         aria-label={t('writer.studio.title')}
-        className="md:hidden p-1 mx-0 mb-4 bg-[var(--sc-surface-overlay)] rounded-xl flex items-center relative border border-[var(--sc-border-subtle)]/50 shadow-inner select-none"
+        className="md:hidden p-1 mx-0 mb-3 bg-[var(--sc-surface-overlay)] rounded-xl flex items-stretch gap-1 border border-[var(--sc-border-subtle)]/50 shadow-inner select-none"
       >
-        {(['context', 'tools', 'result'] as const).map((tab) => (
+        {WRITER_TABS.map((tab) => (
           <button
             type="button"
             role="tab"
+            id={`writer-tab-${tab}`}
             key={tab}
+            tabIndex={activeMobileTab === tab ? 0 : -1}
             aria-selected={activeMobileTab === tab}
             aria-controls={`writer-panel-${tab}`}
             data-testid={`writer-tab-${tab}`}
             onClick={() => setActiveMobileTab(tab)}
-            className={`flex-1 min-h-[44px] py-2 text-sm font-semibold rounded-lg transition-all duration-200 z-10 touch-manipulation ${
+            onKeyDown={(e) => handleTabKeyDown(e, tab)}
+            className={`flex-1 min-w-0 min-h-[44px] px-2 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors duration-200 motion-reduce:transition-none touch-manipulation truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${
               activeMobileTab === tab
-                ? 'bg-[var(--sc-surface-raised)] text-[var(--sc-text-primary)] shadow-md transform scale-[1.02] ring-2 ring-[var(--sc-ring-focus)] ring-offset-2 ring-offset-[var(--sc-surface-base)]'
+                ? 'bg-[var(--sc-surface-raised)] text-[var(--sc-text-primary)] shadow-md ring-1 ring-[var(--sc-ring-focus)]'
                 : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-secondary)]'
             }`}
           >
-            {tab === 'context' && t('writer.studio.context.title').split(' ')[0]}
-            {tab === 'tools' &&
-              (isProForgeActive ? 'ProForge' : t('writer.studio.tools.title').split(' ')[0])}
-            {tab === 'result' && 'Result'}
+            {getMobileTabLabel(tab, isProForgeActive, t)}
           </button>
         ))}
       </div>
 
-      {/* Mobile Views (Conditional Render) */}
-      <div ref={mobilePanelRef} className="md:hidden flex-grow min-h-0 overflow-hidden">
-        {activeMobileTab === 'context' && (
-          <div
-            id="writer-panel-context"
-            role="tabpanel"
-            aria-labelledby="writer-tab-context"
-            className="h-full"
-          >
-            <ContextPanel />
-          </div>
-        )}
-        {activeMobileTab === 'tools' && (
-          <div
-            id="writer-panel-tools"
-            role="tabpanel"
-            aria-labelledby="writer-tab-tools"
-            className="h-full"
-          >
-            {isProForgeActive ? <ProForgeDashboard /> : <ToolsPanel />}
-          </div>
-        )}
-        {activeMobileTab === 'result' && (
-          <div
-            id="writer-panel-result"
-            role="tabpanel"
-            aria-labelledby="writer-tab-result"
-            className="h-full"
-          >
-            <AiScratchpad />
-          </div>
-        )}
-      </div>
-
-      {/* Desktop Grid Layout (Always Visible on MD+) */}
-      {focusMode ? (
-        <div className="hidden md:grid md:grid-cols-2 md:gap-6 h-full items-start">
-          <div className="h-full overflow-hidden">
-            <ContextPanel />
-          </div>
-          <div className="h-full overflow-hidden">
-            <AiScratchpad />
-          </div>
-        </div>
-      ) : (
+      {/* QNBS-v3 (#1459): single-mount responsive container eliminates duplicate DOM IDs (#writer-section-select/#style) and lets mobile panels grow naturally inside <main> scroll while preserving the desktop 3-column grid. */}
+      <div
+        ref={mobilePanelRef}
+        className={`flex-1 min-h-0 min-w-0 flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0 md:grid md:gap-6 md:h-full md:items-start transition-all duration-300 motion-reduce:transition-none ${getDesktopGridClass(focusMode, collapsedPanels)}`}
+      >
         <div
-          className={`hidden md:grid md:gap-6 h-full items-start transition-all duration-300 ${
-            collapsedPanels['context'] && collapsedPanels['tools']
-              ? 'md:grid-cols-[0_0_1fr]'
-              : collapsedPanels['context']
-                ? 'md:grid-cols-[0_1fr_1fr]'
-                : collapsedPanels['tools']
-                  ? 'md:grid-cols-[1fr_0_1fr]'
-                  : 'md:grid-cols-3'
-          }`}
+          id="writer-panel-context"
+          role="tabpanel"
+          aria-labelledby="writer-tab-context"
+          className={`transition-all duration-300 motion-reduce:transition-none ${getPanelVisibilityClass('context', activeMobileTab, focusMode, collapsedPanels)}`}
         >
-          <div
-            className={`h-full overflow-hidden transition-all duration-300 ${collapsedPanels['context'] ? 'w-0 opacity-0 overflow-hidden' : 'opacity-100'}`}
-          >
-            <ContextPanel />
-          </div>
-          <div
-            className={`h-full overflow-hidden transition-all duration-300 ${collapsedPanels['tools'] ? 'w-0 opacity-0 overflow-hidden' : 'opacity-100'}`}
-          >
-            {isProForgeActive ? <ProForgeDashboard /> : <ToolsPanel />}
-          </div>
-          <div className="h-full overflow-hidden">
-            <AiScratchpad />
-          </div>
+          <ContextPanel />
         </div>
-      )}
+        <div
+          id="writer-panel-tools"
+          role="tabpanel"
+          aria-labelledby="writer-tab-tools"
+          className={`transition-all duration-300 motion-reduce:transition-none ${getPanelVisibilityClass('tools', activeMobileTab, focusMode, collapsedPanels)}`}
+        >
+          {isProForgeActive ? <ProForgeDashboard /> : <ToolsPanel />}
+        </div>
+        <div
+          id="writer-panel-result"
+          role="tabpanel"
+          aria-labelledby="writer-tab-result"
+          className={getPanelVisibilityClass('result', activeMobileTab, focusMode, collapsedPanels)}
+        >
+          <AiScratchpad />
+        </div>
+      </div>
     </div>
   );
 };
