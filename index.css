@@ -102,8 +102,10 @@
   --sc-success-fg: #4ade80;
   --sc-warning-bg: rgba(245, 158, 11, 0.12);
   --sc-warning-fg: #fbbf24;
+  --sc-warning-border: rgba(245, 158, 11, 0.35);
   --sc-info-bg: rgba(59, 130, 246, 0.12);
   --sc-info-fg: #60a5fa;
+  --sc-info-border: rgba(59, 130, 246, 0.35);
 
   /* QNBS-v3: DS-5 — button-specific aliases so components never hard-code indigo shadows/borders. */
   --sc-button-primary-shadow: 0 4px 14px 0 color-mix(in srgb, var(--sc-accent) 39%, transparent);
@@ -184,8 +186,10 @@
   --sc-success-fg: #15803d;
   --sc-warning-bg: rgba(217, 119, 6, 0.1);
   --sc-warning-fg: #c2410c;
+  --sc-warning-border: rgba(217, 119, 6, 0.28);
   --sc-info-bg: rgba(37, 99, 235, 0.1);
   --sc-info-fg: #1d4ed8;
+  --sc-info-border: rgba(37, 99, 235, 0.25);
 
   /* QNBS-v3: DS-5 — button-specific aliases so components never hard-code indigo shadows/borders. */
   --sc-button-primary-shadow: 0 4px 14px 0 color-mix(in srgb, var(--sc-accent) 20%, transparent);
@@ -277,8 +281,10 @@
   /* QNBS-v3: #9a3412 distinguishes warning from accent (#92400e) — both warm but different hues */
   --sc-warning-fg: #9a3412;
   --sc-warning-bg: rgba(146, 64, 14, 0.08);
+  --sc-warning-border: rgba(154, 52, 18, 0.25);
   --sc-info-fg: #1d4ed8;
   --sc-info-bg: rgba(29, 78, 216, 0.08);
+  --sc-info-border: rgba(29, 78, 216, 0.25);
 
   /* QNBS-v3: DS-5 — button-specific aliases so components never hard-code amber/brown shadows/borders. */
   --sc-button-primary-shadow: 0 4px 14px 0 color-mix(in srgb, var(--sc-accent) 22%, transparent);
@@ -369,8 +375,10 @@
   --sc-success-bg: rgba(34, 197, 94, 0.12);
   --sc-warning-fg: #fbbf24;
   --sc-warning-bg: rgba(251, 191, 36, 0.1);
+  --sc-warning-border: rgba(251, 191, 36, 0.3);
   --sc-info-fg: #93c5fd;
   --sc-info-bg: rgba(147, 197, 253, 0.1);
+  --sc-info-border: rgba(147, 197, 253, 0.3);
 
   /* QNBS-v3: DS-5 — button-specific aliases so components never hard-code amber shadows/borders. */
   --sc-button-primary-shadow: 0 4px 14px 0 color-mix(in srgb, var(--sc-accent) 28%, transparent);

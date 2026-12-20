@@ -162,11 +162,11 @@ export const VoiceModelDownloadModal = React.memo(function VoiceModelDownloadMod
               value={Math.round(progress * 100)}
               aria-label={t('voice.modelDownload.title')}
             />
-            <p className="text-xs text-[var(--sc-text-tertiary)]" aria-live="polite">
+            <p className="text-xs text-[var(--sc-text-muted)]" aria-live="polite">
               {t('voice.modelDownload.progress', { percent: String(Math.round(progress * 100)) })}
             </p>
             {(sizeText || speedText) && (
-              <p className="flex justify-between text-xs text-[var(--sc-text-tertiary)]">
+              <p className="flex justify-between text-xs text-[var(--sc-text-muted)]">
                 <span>{sizeText}</span>
                 {speedText && <span>{speedText}</span>}
               </p>

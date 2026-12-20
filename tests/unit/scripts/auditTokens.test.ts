@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  collectDefinedScTokens,
   evaluateBaseline,
   findViolations,
   getTrackedSourceFiles,
@@ -471,5 +472,49 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
     const { summary, total } = findViolations([file], dir);
     expect(total).toBe(1);
     expect(summary['raw-hex']).toBe(1);
+  });
+
+  it('flags undefined --sc-* tokens via var() and Tailwind shorthand while accepting stylesheet-defined tokens', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-'));
+    writeFileSync(
+      join(dir, 'index.css'),
+      [
+        ':root {',
+        '  /* --sc-commented-out: #fff; */',
+        '  --sc-accent: #6366f1;',
+        '  --sc-text-on-accent: #ffffff;',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const file = join(dir, 'Card.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const cls = [',
+        '  "bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]",',
+        '  "bg-[var(--sc-interactive-primary)]",',
+        '  "border-[var(--sc-commented-out)]",',
+        '  "text-(--sc-text-on-interactive)",',
+        '].join(" ");',
+        '',
+      ].join('\n'),
+    );
+    const { summary, total, byFile } = findViolations([file], dir);
+    expect(total).toBe(3);
+    expect(summary['undefined-sc-token']).toBe(3);
+    expect(byFile['Card.tsx']?.map((v) => v.match)).toEqual([
+      '--sc-interactive-primary',
+      '--sc-commented-out',
+      '--sc-text-on-interactive',
+    ]);
+  });
+
+  it('collects --sc-warning-border and --sc-info-border from the repository stylesheet registry', () => {
+    const tokens = collectDefinedScTokens(root);
+    expect(tokens.has('--sc-warning-border')).toBe(true);
+    expect(tokens.has('--sc-info-border')).toBe(true);
+    expect(tokens.has('--sc-accent')).toBe(true);
+    expect(tokens.has('--sc-interactive-primary')).toBe(false);
   });
 });
