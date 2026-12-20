@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Design-token integrity & accessible contrast (LoRA, ProForge, adaptive AI, general settings):** replaced all remaining undefined `--sc-*` CSS custom properties and light-mode hex fallbacks across LoRA, ProForge, Adaptive AI Hardware, and General Settings surfaces, fixing active status button contrast in ProForge review cards (`--sc-text-on-status`) and driving the `undefined-sc-token` audit ratchet to `0`.
+
 - **Design-token integrity & accessible contrast (voice, encryption, settings, header):** defined `--sc-warning-border` and `--sc-info-border` across all four theme surfaces, replaced undefined `--sc-*` CSS custom properties in the Voice GDPR consent dialog, privacy status badge, voice control panel/indicator/download modal, encryption progress tracks, header voice indicator, plugin badges, AI execution mode selector, and DuckDB migration banner, and added an `undefined-sc-token` ratchet rule to `scripts/audit-tokens.mjs` (PR #1457).
 
 - **Export and shared dropdowns no longer hide behind accordions or action buttons:** non-sheet `Select` popovers now portal onto `<body>` through the shared `AnchoredPopover` on `--sc-z-popover`, so animated, transformed or scrolling containers (such as the Export view's format accordion) can no longer clip or trap the menu behind sibling panels and buttons. Pressing Escape while a dropdown is open inside a modal now closes only the dropdown and leaves the modal open (PR #1456; Part of #1414, #1397).

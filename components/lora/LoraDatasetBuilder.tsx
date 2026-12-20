@@ -85,7 +85,7 @@ export default React.memo(function LoraDatasetBuilder() {
             type="button"
             onClick={() => buildDataset()}
             disabled={isBuilding}
-            className="rounded-sc-md bg-[var(--sc-interactive-primary)] px-3 py-1.5 text-sm font-medium text-[var(--sc-text-on-accent)] disabled:opacity-50 hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+            className="rounded-sc-md bg-[var(--sc-accent)] px-3 py-1.5 text-sm font-medium text-[var(--sc-text-on-accent)] disabled:opacity-50 hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
           >
             {isBuilding ? t('lora.dataset.extracting') : t('lora.dataset.extract')}
           </button>
@@ -94,7 +94,7 @@ export default React.memo(function LoraDatasetBuilder() {
               type="button"
               onClick={() => handleExport('alpaca')}
               disabled={!api}
-              className="rounded-sc-md border border-[var(--sc-border-default)] px-3 py-1.5 text-sm text-[var(--sc-text-primary)] disabled:opacity-50 hover:bg-[var(--sc-surface-raised)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+              className="rounded-sc-md border border-[var(--sc-border-subtle)] px-3 py-1.5 text-sm text-[var(--sc-text-primary)] disabled:opacity-50 hover:bg-[var(--sc-surface-raised)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
             >
               {t('lora.dataset.export')} JSONL
             </button>
@@ -114,7 +114,7 @@ export default React.memo(function LoraDatasetBuilder() {
             ].map(({ label, value }) => (
               <div
                 key={label}
-                className="rounded-sc-md border border-[var(--sc-border-default)] bg-[var(--sc-surface-base)] p-3 text-center"
+                className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-3 text-center"
               >
                 <div className="text-2xl font-bold text-[var(--sc-text-primary)]">{value}</div>
                 <div className="text-xs text-[var(--sc-text-secondary)]">{label}</div>
@@ -133,14 +133,14 @@ export default React.memo(function LoraDatasetBuilder() {
             {datasetEntries.slice(0, 20).map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-start gap-3 rounded-sc-md border border-[var(--sc-border-default)] bg-[var(--sc-surface-base)] px-3 py-2"
+                className="flex items-start gap-3 rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] px-3 py-2"
               >
                 <QualityBadge score={entry.qualityScore} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs text-[var(--sc-text-primary)]">
                     {entry.instruction}
                   </p>
-                  <p className="truncate text-xs text-[var(--sc-text-tertiary)]">
+                  <p className="truncate text-xs text-[var(--sc-text-muted)]">
                     {entry.output.slice(0, 80)}…
                   </p>
                 </div>

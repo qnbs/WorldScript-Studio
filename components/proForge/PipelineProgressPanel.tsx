@@ -47,7 +47,7 @@ export const PipelineProgressPanel: React.FC = () => {
 
   if (!currentRun) {
     return (
-      <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-6 text-center">
+      <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-6 text-center">
         <p className="text-sm text-[var(--sc-text-secondary)]">
           {t('proforge.progress.noneRunning')}
         </p>
@@ -58,7 +58,7 @@ export const PipelineProgressPanel: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* QNBS-v3: PR7 — determinate overall progress bar */}
-      <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+      <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-medium">{t('proforge.progress.overall')}</h3>
           <span className="text-xs text-[var(--sc-text-secondary)]">
@@ -91,7 +91,7 @@ export const PipelineProgressPanel: React.FC = () => {
       </div>
 
       {/* Status Card */}
-      <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+      <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-medium">{t('proforge.progress.currentStatus')}</h3>
           {isLoading && (
@@ -119,7 +119,7 @@ export const PipelineProgressPanel: React.FC = () => {
 
       {/* Active Stage Details */}
       {activeStageResult && (
-        <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+        <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
           <h3 className="text-sm font-medium mb-3">
             {t('proforge.progress.stageDetails', { stage: stageName(activeStageResult.stage) })}
           </h3>
@@ -142,7 +142,7 @@ export const PipelineProgressPanel: React.FC = () => {
             />
           </div>
           {activeStageResult.status === 'awaitingReview' && (
-            <div className="mt-3 p-2 rounded-sc-md bg-[var(--sc-warning-muted)] text-xs text-[var(--sc-warning)]">
+            <div className="mt-3 p-2 rounded-sc-md bg-[var(--sc-warning-bg)] text-xs text-[var(--sc-warning-fg)]">
               {t('proforge.progress.awaitingReviewHint')}
             </div>
           )}
@@ -151,7 +151,7 @@ export const PipelineProgressPanel: React.FC = () => {
 
       {/* Overall Metrics */}
       {totalMetrics && (
-        <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+        <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
           <h3 className="text-sm font-medium mb-3">{t('proforge.progress.totals')}</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <MetricBox
@@ -176,7 +176,7 @@ export const PipelineProgressPanel: React.FC = () => {
 
       {/* Stage History */}
       {currentRun.stages.length > 0 && (
-        <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+        <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
           <h3 className="text-sm font-medium mb-3">{t('proforge.progress.completedStages')}</h3>
           <div className="space-y-2">
             {currentRun.stages.map((stage) => (
@@ -194,17 +194,17 @@ export const PipelineProgressPanel: React.FC = () => {
                     style={{
                       backgroundColor:
                         stage.status === 'accepted'
-                          ? 'var(--sc-success-muted)'
+                          ? 'var(--sc-success-bg)'
                           : stage.status === 'failed'
-                            ? 'var(--sc-error-muted)'
+                            ? 'var(--sc-danger-bg)'
                             : stage.status === 'skipped'
-                              ? 'var(--sc-surface-hover)'
-                              : 'var(--sc-accent-muted)',
+                              ? 'var(--sc-surface-overlay)'
+                              : 'var(--sc-accent-subtle)',
                       color:
                         stage.status === 'accepted'
-                          ? 'var(--sc-success)'
+                          ? 'var(--sc-success-fg)'
                           : stage.status === 'failed'
-                            ? 'var(--sc-error)'
+                            ? 'var(--sc-danger-fg)'
                             : 'var(--sc-text-secondary)',
                     }}
                   >
