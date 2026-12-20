@@ -105,11 +105,37 @@ function optionStateClass(isActive: boolean, isDisabled: boolean | undefined): s
   return 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]';
 }
 
+function findTargetOption(
+  options: HTMLButtonElement[],
+  key: string,
+): HTMLButtonElement | undefined {
+  if (key === 'Home') return options[0];
+  if (key === 'End') return options[options.length - 1];
+  const activeIdx = options.indexOf(document.activeElement as HTMLButtonElement);
+  if (activeIdx >= 0) {
+    const delta = key === 'ArrowDown' ? 1 : -1;
+    return options[(activeIdx + delta + options.length) % options.length];
+  }
+  const selected = options.find((opt) => opt.getAttribute('aria-selected') === 'true');
+  return selected ?? (key === 'ArrowUp' ? options[options.length - 1] : options[0]);
+}
+
+function moveOptionFocus(layer: HTMLElement | null, key: string): boolean {
+  if (!layer) return false;
+  const options = Array.from(
+    layer.querySelectorAll<HTMLButtonElement>('[role="option"]:not([disabled])'),
+  );
+  const target = findTargetOption(options, key);
+  target?.focus();
+  return target !== undefined;
+}
+
 interface SelectSearchFieldProps {
   inputRef: React.RefObject<HTMLInputElement | null>;
   sheetMode: boolean;
   value: string;
   onChange: (value: string) => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   placeholder: string;
   label: string;
 }
@@ -119,6 +145,7 @@ function SelectSearchField({
   sheetMode,
   value,
   onChange,
+  onKeyDown,
   placeholder,
   label,
 }: SelectSearchFieldProps) {
@@ -135,6 +162,7 @@ function SelectSearchField({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label={label}
         // QNBS-v3 (#1397): 16px text in the sheet; iOS zooms the page into smaller focused inputs.
@@ -260,6 +288,7 @@ export const Select = React.memo(
       triggerRef,
       layerRef,
       focusSearchOnOpenRef,
+      openedByKeyboardRef,
       triggerHandlers,
     } = useSelectionPopup();
     // QNBS-v3 (#1397): on phone-width layouts a searchable list opens as a bottom sheet (width only, no UA/pointer sniffing).
@@ -267,12 +296,26 @@ export const Select = React.memo(
     const sheetMode = searchable && isNarrowViewport;
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const pendingOptionFocusRef = useRef<'ArrowDown' | 'ArrowUp' | null>(null);
     const groupIdBase = useId();
 
-    // QNBS-v3: Reset search whenever the dropdown closes so reopening shows the full list.
+    // QNBS-v3: Reset search on close; on keyboard open of a non-searchable popover move focus directly into the portalled options (#1414).
     useEffect(() => {
-      if (!isOpen) setSearchQuery('');
-    }, [isOpen]);
+      if (!isOpen) {
+        setSearchQuery('');
+        pendingOptionFocusRef.current = null;
+        openedByKeyboardRef.current = false;
+        return;
+      }
+      const key =
+        pendingOptionFocusRef.current ??
+        (!searchable && openedByKeyboardRef.current ? 'ArrowDown' : null);
+      if (key) {
+        moveOptionFocus(layerRef.current, key);
+        pendingOptionFocusRef.current = null;
+        openedByKeyboardRef.current = false;
+      }
+    }, [isOpen, layerRef, openedByKeyboardRef, searchable]);
 
     // QNBS-v3: focus the search input on open only for keyboard or mouse opens (#1393); see shouldFocusSearchOnOpen.
     useSearchFocus({
@@ -322,6 +365,53 @@ export const Select = React.memo(
       />
     );
 
+    const handleTriggerKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        triggerHandlers.onKeyDown();
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (!isOpen) {
+            focusSearchOnOpenRef.current = false;
+            pendingOptionFocusRef.current = event.key;
+            setIsOpen(true);
+          } else {
+            moveOptionFocus(layerRef.current, event.key);
+          }
+        } else if (isOpen && (event.key === 'Home' || event.key === 'End')) {
+          event.preventDefault();
+          moveOptionFocus(layerRef.current, event.key);
+        }
+      },
+      [focusSearchOnOpenRef, isOpen, layerRef, setIsOpen, triggerHandlers],
+    );
+
+    const handleSearchKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (
+          (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+          moveOptionFocus(layerRef.current, event.key)
+        ) {
+          event.preventDefault();
+        }
+      },
+      [layerRef],
+    );
+
+    const handleListboxKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (
+          (event.key === 'ArrowDown' ||
+            event.key === 'ArrowUp' ||
+            event.key === 'Home' ||
+            event.key === 'End') &&
+          moveOptionFocus(layerRef.current, event.key)
+        ) {
+          event.preventDefault();
+        }
+      },
+      [layerRef],
+    );
+
     // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
     const panelContent = (
       <>
@@ -331,6 +421,7 @@ export const Select = React.memo(
             sheetMode={sheetMode}
             value={searchQuery}
             onChange={setSearchQuery}
+            onKeyDown={handleSearchKeyDown}
             placeholder={searchPlaceholder ?? t('common.search')}
             label={t('common.search')}
           />
@@ -343,6 +434,7 @@ export const Select = React.memo(
         <div
           role="listbox"
           aria-label={controlName || undefined}
+          onKeyDown={handleListboxKeyDown}
           className={sheetMode ? '-mx-5' : 'py-1'}
         >
           {filteredOptions?.map((opt) => renderOption(opt))}
@@ -373,6 +465,7 @@ export const Select = React.memo(
           type="button"
           disabled={disabled}
           {...triggerHandlers}
+          onKeyDown={handleTriggerKeyDown}
           aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
           aria-label={ariaLabel}

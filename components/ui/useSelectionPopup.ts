@@ -22,10 +22,112 @@ export function shouldFocusSearchOnOpen(clickDetail: number, pointerType: string
   return pointerType === 'mouse';
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([tabindex="-1"]), [href]:not([tabindex="-1"]), input:not([tabindex="-1"]), select:not([tabindex="-1"]), textarea:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute('disabled'),
+  );
+}
+
+function resolvePostPopoverTabTarget(trigger: HTMLElement, layer: HTMLElement): HTMLElement | null {
+  const enclosingDialog = trigger.closest<HTMLElement>('[aria-modal="true"]');
+  if (enclosingDialog) {
+    const dialogFocusables = getFocusableElements(enclosingDialog);
+    const idx = dialogFocusables.indexOf(trigger);
+    return dialogFocusables.length > 0
+      ? (dialogFocusables[(idx + 1) % dialogFocusables.length] ?? enclosingDialog)
+      : enclosingDialog;
+  }
+  const pageFocusables = getFocusableElements(document.body).filter((el) => !layer.contains(el));
+  const idx = pageFocusables.indexOf(trigger);
+  return idx >= 0 ? (pageFocusables[idx + 1] ?? trigger) : trigger;
+}
+
+interface PortalledTabContext {
+  trigger: HTMLButtonElement | null;
+  container: HTMLDivElement | null;
+  layer: HTMLDivElement | null;
+  setIsOpen: (open: boolean) => void;
+}
+
+function isPortalledPopover(
+  container: HTMLDivElement | null,
+  layer: HTMLDivElement | null,
+): layer is HTMLDivElement {
+  if (!layer || container?.contains(layer)) return false;
+  return layer.querySelector('[aria-modal="true"]') === null;
+}
+
+function handleTriggerTab(
+  event: KeyboardEvent,
+  focusables: HTMLElement[],
+  setIsOpen: (open: boolean) => void,
+): void {
+  if (event.shiftKey) {
+    setIsOpen(false);
+    return;
+  }
+  const first = focusables[0];
+  if (!first) return;
+  event.preventDefault();
+  event.stopPropagation();
+  first.focus();
+}
+
+function handleLayerBackwardTab(
+  event: KeyboardEvent,
+  focusables: HTMLElement[],
+  ctx: PortalledTabContext,
+): void {
+  const active = document.activeElement;
+  if (focusables.length > 0 && active !== focusables[0] && active !== ctx.layer) return;
+  event.preventDefault();
+  event.stopPropagation();
+  ctx.trigger?.focus();
+}
+
+function handleLayerForwardTab(
+  event: KeyboardEvent,
+  focusables: HTMLElement[],
+  ctx: PortalledTabContext,
+): void {
+  const last = focusables[focusables.length - 1];
+  if (last && document.activeElement !== last) return;
+  event.preventDefault();
+  event.stopPropagation();
+  ctx.setIsOpen(false);
+  if (ctx.trigger && ctx.layer) resolvePostPopoverTabTarget(ctx.trigger, ctx.layer)?.focus();
+}
+
+function handleLayerBoundaryTab(
+  event: KeyboardEvent,
+  focusables: HTMLElement[],
+  ctx: PortalledTabContext,
+): void {
+  if (event.shiftKey) handleLayerBackwardTab(event, focusables, ctx);
+  else handleLayerForwardTab(event, focusables, ctx);
+}
+
+function handlePortalledTabKey(event: KeyboardEvent, ctx: PortalledTabContext): void {
+  if (!isPortalledPopover(ctx.container, ctx.layer)) return;
+  const focusables = getFocusableElements(ctx.layer);
+  const active = document.activeElement;
+  if (active === ctx.trigger) {
+    handleTriggerTab(event, focusables, ctx.setIsOpen);
+    return;
+  }
+  if (active && ctx.layer.contains(active)) {
+    handleLayerBoundaryTab(event, focusables, ctx);
+  }
+}
+
 /**
  * Open state and dismissal shared by every selection popup (#1397): outside clicks close it,
  * including clicks that land in a panel portalled out of the trigger's container; Escape closes it
- * and hands focus back to the trigger; and the trigger remembers how it was opened so a touch
+ * in the capture phase and hands focus back to the trigger; Tab stays within portalled popovers
+ * and enclosing modal/drawer focus traps; and the trigger remembers how it was opened so a touch
  * open never moves focus into a text field.
  */
 export function useSelectionPopup() {
@@ -37,6 +139,7 @@ export function useSelectionPopup() {
   const layerRef = useRef<HTMLDivElement>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
   const focusSearchOnOpenRef = useRef(false);
+  const openedByKeyboardRef = useRef(false);
 
   useLayoutEffect(() => {
     isOpenRef.current = isOpen;
@@ -48,21 +151,33 @@ export function useSelectionPopup() {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (!isInside(event.target as Node)) setIsOpen(false);
     };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !isOpenRef.current) return;
-      // QNBS-v3 (#1414): consume Escape while open so dismissing a Select inside a Modal does not also close the enclosing Modal's window listener.
-      event.stopPropagation();
-      // QNBS-v3: focus inside the panel would be lost when it unmounts; hand it back to the trigger.
-      if (isInside(document.activeElement)) triggerRef.current?.focus();
-      setIsOpen(false);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isOpenRef.current) return;
+      if (event.key === 'Escape') {
+        // QNBS-v3 (#1414): capture-phase Escape stops earlier document/window modal listeners on the same target.
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        // QNBS-v3: focus inside the panel would be lost when it unmounts; hand it back to the trigger.
+        if (isInside(document.activeElement)) triggerRef.current?.focus();
+        setIsOpen(false);
+        return;
+      }
+      if (event.key === 'Tab') {
+        handlePortalledTabKey(event, {
+          trigger: triggerRef.current,
+          container: containerRef.current,
+          layer: layerRef.current,
+          setIsOpen,
+        });
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, []);
 
@@ -79,6 +194,7 @@ export function useSelectionPopup() {
       lastPointerTypeRef.current = null;
     },
     onClick: (event: ReactMouseEvent<HTMLButtonElement>) => {
+      openedByKeyboardRef.current = event.detail === 0;
       focusSearchOnOpenRef.current = shouldFocusSearchOnOpen(
         event.detail,
         lastPointerTypeRef.current,
@@ -96,6 +212,7 @@ export function useSelectionPopup() {
     triggerRef,
     layerRef,
     focusSearchOnOpenRef,
+    openedByKeyboardRef,
     triggerHandlers,
   };
 }
