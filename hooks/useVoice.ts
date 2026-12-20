@@ -85,6 +85,9 @@ export const useVoice = () => {
       dictationAutoPunctuation: voiceSettings.dictationAutoPunctuation,
       // QNBS-v3 (#1261): Eco Mode never turns the local-model opt-in on; it only lowers an auto choice to Web Speech.
       enableVoiceWasm,
+      // QNBS-v3 (#1262): forward live enable/consent state so disabling voice or revoking consent stops active capture immediately.
+      enabled: voiceSettings.enabled,
+      webSpeechConsentGranted: Boolean(voiceSettings.webSpeechConsentGranted),
     };
     svc.updateConfig(config);
   }, [voiceSettings, enableVoiceWasm]);

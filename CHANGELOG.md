@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Voice privacy & session lifecycle:** revoking Web Speech GDPR consent now immediately terminates an active Web Speech listening or dictation session while leaving genuinely local STT unaffected; disabling voice immediately stops any active capture and cancels active TTS speech; muting TTS cancels active playback; and stopping dictation while `engine.start()` is still awaiting now stops the microphone as soon as startup resolves (Part of #1262).
+
 - **AI provider settings: accessibility and translations:** screen readers now hear which AI provider is selected, and the Transformers.js model field shows a visible focus ring. Loading models, scanning local ports and checking WebGPU are announced while they run and when they finish. A failed model load or an empty model list is now reported instead of showing nothing, and a failed port scan is reported instead of leaving old results. The URL example and the WebGPU memory tier are translated, and provider buttons, the "Use this URL" action and model chips are large enough to tap on touch screens. The WebLLM model selector now shows the model you chose, also after a reload, instead of staying empty, and the Ollama quick-select chip of the current model is marked as selected. Eight Beta locales show the new texts in English until the locale programme translates them (PR #1453; issue #1452).
 
 - **Code health: AI provider settings card restructured:** the card that configures the AI provider is split into one block per provider and a separate connection hook, with no visible change. CodeScene code health of the card rises from 6.28 to 10.0 (PR #1451; issue #1439).

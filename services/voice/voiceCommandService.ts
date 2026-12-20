@@ -80,6 +80,10 @@ export interface VoiceServiceConfig {
   dictationAutoPunctuation: boolean;
   /** When true, prefers WasmSttEngine (Whisper) + SileroVadEngine over Web Speech API. */
   enableVoiceWasm: boolean;
+  /** Live master enable flag; setting false terminates active sessions and speech immediately. */
+  enabled?: boolean | undefined;
+  /** Live Web Speech GDPR consent flag; setting false terminates an active cloud STT session immediately. */
+  webSpeechConsentGranted?: boolean | undefined;
 }
 
 export class VoiceCommandService {
@@ -529,6 +533,10 @@ export class VoiceCommandService {
         (result) => this.handleDictationResult(result),
         (error) => this.handleSttError(error),
       );
+      // QNBS-v3 (#1262): a stop or consent revocation while engine.start() awaited must not leave the microphone open.
+      if (claim !== this.dictationClaim) {
+        await engine.stop();
+      }
     } catch (err) {
       // QNBS-v3 (#556, #1265): a failed start must not leave dictation shown as active, but only while it still owns the session.
       if (claim === this.dictationClaim) {
@@ -752,6 +760,21 @@ export class VoiceCommandService {
 
   // ── Configuration ──────────────────────────────────────────────────────────
 
+  private hasActiveCapture(): boolean {
+    return this.isDictating || this.listeningTimer !== null || this.isStarting;
+  }
+
+  private enforcePrivacyConfig(config: Partial<VoiceServiceConfig>): void {
+    if (config.ttsMuted === true) this.cancelSpeech();
+    // QNBS-v3 (#1262): disabling voice or revoking GDPR Web Speech consent must terminate live audio capture immediately.
+    if (config.enabled === false) {
+      if (this.hasActiveCapture()) void this.stopListening();
+      this.cancelSpeech();
+      return;
+    }
+    if (config.webSpeechConsentGranted === false) this.endWebSpeechSession();
+  }
+
   updateConfig(config: Partial<VoiceServiceConfig>): void {
     const engineChanged = ENGINE_CONFIG_KEYS.some(
       (key) => key in config && config[key] !== this.config[key],
@@ -759,6 +782,7 @@ export class VoiceCommandService {
     this.config = { ...this.config, ...config };
     this.feedbackService.setFeedbackLevel(this.config.feedbackLevel);
     this.feedbackService.setMuted(this.config.ttsMuted);
+    this.enforcePrivacyConfig(config);
     // QNBS-v3 (#1261): never torn down from here (a start may be using the engines); the next start applies the change itself.
     if (engineChanged) this.engineChoiceChanged = true;
   }

@@ -253,9 +253,11 @@ describe('useVoice', () => {
     expect(mockCompleteOnboarding).toHaveBeenCalled();
   });
 
-  it('calls updateConfig on mount with voice settings', () => {
+  it('calls updateConfig on mount with voice settings including enabled and webSpeechConsentGranted', () => {
     renderHook(() => useVoice());
-    expect(mockUpdateConfig).toHaveBeenCalled();
+    expect(mockUpdateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, webSpeechConsentGranted: false }),
+    );
   });
 
   // #1261/#556: a stored legacy 'wasm' reaches the service as the local engine, not as an id no factory knows.

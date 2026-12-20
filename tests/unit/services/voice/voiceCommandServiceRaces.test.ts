@@ -635,4 +635,57 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     await Promise.all([first, second]);
     expect(engine.stop).toHaveBeenCalledTimes(1);
   });
+
+  it('revoking Web Speech consent immediately stops an active Web Speech listening or dictation session', async () => {
+    await service.startListening();
+    const engine = await sttEngine();
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(1));
+
+    await service.startDictation();
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(2));
+  });
+
+  it('revoking Web Speech consent leaves an active local STT session running', async () => {
+    vi.mocked(createSttEngine).mockResolvedValueOnce({
+      id: 'whisper',
+      isLocal: true,
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      dispose: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Awaited<ReturnType<typeof createSttEngine>>);
+    const localService = new VoiceCommandService({ enableVoiceWasm: false });
+    await localService.startListening();
+    const engine = await vi.mocked(createSttEngine).mock.results.at(-1)?.value;
+    localService.updateConfig({ webSpeechConsentGranted: false });
+    await settledTick();
+    expect(engine.stop).not.toHaveBeenCalled();
+    await localService.dispose();
+  });
+
+  it('disabling voice immediately stops an active session and cancels TTS speech', async () => {
+    await service.startListening();
+    const engine = await sttEngine();
+    const tts = await vi.mocked(createTtsEngine).mock.results[0]?.value;
+    service.updateConfig({ enabled: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(1));
+    expect(tts.cancel).toHaveBeenCalled();
+  });
+
+  it('stopping dictation while engine.start() is still pending stops the engine once start resolves', async () => {
+    const engine = await sttEngine();
+    let finishStart!: () => void;
+    vi.mocked(engine.start).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishStart = resolve)),
+    );
+    const starting = service.startDictation();
+    await vi.waitFor(() => expect(engine.start).toHaveBeenCalledTimes(1));
+    await service.stopDictation();
+    vi.mocked(engine.stop).mockClear();
+
+    finishStart();
+    await starting;
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
 });
