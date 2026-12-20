@@ -75,12 +75,13 @@ const ToolsPanel: FC = React.memo(() => {
             {t('writer.studio.tools.title')}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="inline-flex items-center gap-2 min-h-touch py-1 text-[var(--sc-text-secondary)] cursor-pointer touch-manipulation">
+            {/* QNBS-v3 (#1459): keep 44px touch targets on narrow mobile without inflating the compact desktop header and pushing GrammarCheckPanel off-card. */}
+            <label className="inline-flex items-center gap-1.5 max-md:gap-2 max-md:min-h-touch max-md:py-1 text-[var(--sc-text-secondary)] cursor-pointer touch-manipulation">
               <input
                 type="checkbox"
                 checked={writerState.useRagContext}
                 onChange={(e) => dispatch(writerActions.setUseRagContext(e.target.checked))}
-                className="w-4 h-4 rounded border-[var(--sc-border-subtle)]"
+                className="w-4 h-4 md:w-auto md:h-auto rounded border-[var(--sc-border-subtle)]"
               />
               {t('writer.studio.rag.useContext')}
             </label>
@@ -89,7 +90,7 @@ const ToolsPanel: FC = React.memo(() => {
                 type="button"
                 onClick={() => setShowContext((v) => !v)}
                 aria-expanded={showContext}
-                className="min-h-touch px-2.5 py-1 rounded-full bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation"
+                className="max-md:min-h-touch px-2.5 py-1 md:px-2 md:py-0.5 rounded-full bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation"
                 title={t('writer.studio.rag.chunksHint')}
               >
                 {t('writer.studio.rag.chunksBadge', {

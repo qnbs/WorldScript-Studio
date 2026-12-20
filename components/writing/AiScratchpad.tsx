@@ -108,7 +108,7 @@ const ScratchpadTtsButton: FC<ScratchpadTtsButtonProps> = ({
     onClick={onClick}
     variant="ghost"
     size="sm"
-    className="min-h-touch min-w-touch px-1 touch-manipulation"
+    className="max-md:min-h-touch max-md:min-w-touch touch-manipulation"
     aria-label={label}
     disabled={disabled}
   >
@@ -151,6 +151,8 @@ const AiScratchpad: FC = React.memo(() => {
   const ttsLang = TTS_LOCALE[language] ?? 'en-US';
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const copyRequestIdRef = useRef(0);
+  const prevResultRef = useRef(currentResult);
   useEffect(() => {
     if (isLoading && textareaRef.current) {
       textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
@@ -158,11 +160,16 @@ const AiScratchpad: FC = React.memo(() => {
   }, [isLoading]);
 
   useEffect(() => {
-    if (currentResult) setCopyFailed(false);
+    if (prevResultRef.current === currentResult) return;
+    prevResultRef.current = currentResult;
+    copyRequestIdRef.current += 1;
+    setCopyFailed(false);
   }, [currentResult]);
 
   const handleCopy = useCallback(async () => {
+    const attemptId = ++copyRequestIdRef.current;
     const ok = await copyTextToClipboard(currentResult);
+    if (copyRequestIdRef.current !== attemptId) return;
     setCopyFailed(!ok);
     if (!ok) announce(t('error.boundary.title'), 'assertive');
   }, [announce, currentResult, t]);
@@ -204,14 +211,15 @@ const AiScratchpad: FC = React.memo(() => {
           </div>
 
           <div className="flex flex-col gap-3 flex-shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1">
+            {/* QNBS-v3 (#1459): keep 44px touch targets on mobile while keeping the 3-column desktop footer on a single compact row (>=24px WCAG 2.2 AA). */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   onClick={() => handleNavigateHistory('prev')}
                   disabled={activeHistoryIndex <= 0}
                   size="sm"
                   variant="ghost"
-                  className="min-h-touch min-w-touch px-1 touch-manipulation"
+                  className="max-md:min-h-touch max-md:min-w-touch px-2 touch-manipulation"
                   aria-label={t('writer.studio.result.prev')}
                 >
                   <svg
@@ -239,7 +247,7 @@ const AiScratchpad: FC = React.memo(() => {
                   disabled={activeHistoryIndex >= generationHistory.length - 1}
                   size="sm"
                   variant="ghost"
-                  className="min-h-touch min-w-touch px-1 touch-manipulation"
+                  className="max-md:min-h-touch max-md:min-w-touch px-2 touch-manipulation"
                   aria-label={t('writer.studio.result.next')}
                 >
                   <svg
@@ -259,14 +267,14 @@ const AiScratchpad: FC = React.memo(() => {
                   </svg>
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {isLoading ? null : (
                   <Button
                     onClick={handleGenerate}
                     variant="secondary"
                     size="sm"
                     disabled={isLoading}
-                    className="min-h-touch px-2.5 touch-manipulation"
+                    className="max-md:min-h-touch touch-manipulation"
                   >
                     {t('writer.studio.result.retry')}
                   </Button>
@@ -285,7 +293,7 @@ const AiScratchpad: FC = React.memo(() => {
                   }}
                   variant="ghost"
                   size="sm"
-                  className="min-h-touch min-w-touch px-1 touch-manipulation"
+                  className="max-md:min-h-touch max-md:min-w-touch touch-manipulation"
                   aria-label={t('common.copyToClipboard')}
                 >
                   <svg

@@ -317,7 +317,7 @@ const WriterViewUI: FC = () => {
           {...getPanelA11yProps(
             isDesktop,
             'tools',
-            isProForgeActive ? 'ProForge' : t('writer.studio.tools.title'),
+            isProForgeActive ? t('writer.modeBadge.proforge') : t('writer.studio.tools.title'),
             isToolsCollapsed,
           )}
           className={`transition-all duration-300 motion-reduce:transition-none ${getPanelVisibilityClass('tools', activeMobileTab, focusMode, collapsedPanels)}`}

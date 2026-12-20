@@ -288,4 +288,31 @@ describe('AiScratchpad', () => {
       });
     }
   });
+
+  it('ignores a stale clipboard rejection after switching to another result', async () => {
+    mockWriterState = {
+      ...mockWriterState,
+      generationHistory: ['Result A', 'Result B'],
+      activeHistoryIndex: 0,
+    };
+    let rejectCopy!: (err: Error) => void;
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectCopy = reject;
+        }),
+    );
+
+    const { rerender } = render(<AiScratchpad />);
+    await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
+
+    mockWriterState = { ...mockWriterState, activeHistoryIndex: 1 };
+    rerender(<AiScratchpad />);
+
+    rejectCopy(new Error('Late denial'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
