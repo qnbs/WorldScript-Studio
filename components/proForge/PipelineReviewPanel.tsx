@@ -27,20 +27,20 @@ const SEVERITY_GROUPS = [
   {
     key: 'critical' as const,
     labelKey: 'proforge.review.group.critical',
-    headerClass: 'text-[var(--sc-error)] border-[var(--sc-error-muted)]',
-    badgeClass: 'bg-[var(--sc-error-muted)] text-[var(--sc-error)]',
+    headerClass: 'text-[var(--sc-danger-fg)] border-[var(--sc-danger-border)]',
+    badgeClass: 'bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)]',
   },
   {
     key: 'warning' as const,
     labelKey: 'proforge.review.group.warning',
-    headerClass: 'text-[var(--sc-warning,#d97706)] border-[var(--sc-warning-muted,#fef3c7)]',
-    badgeClass: 'bg-[var(--sc-warning-muted,#fef3c7)] text-[var(--sc-warning,#d97706)]',
+    headerClass: 'text-[var(--sc-warning-fg)] border-[var(--sc-warning-border)]',
+    badgeClass: 'bg-[var(--sc-warning-bg)] text-[var(--sc-warning-fg)]',
   },
   {
     key: 'info' as const,
     labelKey: 'proforge.review.group.info',
-    headerClass: 'text-[var(--sc-accent)] border-[var(--sc-accent-muted,#eff6ff)]',
-    badgeClass: 'bg-[var(--sc-accent-muted,#eff6ff)] text-[var(--sc-accent)]',
+    headerClass: 'text-[var(--sc-info-fg)] border-[var(--sc-info-border)]',
+    badgeClass: 'bg-[var(--sc-info-bg)] text-[var(--sc-info-fg)]',
   },
 ] as const;
 
@@ -150,14 +150,14 @@ export const PipelineReviewPanel: React.FC = () => {
 
   if (!currentRun || !stage) {
     return (
-      <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-6 text-center">
+      <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-6 text-center">
         <p className="text-sm text-[var(--sc-text-secondary)]">{t('proforge.review.noItems')}</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] flex flex-col max-h-[600px]">
+    <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] flex flex-col max-h-[600px]">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--sc-border-subtle)]">
         <div>
@@ -177,7 +177,7 @@ export const PipelineReviewPanel: React.FC = () => {
             <button
               type="button"
               onClick={handleQuickAcceptHighConfidence}
-              className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-accent-muted,#eff6ff)] text-[var(--sc-accent)] hover:opacity-80 transition-opacity"
+              className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)] transition-colors"
               title={t('proforge.review.quickAcceptTitle')}
             >
               {t('proforge.review.quickAccept', { count: quickAcceptCount })}
@@ -186,14 +186,14 @@ export const PipelineReviewPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleAcceptAll}
-            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-success-muted)] text-[var(--sc-success)] hover:opacity-80 transition-opacity"
+            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-success-bg)] text-[var(--sc-success-fg)] hover:opacity-80 transition-opacity"
           >
             {t('proforge.review.acceptAll')}
           </button>
           <button
             type="button"
             onClick={handleRejectAll}
-            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-error-muted)] text-[var(--sc-error)] hover:opacity-80 transition-opacity"
+            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:opacity-80 transition-opacity"
           >
             {t('proforge.review.rejectAll')}
           </button>
@@ -202,9 +202,9 @@ export const PipelineReviewPanel: React.FC = () => {
 
       {/* Critical Actions Summary Card */}
       {criticalPending.length > 0 && (
-        <div className="mx-4 mt-3 p-3 rounded-sc-md border border-[var(--sc-error-muted)] bg-[var(--sc-error-muted)]">
+        <div className="mx-4 mt-3 p-3 rounded-sc-md border border-[var(--sc-danger-border)] bg-[var(--sc-danger-bg)]">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-[var(--sc-error)] flex items-center gap-1">
+            <span className="text-xs font-semibold text-[var(--sc-danger-fg)] flex items-center gap-1">
               <Icon name="error" size="sm" aria-hidden="true" />
               {t(
                 criticalPending.length === 1
@@ -216,18 +216,18 @@ export const PipelineReviewPanel: React.FC = () => {
             <button
               type="button"
               onClick={handleAcceptAllCritical}
-              className="px-2 py-0.5 text-xs rounded-sc-sm bg-[var(--sc-error)] text-[var(--sc-text-on-status)] hover:opacity-80 transition-opacity"
+              className="px-2 py-0.5 text-xs rounded-sc-sm bg-[var(--sc-danger-fg)] text-[var(--sc-text-on-status)] hover:opacity-80 transition-opacity"
             >
               {t('proforge.review.acceptAllCritical')}
             </button>
           </div>
           {topCritical.map((item) => (
-            <div key={item.id} className="text-xs text-[var(--sc-error)] truncate mt-1">
+            <div key={item.id} className="text-xs text-[var(--sc-danger-fg)] truncate mt-1">
               · {item.description}
             </div>
           ))}
           {criticalPending.length > 3 && (
-            <div className="text-xs text-[var(--sc-error)] mt-1 opacity-70">
+            <div className="text-xs text-[var(--sc-danger-fg)] mt-1 opacity-70">
               {t('proforge.review.moreCritical', { count: criticalPending.length - 3 })}
             </div>
           )}
@@ -334,18 +334,18 @@ function ReviewItemCard({
   const [expanded, setExpanded] = useState(false);
 
   const statusButtons: { status: ReviewItemStatus; labelKey: string; color: string }[] = [
-    { status: 'accepted', labelKey: 'proforge.review.accept', color: 'var(--sc-success)' },
-    { status: 'rejected', labelKey: 'proforge.review.reject', color: 'var(--sc-error)' },
-    { status: 'ignored', labelKey: 'proforge.review.ignore', color: 'var(--sc-text-tertiary)' },
+    { status: 'accepted', labelKey: 'proforge.review.accept', color: 'var(--sc-success-fg)' },
+    { status: 'rejected', labelKey: 'proforge.review.reject', color: 'var(--sc-danger-fg)' },
+    { status: 'ignored', labelKey: 'proforge.review.ignore', color: 'var(--sc-text-muted)' },
   ];
 
   return (
     <div
       className={`p-3 rounded-sc-md border transition-colors ${
         item.status === 'accepted'
-          ? 'bg-[var(--sc-success-muted)] border-[var(--sc-success-muted)]'
+          ? 'bg-[var(--sc-success-bg)] border-[var(--sc-success-bg)]'
           : item.status === 'rejected'
-            ? 'bg-[var(--sc-error-muted)] border-[var(--sc-error-muted)] opacity-60'
+            ? 'bg-[var(--sc-danger-bg)] border-[var(--sc-danger-border)] opacity-60'
             : 'bg-[var(--sc-surface-base)] border-[var(--sc-border-subtle)]'
       }`}
     >
@@ -357,7 +357,7 @@ function ReviewItemCard({
         <span className="sr-only">{t(`proforge.review.severity.${item.severity}`)}</span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-medium px-1.5 py-0.5 rounded-sc-sm bg-[var(--sc-surface-elevated)]">
+            <span className="text-xs font-medium px-1.5 py-0.5 rounded-sc-sm bg-[var(--sc-surface-raised)]">
               {t(`proforge.review.type.${item.type}`)}
             </span>
             {item.sectionTitle && (
@@ -365,7 +365,7 @@ function ReviewItemCard({
                 {item.sectionTitle}
               </span>
             )}
-            <span className="text-xs text-[var(--sc-text-tertiary)] ml-auto">
+            <span className="text-xs text-[var(--sc-text-muted)] ml-auto">
               {t('proforge.review.confidence', { percent: Math.round(item.confidence * 100) })}
             </span>
           </div>
@@ -373,10 +373,10 @@ function ReviewItemCard({
 
           {item.original && item.proposed && expanded && (
             <div className="mt-2 space-y-1.5 text-xs">
-              <div className="p-2 rounded-sc-sm bg-[var(--sc-error-muted)] text-[var(--sc-error)]">
+              <div className="p-2 rounded-sc-sm bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)]">
                 <span className="font-medium">{t('proforge.review.original')}</span> {item.original}
               </div>
-              <div className="p-2 rounded-sc-sm bg-[var(--sc-success-muted)] text-[var(--sc-success)]">
+              <div className="p-2 rounded-sc-sm bg-[var(--sc-success-bg)] text-[var(--sc-success-fg)]">
                 <span className="font-medium">{t('proforge.review.proposed')}</span> {item.proposed}
               </div>
             </div>
@@ -403,8 +403,8 @@ function ReviewItemCard({
                 aria-pressed={item.status === btn.status}
                 className={`px-2 py-0.5 text-xs rounded-sc-sm border transition-all ${
                   item.status === btn.status
-                    ? 'text-[var(--sc-text-on-accent)]'
-                    : 'bg-[var(--sc-surface-elevated)] text-[var(--sc-text-secondary)] border-[var(--sc-border-subtle)] hover:text-[var(--sc-text-primary)]'
+                    ? 'text-[var(--sc-text-on-status)]'
+                    : 'bg-[var(--sc-surface-raised)] text-[var(--sc-text-secondary)] border-[var(--sc-border-subtle)] hover:text-[var(--sc-text-primary)]'
                 }`}
                 style={
                   item.status === btn.status
@@ -429,7 +429,7 @@ function ReviewItemCard({
                   );
                   dispatch(copilotActions.setOpen(true));
                 }}
-                className="ms-auto px-2 py-0.5 text-xs rounded-sc-sm border border-[var(--sc-border-subtle)] text-[var(--sc-accent)] hover:bg-[var(--sc-surface-elevated)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+                className="ms-auto px-2 py-0.5 text-xs rounded-sc-sm border border-[var(--sc-border-subtle)] text-[var(--sc-accent)] hover:bg-[var(--sc-surface-raised)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
               >
                 ✦ {t('copilot.askCopilot')}
               </button>
