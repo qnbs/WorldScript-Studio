@@ -298,6 +298,7 @@ export const Select = React.memo(
     const searchInputRef = useRef<HTMLInputElement>(null);
     const pendingOptionFocusRef = useRef<'ArrowDown' | 'ArrowUp' | null>(null);
     const groupIdBase = useId();
+    const listboxId = useId();
 
     // QNBS-v3: Reset search on close; on keyboard open of a non-searchable popover move focus directly into the portalled options (#1414).
     useEffect(() => {
@@ -432,6 +433,7 @@ export const Select = React.memo(
           </p>
         )}
         <div
+          id={listboxId}
           role="listbox"
           aria-label={controlName || undefined}
           onKeyDown={handleListboxKeyDown}
@@ -468,6 +470,7 @@ export const Select = React.memo(
           onKeyDown={handleTriggerKeyDown}
           aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
+          aria-controls={isOpen ? listboxId : undefined}
           aria-label={ariaLabel}
           // QNBS-v3 (Visual Maturity #B, DS-6): a solid surface token replaces the glass background, matching Input/Textarea's default — the open dropdown panel below already uses a solid surface.
           className="flex items-center justify-between w-full px-4 py-2.5 text-sm rounded-sc-lg bg-[var(--sc-surface-overlay)] hover:bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"

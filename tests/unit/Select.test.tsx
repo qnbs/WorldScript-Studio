@@ -92,7 +92,9 @@ describe('Select', () => {
       </div>,
     );
     await user.click(screen.getByRole('button', { name: 'Test' }));
+    const trigger = screen.getByRole('button', { name: 'Test' });
     const listbox = screen.getByRole('listbox', { name: 'Test' });
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.id);
     const layer = listbox.closest('[data-placement]') as HTMLElement | null;
     expect(layer).not.toBeNull();
     expect(layer?.parentElement).toBe(document.body);

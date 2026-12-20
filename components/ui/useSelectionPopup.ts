@@ -82,7 +82,8 @@ function handleLayerBackwardTab(
   ctx: PortalledTabContext,
 ): void {
   const active = document.activeElement;
-  if (focusables.length > 0 && active !== focusables[0] && active !== ctx.layer) return;
+  const isAtStart = active === focusables[0] || active === ctx.layer;
+  if (focusables.length > 0 && !isAtStart) return;
   event.preventDefault();
   event.stopPropagation();
   ctx.trigger?.focus();
