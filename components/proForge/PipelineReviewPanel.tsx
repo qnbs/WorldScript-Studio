@@ -39,8 +39,8 @@ const SEVERITY_GROUPS = [
   {
     key: 'info' as const,
     labelKey: 'proforge.review.group.info',
-    headerClass: 'text-[var(--sc-accent)] border-[var(--sc-accent-subtle)]',
-    badgeClass: 'bg-[var(--sc-accent-subtle)] text-[var(--sc-accent)]',
+    headerClass: 'text-[var(--sc-info-fg)] border-[var(--sc-info-border)]',
+    badgeClass: 'bg-[var(--sc-info-bg)] text-[var(--sc-info-fg)]',
   },
 ] as const;
 
@@ -177,7 +177,7 @@ export const PipelineReviewPanel: React.FC = () => {
             <button
               type="button"
               onClick={handleQuickAcceptHighConfidence}
-              className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-accent-subtle)] text-[var(--sc-accent)] hover:opacity-80 transition-opacity"
+              className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)] transition-colors"
               title={t('proforge.review.quickAcceptTitle')}
             >
               {t('proforge.review.quickAccept', { count: quickAcceptCount })}
