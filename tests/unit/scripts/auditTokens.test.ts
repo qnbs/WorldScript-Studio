@@ -578,7 +578,7 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
     expect(summary['undefined-sc-token']).toBe(1);
   });
 
-  it('ignores trailing line comments outside quoted strings while keeping URLs and class strings intact', () => {
+  it('ignores trailing line comments outside quoted strings while keeping URLs and multiline template literals intact', () => {
     dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-comment-'));
     writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
     const file = join(dir, 'TrailingComment.tsx');
@@ -587,11 +587,17 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
       [
         'export const ok = "https://example.com text-[var(--sc-accent)]"; // var(--sc-removed)',
         'export const bad = "https://example.com text-[var(--sc-missing)]"; // ok comment',
+        'export const tpl = `',
+        '  background: url(https://example.com/a.svg); color: var(--sc-missing-tpl);',
+        '`; // var(--sc-ignored-after-tpl)',
         '',
       ].join('\n'),
     );
     const { summary, byFile } = findViolations([file], dir);
-    expect(summary['undefined-sc-token']).toBe(1);
-    expect(byFile['TrailingComment.tsx']?.map((v) => v.match)).toEqual(['--sc-missing']);
+    expect(summary['undefined-sc-token']).toBe(2);
+    expect(byFile['TrailingComment.tsx']?.map((v) => v.match)).toEqual([
+      '--sc-missing',
+      '--sc-missing-tpl',
+    ]);
   });
 });

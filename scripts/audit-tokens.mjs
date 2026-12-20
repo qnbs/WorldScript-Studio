@@ -371,10 +371,45 @@ function findPatternViolationsOnLine(file, line, lineIndex) {
   return violations;
 }
 
-function stripTrailingLineComment(line) {
-  const scanLine = blankStringLiterals(line);
-  const idx = scanLine.indexOf('//');
-  return idx === -1 ? line : line.slice(0, idx);
+function updateQuote(ch, quote) {
+  if (quote !== null) return ch === quote ? null : quote;
+  if (ch === "'" || ch === '"') return ch;
+  return null;
+}
+
+function isLineCommentStart(line, index, state) {
+  if (state.inTemplate) return false;
+  if (state.quote !== null) return false;
+  if (state.escaped) return false;
+  return line[index] === '/' && line[index + 1] === '/';
+}
+
+function advanceScanState(ch, state) {
+  if (state.escaped) {
+    state.escaped = false;
+    return;
+  }
+  const inLiteral = state.quote !== null || state.inTemplate;
+  if (ch === '\\' && inLiteral) {
+    state.escaped = true;
+    return;
+  }
+  if (ch === '`' && state.quote === null) {
+    state.inTemplate = !state.inTemplate;
+    return;
+  }
+  if (!state.inTemplate) state.quote = updateQuote(ch, state.quote);
+}
+
+function stripTrailingLineComment(line, inTemplate) {
+  const state = { inTemplate, quote: null, escaped: false };
+  for (let i = 0; i < line.length; i++) {
+    if (isLineCommentStart(line, i, state)) {
+      return { code: line.slice(0, i), inTemplate: false };
+    }
+    advanceScanState(line[i], state);
+  }
+  return { code: line, inTemplate: state.inTemplate };
 }
 
 // QNBS-v3: isolates the per-line block-comment state machine and pattern matching for a single file's content, so findViolations itself stays a thin per-file orchestration loop (file discovery/skip/aggregation) instead of also carrying this function's own branching.
@@ -384,18 +419,21 @@ function scanFileForViolations(file, content, summary, definedScTokens) {
   const commentFreeLines = [];
 
   let inBlockComment = false;
+  let inTemplate = false;
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const rawLine = lines[lineIndex];
-    if (rawLine.trim().startsWith('//')) {
+    const isLeadingLineComment = rawLine.trim().startsWith('//');
+    if (isLeadingLineComment && !inTemplate) {
       commentFreeLines.push('');
       continue;
     }
 
     const stripped = stripBlockCommentsFromLine(rawLine, inBlockComment);
     inBlockComment = stripped.inBlockComment;
-    const codeOnly = stripTrailingLineComment(stripped.line);
-    commentFreeLines.push(codeOnly);
-    if (stripped.line.trim().length === 0) continue;
+    const lineState = stripTrailingLineComment(stripped.line, inTemplate);
+    inTemplate = lineState.inTemplate;
+    commentFreeLines.push(lineState.code);
+    if (isLeadingLineComment || stripped.line.trim().length === 0) continue;
 
     for (const violation of findPatternViolationsOnLine(file, stripped.line, lineIndex)) {
       fileViolations.push(violation);
