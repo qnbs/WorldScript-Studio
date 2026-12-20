@@ -371,45 +371,73 @@ function findPatternViolationsOnLine(file, line, lineIndex) {
   return violations;
 }
 
-function updateQuote(ch, quote) {
-  if (quote !== null) return ch === quote ? null : quote;
-  if (ch === "'" || ch === '"') return ch;
-  return null;
+function isInTemplateText(templateStack) {
+  return templateStack.length > 0 && templateStack[templateStack.length - 1] === -1;
 }
 
 function isLineCommentStart(line, index, state) {
-  if (state.inTemplate) return false;
-  if (state.quote !== null) return false;
-  if (state.escaped) return false;
+  if (isInTemplateText(state.templateStack)) return false;
+  if (state.quote !== null || state.escaped) return false;
   return line[index] === '/' && line[index + 1] === '/';
 }
 
-function advanceScanState(ch, state) {
-  if (state.escaped) {
-    state.escaped = false;
-    return;
-  }
-  const inLiteral = state.quote !== null || state.inTemplate;
-  if (ch === '\\' && inLiteral) {
+function advanceTemplateText(line, index, state) {
+  const ch = line[index];
+  if (ch === '\\') {
     state.escaped = true;
-    return;
+    return 1;
   }
-  if (ch === '`' && state.quote === null) {
-    state.inTemplate = !state.inTemplate;
-    return;
+  if (ch === '`') {
+    state.templateStack.pop();
+    return 1;
   }
-  if (!state.inTemplate) state.quote = updateQuote(ch, state.quote);
+  if (ch === '$' && line[index + 1] === '{') {
+    state.templateStack[state.templateStack.length - 1] = 0;
+    return 2;
+  }
+  return 1;
 }
 
-function stripTrailingLineComment(line, inTemplate) {
-  const state = { inTemplate, quote: null, escaped: false };
-  for (let i = 0; i < line.length; i++) {
-    if (isLineCommentStart(line, i, state)) {
-      return { code: line.slice(0, i), inTemplate: false };
-    }
-    advanceScanState(line[i], state);
+function advanceTemplateBrace(ch, templateStack) {
+  const top = templateStack.length - 1;
+  if (top < 0) return;
+  if (ch === '{') templateStack[top] += 1;
+  else if (ch === '}') templateStack[top] = templateStack[top] === 0 ? -1 : templateStack[top] - 1;
+}
+
+function advanceScanState(line, index, state) {
+  if (state.escaped) {
+    state.escaped = false;
+    return 1;
   }
-  return { code: line, inTemplate: state.inTemplate };
+  const ch = line[index];
+  if (state.quote !== null) {
+    if (ch === '\\') state.escaped = true;
+    else if (ch === state.quote) state.quote = null;
+    return 1;
+  }
+  if (isInTemplateText(state.templateStack)) return advanceTemplateText(line, index, state);
+  if (ch === '`') {
+    state.templateStack.push(-1);
+    return 1;
+  }
+  if (ch === "'" || ch === '"') {
+    state.quote = ch;
+    return 1;
+  }
+  advanceTemplateBrace(ch, state.templateStack);
+  return 1;
+}
+
+function stripTrailingLineComment(line, templateStack) {
+  const state = { templateStack: [...templateStack], quote: null, escaped: false };
+  for (let i = 0; i < line.length; ) {
+    if (isLineCommentStart(line, i, state)) {
+      return { code: line.slice(0, i), templateStack: state.templateStack };
+    }
+    i += advanceScanState(line, i, state);
+  }
+  return { code: line, templateStack: state.templateStack };
 }
 
 // QNBS-v3: isolates the per-line block-comment state machine and pattern matching for a single file's content, so findViolations itself stays a thin per-file orchestration loop (file discovery/skip/aggregation) instead of also carrying this function's own branching.
@@ -419,19 +447,19 @@ function scanFileForViolations(file, content, summary, definedScTokens) {
   const commentFreeLines = [];
 
   let inBlockComment = false;
-  let inTemplate = false;
+  let templateStack = [];
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const rawLine = lines[lineIndex];
     const isLeadingLineComment = rawLine.trim().startsWith('//');
-    if (isLeadingLineComment && !inTemplate) {
+    if (isLeadingLineComment && !isInTemplateText(templateStack)) {
       commentFreeLines.push('');
       continue;
     }
 
     const stripped = stripBlockCommentsFromLine(rawLine, inBlockComment);
     inBlockComment = stripped.inBlockComment;
-    const lineState = stripTrailingLineComment(stripped.line, inTemplate);
-    inTemplate = lineState.inTemplate;
+    const lineState = stripTrailingLineComment(stripped.line, templateStack);
+    templateStack = lineState.templateStack;
     commentFreeLines.push(lineState.code);
     if (isLeadingLineComment || stripped.line.trim().length === 0) continue;
 

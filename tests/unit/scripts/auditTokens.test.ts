@@ -600,4 +600,27 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
       '--sc-missing-tpl',
     ]);
   });
+
+  it('strips line comments inside multiline template expressions while retaining URLs in template text', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-tpl-expr-'));
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const file = join(dir, 'TemplateExprComment.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const css = `',
+        `  ${'$'}{true // var(--sc-removed-in-expr)`,
+        '  }',
+        `  ${'$'}{fn({ url: \`https://example.com\` }) // var(--sc-removed-nested)`,
+        '  } background: url(https://example.com/bg.png); color: var(--sc-real-after-expr);',
+        '`;',
+        '',
+      ].join('\n'),
+    );
+    const { summary, byFile } = findViolations([file], dir);
+    expect(summary['undefined-sc-token']).toBe(1);
+    expect(byFile['TemplateExprComment.tsx']?.map((v) => v.match)).toEqual([
+      '--sc-real-after-expr',
+    ]);
+  });
 });
