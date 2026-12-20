@@ -562,4 +562,36 @@ describe('findViolations (regression guards for the PR #816 comment/string-liter
     expect(total).toBe(0);
     expect(summary['undefined-sc-token']).toBe(0);
   });
+
+  it('excludes untracked stylesheets in git worktrees so local-only CSS cannot mask undefined tokens', () => {
+    dir = initGitFixture();
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const comp = join(dir, 'Comp.tsx');
+    writeFileSync(comp, 'export const cls = "text-[var(--sc-local-only)]";\n');
+    git(dir, ['add', 'index.css', 'Comp.tsx']);
+    git(dir, ['commit', '-q', '-m', 'add tracked index and comp']);
+    const stylesDir = join(dir, 'styles');
+    mkdirSync(stylesDir, { recursive: true });
+    // Untracked local stylesheet should NOT satisfy undefined-sc-token in a git worktree.
+    writeFileSync(join(stylesDir, 'local.css'), ':root { --sc-local-only: #abcdef; }\n');
+    const { summary } = findViolations([comp], dir);
+    expect(summary['undefined-sc-token']).toBe(1);
+  });
+
+  it('ignores trailing line comments outside quoted strings while keeping URLs and class strings intact', () => {
+    dir = mkdtempSync(join(tmpdir(), 'audit-tokens-sc-comment-'));
+    writeFileSync(join(dir, 'index.css'), ':root { --sc-accent: #6366f1; }\n');
+    const file = join(dir, 'TrailingComment.tsx');
+    writeFileSync(
+      file,
+      [
+        'export const ok = "https://example.com text-[var(--sc-accent)]"; // var(--sc-removed)',
+        'export const bad = "https://example.com text-[var(--sc-missing)]"; // ok comment',
+        '',
+      ].join('\n'),
+    );
+    const { summary, byFile } = findViolations([file], dir);
+    expect(summary['undefined-sc-token']).toBe(1);
+    expect(byFile['TrailingComment.tsx']?.map((v) => v.match)).toEqual(['--sc-missing']);
+  });
 });

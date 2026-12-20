@@ -257,24 +257,27 @@ function readIndexedStylesheetPaths(repoRoot) {
       .filter((rel) => rel === 'index.css' || /^styles\/[^/]+\.css$/.test(rel))
       .map((rel) => path.join(repoRoot, rel));
   } catch {
-    return [];
+    return null;
   }
 }
 
-function readStylesheetPaths(repoRoot) {
-  const seen = new Set();
+function readFilesystemStylesheetPaths(repoRoot) {
+  const paths = [];
   const indexCss = path.join(repoRoot, 'index.css');
-  if (fs.existsSync(indexCss)) seen.add(indexCss);
+  if (fs.existsSync(indexCss)) paths.push(indexCss);
   const stylesDir = path.join(repoRoot, 'styles');
   if (fs.existsSync(stylesDir) && fs.statSync(stylesDir).isDirectory()) {
     for (const entry of fs.readdirSync(stylesDir)) {
-      if (entry.endsWith('.css')) seen.add(path.join(stylesDir, entry));
+      if (entry.endsWith('.css')) paths.push(path.join(stylesDir, entry));
     }
   }
-  for (const indexedPath of readIndexedStylesheetPaths(repoRoot)) {
-    seen.add(indexedPath);
-  }
-  return [...seen];
+  return paths;
+}
+
+function readStylesheetPaths(repoRoot) {
+  // QNBS-v3: in a git worktree, enumerate indexed stylesheets only so untracked local CSS cannot mask undefined tokens that fail CI; fall back to filesystem scan for non-git test fixtures.
+  const indexed = readIndexedStylesheetPaths(repoRoot);
+  return indexed !== null ? indexed : readFilesystemStylesheetPaths(repoRoot);
 }
 
 // QNBS-v3: reads the canonical stylesheet token registry from repoRoot (working-tree first with git-index fallback, and repo root fallback when a minimal fixture omits stylesheets).
@@ -368,6 +371,12 @@ function findPatternViolationsOnLine(file, line, lineIndex) {
   return violations;
 }
 
+function stripTrailingLineComment(line) {
+  const scanLine = blankStringLiterals(line);
+  const idx = scanLine.indexOf('//');
+  return idx === -1 ? line : line.slice(0, idx);
+}
+
 // QNBS-v3: isolates the per-line block-comment state machine and pattern matching for a single file's content, so findViolations itself stays a thin per-file orchestration loop (file discovery/skip/aggregation) instead of also carrying this function's own branching.
 function scanFileForViolations(file, content, summary, definedScTokens) {
   const fileViolations = [];
@@ -384,7 +393,8 @@ function scanFileForViolations(file, content, summary, definedScTokens) {
 
     const stripped = stripBlockCommentsFromLine(rawLine, inBlockComment);
     inBlockComment = stripped.inBlockComment;
-    commentFreeLines.push(stripped.line);
+    const codeOnly = stripTrailingLineComment(stripped.line);
+    commentFreeLines.push(codeOnly);
     if (stripped.line.trim().length === 0) continue;
 
     for (const violation of findPatternViolationsOnLine(file, stripped.line, lineIndex)) {
