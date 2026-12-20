@@ -141,4 +141,25 @@ describe('SubplotPanel', () => {
     fireEvent.click(expandBtn);
     expect(screen.getByText('sceneboard.subplot.title')).toBeTruthy();
   });
+
+  it('portals the scene-assign popover onto document.body outside the overflow-hidden sidebar and closes on Escape (#1415)', async () => {
+    const { useAppSelectorShallow } = await import('../../app/hooks');
+    vi.mocked(useAppSelectorShallow).mockImplementation((selector: (s: RootState) => unknown) =>
+      selector(makeMockState({ plotSubplots: [mockSubplot] })),
+    );
+
+    render(<SubplotPanel sections={mockSections} t={mockT} />);
+    const aside = screen.getByRole('complementary', { name: 'sceneboard.subplot.panelLabel' });
+    const assignBtn = screen.getByRole('button', { name: 'sceneboard.subplot.assignScenes' });
+    fireEvent.click(assignBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'sceneboard.subplot.assignScenes' });
+    expect(aside.contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+    expect(dialog.parentElement?.className).toContain('z-[var(--sc-z-popover)]');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'sceneboard.subplot.assignScenes' })).toBeNull();
+    expect(document.activeElement).toBe(assignBtn);
+  });
 });

@@ -76,13 +76,15 @@ describe('ToastProvider', () => {
     expect(screen.getByTestId('child')).toBeTruthy();
   });
 
-  it('renders aria-live notification region', () => {
+  it('renders aria-live notification region on the semantic toast layer', () => {
     render(
       <ToastProvider>
         <span />
       </ToastProvider>,
     );
-    expect(screen.getByRole('status', { hidden: true })).toBeTruthy();
+    const region = screen.getByRole('status', { hidden: true });
+    expect(region).toBeTruthy();
+    expect(region.className).toContain('z-[var(--sc-z-toast)]');
   });
 
   it('renders a success toast when notifications contain one', () => {

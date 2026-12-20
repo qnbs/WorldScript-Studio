@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Overlays & stacking-layer governance:** portalled the Scene Board subplot scene-assignment popover via `AnchoredPopover` so it escapes the `overflow-hidden` sidebar, restores focus on Escape, and exposes row actions on keyboard focus; aligned `CommandPalette`, `Modal`, `Toast`, `PWAComponents`, and `DuckDbMigrationBanner` onto the canonical `--sc-z-*` token scale instead of raw `z-50` / `z-[9998]` / `z-[9999]` layers (Part of #1415).
+
 - **AI provider settings: accessibility and translations:** screen readers now hear which AI provider is selected, and the Transformers.js model field shows a visible focus ring. Loading models, scanning local ports and checking WebGPU are announced while they run and when they finish. A failed model load or an empty model list is now reported instead of showing nothing, and a failed port scan is reported instead of leaving old results. The URL example and the WebGPU memory tier are translated, and provider buttons, the "Use this URL" action and model chips are large enough to tap on touch screens. The WebLLM model selector now shows the model you chose, also after a reload, instead of staying empty, and the Ollama quick-select chip of the current model is marked as selected. Eight Beta locales show the new texts in English until the locale programme translates them (PR #1453; issue #1452).
 
 - **Code health: AI provider settings card restructured:** the card that configures the AI provider is split into one block per provider and a separate connection hook, with no visible change. CodeScene code health of the card rises from 6.28 to 10.0 (PR #1451; issue #1439).
