@@ -127,7 +127,7 @@ export default React.memo(function LoraOnboarding({ onDismiss }: { onDismiss: ()
   };
 
   return (
-    <div className="flex flex-col gap-6 rounded-sc-xl border border-[var(--sc-border-default)] bg-[var(--sc-surface-base)] p-6 shadow-sm">
+    <div className="flex flex-col gap-6 rounded-sc-xl border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-6 shadow-sm">
       <div className="space-y-2">
         <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
           {t('lora.onboarding.title')}
@@ -191,7 +191,7 @@ export default React.memo(function LoraOnboarding({ onDismiss }: { onDismiss: ()
           onClick={() => void handleSelectPython()}
           disabled={!api || isSelectingPython}
           aria-busy={isSelectingPython}
-          className="text-sm text-[var(--sc-interactive-primary)] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
+          className="text-sm text-[var(--sc-accent)] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
         >
           {isSelectingPython
             ? t('lora.onboarding.selectingPython')
@@ -202,7 +202,7 @@ export default React.memo(function LoraOnboarding({ onDismiss }: { onDismiss: ()
       <button
         type="button"
         onClick={onDismiss}
-        className="self-end rounded-sc-md bg-[var(--sc-interactive-primary)] px-5 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+        className="self-end rounded-sc-md bg-[var(--sc-accent)] px-5 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
       >
         {t('lora.onboarding.getStarted')}
       </button>

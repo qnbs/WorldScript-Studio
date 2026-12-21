@@ -26,12 +26,18 @@ describe('VoicePrivacyStatus', () => {
     // QNBS-v3: selectVoiceSettings returns VoiceSettings directly, not wrapped in { voice }
     vi.mocked(useAppSelector).mockReturnValue({ sttEngine: 'webSpeech' });
     render(<VoicePrivacyStatus />);
-    expect(screen.getByText('statusExternal')).toBeInTheDocument();
+    const badge = screen.getByText('statusExternal');
+    expect(badge).toBeInTheDocument();
+    expect(badge.className).toContain('bg-[var(--sc-warning-bg)]');
+    expect(badge.className).toContain('text-[var(--sc-warning-fg)]');
   });
 
   it('shows Local badge when a local STT engine is active', () => {
     vi.mocked(useAppSelector).mockReturnValue({ sttEngine: 'auto' });
     render(<VoicePrivacyStatus />);
-    expect(screen.getByText('statusLocal')).toBeInTheDocument();
+    const badge = screen.getByText('statusLocal');
+    expect(badge).toBeInTheDocument();
+    expect(badge.className).toContain('bg-[var(--sc-success-bg)]');
+    expect(badge.className).toContain('text-[var(--sc-success-fg)]');
   });
 });

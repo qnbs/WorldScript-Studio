@@ -58,7 +58,7 @@ function ScoreGauge({
           cy="40"
           r="32"
           fill="none"
-          stroke="var(--sc-border-default)"
+          stroke="var(--sc-border-strong)"
           strokeWidth="8"
         />
         <circle
@@ -112,7 +112,7 @@ export default React.memo(function LoraEvaluationPanel() {
           type="button"
           onClick={handleEvaluate}
           disabled={isEvaluating}
-          className="rounded-sc-md bg-[var(--sc-interactive-primary)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] disabled:opacity-50 hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+          className="rounded-sc-md bg-[var(--sc-accent)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] disabled:opacity-50 hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
         >
           {isEvaluating ? t('lora.evaluation.evaluating') : t('lora.evaluation.run')}
         </button>
@@ -121,7 +121,7 @@ export default React.memo(function LoraEvaluationPanel() {
       {lastEvaluation && (
         <div className="space-y-6">
           {/* Score gauge */}
-          <div className="flex flex-col items-center gap-2 rounded-sc-lg border border-[var(--sc-border-default)] bg-[var(--sc-surface-base)] p-6">
+          <div className="flex flex-col items-center gap-2 rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-6">
             {api ? (
               <ScoreGauge score={lastEvaluation.score} scoreLabelFn={api.scoreLabel} />
             ) : (
@@ -148,14 +148,14 @@ export default React.memo(function LoraEvaluationPanel() {
             {lastEvaluation.sampleComparisons.map((comparison) => (
               <div
                 key={comparison.prompt.slice(0, 40)}
-                className="rounded-sc-lg border border-[var(--sc-border-default)] bg-[var(--sc-surface-base)] p-4"
+                className="rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-4"
               >
                 <p className="mb-3 text-xs font-medium text-[var(--sc-text-secondary)]">
                   {comparison.prompt}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-[var(--sc-text-tertiary)]">
+                    <p className="text-xs font-medium text-[var(--sc-text-muted)]">
                       {t('lora.evaluation.base')}
                     </p>
                     <p className="rounded-sc-md bg-[var(--sc-surface-raised)] p-2 text-xs text-[var(--sc-text-primary)] leading-relaxed">

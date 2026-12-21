@@ -137,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             id="voice-control-button"
-            className={`sm:hidden p-2 ${isListening ? 'text-[var(--sc-text-danger)]' : 'text-[var(--sc-text-secondary)]'} hover:text-[var(--sc-text-primary)]`}
+            className={`sm:hidden p-2 ${isListening ? 'text-[var(--sc-danger-fg)]' : 'text-[var(--sc-text-secondary)]'} hover:text-[var(--sc-text-primary)]`}
             aria-label={t('voice.control')}
             aria-pressed={isListening}
             onClick={() => {

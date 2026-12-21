@@ -70,14 +70,14 @@ const ContextPanel: FC = React.memo(() => {
     (activeTool === 'continue' || activeTool === 'dialogue' || activeTool === 'brainstorm') &&
     selection.start === selection.end;
   return (
-    <div className="h-full flex flex-col">
-      <Card className="h-full flex flex-col border-0 sm:border border-[var(--sc-border-subtle)] shadow-sc-md rounded-sc-lg">
+    <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
+      <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border border-[var(--sc-border-subtle)] shadow-sc-md rounded-sc-lg">
         <CardHeader className="hidden md:block">
           <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.context.title')}
           </h2>
         </CardHeader>
-        <CardContent className="space-y-3 flex-grow flex flex-col p-4 sm:p-6 overflow-hidden">
+        <CardContent className="space-y-3 flex-grow min-h-0 flex flex-col p-3 sm:p-4 md:p-6 md:overflow-hidden">
           <div className="flex flex-col space-y-2 flex-shrink-0">
             <label
               htmlFor="writer-section-select"
@@ -93,7 +93,7 @@ const ContextPanel: FC = React.memo(() => {
               options={project.manuscript.map((sec) => ({ value: sec.id, label: sec.title }))}
             />
           </div>
-          <div className="relative flex-grow border rounded-md border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] overflow-hidden min-h-[300px]">
+          <div className="relative flex-grow border rounded-md border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] overflow-hidden min-h-[12rem] sm:min-h-[16rem] md:min-h-[300px]">
             {/* QNBS-v3: data-testid disambiguates Writer vs Manuscript textareas in Playwright (shared aria labelling). */}
             <DebouncedTextarea
               ref={editorRef}

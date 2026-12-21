@@ -29,7 +29,8 @@ export const Card: React.FC<CardProps> = ({
       `}
       {...props}
     >
-      <div className="relative z-10 h-full flex flex-col">{children}</div>
+      {/* QNBS-v3 (#1459): min-h-0 allows flex-grow children inside fixed-height cards to shrink and scroll instead of overflowing parent containers. */}
+      <div className="relative z-10 h-full min-h-0 flex flex-col">{children}</div>
     </Component>
   );
 };

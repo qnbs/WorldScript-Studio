@@ -80,11 +80,12 @@ export async function selectFirstEnabledWriterSection(page: Page): Promise<void>
   }
   await expect(sel).toBeVisible();
 
-  // QNBS-v3: Select is a custom dropdown (button + listbox), not native <select>.
-  // Click trigger to open dropdown, then select first enabled option.
+  // QNBS-v3: Select portals its listbox to <body> via AnchoredPopover; resolve via aria-controls.
   await sel.click();
-  const container = sel.locator('xpath=..');
-  const listbox = container.locator('[role="listbox"]');
+  const listboxId = await sel.getAttribute('aria-controls');
+  const listbox = listboxId
+    ? page.locator(`[id="${listboxId}"]`)
+    : page.locator('[role="listbox"]').last();
   await expect(listbox).toBeVisible({ timeout: 5000 });
   const options = listbox.locator('[role="option"]:not([disabled])');
   await expect.poll(async () => options.count()).toBeGreaterThan(0);

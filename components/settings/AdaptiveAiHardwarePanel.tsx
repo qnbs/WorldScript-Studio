@@ -38,7 +38,7 @@ export const AdaptiveAiHardwarePanel: FC = () => {
   return (
     <section
       aria-label={t('settings.ai.adaptive.title')}
-      className="rounded-sc-xl border border-[var(--sc-border-muted)] bg-[var(--sc-surface-card)] p-4 space-y-3"
+      className="rounded-sc-xl border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-4 space-y-3"
     >
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -143,7 +143,7 @@ export const AdaptiveAiHardwarePanel: FC = () => {
                 className={`text-xs px-1.5 py-0.5 rounded-sc-lg ${
                   ok
                     ? 'bg-[var(--sc-success-bg)] text-[var(--sc-success-fg)]'
-                    : 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-tertiary)] line-through'
+                    : 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-muted)] line-through'
                 }`}
               >
                 {t(labelKey)}
@@ -165,13 +165,13 @@ export const AdaptiveAiHardwarePanel: FC = () => {
                 key={`${m.backend}:${m.modelId}`}
                 className="text-sc-xs text-[var(--sc-text-secondary)] font-mono truncate"
               >
-                <span className="text-[var(--sc-text-tertiary)]">{m.backend}</span>
+                <span className="text-[var(--sc-text-muted)]">{m.backend}</span>
                 {' → '}
                 {m.modelId}
               </li>
             ))}
           </ul>
-          <p className="text-sc-xs text-[var(--sc-text-tertiary)] mt-1">
+          <p className="text-sc-xs text-[var(--sc-text-muted)] mt-1">
             {t('settings.ai.adaptive.warmedModelsHint')}
           </p>
         </div>

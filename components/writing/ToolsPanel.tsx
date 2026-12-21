@@ -14,6 +14,36 @@ import { Select } from '../ui/Select';
 import { GrammarCheckPanel } from './GrammarCheckPanel';
 import { ToolInputs } from './ToolInputs';
 
+const PRESET_TONES = [
+  'More Cinematic',
+  'More Suspenseful',
+  'More Humorous',
+  'More Formal',
+  'More Poetic',
+] as const;
+
+interface WriterToolDescriptor {
+  id: WriterTool;
+  title: string;
+  icon: React.ReactNode;
+}
+
+function buildWriterTools(t: (key: string) => string): WriterToolDescriptor[] {
+  return [
+    { id: 'continue', title: t('writer.studio.tools.continue.title'), icon: ICONS.CONTINUE },
+    { id: 'improve', title: t('writer.studio.tools.improve.title'), icon: ICONS.IMPROVE },
+    { id: 'changeTone', title: t('writer.studio.tools.changeTone.title'), icon: ICONS.CHANGE_TONE },
+    { id: 'dialogue', title: t('writer.studio.tools.dialogue.title'), icon: ICONS.DIALOGUE },
+    { id: 'brainstorm', title: t('writer.studio.tools.brainstorm.title'), icon: ICONS.BRAINSTORM },
+    { id: 'synopsis', title: t('writer.studio.tools.synopsis.title'), icon: ICONS.NEWSPAPER },
+    { id: 'grammarCheck', title: t('writer.studio.tools.grammarCheck.title'), icon: ICONS.CHECK },
+    { id: 'critic', title: t('writer.studio.tools.critic.title'), icon: ICONS.CRITIC },
+    { id: 'plotholes', title: t('writer.studio.tools.plotholes.title'), icon: ICONS.TARGET },
+    { id: 'consistency', title: t('writer.studio.tools.consistency.title'), icon: ICONS.WORLD },
+    { id: 'imagePrompt', title: 'Bild-Prompt', icon: ICONS.PHOTO },
+  ];
+}
+
 const ToolsPanel: FC = React.memo(() => {
   const { t } = useTranslation();
   const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
@@ -23,14 +53,7 @@ const ToolsPanel: FC = React.memo(() => {
   const [showContext, setShowContext] = React.useState(false);
   const aiUsage = useAiUsage('writer');
 
-  const presetTones = [
-    'More Cinematic',
-    'More Suspenseful',
-    'More Humorous',
-    'More Formal',
-    'More Poetic',
-  ];
-  const isCustomTone = tone && !presetTones.includes(tone);
+  const isCustomTone = Boolean(tone && !(PRESET_TONES as readonly string[]).includes(tone));
 
   const handleToneSelect = (val: string) => {
     if (val === 'Custom') {
@@ -40,34 +63,25 @@ const ToolsPanel: FC = React.memo(() => {
     }
   };
 
-  const tools = [
-    { id: 'continue', title: t('writer.studio.tools.continue.title'), icon: ICONS.CONTINUE },
-    { id: 'improve', title: t('writer.studio.tools.improve.title'), icon: ICONS.IMPROVE },
-    { id: 'changeTone', title: t('writer.studio.tools.changeTone.title'), icon: ICONS.CHANGE_TONE },
-    { id: 'dialogue', title: t('writer.studio.tools.dialogue.title'), icon: ICONS.DIALOGUE },
-    { id: 'brainstorm', title: t('writer.studio.tools.brainstorm.title'), icon: ICONS.BRAINSTORM },
-    { id: 'synopsis', title: t('writer.studio.tools.synopsis.title'), icon: ICONS.NEWSPAPER },
-    { id: 'grammarCheck', title: t('writer.studio.tools.grammarCheck.title'), icon: ICONS.CHECK },
-    { id: 'critic', title: t('writer.studio.tools.critic.title'), icon: ICONS.CHECK },
-    { id: 'plotholes', title: t('writer.studio.tools.plotholes.title'), icon: ICONS.CHECK },
-    { id: 'consistency', title: t('writer.studio.tools.consistency.title'), icon: ICONS.CHECK },
-    { id: 'imagePrompt', title: 'Bild-Prompt', icon: ICONS.PHOTO },
-  ];
+  const tools = buildWriterTools(t);
+  const activeToolInfo = tools.find((tool) => tool.id === activeTool);
 
   return (
-    <div className="h-full flex flex-col">
-      <Card className="h-full flex flex-col sticky top-0 lg:top-20 border-0 sm:border">
-        <CardHeader className="hidden md:block space-y-2">
-          <h2 className="text-xl font-semibold text-[var(--sc-text-primary)]">
+    <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
+      {/* QNBS-v3 (#1459): mobile grows inside <main> scroll instead of clipping Generate/Grammar below overflow-hidden; desktop keeps full-height split pane. */}
+      <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border">
+        <CardHeader className="p-3 sm:p-4 md:p-6 space-y-2">
+          <h2 className="hidden md:block text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.tools.title')}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="inline-flex items-center gap-1.5 text-[var(--sc-text-secondary)] cursor-pointer">
+            {/* QNBS-v3 (#1459): keep 44px touch targets on narrow mobile without inflating the compact desktop header and pushing GrammarCheckPanel off-card. */}
+            <label className="inline-flex items-center gap-1.5 max-md:gap-2 max-md:min-h-touch max-md:py-1 text-[var(--sc-text-secondary)] cursor-pointer touch-manipulation">
               <input
                 type="checkbox"
                 checked={writerState.useRagContext}
                 onChange={(e) => dispatch(writerActions.setUseRagContext(e.target.checked))}
-                className="rounded border-[var(--sc-border-subtle)]"
+                className="w-4 h-4 md:w-auto md:h-auto rounded border-[var(--sc-border-subtle)]"
               />
               {t('writer.studio.rag.useContext')}
             </label>
@@ -76,7 +90,7 @@ const ToolsPanel: FC = React.memo(() => {
                 type="button"
                 onClick={() => setShowContext((v) => !v)}
                 aria-expanded={showContext}
-                className="px-2 py-0.5 rounded-full bg-[var(--sc-accent)]/15 text-[var(--sc-ring-focus)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
+                className="max-md:min-h-touch px-2.5 py-1 md:px-2 md:py-0.5 rounded-full bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation"
                 title={t('writer.studio.rag.chunksHint')}
               >
                 {t('writer.studio.rag.chunksBadge', {
@@ -120,10 +134,10 @@ const ToolsPanel: FC = React.memo(() => {
             </ul>
           )}
         </CardHeader>
-        <CardContent className="flex flex-col space-y-4 flex-grow overflow-hidden p-4 sm:p-6">
+        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-hidden p-3 sm:p-4 md:p-6">
           {/* biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical. */}
           <div
-            className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-5 gap-2 flex-shrink-0"
+            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-5 gap-2 flex-shrink-0"
             role="group"
             aria-label={t('writer.tools.selectLabel')}
           >
@@ -133,28 +147,31 @@ const ToolsPanel: FC = React.memo(() => {
                 key={tool.id}
                 title={tool.title}
                 onClick={() => dispatch(writerActions.setActiveTool(tool.id as WriterTool))}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] active:scale-95 touch-manipulation min-h-touch min-w-touch ${
+                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
                   activeTool === tool.id
-                    ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md transform scale-[1.02]'
+                    ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
                     : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
                 }`}
                 aria-label={tool.title}
                 aria-pressed={activeTool === tool.id}
               >
-                <CustomIcon className="w-6 h-6 mb-1" aria-hidden="true">
+                <CustomIcon className="w-5 h-5 md:w-6 md:h-6 mb-1 shrink-0" aria-hidden="true">
                   {tool.icon}
                 </CustomIcon>
-                <span className="text-[10px] text-center leading-none hidden sm:block">
+                <span className="md:hidden text-[11px] text-center leading-tight line-clamp-2 break-words w-full">
+                  {tool.title}
+                </span>
+                <span className="hidden md:block text-[10px] text-center leading-none">
                   {tool.title.split(' ')[0]}
                 </span>
               </button>
             ))}
           </div>
 
-          <div className="flex-grow p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4 overflow-y-auto">
+          <div className="flex-grow min-h-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4 md:overflow-y-auto">
             <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
-              {tools.find((t) => t.id === activeTool)?.icon}
-              {tools.find((t) => t.id === activeTool)?.title}
+              {activeToolInfo?.icon}
+              {activeToolInfo?.title}
             </h3>
             <div className="space-y-4">
               <ToolInputs
@@ -207,10 +224,10 @@ const ToolsPanel: FC = React.memo(() => {
               <Button
                 onClick={handleGenerate}
                 variant="danger"
-                className="w-full py-3 text-base shadow-lg animate-pulse"
+                className="w-full min-h-touch py-3 text-base shadow-lg animate-pulse motion-reduce:animate-none touch-manipulation"
               >
                 {/* QNBS-v3: button text labels the decorative stop glyph. */}
-                <CustomIcon className="w-5 h-5 mr-2" aria-hidden="true">
+                <CustomIcon className="w-5 h-5 me-2" aria-hidden="true">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -223,7 +240,7 @@ const ToolsPanel: FC = React.memo(() => {
               <Button
                 onClick={handleGenerate}
                 disabled={isGenerateDisabled()}
-                className="w-full py-3 text-base shadow-lg"
+                className="w-full min-h-touch py-3 text-base shadow-lg touch-manipulation"
               >
                 <Icon name="sparkles" size="md" className="me-2" aria-hidden="true" />
                 {t('common.generate')}
