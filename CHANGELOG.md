@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Security:** the test-only parser `parse5` moves to the patched 8.1.1 (GHSA-wp8c-jm64-5g84, crash on malformed input), which unblocks the OSV gate. An ignore for `glob` (GHSA-c6wh-w8c3-cv3g) is removed because the advisory no longer covers our versions. Nothing that ships in the app changes (PR #1462; issue #1163).
+
 - **Mobile AI Writing Studio reachability, labelled tools, and accessible tabs:** replaced fixed-height `overflow-hidden` clipping and rigid mobile `min-h-[300px]` / `min-h-[400px]` traps across `WriterViewUI`, `ToolsPanel`, `ContextPanel`, `AiScratchpad`, and `Card` with a single-mount responsive layout contract so RAG controls, token usage, Generate/Stop, Grammar Check, History, Retry, Copy, TTS, and Insert/Replace remain scrollable and hit-testable at 320–430 px and short landscape viewports without horizontal overflow or duplicate DOM IDs. All 11 AI tools now display readable labels and distinct icons on mobile, mobile tabs expose matching `id`/`aria-labelledby` links with APG roving tabindex and RTL-aware keyboard navigation, and `useSwipeGesture` no longer hijacks drags inside text editors or diagonal vertical scrolls (PR #1460; Part of #1459).
 
 - **Design-token integrity & accessible contrast (LoRA, ProForge, adaptive AI, general settings):** replaced all remaining undefined `--sc-*` CSS custom properties and light-mode hex fallbacks across LoRA, ProForge, Adaptive AI Hardware, and General Settings surfaces, fixing active status button contrast in ProForge review cards (`--sc-text-on-status`) and driving the `undefined-sc-token` audit ratchet to `0` (PR #1458).
