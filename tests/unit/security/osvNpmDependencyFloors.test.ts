@@ -35,9 +35,10 @@ function referencesResolvedVersion(reference: string, versions: string[]): boole
 // The expiry every OSV waiver was requalified for on 2026-11-11 (#1163, #1164); the 2026-12-07 additions share it.
 const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
 // The reviewed advisories; any other ID needs its own review before it may be waived.
-// Requalified 2026-11-11, except the last four, which were reviewed and added on 2026-12-07 (#1163).
+// Requalified 2026-11-11, except the last three, which were reviewed and added on 2026-12-07 (#1163).
 // GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
 // RUSTSEC-2024-0429 (glib) and RUSTSEC-2024-0370 (proc-macro-error) left it on 2026-12-08: the Tauri 2.13 line removed both crates' affected versions (#573).
+// GHSA-c6wh-w8c3-cv3g (glob) left it on 2026-12-21: the advisory's range was narrowed to >=14.0.0 <14.0.6, and no locked copy is in it.
 const REQUALIFIED_WAIVER_IDS = [
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
@@ -46,7 +47,6 @@ const REQUALIFIED_WAIVER_IDS = [
   'GHSA-3g3m-2fjr-6pw4',
   'GHSA-g3hv-75wg-m249',
   'RUSTSEC-2026-0543',
-  'GHSA-c6wh-w8c3-cv3g',
   'GHSA-qxr8-q827-836c',
   'GHSA-c859-jr93-m5j4',
 ];
@@ -92,6 +92,8 @@ const fixedFloors = [
   { name: 'terser', minimumVersion: '5.51.3', major: '5', override: '>=5.51.3 <6' },
   { name: 'ws', minimumVersion: '8.23.0', major: '8', override: '>=8.23.0 <9' },
   { name: 'dompurify', minimumVersion: '3.5.0', major: '3', override: '>=3.5.0 <4' },
+  // 2026-12-21: GHSA-wp8c-jm64-5g84.
+  { name: 'parse5', minimumVersion: '8.1.1', major: '8', override: '>=8.1.1 <9' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
@@ -148,26 +150,6 @@ const waivedAdvisories: Array<
     unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1', '11.0.4'],
   },
   // Reviewed 2026-12-07 (#1163): fixed only in a new major that no parent's range admits.
-  {
-    id: 'GHSA-c6wh-w8c3-cv3g',
-    name: 'glob',
-    introduced: '0.0.0',
-    fixed: '14.0.6',
-    reviewedCopies: ['7.2.3', '10.5.0', '11.1.0', '13.0.6'],
-    reviewedParents: {
-      '7.2.3': ['nyc', 'rimraf', 'test-exclude'],
-      '10.5.0': ['test-exclude'],
-      '11.1.0': ['workbox-build'],
-      '13.0.6': [
-        '@jest/reporters',
-        '@joshwooding/vite-plugin-react-docgen-typescript',
-        'jest-config',
-        'jest-runtime',
-      ],
-    },
-    affectedSamples: ['7.2.3', '10.5.0', '13.0.6', '14.0.5'],
-    unaffectedSamples: ['14.0.6', '14.1.0', '15.0.2'],
-  },
   {
     id: 'GHSA-qxr8-q827-836c',
     name: 'glob',

@@ -111,6 +111,7 @@ overrides:
   # GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing, published 2026-12-15): fixed 6.3.2 / 7.8.6; transitive dev and build tooling.
   semver@^6: ">=6.3.2 <7"
   semver@^7: ">=7.8.6 <8"
+  parse5: ">=8.1.1 <9" # GHSA-wp8c-jm64-5g84 (RangeError on two consecutive low surrogates, fixed 8.1.1); test-only via jsdom
   js-yaml: ">=4.3.2 <5" # GHSA-2883-xcg3-v3hh (jest/babel-istanbul transitive, dev-only)
   nanoid@^3: "3.3.18"
   nanoid@^5: "5.1.16"
