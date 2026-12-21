@@ -642,9 +642,19 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     service.updateConfig({ webSpeechConsentGranted: false });
     await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(1));
 
+    service.updateConfig({ webSpeechConsentGranted: true });
     await service.startDictation();
     service.updateConfig({ webSpeechConsentGranted: false });
     await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps a session when another setting changes while the consent value stays the same', async () => {
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await service.startDictation();
+    const engine = await sttEngine();
+    service.updateConfig({ webSpeechConsentGranted: false, speechRate: 1.2 });
+    await settledTick();
+    expect(engine.stop).not.toHaveBeenCalled();
   });
 
   it('revoking Web Speech consent leaves an active local STT session running', async () => {
@@ -688,4 +698,38 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     await starting;
     expect(engine.stop).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['dictation', () => service.startDictation()],
+    ['listening', () => service.startListening()],
+  ])(
+    'a late cleanup of a stopped dictation start never stops a newer %s session',
+    async (_name, startNewer) => {
+      const engine = await sttEngine();
+      const calls: string[] = [];
+      let finishFirstStart!: () => void;
+      vi.mocked(engine.start)
+        .mockImplementationOnce(() => {
+          calls.push('start 1');
+          return new Promise<void>((resolve) => (finishFirstStart = resolve));
+        })
+        .mockImplementationOnce(async () => {
+          calls.push('start 2');
+        });
+      vi.mocked(engine.stop).mockImplementation(async () => {
+        calls.push('stop');
+      });
+
+      const first = service.startDictation();
+      await vi.waitFor(() => expect(calls).toEqual(['start 1']));
+      await service.stopDictation();
+      const second = startNewer();
+      await settledTick();
+      finishFirstStart();
+      await Promise.all([first, second]);
+
+      expect(calls.at(-1)).toBe('start 2');
+      expect(calls.filter((call) => call === 'start 2')).toHaveLength(1);
+    },
+  );
 });

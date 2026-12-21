@@ -111,6 +111,8 @@ export class VoiceCommandService {
   /** Bumped by every dictation stop: a dictation start that is still preparing then never starts the engine. */
   private dictationClaim = 0;
   private dictationStop: Promise<void> | null = null;
+  /** Counts engine starts (listening and dictation), so a late cleanup can tell whether a newer session uses the engine. */
+  private engineStarts = 0;
   /** The command-listening stop in progress; a second stop awaits it instead of tearing down again. */
   private commandStop: Promise<void> | null = null;
   /** Settles when a command-listening start finishes, so a dictation start can take over only afterwards. */
@@ -386,6 +388,7 @@ export class VoiceCommandService {
 
       this.emit({ type: 'listening-started', timestamp: Date.now() });
 
+      this.engineStarts += 1;
       let capture: { stop(): Promise<void> } = stt;
       // QNBS-v3: Route through VoiceActivityCoordinator when Whisper WASM is active —
       // feeds PCM frames to the VAD and triggers STT on detected speech boundaries.
@@ -528,15 +531,14 @@ export class VoiceCommandService {
   }
 
   private async startDictationEngine(engine: SttEngine, claim: number): Promise<void> {
+    const start = ++this.engineStarts;
     try {
       await engine.start(
         (result) => this.handleDictationResult(result),
         (error) => this.handleSttError(error),
       );
-      // QNBS-v3 (#1262): a stop or consent revocation while engine.start() awaited must not leave the microphone open.
-      if (claim !== this.dictationClaim) {
-        await engine.stop();
-      }
+      // QNBS-v3 (#1262): a stop or consent revocation while engine.start() awaited must not leave the microphone open, but a newer session on the same engine must survive this cleanup.
+      if (claim !== this.dictationClaim && start === this.engineStarts) await engine.stop();
     } catch (err) {
       // QNBS-v3 (#556, #1265): a failed start must not leave dictation shown as active, but only while it still owns the session.
       if (claim === this.dictationClaim) {
@@ -764,7 +766,10 @@ export class VoiceCommandService {
     return this.isDictating || this.listeningTimer !== null || this.isStarting;
   }
 
-  private enforcePrivacyConfig(config: Partial<VoiceServiceConfig>): void {
+  private enforcePrivacyConfig(
+    config: Partial<VoiceServiceConfig>,
+    previousConsent: boolean | undefined,
+  ): void {
     if (config.ttsMuted === true) this.cancelSpeech();
     // QNBS-v3 (#1262): disabling voice or revoking GDPR Web Speech consent must terminate live audio capture immediately.
     if (config.enabled === false) {
@@ -772,17 +777,21 @@ export class VoiceCommandService {
       this.cancelSpeech();
       return;
     }
-    if (config.webSpeechConsentGranted === false) this.endWebSpeechSession();
+    // Only a withdrawal ends the session: an unrelated setting change must not cancel a start whose consent dialog is open.
+    if (config.webSpeechConsentGranted === false && previousConsent !== false) {
+      this.endWebSpeechSession();
+    }
   }
 
   updateConfig(config: Partial<VoiceServiceConfig>): void {
     const engineChanged = ENGINE_CONFIG_KEYS.some(
       (key) => key in config && config[key] !== this.config[key],
     );
+    const previousConsent = this.config.webSpeechConsentGranted;
     this.config = { ...this.config, ...config };
     this.feedbackService.setFeedbackLevel(this.config.feedbackLevel);
     this.feedbackService.setMuted(this.config.ttsMuted);
-    this.enforcePrivacyConfig(config);
+    this.enforcePrivacyConfig(config, previousConsent);
     // QNBS-v3 (#1261): never torn down from here (a start may be using the engines); the next start applies the change itself.
     if (engineChanged) this.engineChoiceChanged = true;
   }
