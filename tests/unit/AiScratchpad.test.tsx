@@ -262,7 +262,7 @@ describe('AiScratchpad', () => {
     expect(live?.textContent).toBe('writer.studio.result.title: Generated scene');
     await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
     expect(writeText).toHaveBeenCalledWith('Generated scene');
-    expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+    expect(await screen.findByRole('alert')).toHaveTextContent('writer.studio.result.copyFailed');
   });
 
   it('surfaces an alert when navigator.clipboard is unavailable', async () => {
@@ -280,7 +280,7 @@ describe('AiScratchpad', () => {
     try {
       render(<AiScratchpad />);
       await user.click(screen.getByRole('button', { name: 'common.copyToClipboard' }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('error.boundary.title');
+      expect(await screen.findByRole('alert')).toHaveTextContent('writer.studio.result.copyFailed');
     } finally {
       Object.defineProperty(navigator, 'clipboard', {
         value: originalClipboard,
