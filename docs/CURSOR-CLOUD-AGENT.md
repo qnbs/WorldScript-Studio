@@ -84,9 +84,13 @@ After merging to `main`:
    Codex CLI pass and stops dependent repository mutation until that pass is
    recorded. That pass does not restore per-merge destructive cleanup. Until
    that mode is on `main`, ordinary mode still requires the full reconciliation.
-   As of 2026-11-06, ordinary-mode operator eligibility is defined by the dated
-   section in `docs/VERCEL-PREVIEW-RETENTION-POLICY.md`: one maintainer-designated
-   local Claude Code CLI or Codex CLI at a time. Cursor Cloud may write source and
+   As of 2026-11-06, ordinary-mode operator eligibility was defined by the dated
+   section in `docs/VERCEL-PREVIEW-RETENTION-POLICY.md` as one maintainer-designated
+   local Claude Code CLI or Codex CLI at a time. As of 2026-12-20 (maintainer
+   authorization in GH #627), local operator eligibility on the maintainer's local
+   VS Code/Ubuntu workstation also includes one local Antigravity CLI (`agy`)
+   session under the same one-at-a-time exclusive lease and Node 22 runner contract.
+   Cursor Cloud may write source and
    PRs, but destructive retention remains **NOT_ADMITTED** pending the separate
    maintainer-approved capability gate in [#1174](https://github.com/qnbs/WorldScript-Studio/issues/1174).
    Until then, hand off per-merge retention to a qualified local operator. Do not
@@ -94,12 +98,12 @@ After merging to `main`:
 
 ## Environment configuration (D1)
 
-| Surface | Baseline decision |
-|---------|-------------------|
+| Surface                    | Baseline decision                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.cursor/environment.json` | **DEFER / DASHBOARD_ONLY** — team uses a saved Personal Cloud environment; repo file absent until a fresh Build proves idempotent install via `dependency-state.mjs reconcile`. |
-| `.cursor/hooks.json` | **DO_NOT_ADOPT (yet)** — Git hooks + `ci:prepush` remain merge authority; per-edit hooks must not run heavy gates. |
-| `.cursor/mcp.json` | **DO_NOT_ADOPT (yet)** — MCP credentials stay dashboard/team scoped unless a project-safe HTTP MCP is proven. |
-| `.cursorignore` | **MISSING_OPTIONAL** — add only with evidence of context-toxic paths; never hide policy or security sources. |
+| `.cursor/hooks.json`       | **DO_NOT_ADOPT (yet)** — Git hooks + `ci:prepush` remain merge authority; per-edit hooks must not run heavy gates.                                                              |
+| `.cursor/mcp.json`         | **DO_NOT_ADOPT (yet)** — MCP credentials stay dashboard/team scoped unless a project-safe HTTP MCP is proven.                                                                   |
+| `.cursorignore`            | **MISSING_OPTIONAL** — add only with evidence of context-toxic paths; never hide policy or security sources.                                                                    |
 
 Re-verify official Cursor Cloud docs before committing any `.cursor/*` configuration.
 
@@ -112,14 +116,14 @@ Re-verify official Cursor Cloud docs before committing any `.cursor/*` configura
 
 ## Diagnostics
 
-| Command | Purpose |
-|---------|---------|
-| `pnpm run cursor:cloud-doctor` | Session snapshot (this doc) |
-| `node scripts/cursor-cloud-doctor.mjs [--json]` | Same doctor before `node_modules` / pnpm |
-| `pnpm run signing:doctor` | Signing + hook policy |
-| `pnpm run ci:prepush` | Pre-push admission |
-| `pnpm run pr:budget -- --base origin/main` | PR size governance |
-| Cursor Cloud MCP `run-info` / `environment-info` | Run/build/egress metadata (no secrets) |
+| Command                                          | Purpose                                  |
+| ------------------------------------------------ | ---------------------------------------- |
+| `pnpm run cursor:cloud-doctor`                   | Session snapshot (this doc)              |
+| `node scripts/cursor-cloud-doctor.mjs [--json]`  | Same doctor before `node_modules` / pnpm |
+| `pnpm run signing:doctor`                        | Signing + hook policy                    |
+| `pnpm run ci:prepush`                            | Pre-push admission                       |
+| `pnpm run pr:budget -- --base origin/main`       | PR size governance                       |
+| Cursor Cloud MCP `run-info` / `environment-info` | Run/build/egress metadata (no secrets)   |
 
 ## Platform proof limits
 

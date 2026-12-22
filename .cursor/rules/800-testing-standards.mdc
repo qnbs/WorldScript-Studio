@@ -1,56 +1,79 @@
 ---
 description: Require deterministic Vitest mocks and CI-first heavy suites per docs/CI.md
-globs: tests/**/*,packages/**/tests/**/*,components/**/*.test.ts,components/**/*.test.tsx,vitest.config.ts,playwright.config.ts,stryker.config.mjs,stryker-scope.json,.github/workflows/mutation.yml,scripts/stryker-scope.mjs,scripts/stryker-scope.d.mts,scripts/aggregate-stryker-reports.mjs,scripts/aggregate-stryker-reports.d.mts,scripts/assert-ci-only.mjs
+globs: tests/**/*,packages/**/tests/**/*,vitest.config.ts,playwright.config.ts,stryker.config.mjs,stryker-scope.json,.github/workflows/mutation.yml,scripts/stryker-scope.mjs,scripts/stryker-scope.d.mts,scripts/aggregate-stryker-reports.mjs,scripts/aggregate-stryker-reports.d.mts,scripts/assert-ci-only.mjs
 alwaysApply: false
 ---
 
-# Testing (Vitest + Playwright)
+# Testing (Vitest and Playwright)
 
-## Determinismus
+## Determinism
 
-- Tests **isoliert**: keine Reihenfolge-, Netzwerk- oder `Date.now()`-Abhängigkeit ohne Mock/Fake-Timer.
-- Bei `Intl.Segmenter`, `Intl.PluralRules` und verwandten ICU-APIs stabile Verhaltensgarantien statt exakt formatierter, engine-/locale-abhängiger Zählwerte prüfen.
-- Redux, `localStorage`, IDB: Reset via `tests/setup.ts` oder explizite Fixtures.
-- Vitest: **`maxWorkers: 1`** im Repo — keinen parallelen schweren Lauf neben Build/E2E auf Low-RAM-Maschinen.
+- Tests are isolated: no dependency on order, network or `Date.now()` without a mock or fake
+  timers.
+- For `Intl.Segmenter`, `Intl.PluralRules` and related ICU APIs, assert stable behavioural
+  guarantees, not exact engine- or locale-dependent counts.
+- Reset Redux, `localStorage` and IndexedDB through `tests/setup.ts` or explicit fixtures.
+- Vitest runs with `maxWorkers: 1` in this repository; never start a second heavy run beside a
+  build or E2E on a low-memory machine.
+
+## What to run locally
+
+- Run every test file that imports a module you changed, not only the file named after it.
+  `ci:prepush` runs a bounded set of related tests (`scripts/ci-prepush-related-tests.mjs`) and
+  reports what it defers; run the deferred ones yourself.
+- A regression test must fail on the code before the fix. Revert the fix (or mutate the line)
+  once and watch the test fail before trusting it.
 
 ## Mocks
 
-- `@google/genai`, `@ai-sdk/*`, Tauri, `fetch`, schwere ML-Peers: **`vi.mock`** / Aliase wie in `vitest.config.ts`.
-- Keine echten API-Keys oder Produktions-URLs.
+- Mock `@google/genai`, `@ai-sdk/*`, Tauri, `fetch` and heavy ML peers with `vi.mock` or the
+  aliases in `vitest.config.ts`.
+- Mock `useTranslation` so that `t` returns the key; assertions then prove which key is used,
+  not English copy.
+- To observe an in-flight state (busy region, spinner, disabled button), return a promise the
+  test resolves itself, assert, then resolve it.
+- No real API keys, production URLs or paid inference calls.
 
-## Verbotene „Grün-Tricks“
+## Forbidden green tricks
 
-- Kein Auskommentieren von Assertions, kein dauerhaftes Ignorieren flakiger Unit-Tests.
-- `it.skip`/`describe.skip` oder eine temporäre Quarantäne nur nach dem vollständigen Vertrag in
-  [`docs/CI.md#first-attempt-failures-and-flake-quarantine`](../../docs/CI.md#first-attempt-failures-and-flake-quarantine)
-  — nicht als Ersatz für einen Fix.
+- No commented-out assertions; no permanently ignored flaky unit tests.
+- `it.skip` / `describe.skip` or a temporary quarantine only under the full contract in
+  [`docs/CI.md#first-attempt-failures-and-flake-quarantine`](../../docs/CI.md#first-attempt-failures-and-flake-quarantine),
+  never instead of a fix.
 
-## Assertions & E2E-Hilfen
+## Assertions and E2E helpers
 
-- Interaktion: `@testing-library/user-event`; async: `findBy*`/`waitFor`.
-- E2E: [`tests/e2e/helpers.ts`](../../tests/e2e/helpers.ts) (SPA-ready, kein `networkidle` unter Vite).
-- **axe:** schwere/critical Verstöße in `tests/e2e/a11y.spec.ts` und erweiterten Routen vermeiden — [`docs/ACCESSIBILITY.md`](../../docs/ACCESSIBILITY.md).
+- Interactions use `@testing-library/user-event`; async states use `findBy*` / `waitFor`.
+- E2E helpers: [`tests/e2e/helpers.ts`](../../tests/e2e/helpers.ts) (SPA-ready; never
+  `networkidle` under Vite).
+- axe: keep serious and critical violations out of `tests/e2e/a11y.spec.ts` and the extended
+  routes; see [`docs/ACCESSIBILITY.md`](../../docs/ACCESSIBILITY.md).
 
-## Spezialfälle
+## Special cases
 
-- `sceneRevisionService` / reine IDB: `@vitest-environment node` + `IDBFactory` + `_resetDbForTest()` (see `tests/CLAUDE.md`).
-- Risiko-Hotspots bei Änderungen testen: `dbService`, `aiProviderService`, Import/Export, `storageBackend`.
+- `sceneRevisionService` and pure IndexedDB code: `@vitest-environment node`, `IDBFactory` and
+  `_resetDbForTest()` (see `tests/CLAUDE.md`).
+- Test risk hotspots whenever they change: `dbService`, `aiProviderService`, import/export,
+  `storageBackend`.
 
-## CI-first (kanonisch: [`docs/CI.md`](../../docs/CI.md))
+## CI first (canonical: [`docs/CI.md`](../../docs/CI.md))
 
-| Tier | Befehle |
-|------|---------|
-| **Lokal schnell** | `pnpm run ci:prepush`; optional focused `pnpm exec vitest run <path>` **ohne** `--coverage` |
-| **CI schwer** | Vitest **mit** Coverage (thresholds defined by [`scripts/coverage-thresholds.json`](../../scripts/coverage-thresholds.json); do not duplicate or lower them here), `CI=true pnpm run test:e2e`, LHCI, `bundle:budget` |
+| Tier | Commands |
+|------|----------|
+| Local, quick | `pnpm run ci:prepush`; focused `pnpm exec vitest run <path>` without `--coverage` |
+| CI, heavy | Vitest with coverage (thresholds in [`scripts/coverage-thresholds.json`](../../scripts/coverage-thresholds.json); never copy or lower them), `CI=true pnpm run test:e2e`, LHCI, `bundle:budget` |
 
-- Merge-Bar = **grüner GitHub-Workflow**, nicht voller lokaler E2E auf schwacher Hardware.
-- Playwright E2E is CI-only on this constrained workstation; use `playwright.config.ts` for CI matrix details.
-- **Stryker:** CI/manual only; never lower a score gate or delete tests to make it green.
+- The merge bar is a green GitHub workflow, not a full local E2E run on weak hardware.
+- Playwright E2E is CI-only on this workstation; `playwright.config.ts` holds the CI matrix.
+- Stryker is CI or manual only; never lower a score gate or delete tests to make it green.
 
 <example>
-`aiProviderService`: `vi.mock` für SDK; feste Antwort; bei IDB-Test `node`-Environment + Factory-Reset.
+`aiProviderService`: `vi.mock` for the SDK with a fixed answer; for an IndexedDB test the `node`
+environment plus a factory reset; the fix reverted once to see the test fail.
 </example>
 
 <example type="invalid">
-Flaky Test auskommentieren ohne Ticket; Coverage-Schwelle senken statt Test hinzufügen; E2E mit echtem Gemini-Key.
+A flaky test commented out without an issue; a coverage threshold lowered instead of a test
+added; E2E with a real Gemini key; an assertion on English copy while the component should use a
+key.
 </example>

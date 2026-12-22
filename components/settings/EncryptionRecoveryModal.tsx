@@ -194,7 +194,7 @@ export const EncryptionRecoveryModal: FC<Props> = ({ journal, onRecovered }) => 
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round((progressFraction ?? 0) * 100)}
-                  className="h-2 w-full rounded-full bg-[var(--sc-surface-inset)] overflow-hidden"
+                  className="h-2 w-full rounded-full bg-[var(--sc-surface-overlay)] overflow-hidden"
                 >
                   <div
                     className="h-full bg-[var(--sc-border-focus)] transition-[width]"

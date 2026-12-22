@@ -2,9 +2,9 @@ import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useS
 import { createPortal } from 'react-dom';
 import { I18nContext } from '../../contexts/I18nContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { AnchoredPopover } from './AnchoredPopover';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
-import { usePopoverPlacement } from './selectPlacement';
 import {
   SHEET_MEDIA_QUERY,
   shouldFocusSearchOnOpen,
@@ -105,11 +105,37 @@ function optionStateClass(isActive: boolean, isDisabled: boolean | undefined): s
   return 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-raised)]';
 }
 
+function findTargetOption(
+  options: HTMLButtonElement[],
+  key: string,
+): HTMLButtonElement | undefined {
+  if (key === 'Home') return options[0];
+  if (key === 'End') return options[options.length - 1];
+  const activeIdx = options.indexOf(document.activeElement as HTMLButtonElement);
+  if (activeIdx >= 0) {
+    const delta = key === 'ArrowDown' ? 1 : -1;
+    return options[(activeIdx + delta + options.length) % options.length];
+  }
+  const selected = options.find((opt) => opt.getAttribute('aria-selected') === 'true');
+  return selected ?? (key === 'ArrowUp' ? options[options.length - 1] : options[0]);
+}
+
+function moveOptionFocus(layer: HTMLElement | null, key: string): boolean {
+  if (!layer) return false;
+  const options = Array.from(
+    layer.querySelectorAll<HTMLButtonElement>('[role="option"]:not([disabled])'),
+  );
+  const target = findTargetOption(options, key);
+  target?.focus();
+  return target !== undefined;
+}
+
 interface SelectSearchFieldProps {
   inputRef: React.RefObject<HTMLInputElement | null>;
   sheetMode: boolean;
   value: string;
   onChange: (value: string) => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   placeholder: string;
   label: string;
 }
@@ -119,6 +145,7 @@ function SelectSearchField({
   sheetMode,
   value,
   onChange,
+  onKeyDown,
   placeholder,
   label,
 }: SelectSearchFieldProps) {
@@ -135,6 +162,7 @@ function SelectSearchField({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label={label}
         // QNBS-v3 (#1397): 16px text in the sheet; iOS zooms the page into smaller focused inputs.
@@ -260,20 +288,35 @@ export const Select = React.memo(
       triggerRef,
       layerRef,
       focusSearchOnOpenRef,
+      openedByKeyboardRef,
       triggerHandlers,
     } = useSelectionPopup();
     // QNBS-v3 (#1397): on phone-width layouts a searchable list opens as a bottom sheet (width only, no UA/pointer sniffing).
     const isNarrowViewport = useMediaQuery(SHEET_MEDIA_QUERY);
     const sheetMode = searchable && isNarrowViewport;
-    const placement = usePopoverPlacement(isOpen && !sheetMode, triggerRef);
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const pendingOptionFocusRef = useRef<'ArrowDown' | 'ArrowUp' | null>(null);
     const groupIdBase = useId();
+    const listboxId = useId();
 
-    // QNBS-v3: Reset search whenever the dropdown closes so reopening shows the full list.
+    // QNBS-v3: Reset search on close; on keyboard open of a non-searchable popover move focus directly into the portalled options (#1414).
     useEffect(() => {
-      if (!isOpen) setSearchQuery('');
-    }, [isOpen]);
+      if (!isOpen) {
+        setSearchQuery('');
+        pendingOptionFocusRef.current = null;
+        openedByKeyboardRef.current = false;
+        return;
+      }
+      const key =
+        pendingOptionFocusRef.current ??
+        (!searchable && openedByKeyboardRef.current ? 'ArrowDown' : null);
+      if (key) {
+        moveOptionFocus(layerRef.current, key);
+        pendingOptionFocusRef.current = null;
+        openedByKeyboardRef.current = false;
+      }
+    }, [isOpen, layerRef, openedByKeyboardRef, searchable]);
 
     // QNBS-v3: focus the search input on open only for keyboard or mouse opens (#1393); see shouldFocusSearchOnOpen.
     useSearchFocus({
@@ -323,6 +366,53 @@ export const Select = React.memo(
       />
     );
 
+    const handleTriggerKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        triggerHandlers.onKeyDown();
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (!isOpen) {
+            focusSearchOnOpenRef.current = false;
+            pendingOptionFocusRef.current = event.key;
+            setIsOpen(true);
+          } else {
+            moveOptionFocus(layerRef.current, event.key);
+          }
+        } else if (isOpen && (event.key === 'Home' || event.key === 'End')) {
+          event.preventDefault();
+          moveOptionFocus(layerRef.current, event.key);
+        }
+      },
+      [focusSearchOnOpenRef, isOpen, layerRef, setIsOpen, triggerHandlers],
+    );
+
+    const handleSearchKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (
+          (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+          moveOptionFocus(layerRef.current, event.key)
+        ) {
+          event.preventDefault();
+        }
+      },
+      [layerRef],
+    );
+
+    const handleListboxKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (
+          (event.key === 'ArrowDown' ||
+            event.key === 'ArrowUp' ||
+            event.key === 'Home' ||
+            event.key === 'End') &&
+          moveOptionFocus(layerRef.current, event.key)
+        ) {
+          event.preventDefault();
+        }
+      },
+      [layerRef],
+    );
+
     // QNBS-v3: the search field and the no-results status sit outside role="listbox", which may hold only options and groups.
     const panelContent = (
       <>
@@ -332,6 +422,7 @@ export const Select = React.memo(
             sheetMode={sheetMode}
             value={searchQuery}
             onChange={setSearchQuery}
+            onKeyDown={handleSearchKeyDown}
             placeholder={searchPlaceholder ?? t('common.search')}
             label={t('common.search')}
           />
@@ -342,8 +433,10 @@ export const Select = React.memo(
           </p>
         )}
         <div
+          id={listboxId}
           role="listbox"
           aria-label={controlName || undefined}
+          onKeyDown={handleListboxKeyDown}
           className={sheetMode ? '-mx-5' : 'py-1'}
         >
           {filteredOptions?.map((opt) => renderOption(opt))}
@@ -374,8 +467,10 @@ export const Select = React.memo(
           type="button"
           disabled={disabled}
           {...triggerHandlers}
+          onKeyDown={handleTriggerKeyDown}
           aria-haspopup={sheetMode ? 'dialog' : 'listbox'}
           aria-expanded={isOpen}
+          aria-controls={isOpen ? listboxId : undefined}
           aria-label={ariaLabel}
           // QNBS-v3 (Visual Maturity #B, DS-6): a solid surface token replaces the glass background, matching Input/Textarea's default — the open dropdown panel below already uses a solid surface.
           className="flex items-center justify-between w-full px-4 py-2.5 text-sm rounded-sc-lg bg-[var(--sc-surface-overlay)] hover:bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-[var(--sc-text-primary)] transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
@@ -388,15 +483,10 @@ export const Select = React.memo(
         </button>
 
         {isOpen && !sheetMode && (
-          <div
-            // QNBS-v3 (#1397): opens on the side with room and never grows past the usable viewport.
-            style={{ maxHeight: placement.maxHeight }}
-            className={`absolute start-0 w-full overflow-y-auto rounded-sc-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] shadow-[var(--sc-shadow-xl)] z-[var(--sc-z-sticky)] ${
-              placement.side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
-            }`}
-          >
+          // QNBS-v3 (#1414, #1397): portal to <body> on the popover layer so transformed/animated/overflow ancestors (e.g. ExportView's .animate-in accordion) never trap or clip the dropdown behind sibling controls.
+          <AnchoredPopover triggerRef={triggerRef} layerRef={layerRef}>
             {panelContent}
-          </div>
+          </AnchoredPopover>
         )}
         {isOpen &&
           sheetMode &&

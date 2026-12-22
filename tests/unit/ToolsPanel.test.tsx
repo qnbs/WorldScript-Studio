@@ -247,4 +247,35 @@ describe('ToolsPanel', () => {
       expect(screen.queryByTitle('writer.studio.tokens.hint')).not.toBeInTheDocument();
     });
   });
+
+  describe('mobile reachability and labelled tools (#1459)', () => {
+    it('keeps the RAG control header visible on mobile (no hidden md:block)', () => {
+      render(<ToolsPanel />);
+      const checkbox = screen.getByRole('checkbox');
+      const header = checkbox.closest('div')?.parentElement;
+      expect(header?.className).not.toContain('hidden md:block');
+    });
+
+    it('renders visible full tool labels on mobile and compact single-word labels on desktop', () => {
+      render(<ToolsPanel />);
+      const group = screen.getByRole('group', { name: 'writer.tools.selectLabel' });
+      const buttons = group.querySelectorAll('button');
+      expect(buttons.length).toBe(11);
+      expect(
+        screen.getByRole('button', { name: 'writer.studio.tools.imagePrompt.title' }),
+      ).toBeInTheDocument();
+      for (const btn of buttons) {
+        const spans = btn.querySelectorAll('span');
+        expect(spans.length).toBe(2);
+        const [mobileLabel, desktopLabel] = spans;
+        expect(mobileLabel?.className).toContain('md:hidden');
+        expect(mobileLabel?.textContent?.trim()).toBe(btn.getAttribute('aria-label'));
+        expect(desktopLabel?.className).toContain('hidden md:block');
+        expect(desktopLabel?.textContent?.trim()).toBe(
+          btn.getAttribute('aria-label')?.split(' ')[0],
+        );
+        expect(btn.className).toContain('min-h-touch');
+      }
+    });
+  });
 });
