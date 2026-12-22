@@ -7,7 +7,7 @@ GO 1). Packaging and qualification runs (GO 2) and the signed tag with publicati
 
 - **Failed-task log (#1464, part of #721):** 1.29.10 stores the input and result of a finally failed background task
   unencrypted on the device. They can contain manuscript text or prompts. The log now keeps technical details only, and
-  the first start removes the content of older entries.
+  the first start removes the content of older entries. Records in a format the app does not recognize stay unchanged.
 - **Microphone (#1463, part of #1262):** withdrawing consent for browser speech recognition, or turning voice off, now
   ends a running session at once.
 - **AI Writing Studio on phones (#1460, #1461), menus and dialogs (#1456, #1467), header and symbols (#1469, #1470),
@@ -18,8 +18,9 @@ GO 1). Packaging and qualification runs (GO 2) and the signed tag with publicati
 1.29 is the maintenance line; 1.30 stays reserved for the R-15 storage-authority change. Compared with `v1.29.10`:
 
 - **Project data:** no storage format change and no migration of authoritative data.
-- **Failed-task log:** same database, version and record layout. The first start removes stored content, which is
-  intended and cannot be undone.
+- **Failed-task log:** same database, version and record layout. The first start removes the stored content of every
+  entry it recognizes, which is intended and cannot be undone. Records in an unrecognized format stay unchanged and only
+  raise a log warning, so the upgrade test has to use real 1.29.10 entries.
 - **Dependencies:** `pnpm-lock.yaml` changes only the test-only `parse5` and its `entities` (#1462).
   `src-tauri/Cargo.lock` changes only the version of the app's own entry.
 - **Desktop shell:** no Rust source change. The Tauri configuration changes only its version.
