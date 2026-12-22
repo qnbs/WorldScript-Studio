@@ -75,6 +75,15 @@
       "statusSource": "live"
     },
     {
+      "id": "claude-review",
+      "role": "semantic-ai-review",
+      "repoConfig": null,
+      "configurationOwner": "live-service",
+      "mayMutateBranch": false,
+      "blockingAuthority": false,
+      "statusSource": "live"
+    },
+    {
       "id": "qodo",
       "role": "semantic-ai-review",
       "repoConfig": null,
