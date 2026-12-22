@@ -321,34 +321,69 @@ async function runVoice() {
     );
   if (await microphone('before any dictation', false, 1000))
     throw new Error('the microphone was already open');
+  await watchTracks();
 
   await click('start dictation', await panelButton('Start dictation'));
-  if (!(await microphone('while dictating (positive control)', true, 120000))) {
+  if (!(await until((t) => t.dictation > 0, 120000))) {
     await shot('03-no-microphone');
+    step('tracks', await tracks());
     throw new Error('POSITIVE CONTROL MISSING: dictation never opened the microphone');
   }
-  await sleep(2000);
+  // Hands off for longer than the listening timeout: whatever closes the microphone later is the switch, not a timer.
+  await sleep(20000);
+  step('after 20 s of dictation without touching anything', {
+    ...(await tracks()),
+    recorders: recorderList(),
+  });
+  if ((await tracks()).dictation === 0)
+    throw new Error('POSITIVE CONTROL MISSING: dictation ended by itself');
   await click('voice off while dictating', await masterSwitch());
-  report.openAfterOff = await microphone('10 s after turning voice off', false, 10000);
+  const start = Date.now();
+  const closed = await until((t) => t.dictation === 0, 25000);
+  step('dictation microphone after turning voice off', {
+    closed,
+    afterMs: Date.now() - start,
+    ...(await tracks()),
+    recorders: recorderList(),
+  });
   await shot('04-voice-off');
-
-  if (!report.openAfterOff) {
-    await click('voice on', await masterSwitch());
-    await panelButton('Start dictation');
-    const both = await masterSwitch();
-    await run(
-      'document.querySelector(arguments[0]).click(); setTimeout(() => arguments[1].click(), 30);',
-      ['[aria-label="Voice Control"] button[aria-label="Start dictation"]', both],
-    );
-    await sleep(20000);
-    report.openAfterStartRace = await microphone(
-      '20 s after start and off in quick succession',
-      false,
-      1000,
-    );
+  if (BUS === '1.29.10') {
+    if (closed)
+      throw new Error(
+        'CONTROL: 1.29.10 closes the microphone too, so this path does not show the defect of #1463',
+      );
+    return;
   }
-  if (report.openAfterOff || report.openAfterStartRace)
+  if (!closed || (await microphone('after turning voice off', false, 5000)))
     throw new Error('the microphone stayed open after voice was turned off');
+
+  await click('voice on', await masterSwitch());
+  await panelButton('Start dictation');
+  await run(
+    'document.querySelector(arguments[0]).click(); setTimeout(() => arguments[1].click(), 30);',
+    ['[aria-label="Voice Control"] button[aria-label="Start dictation"]', await masterSwitch()],
+  );
+  await sleep(20000);
+  step('20 s after start and off in quick succession', await tracks());
+  if (await microphone('after start and off in quick succession', false, 1000))
+    throw new Error('a start that was still running left the microphone open');
+}
+
+// Dictation asks for a sample rate, the level meter for plain audio; that tells the two microphone users apart.
+const watchTracks = () =>
+  run(`window.__mic = [];
+    const media = navigator.mediaDevices, original = media.getUserMedia.bind(media);
+    media.getUserMedia = async (c) => { const s = await original(c); for (const t of s.getAudioTracks()) window.__mic.push({ kind: c?.audio?.sampleRate ? 'dictation' : 'meter', t }); return s; };`);
+const tracks = () =>
+  run(`const live = (k) => window.__mic.filter((m) => m.kind === k && m.t.readyState === 'live').length;
+    return { dictation: live('dictation'), meter: live('meter'), openedSoFar: window.__mic.length };`);
+async function until(ok, timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (ok(await tracks())) return true;
+    if (Date.now() > end) return false;
+    await sleep(200);
+  }
 }
 
 let failure = null;
