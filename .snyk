@@ -9,4 +9,18 @@ ignore:
           which allowBuilds in pnpm-workspace.yaml denies. The web and desktop apps do not ship onnxruntime-node.
         expires: 2027-01-31T00:00:00.000Z
         created: 2026-12-22T00:00:00.000Z
+  SNYK-JS-OPEN-22112123:
+    - '*':
+        reason: >-
+          CVE-2026-119025 (open before 11.0.0, unescaped PowerShell arguments), fixed only in a new major version that
+          storybook 10 and @lhci/cli do not accept. Development only; the tools open their own local report and server URLs.
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-12-22T00:00:00.000Z
+  SNYK-JS-DOMUTILS-23745867:
+    - '*':
+        reason: >-
+          CVE-2026-145165 (domutils through 4.0.2, slow removeSubsets), fixed only in 4.1.0. The affected 1.7.0 copy comes
+          from @storybook/test-runner > jest-serializer-html > diffable-html. Development only; it reads our own stories.
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-12-22T00:00:00.000Z
 patch: {}

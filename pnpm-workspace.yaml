@@ -89,7 +89,7 @@ overrides:
   tmp: ">=0.2.7"
   "@xmldom/xmldom": ">=0.9.12"
   protobufjs: ">=8.6.6"
-  axios: ">=1.20.0" # 12 advisories on 1.19.0 incl. GHSA-542g-h47m-68v8 (fixed 1.20.0); dev-only via wait-on
+  axios: ">=1.21.0 <2" # GHSA-542g-h47m-68v8 (fixed 1.20.0), CVE-2026-139876, CVE-2026-149493 and others (fixed 1.21.0); dev-only via wait-on
   follow-redirects: ">=1.16.2 <2"
   basic-ftp: ">=6.2.4" # GHSA-c475-qrg2-pj4r (fixed 6.2.1) + GHSA-5pm8-86m8-9m6r (MLSD parser DoS, fixed 6.2.4); dev-only via @lhci/cli / lighthouse -> proxy-agent -> get-uri
   fast-uri: ">=3.1.9 <4"
@@ -105,7 +105,7 @@ overrides:
   fflate: ">=0.8.4 <1" # GHSA-px8p-9vwx-vf98 + CVE-2026-142183 (unchecked ZIP64 entry count, fixed 0.8.4); docx and jspdf
   dompurify: ">=3.5.0 <4"
   "@babel/core": ">=7.29.6 <8"
-  undici: ">=7.30.1 <8"
+  undici: ">=7.30.4 <8" # CVE-2026-139849, CVE-2026-133890, CVE-2026-141996 and others (fixed 7.30.4); dev-only
   puppeteer-core: ">=25.16.0 <26"
   zod@^4: ">=4.6.6 <5"
   # GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing, published 2026-12-15): fixed 6.3.2 / 7.8.6; transitive dev and build tooling.

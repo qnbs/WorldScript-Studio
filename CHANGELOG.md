@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **`fflate` 0.8.4 (CVE-2026-142183):** a crafted ZIP archive could block the program for a long time while unpacking. The library comes with the DOCX and PDF export, which only create files and never unpack them, so the app was not affected (PR #1478).
+- **`undici` 7.30.5 and `axios` 1.22.0:** several high and critical advisories in development tools. Neither library is part of the app (PR #1478).
 - **Weekly Snyk signal:** an additional dependency scan runs next to the daily OSV scan. It does not block merges, and without its token it reports "skipped" instead of "clean" (PR #1478).
 
 ## [1.29.11] — 2026-12-22

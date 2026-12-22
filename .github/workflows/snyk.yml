@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     env:
       # .mcp has its own package.json without a lockfile, so Snyk cannot resolve it without an install.
-      SNYK_ARGS: --all-projects --exclude=.mcp --policy-path=.snyk
+      SNYK_ARGS: --all-projects --dev --exclude=.mcp --policy-path=.snyk
     steps:
       - name: Detect SNYK_TOKEN
         id: token
@@ -67,11 +67,11 @@ jobs:
             1) result=findings ;;
             *) result=error ;;
           esac
-          # A result counts only when the root and every workspace were really tested.
+          # A result counts only when the root with its development tools and every workspace were really tested.
           if [ "$result" != error ]; then
             jq -r '(if type == "array" then . else [.] end)[] | "\(.displayTargetFile) \(.dependencyCount)"' snyk.json > coverage.txt
             root="$(awk '$1 == "package.json" { print $2 }' coverage.txt)"
-            [ "${root:-0}" -ge 100 ] || { echo "::error::root project: ${root:-0} dependencies tested"; result=incomplete; }
+            [ "${root:-0}" -ge 1000 ] || { echo "::error::root project: ${root:-0} dependencies tested"; result=incomplete; }
             for file in packages/*/package.json; do
               grep -q "^$file " coverage.txt || { echo "::error::$file was not tested"; result=incomplete; }
             done
