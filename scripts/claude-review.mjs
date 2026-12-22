@@ -59,7 +59,7 @@ export function isSafePath(path) {
     typeof path === 'string' &&
     path.length > 0 &&
     path.length <= 300 &&
-    !/[\\`\p{Cc}]/u.test(path) &&
+    !/[\\`<>\p{Cc}]/u.test(path) &&
     !path.split('/').some((part) => part === '' || part === '.' || part === '..')
   );
 }
