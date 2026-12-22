@@ -732,4 +732,61 @@ describe('VoiceCommandService dictation races (#1265)', () => {
       expect(calls.filter((call) => call === 'start 2')).toHaveLength(1);
     },
   );
+
+  it.each<[string, () => Promise<unknown>, (engine: { start: unknown }) => void]>([
+    [
+      'listening session failed to start',
+      () => service.startListening().catch(() => undefined),
+      (engine) =>
+        vi.mocked(engine.start as () => Promise<void>).mockRejectedValueOnce(new Error('denied')),
+    ],
+    [
+      'dictation session failed to start',
+      () => service.startDictation().catch(() => undefined),
+      (engine) =>
+        vi.mocked(engine.start as () => Promise<void>).mockRejectedValueOnce(new Error('denied')),
+    ],
+    [
+      'dictation session was started and stopped again',
+      async () => {
+        await service.startDictation();
+        await service.stopDictation();
+      },
+      () => undefined,
+    ],
+    [
+      'listening session was started and stopped again',
+      async () => {
+        await service.startListening();
+        await service.stopListening();
+      },
+      () => undefined,
+    ],
+  ])(
+    'closes the microphone of a late dictation start after a newer %s',
+    async (_name, runNewer, prepare) => {
+      const engine = await sttEngine();
+      let finishFirstStart!: () => void;
+      vi.mocked(engine.start).mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finishFirstStart = resolve)),
+      );
+      const first = service.startDictation();
+      await vi.waitFor(() => expect(engine.start).toHaveBeenCalledTimes(1));
+      await service.stopDictation();
+      prepare(engine);
+      await runNewer();
+      vi.mocked(engine.stop).mockClear();
+
+      finishFirstStart();
+      await first;
+      expect(engine.stop).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('closes the shared engine when a direct listening start fails', async () => {
+    const engine = await sttEngine();
+    vi.mocked(engine.start).mockRejectedValueOnce(new Error('denied'));
+    await expect(service.startListening()).rejects.toThrow('denied');
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
 });

@@ -35,6 +35,7 @@ let mockSttStatus = 'idle';
 let mockTtsStatus = 'idle';
 let mockMicPermission = 'unknown';
 let mockDictationActive = false;
+let mockVoiceSupport = true;
 
 vi.mock('../../../app/hooks', () => ({
   useAppDispatch: () => mockDispatch,
@@ -55,7 +56,7 @@ vi.mock('../../../app/hooks', () => ({
         enableRtlLayout: false,
         enableLoraAdapters: false,
         enablePluginSystem: false,
-        enableVoiceSupport: false,
+        enableVoiceSupport: mockVoiceSupport,
         enableVoiceWasm: false,
         enableProForge: false,
         enableIdbAtRestEncryption: false,
@@ -258,6 +259,18 @@ describe('useVoice', () => {
     expect(mockUpdateConfig).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: true, webSpeechConsentGranted: false }),
     );
+  });
+
+  it('reports voice as disabled when its feature flag is turned off during a session', () => {
+    const { rerender } = renderHook(() => useVoice());
+    mockUpdateConfig.mockClear();
+    mockVoiceSupport = false;
+    try {
+      rerender();
+      expect(mockUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
+    } finally {
+      mockVoiceSupport = true;
+    }
   });
 
   // #1261/#556: a stored legacy 'wasm' reaches the service as the local engine, not as an id no factory knows.

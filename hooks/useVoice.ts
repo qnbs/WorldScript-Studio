@@ -6,7 +6,10 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { appStoreRef } from '../app/store';
-import { selectEnableVoiceWasm } from '../features/featureFlags/featureFlagsSlice';
+import {
+  selectEnableVoiceSupport,
+  selectEnableVoiceWasm,
+} from '../features/featureFlags/featureFlagsSlice';
 import { selectVoiceSettings } from '../features/settings/settingsSlice';
 import {
   resetVoiceState,
@@ -64,6 +67,7 @@ export const useVoice = () => {
   const dispatch = useAppDispatch();
   const voiceSettings = useAppSelector(selectVoiceSettings);
   const enableVoiceWasm = useAppSelector(selectEnableVoiceWasm);
+  const enableVoiceSupport = useAppSelector(selectEnableVoiceSupport);
   const serviceRef = useRef(getVoiceService());
 
   // Sync service config with Redux settings whenever they change.
@@ -85,12 +89,12 @@ export const useVoice = () => {
       dictationAutoPunctuation: voiceSettings.dictationAutoPunctuation,
       // QNBS-v3 (#1261): Eco Mode never turns the local-model opt-in on; it only lowers an auto choice to Web Speech.
       enableVoiceWasm,
-      // QNBS-v3 (#1262): forward live enable/consent state so disabling voice or revoking consent stops active capture immediately.
-      enabled: voiceSettings.enabled,
+      // QNBS-v3 (#1262): forward live enable/consent state so disabling voice, its feature flag or the consent stops active capture immediately.
+      enabled: voiceSettings.enabled && enableVoiceSupport,
       webSpeechConsentGranted: Boolean(voiceSettings.webSpeechConsentGranted),
     };
     svc.updateConfig(config);
-  }, [voiceSettings, enableVoiceWasm]);
+  }, [voiceSettings, enableVoiceWasm, enableVoiceSupport]);
 
   // QNBS-v3: B5 — subscribe to eco-mode changes and immediately re-apply config.
   useEcoEngineChoice(serviceRef.current, voiceSettings, enableVoiceWasm);
