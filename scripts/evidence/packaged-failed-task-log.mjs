@@ -367,6 +367,8 @@ async function runVoice() {
   step('20 s after start and off in quick succession', await tracks());
   if (await microphone('after start and off in quick succession', false, 1000))
     throw new Error('a start that was still running left the microphone open');
+  await click('voice on', await masterSwitch());
+  await listening();
 }
 
 // Command listening ends by itself after 8 s, so only a close clearly before that proves the switch.

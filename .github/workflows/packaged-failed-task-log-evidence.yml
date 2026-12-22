@@ -11,7 +11,7 @@ permissions:
 
 env:
   # Run id of the candidate packaging dispatch; empty means only the published 1.29.10 half runs.
-  CANDIDATE_RUN: ''
+  CANDIDATE_RUN: '51031858081'
   LANG: en_US.UTF-8
 
 jobs:
@@ -150,6 +150,9 @@ jobs:
           DISPLAY=:99 nohup tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status > /dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:4444/status
+      # Without these plugins MediaRecorder reports "unsupported on this platform" (run 51033701209).
+      - name: Install the audio encoders WebKitGTK uses for recording
+        run: bash scripts/ci/apt-install.sh gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav
       - name: Install the candidate
         if: matrix.app == '1.29.11' && env.CANDIDATE_RUN != ''
         run: |
