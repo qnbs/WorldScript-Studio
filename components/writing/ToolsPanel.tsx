@@ -70,7 +70,7 @@ const ToolsPanel: FC = React.memo(() => {
     <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
       {/* QNBS-v3 (#1459): mobile grows inside <main> scroll instead of clipping Generate/Grammar below overflow-hidden; desktop keeps full-height split pane. */}
       <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border">
-        <CardHeader className="p-3 sm:p-4 md:p-6 space-y-2">
+        <CardHeader className="p-3 sm:p-4 space-y-2">
           <h2 className="hidden md:block text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.tools.title')}
           </h2>
@@ -135,10 +135,10 @@ const ToolsPanel: FC = React.memo(() => {
           )}
         </CardHeader>
         {/* QNBS-v3 (#1459): the whole column scrolls on desktop; a scroller around the options alone was squeezed to about 37 px at 1280×720. */}
-        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-y-auto md:scroll-pb-24 p-3 sm:p-4 md:p-6">
+        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-y-auto md:scroll-pb-24 p-3 sm:p-4">
           {/* biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical. */}
           <div
-            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 flex-shrink-0"
+            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 md:gap-1.5 flex-shrink-0"
             role="group"
             aria-label={t('writer.tools.selectLabel')}
           >
@@ -148,7 +148,7 @@ const ToolsPanel: FC = React.memo(() => {
                 key={tool.id}
                 title={tool.title}
                 onClick={() => dispatch(writerActions.setActiveTool(tool.id as WriterTool))}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
+                className={`flex flex-col items-center justify-center p-2 md:px-1 md:py-1.5 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
                   activeTool === tool.id
                     ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
                     : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
@@ -222,7 +222,7 @@ const ToolsPanel: FC = React.memo(() => {
 
           <div
             data-testid="writer-generate-bar"
-            className="flex-shrink-0 py-2 md:sticky md:bottom-0 bg-[var(--sc-surface-raised)]"
+            className="flex-shrink-0 py-2 md:sticky md:-bottom-4 md:pb-4 bg-[var(--sc-surface-raised)]"
           >
             {isLoading ? (
               <Button
