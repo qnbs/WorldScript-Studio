@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Broken symbols redrawn:** the symbols for World Building, Settings, Story Overview, and the Improve and Change Tone tools were distorted or incomplete and are now recognizable. Buttons that generate again show two circling arrows instead of a box with a Y (PR #1470).
+
 - **The save status fits on small phones:** the header now shows only a symbol there, because the full text was cut off, for example in Arabic. Screen readers still get the text and now announce when everything is saved. The search symbol in the header is drawn correctly again, and Greek and Korean now say "saving" in the sense of storing, not of saving money (PR #1469; issue #1459).
 
 - **"Scenario / Screenplay" is now called "Story Overview":** the page shows your title, logline, counts and chapters, and never was a screenplay editor. It has a fitting name in all 20 languages and a line saying that it is read-only and where to edit. Links to the page keep working. The README no longer lists screenplays as supported and states that the local AI index covers at most 2,000 text chunks. The new texts have not been reviewed by native speakers (PR #1468; issue #347).
