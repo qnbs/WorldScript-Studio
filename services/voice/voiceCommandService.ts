@@ -26,7 +26,11 @@ import type { VoiceFeedbackLevel } from '../../types';
 // QNBS-v3: B5 — eco-mode forces lightweight WebSpeech backend when battery is low
 import { ecoModeService } from '../ai/ecoModeService';
 import { logger } from '../logger';
-import { problemFromError, reportDictationProblem } from './dictationProblem';
+import {
+  type DictationProblem,
+  problemFromError,
+  reportDictationProblem,
+} from './dictationProblem';
 import { sttEngineUnderEco } from './engineChoice';
 import { FeedbackService } from './feedbackService';
 import { HybridIntentEngine } from './intentEngine';
@@ -116,6 +120,10 @@ export class VoiceCommandService {
   private engineStarts = 0;
   /** The start whose session uses the shared engine; 0 when none does, because it was stopped or failed. */
   private engineOwner = 0;
+  /** The stopped start whose last audio is still being transcribed; its errors still matter, because text can be lost. */
+  private drainingOwner = 0;
+  /** Why the microphone could not be opened during setup, so a start names that instead of a missing engine. */
+  private microphoneError: unknown = null;
   /** The command-listening stop in progress; a second stop awaits it instead of tearing down again. */
   private commandStop: Promise<void> | null = null;
   /** Settles when a command-listening start finishes, so a dictation start can take over only afterwards. */
@@ -353,6 +361,7 @@ export class VoiceCommandService {
   }
 
   private async requestMicrophonePermission(): Promise<'granted' | 'denied' | 'prompt'> {
+    this.microphoneError = null;
     try {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices) {
         return 'denied';
@@ -362,7 +371,8 @@ export class VoiceCommandService {
         t.stop();
       });
       return 'granted';
-    } catch {
+    } catch (err) {
+      this.microphoneError = err;
       return 'denied';
     }
   }
@@ -589,6 +599,19 @@ export class VoiceCommandService {
     await this.stopCommandListening();
   }
 
+  /** The session gives the engine up, but its last audio may still be transcribed. */
+  private beginDrain(): number {
+    const owner = this.engineOwner;
+    this.engineOwner = 0;
+    if (owner !== 0) this.drainingOwner = owner;
+    return owner;
+  }
+
+  /** Listening and dictation can stop side by side; only the drain that took the session over ends its claim. */
+  private endDrain(owner: number): void {
+    if (this.drainingOwner === owner) this.drainingOwner = 0;
+  }
+
   /** Ends command listening and cancels a start that is still preparing. */
   private stopCommandListening(): Promise<void> {
     this.listeningClaim += 1;
@@ -612,16 +635,20 @@ export class VoiceCommandService {
       this.listeningTimer = null;
     }
 
-    this.engineOwner = 0;
+    const drained = this.beginDrain();
     this.d(setVoiceMode('inactive'));
     this.d(setDictationActive(false));
 
-    if (this.coordinator) {
-      // QNBS-v3: Whisper/VAD coordinator owns its own teardown path
-      await this.coordinator.stop();
-      this.coordinator = null;
-    } else if (this.sttEngine) {
-      await this.sttEngine.stop();
+    try {
+      if (this.coordinator) {
+        // QNBS-v3: Whisper/VAD coordinator owns its own teardown path
+        await this.coordinator.stop();
+        this.coordinator = null;
+      } else if (this.sttEngine) {
+        await this.sttEngine.stop();
+      }
+    } finally {
+      this.endDrain(drained);
     }
 
     this.emit({ type: 'listening-stopped', timestamp: Date.now() });
@@ -637,11 +664,12 @@ export class VoiceCommandService {
   }
 
   private async drainDictation(): Promise<void> {
+    const drained = this.beginDrain();
     try {
       // QNBS-v3 (#556): stop the engine first; its last window is transcribed while dictation is still active, so the editor gets it.
-      this.engineOwner = 0;
       if (this.isDictating && this.sttEngine) await this.sttEngine.stop();
     } finally {
+      this.endDrain(drained);
       this.isDictating = false;
       this.d(setDictationActive(false));
       this.emit({ type: 'dictation-stopped', timestamp: Date.now() });
@@ -675,10 +703,12 @@ export class VoiceCommandService {
   private reportProblem(error: unknown): void {
     if (error instanceof ConsentRequiredError) return;
     const localOnly = error instanceof Error && error.message === WEB_SPEECH_LOCAL_ONLY_MESSAGE;
-    const unavailable = !this.sttEngine;
-    void reportDictationProblem(
-      localOnly ? 'localOnly' : unavailable ? 'unavailable' : problemFromError(error),
-    );
+    void reportDictationProblem(localOnly ? 'localOnly' : this.problemOf(error));
+  }
+
+  private problemOf(error: unknown): DictationProblem {
+    if (this.sttEngine) return problemFromError(error);
+    return this.microphoneError === null ? 'unavailable' : problemFromError(this.microphoneError);
   }
 
   private handleSttError(error: Error, owner: number): void {
@@ -688,16 +718,16 @@ export class VoiceCommandService {
       this.d(reportVoiceIssue(error.message));
       return;
     }
-    // QNBS-v3 (#1474): a late error of an older session must neither end a newer one nor show a message over it.
-    if (this.engineOwner !== 0 && this.engineOwner !== owner) {
-      logger.warn('A replaced speech session reported an error', error.message);
+    // QNBS-v3 (#1474): a late error of a session that is over must neither end a newer one nor show a message.
+    if (owner !== this.engineOwner && owner !== this.drainingOwner) {
+      logger.warn('An ended speech session reported an error', error.message);
       return;
     }
     logger.error('STT error:', error);
     this.d(setVoiceError(error.message));
     this.emit({ type: 'error', payload: error.message, timestamp: Date.now() });
     this.reportProblem(error);
-    // QNBS-v3 (#1474): the engine has ended its session, so nothing may stay shown as active; owner 0 means a stop is already draining it.
+    // QNBS-v3 (#1474): the engine has ended its session, so nothing may stay shown as active; a stop that is already draining it needs no second one.
     if (this.engineOwner === owner) {
       this.stopListening().catch((err: unknown) =>
         logger.warn('Speech input did not stop cleanly', err),

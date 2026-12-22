@@ -566,6 +566,20 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     return vi.mocked(createSttEngine).mock.results.at(-1)?.value;
   }
 
+  it.each([
+    ['NotAllowedError', 'dictation-denied'],
+    ['NotFoundError', 'dictation-noMicrophone'],
+  ])('a microphone that fails with %s during setup is named by the start', async (name, id) => {
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new DOMException('no', name));
+    const fresh = new VoiceCommandService({ enableVoiceWasm: false });
+    fresh.setDispatch(vi.fn() as never, vi.fn() as never);
+    await fresh.startDictation().catch(() => undefined);
+    const shown = () =>
+      vi.mocked(appStoreRef.current?.dispatch as never as ReturnType<typeof vi.fn>).mock.calls;
+    await vi.waitFor(() => expect(shown().at(-1)?.[0].payload.id).toBe(id));
+    await fresh.dispose();
+  });
+
   it('a recoverable window error is reported without ending dictation', async () => {
     const { reportVoiceIssue, setVoiceError, setDictationActive } = await import(
       '../../../../features/voice/voiceSlice'
@@ -623,6 +637,29 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     expect(engine.stop).not.toHaveBeenCalled();
     expect(setVoiceMode).toHaveBeenLastCalledWith('listening');
   });
+
+  it.each([
+    ['dictation', () => service.startDictation(), () => service.stopDictation()],
+    ['listening', () => service.startListening(), () => service.stopListening()],
+  ])(
+    'an error counts while %s is still ending, but not once it has ended',
+    async (_name, start, stop) => {
+      await start();
+      const engine = await sttEngine();
+      const onError = vi.mocked(engine.start).mock.calls.at(-1)?.[1] as (error: Error) => void;
+      const drained = holdNext(engine.stop);
+      const stopping = stop();
+      await settledTick();
+      vi.mocked(setVoiceError).mockClear();
+      onError(new Error('last window lost'));
+      expect(setVoiceError).toHaveBeenCalledTimes(1);
+
+      drained();
+      await stopping;
+      onError(new Error('too late'));
+      expect(setVoiceError).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('a stop issued while a start waits for the previous drain wins', async () => {
     await service.startDictation();
