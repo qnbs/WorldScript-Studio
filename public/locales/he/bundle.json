@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "המכשיר הזה אינו יכול להקליט שמע. ב-Linux, התקינו את תוספי GStreamer ‏“bad”, ‏“ugly” ו-“libav”.",
   "common.dictation.error.unavailable": "זיהוי דיבור אינו זמין כאן. בדקו את הגדרות הקול.",
   "common.dictation.error.localOnly": "זיהוי הדיבור של הדפדפן חסום כל עוד מצב ה-AI הוא מקומי בלבד. השתמשו במודל הדיבור המקומי או שנו את מצב ה-AI.",
-  "common.dictation.error.failed": "לא ניתן היה להתחיל בהכתבה. נסו שוב.",
+  "common.dictation.error.failed": "זיהוי הדיבור נכשל. נסו שוב.",
   "common.generate": "יצירה",
   "common.loading": "טוען…",
   "common.mainContent": "תוכן ראשי",

@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "لا يمكن لهذا الجهاز تسجيل الصوت. على Linux، ثبّت إضافات GStreamer ‏“bad” و“ugly” و“libav”.",
   "common.dictation.error.unavailable": "التعرف على الكلام غير متاح هنا. تحقق من إعدادات الصوت.",
   "common.dictation.error.localOnly": "التعرف على الكلام في المتصفح محظور ما دام وضع الذكاء الاصطناعي محليًا فقط. استخدم نموذج الكلام المحلي أو غيّر وضع الذكاء الاصطناعي.",
-  "common.dictation.error.failed": "تعذر بدء الإملاء. حاول مرة أخرى.",
+  "common.dictation.error.failed": "تعذر التعرف على الكلام. حاول مرة أخرى.",
   "common.generate": "توليد",
   "common.loading": "جارٍ التحميل…",
   "common.mainContent": "المحتوى الرئيسي",

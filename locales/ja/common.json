@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "このデバイスでは録音できません。Linux では GStreamer プラグイン「bad」「ugly」「libav」をインストールしてください。",
   "common.dictation.error.unavailable": "ここでは音声認識を利用できません。音声設定を確認してください。",
   "common.dictation.error.localOnly": "AI モードがローカルのみの間、ブラウザの音声認識はブロックされます。ローカルの音声モデルを使うか、AI モードを変更してください。",
-  "common.dictation.error.failed": "音声入力を開始できませんでした。もう一度お試しください。",
+  "common.dictation.error.failed": "音声認識に失敗しました。もう一度お試しください。",
   "common.generate": "生成",
   "common.loading": "読み込み中…",
   "common.mainContent": "主な内容",

@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "این دستگاه نمی‌تواند صدا ضبط کند. در Linux، افزونه‌های GStreamer با نام‌های «bad»، «ugly» و «libav» را نصب کنید.",
   "common.dictation.error.unavailable": "تشخیص گفتار در اینجا در دسترس نیست. تنظیمات صدا را بررسی کنید.",
   "common.dictation.error.localOnly": "تا زمانی که حالت هوش مصنوعی فقط محلی است، تشخیص گفتار مرورگر مسدود است. از مدل گفتار محلی استفاده کنید یا حالت هوش مصنوعی را تغییر دهید.",
-  "common.dictation.error.failed": "دیکته شروع نشد. دوباره امتحان کنید.",
+  "common.dictation.error.failed": "تشخیص گفتار ناموفق بود. دوباره امتحان کنید.",
   "common.generate": "تولید",
   "common.loading": "در حال بارگیری…",
   "common.mainContent": "محتوای اصلی",

@@ -149,7 +149,7 @@
   "common.dictation.error.recording": "This device cannot record audio. On Linux, install the GStreamer plugins “bad”, “ugly” and “libav”.",
   "common.dictation.error.unavailable": "Speech recognition is not available here. Check the voice settings.",
   "common.dictation.error.localOnly": "Browser speech recognition is blocked while the AI mode is local-only. Use the local speech model or change the AI mode.",
-  "common.dictation.error.failed": "Dictation could not start. Please try again.",
+  "common.dictation.error.failed": "Speech recognition failed. Please try again.",
   "voice.status.inactive": "Inactive",
   "voice.status.listening": "Listening",
   "voice.status.processing": "Processing",

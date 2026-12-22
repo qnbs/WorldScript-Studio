@@ -614,10 +614,12 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     await service.startListening();
     expect(vi.mocked(engine.start).mock.calls.length).toBe(starts + 1);
 
-    // The first session reports once more, late: the new one keeps running.
+    // The first session reports once more, late: the new one keeps running and no message appears over it.
     vi.mocked(engine.stop).mockClear();
+    vi.mocked(setVoiceError).mockClear();
     onError(new Error('late'));
     await Promise.resolve();
+    expect(setVoiceError).not.toHaveBeenCalled();
     expect(engine.stop).not.toHaveBeenCalled();
     expect(setVoiceMode).toHaveBeenLastCalledWith('listening');
   });

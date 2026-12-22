@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "Gailu honek ezin du audiorik grabatu. Linuxen, instalatu GStreamer-en “bad”, “ugly” eta “libav” pluginak.",
   "common.dictation.error.unavailable": "Ahots-ezagutza ez dago erabilgarri hemen. Egiaztatu ahots-ezarpenak.",
   "common.dictation.error.localOnly": "Nabigatzailearen ahots-ezagutza blokeatuta dago AA modua lokala soilik den bitartean. Erabili tokiko ahots-eredua edo aldatu AA modua.",
-  "common.dictation.error.failed": "Ezin izan da diktaketa hasi. Saiatu berriro.",
+  "common.dictation.error.failed": "Ahots-ezagutzak huts egin du. Saiatu berriro.",
   "common.generate": "Sortu",
   "common.loading": "Kargatzen…",
   "common.mainContent": "Eduki nagusia",

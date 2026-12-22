@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "Tämä laite ei voi tallentaa ääntä. Asenna Linuxissa GStreamer-laajennukset ”bad”, ”ugly” ja ”libav”.",
   "common.dictation.error.unavailable": "Puheentunnistus ei ole täällä käytettävissä. Tarkista ääniasetukset.",
   "common.dictation.error.localOnly": "Selaimen puheentunnistus on estetty, kun tekoälytila on vain paikallinen. Käytä paikallista puhemallia tai vaihda tekoälytilaa.",
-  "common.dictation.error.failed": "Sanelua ei voitu aloittaa. Yritä uudelleen.",
+  "common.dictation.error.failed": "Puheentunnistus epäonnistui. Yritä uudelleen.",
   "common.generate": "Generoi",
   "common.loading": "Ladataan…",
   "common.mainContent": "Pääsisältö",

@@ -33,7 +33,7 @@
   "common.dictation.error.recording": "Thiết bị này không thể ghi âm. Trên Linux, hãy cài đặt các plugin GStreamer “bad”, “ugly” và “libav”.",
   "common.dictation.error.unavailable": "Tính năng nhận dạng giọng nói không khả dụng ở đây. Hãy kiểm tra cài đặt giọng nói.",
   "common.dictation.error.localOnly": "Nhận dạng giọng nói của trình duyệt bị chặn khi chế độ AI là chỉ cục bộ. Hãy dùng mô hình giọng nói cục bộ hoặc đổi chế độ AI.",
-  "common.dictation.error.failed": "Không thể bắt đầu đọc chính tả. Vui lòng thử lại.",
+  "common.dictation.error.failed": "Nhận dạng giọng nói không thành công. Vui lòng thử lại.",
   "voice.status.inactive": "Không hoạt động",
   "voice.status.listening": "Đang nghe",
   "voice.status.processing": "Đang xử lý",

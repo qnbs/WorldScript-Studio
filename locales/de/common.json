@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "Dieses Gerät kann keinen Ton aufnehmen. Installiere unter Linux die GStreamer-Plugins „bad“, „ugly“ und „libav“.",
   "common.dictation.error.unavailable": "Die Spracherkennung ist hier nicht verfügbar. Prüfe die Spracheinstellungen.",
   "common.dictation.error.localOnly": "Die Browser-Spracherkennung ist gesperrt, solange der KI-Modus nur lokal arbeitet. Nutze das lokale Sprachmodell oder ändere den KI-Modus.",
-  "common.dictation.error.failed": "Das Diktat konnte nicht gestartet werden. Bitte versuche es erneut.",
+  "common.dictation.error.failed": "Die Spracherkennung ist fehlgeschlagen. Bitte versuche es erneut.",
   "common.generate": "Generieren",
   "common.loading": "Lädt…",
   "common.mainContent": "Hauptinhalt",

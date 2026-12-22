@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "Questo dispositivo non può registrare audio. Su Linux, installa i plugin GStreamer “bad”, “ugly” e “libav”.",
   "common.dictation.error.unavailable": "Il riconoscimento vocale non è disponibile qui. Controlla le impostazioni vocali.",
   "common.dictation.error.localOnly": "Il riconoscimento vocale del browser è bloccato quando la modalità IA è solo locale. Usa il modello vocale locale o cambia la modalità IA.",
-  "common.dictation.error.failed": "Impossibile avviare la dettatura. Riprova.",
+  "common.dictation.error.failed": "Il riconoscimento vocale non è riuscito. Riprova.",
   "common.generate": "Genera",
   "common.loading": "Caricamento…",
   "common.mainContent": "Contenuto principale",

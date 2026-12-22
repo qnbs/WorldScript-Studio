@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "Это устройство не может записывать звук. В Linux установите плагины GStreamer «bad», «ugly» и «libav».",
   "common.dictation.error.unavailable": "Распознавание речи здесь недоступно. Проверьте настройки голоса.",
   "common.dictation.error.localOnly": "Распознавание речи в браузере заблокировано, пока режим ИИ только локальный. Используйте локальную речевую модель или смените режим ИИ.",
-  "common.dictation.error.failed": "Не удалось начать диктовку. Повторите попытку.",
+  "common.dictation.error.failed": "Не удалось распознать речь. Повторите попытку.",
   "common.generate": "Сгенерировать",
   "common.loading": "Загрузка…",
   "common.mainContent": "Основное содержание",

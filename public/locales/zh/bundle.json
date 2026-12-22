@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "此设备无法录制音频。在 Linux 上，请安装 GStreamer 插件“bad”“ugly”和“libav”。",
   "common.dictation.error.unavailable": "语音识别在此处不可用。请检查语音设置。",
   "common.dictation.error.localOnly": "AI 模式为仅本地时，浏览器语音识别会被阻止。请使用本地语音模型或更改 AI 模式。",
-  "common.dictation.error.failed": "无法开始听写。请重试。",
+  "common.dictation.error.failed": "语音识别失败。请重试。",
   "common.generate": "生成",
   "common.loading": "加载中…",
   "common.mainContent": "主要内容",

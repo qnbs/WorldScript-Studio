@@ -208,7 +208,7 @@
   "common.dictation.error.recording": "Þetta tæki getur ekki tekið upp hljóð. Á Linux skaltu setja upp GStreamer-viðbæturnar „bad“, „ugly“ og „libav“.",
   "common.dictation.error.unavailable": "Talgreining er ekki tiltæk hér. Athugaðu raddstillingarnar.",
   "common.dictation.error.localOnly": "Talgreining vafrans er læst á meðan gervigreindarhamurinn er aðeins staðbundinn. Notaðu staðbundna tallíkanið eða skiptu um ham.",
-  "common.dictation.error.failed": "Ekki tókst að hefja upplestur. Reyndu aftur.",
+  "common.dictation.error.failed": "Talgreiningin mistókst. Reyndu aftur.",
   "common.generate": "Mynda",
   "common.loading": "Hleður…",
   "common.mainContent": "Meginefni",

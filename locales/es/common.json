@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "Este dispositivo no puede grabar audio. En Linux, instala los complementos de GStreamer «bad», «ugly» y «libav».",
   "common.dictation.error.unavailable": "El reconocimiento de voz no está disponible aquí. Revisa los ajustes de voz.",
   "common.dictation.error.localOnly": "El reconocimiento de voz del navegador está bloqueado mientras el modo de IA sea solo local. Usa el modelo de voz local o cambia el modo de IA.",
-  "common.dictation.error.failed": "No se pudo iniciar el dictado. Inténtalo de nuevo.",
+  "common.dictation.error.failed": "El reconocimiento de voz ha fallado. Inténtalo de nuevo.",
   "common.generate": "Generar",
   "common.loading": "Cargando…",
   "common.mainContent": "Contenido principal",

@@ -92,7 +92,7 @@
   "common.dictation.error.recording": "Cet appareil ne peut pas enregistrer de son. Sous Linux, installez les plugins GStreamer « bad », « ugly » et « libav ».",
   "common.dictation.error.unavailable": "La reconnaissance vocale n’est pas disponible ici. Vérifiez les paramètres vocaux.",
   "common.dictation.error.localOnly": "La reconnaissance vocale du navigateur est bloquée tant que le mode IA est uniquement local. Utilisez le modèle vocal local ou changez le mode IA.",
-  "common.dictation.error.failed": "La dictée n’a pas pu démarrer. Veuillez réessayer.",
+  "common.dictation.error.failed": "La reconnaissance vocale a échoué. Veuillez réessayer.",
   "common.generate": "Générer",
   "common.loading": "Chargement…",
   "common.mainContent": "Contenu principal",

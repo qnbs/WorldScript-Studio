@@ -688,11 +688,16 @@ export class VoiceCommandService {
       this.d(reportVoiceIssue(error.message));
       return;
     }
+    // QNBS-v3 (#1474): a late error of an older session must neither end a newer one nor show a message over it.
+    if (this.engineOwner !== 0 && this.engineOwner !== owner) {
+      logger.warn('A replaced speech session reported an error', error.message);
+      return;
+    }
     logger.error('STT error:', error);
     this.d(setVoiceError(error.message));
     this.emit({ type: 'error', payload: error.message, timestamp: Date.now() });
     this.reportProblem(error);
-    // QNBS-v3 (#1474): the engine has ended its session, so nothing may stay shown as active; a late error of an older session leaves a newer one alone.
+    // QNBS-v3 (#1474): the engine has ended its session, so nothing may stay shown as active; owner 0 means a stop is already draining it.
     if (this.engineOwner === owner) {
       this.stopListening().catch((err: unknown) =>
         logger.warn('Speech input did not stop cleanly', err),
