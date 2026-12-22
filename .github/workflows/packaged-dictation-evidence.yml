@@ -81,6 +81,7 @@ jobs:
           pactl load-module module-null-sink sink_name=synthetic
           pactl load-module module-remap-source master=synthetic.monitor source_name=synthetic_mic source_properties=device.description=SyntheticMic
           pactl set-default-source synthetic_mic
+          python3 -c "import math,struct,wave; w=wave.open('tone.wav','wb'); w.setparams((1,2,48000,0,'NONE','')); w.writeframes(b''.join(struct.pack('<h',int(16000*math.sin(i*440*2*math.pi/48000))) for i in range(48000*3))); w.close()"
           nohup Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
           DISPLAY=:99 nohup tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
@@ -156,7 +157,7 @@ jobs:
           echo "RESULT behind the dialog for more than 8 s: $(grep -E 'AXButton' out/04-dictation.txt | grep -iE '(start|stop) dictation' | tr '\n' ';')"
           grep -iE 'No speech was|dictation could|denied' out/04-dictation.txt | sed 's/^/RESULT message: /' || true
           # Declining the system dialog must end in our message. The dialog belongs to another process.
-          for name in UserNotificationCenter universalAccessAuthWarn; do D="$(pgrep -x "$name" | head -1)"; [ -n "$D" ] || continue; ./ax "$D" dump | sed "s/^/DIALOG $name /"; ./ax "$D" press "Don’t Allow" 5 || ./ax "$D" press "Don't Allow" 3 || true; done
+          for name in UserNotificationCenter; do D="$(pgrep -x "$name" | head -1)"; [ -n "$D" ] || continue; ./ax "$D" dump | sed "s/^/DIALOG $name /"; ./ax "$D" press "Don’t Allow" 5 || ./ax "$D" press "Don't Allow" 3 || true; done
           for i in 1 2 3 4 5 6; do sleep 1; ./ax "$PID" dump > "out/05-declined-$i.txt"; done; state 05-declined
           grep -hiE 'Microphone access was denied|not available here|could not start' out/05-declined-*.txt | sort -u | sed 's/^/RESULT after declining: /' || true
           echo "RESULT button after declining: $(grep -hE 'AXButton' out/05-declined-6.txt | grep -iE '(start|stop) dictation' | tr '\n' ';')"

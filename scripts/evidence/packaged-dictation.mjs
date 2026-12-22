@@ -582,8 +582,21 @@ async function runMessage() {
     throw new Error('NOT TESTABLE: the offline speech model could not be loaded');
   await watchNotices();
   const attempt = async (kind) => {
+    // An earlier message must be gone, otherwise it would count for this attempt.
+    await waitFor(
+      'the previous message to disappear',
+      'return !document.body.textContent.includes(arguments[0]);',
+      [MESSAGE],
+      60000,
+    );
     await run('window.__seen.length = 0;');
     await click(`start ${kind}`, await panelButton(`Start ${kind}`));
+    // Listening records only once it hears something: a tone stands in for speech.
+    if (kind === 'listening') {
+      await microphone('while listening', true, 20000);
+      execFileSync('paplay', ['--device=synthetic', 'tone.wav']);
+      step('played a tone', { recorders: recorders() });
+    }
     const end = Date.now() + 30000;
     let message = false;
     while (!message && Date.now() < end) {
