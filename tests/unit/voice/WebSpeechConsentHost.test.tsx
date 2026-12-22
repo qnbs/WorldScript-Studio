@@ -53,7 +53,7 @@ describe('WebSpeechConsentHost', () => {
       void ensureWebSpeechConsent();
     });
     const title = await screen.findByText('settings.voice.privacy.consentTitle');
-    // components/CommandPalette.tsx renders on --sc-z-command (205); elevated Modal sits at calc(--sc-z-modal + 10) (210).
+    // components/CommandPalette.tsx renders on --sc-z-command (205); the elevated Modal on --sc-z-modal-elevated (210).
     expect(title.closest('.fixed')?.className).toContain('z-[var(--sc-z-modal-elevated)]');
   });
 
