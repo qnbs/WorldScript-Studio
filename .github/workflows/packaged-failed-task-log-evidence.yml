@@ -181,3 +181,89 @@ jobs:
           name: packaged-mic-${{ matrix.app }}
           path: out/
           retention-days: 14
+
+  windows:
+    name: Microphone after voice is turned off on Windows (${{ matrix.app }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ['1.29.10', '1.29.11']
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Install tauri-driver 2.1.0
+        run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Install the app
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:APP -eq '1.29.10') { gh release download v1.29.10 --repo $env:GITHUB_REPOSITORY --pattern '*x64-setup.exe' --dir pkg }
+          else { gh run download $env:CANDIDATE_RUN --repo $env:GITHUB_REPOSITORY --name tauri-bundle-windows-latest --dir pkg }
+          $setup = (Get-ChildItem pkg -Recurse -Filter "*_$($env:APP)_x64-setup.exe" | Select-Object -First 1).FullName
+          $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup exit code $($p.ExitCode)" }
+          $entry = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'WorldScript Studio*' } | Select-Object -First 1
+          if ($entry.DisplayVersion -ne $env:APP) { throw "installed $($entry.DisplayVersion)" }
+          "APP_EXE=$(Join-Path $entry.InstallLocation.Trim('"') 'worldscript-studio.exe')" >> $env:GITHUB_ENV
+      - name: Probe the engines, then turn voice off
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          & "$env:EDGEWEBDRIVER\msedgedriver.exe" --version
+          Start-Process tauri-driver -ArgumentList '--native-driver', "`"$env:EDGEWEBDRIVER\msedgedriver.exe`"" -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-RestMethod http://127.0.0.1:4444/status | Out-Null; break } catch { Start-Sleep 1 } }
+          node scripts/evidence/packaged-failed-task-log.mjs $env:APP_EXE out probe $env:APP
+          $probe = $LASTEXITCODE
+          Start-Sleep 5
+          node scripts/evidence/packaged-failed-task-log.mjs $env:APP_EXE out voice $env:APP
+          if ($LASTEXITCODE -ne 0 -or $probe -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: packaged-mic-windows-${{ matrix.app }}
+          path: out/
+          retention-days: 14
+
+  macos-declaration:
+    name: Microphone declaration in the macOS package
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Read the property list and the entitlements of both versions
+        run: |
+          set -euo pipefail
+          gh release download v1.29.10 --repo "$GITHUB_REPOSITORY" --pattern '*_aarch64.dmg' --dir old
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-macos-latest --dir new
+          for d in old new; do
+            hdiutil attach "$(find $d -name '*_aarch64.dmg' -print -quit)" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m" > /dev/null
+            app="$RUNNER_TEMP/m/WorldScript Studio.app"
+            echo "RESULT $d version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+            for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
+              echo "RESULT $d $key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" 2>/dev/null || echo missing)"
+            done
+            echo "RESULT $d audio-input entitlement: $(codesign -d --entitlements - "$app" 2>&1 | grep -c audio-input || true)"
+            hdiutil detach "$RUNNER_TEMP/m" > /dev/null
+          done

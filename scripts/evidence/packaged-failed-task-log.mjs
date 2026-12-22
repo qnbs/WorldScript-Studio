@@ -256,14 +256,30 @@ async function runProbe() {
      }, (e) => { clearTimeout(timer); done({ granted: false, error: e.name + ': ' + e.message }); });`,
     ),
   );
+  // Whether browser speech recognition really runs here, not only whether the interface exists.
+  step(
+    'browser speech recognition',
+    await runAsync(
+      `const done = arguments[arguments.length - 1];
+     const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+     if (!Ctor) return done('no interface');
+     const events = []; const r = new Ctor(); const from = performance.now();
+     for (const n of ['start', 'audiostart', 'soundstart', 'result', 'error', 'audioend', 'end']) r.addEventListener(n, (e) => events.push(Math.round(performance.now() - from) + ' ms ' + n + (e.error ? ' ' + e.error : '')));
+     r.continuous = true; try { r.start(); } catch (e) { events.push('start threw ' + e); }
+     setTimeout(() => { r.abort(); done(events); }, 12000);`,
+    ),
+  );
 }
 
 // Microphone state as the audio server sees it, independent of the page.
 // The synthetic microphone is itself a recorder of its sink; only other recorders count.
+// Windows has no such witness on a hosted runner; there the state of the page's own audio tracks is the evidence.
 const recorderList = () =>
-  execFileSync('pactl', ['list', 'short', 'source-outputs'], { encoding: 'utf8' })
-    .split('\n')
-    .filter(Boolean);
+  process.platform === 'win32'
+    ? []
+    : execFileSync('pactl', ['list', 'short', 'source-outputs'], { encoding: 'utf8' })
+        .split('\n')
+        .filter(Boolean);
 const recorders = () =>
   recorderList().filter((line) => !line.includes('module-remap-source')).length;
 async function microphone(label, want, timeoutMs) {
