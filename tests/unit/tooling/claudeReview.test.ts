@@ -90,6 +90,11 @@ describe('claude review result', () => {
     expect(parsed.summary).toBe('&lt;!-- x --> (at)codex review');
   });
 
+  it('refuses a path that carries the marker of an already posted run', () => {
+    const forged = { ...finding, path: `src/${receiptMarker(7).replaceAll('/', '')}.ts` };
+    expect(() => parseReview({ summary: 'x', findings: [forged] })).toThrow();
+  });
+
   it('refuses paths that leave the input folder', () => {
     expect(['a/../b', 'a//b', './a', 'a\\b', 'a`b', 'a\nb', ''].some(isSafePath)).toBe(false);
     expect(isSafePath('.github/workflows/ci.yml')).toBe(true);
