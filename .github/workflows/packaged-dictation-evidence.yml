@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  CANDIDATE_RUN: '@RUN@'
+  CANDIDATE_RUN: '51126305027'
 
 jobs:
   linux:
