@@ -38,10 +38,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      - name: Reuse the published package
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: old
+          key: published-1.29.10-amd64-deb
       - name: Download the published 1.29.10 package and compare its digest
         run: |
           set -euo pipefail
-          gh release download v1.29.10 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.10_amd64.deb' --dir old
+          test -n "$(find old -name '*.deb' 2>/dev/null)" || gh release download v1.29.10 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.10_amd64.deb' --dir old
           want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.10" --jq '.assets[] | select(.name | endswith("_1.29.10_amd64.deb")) | .digest')"
           test "sha256:$(sha256sum old/*.deb | cut -d' ' -f1)" = "$want"
           echo "$want"
@@ -134,10 +139,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      - name: Reuse the published package
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: old
+          key: published-1.29.10-amd64-deb
       - name: Download the published 1.29.10 package and compare its digest
         run: |
           set -euo pipefail
-          gh release download v1.29.10 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.10_amd64.deb' --dir old
+          test -n "$(find old -name '*.deb' 2>/dev/null)" || gh release download v1.29.10 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.10_amd64.deb' --dir old
           want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.10" --jq '.assets[] | select(.name | endswith("_1.29.10_amd64.deb")) | .digest')"
           test "sha256:$(sha256sum old/*.deb | cut -d' ' -f1)" = "$want"
           echo "$want"
@@ -208,12 +218,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      - name: Reuse the published installer
+        if: matrix.app == '1.29.10'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: pkg
+          key: published-1.29.10-x64-setup-exe
       - name: Install the app
         env:
           APP: ${{ matrix.app }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:APP -eq '1.29.10') { gh release download v1.29.10 --repo $env:GITHUB_REPOSITORY --pattern '*x64-setup.exe' --dir pkg }
+          if ($env:APP -eq '1.29.10') { if (-not (Get-ChildItem pkg -Filter '*x64-setup.exe' -ErrorAction SilentlyContinue)) { gh release download v1.29.10 --repo $env:GITHUB_REPOSITORY --pattern '*x64-setup.exe' --dir pkg } }
           else { gh run download $env:CANDIDATE_RUN --repo $env:GITHUB_REPOSITORY --name tauri-bundle-windows-latest --dir pkg }
           $setup = (Get-ChildItem pkg -Recurse -Filter "*_$($env:APP)_x64-setup.exe" | Select-Object -First 1).FullName
           $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
@@ -232,7 +248,13 @@ jobs:
             New-Item -Path $key -Force | Out-Null
             Set-ItemProperty -Path $key -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=9222 --remote-allow-origins=* --use-fake-device-for-media-stream --use-fake-ui-for-media-stream'
           }
-          Start-Process "$env:EDGEWEBDRIVER\msedgedriver.exe" -ArgumentList '--port=4444', '--verbose' -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
+          # The runner's driver belongs to the Edge browser; the app uses the WebView2 runtime, which can be one version behind.
+          $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $runtime = (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\$client").pv
+          Write-Host "RESULT WebView2 runtime $runtime"
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile driver.zip
+          Expand-Archive driver.zip -DestinationPath driver
+          Start-Process driver\msedgedriver.exe -ArgumentList '--port=4444', '--verbose' -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
           $failed = $false
           foreach ($mode in 'probe', 'voice') {
             $p = Start-Process -FilePath $env:APP_EXE -PassThru
