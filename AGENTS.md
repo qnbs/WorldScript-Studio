@@ -118,6 +118,10 @@ When a task enters commit/push/PR/CI/review/merge work, read and follow
   does not cover commit messages, which squash merges carry onto `main`.
   `scripts/check-commit-attribution.mjs` enforces the keyword rule in the same places as the
   attribution rule.
+- A change to the look of home, writer, characters, settings or the navigation needs new
+  reference images in the same PR. When `Browser Quality` fails on images, run
+  `pnpm run vrt:review <run id>`, look at every difference, and add `--apply` only if all of
+  them are intended. Never raise the limits or replace an image to turn a check green.
 - Before new history, run `pnpm run signing:doctor` and install hooks with
   `pnpm run hooks:install`. Commits and tags must be normally signed and Git-verified; never
   use `--no-gpg-sign`, `--no-verify`, unsigned temporary history, or force-push ordinary PR

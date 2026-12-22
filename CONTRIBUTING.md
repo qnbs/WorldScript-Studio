@@ -265,11 +265,11 @@ $env:CI='true'; pnpm run test:e2e    # PowerShell
 $env:CI='true'; pnpm run test:e2e:ui
 ```
 
-**Visual regression** (`tests/e2e/visual-regression.spec.ts`) stores baselines under `tests/e2e/*-snapshots/`. The config uses a shared `snapshotPathTemplate` (no per-OS suffix) so one committed PNG can match Linux CI and local dev. After intentional UI changes:
+**Visual regression** (`tests/e2e/visual-regression.spec.ts`) stores baselines under `tests/e2e/*-snapshots/`. The comparison allows only 8 differing pixels, because a missing navigation symbol changes as few as 14. A local machine has other fonts, so baselines must come from the CI runner. After an intentional UI change:
 
-```bash
-$env:CI='true'; pnpm exec playwright test tests/e2e/visual-regression.spec.ts --update-snapshots --project=chromium
-```
+1. The push check prints `Visual baselines MAY_CHANGE` when your files can change the look. The `Browser Quality` job then names each changed image and the run id.
+2. `pnpm run vrt:review <run id>` downloads the images and lists the differences. Every marked spot must belong to your change.
+3. `pnpm run vrt:review <run id> --apply` replaces the baselines. Commit them with the reason. It refuses a run of another commit and images that differ between attempts.
 
 #### Shared helpers (`tests/e2e/helpers.ts`)
 
