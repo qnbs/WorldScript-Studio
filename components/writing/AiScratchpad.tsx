@@ -171,7 +171,7 @@ const AiScratchpad: FC = React.memo(() => {
     const ok = await copyTextToClipboard(currentResult);
     if (copyRequestIdRef.current !== attemptId) return;
     setCopyFailed(!ok);
-    if (!ok) announce(t('error.boundary.title'), 'assertive');
+    if (!ok) announce(t('writer.studio.result.copyFailed'), 'assertive');
   }, [announce, currentResult, t]);
 
   return (
@@ -316,7 +316,7 @@ const AiScratchpad: FC = React.memo(() => {
             </div>
             {copyFailed && (
               <p role="alert" className="text-xs text-[var(--sc-danger-fg)]">
-                {t('error.boundary.title')}
+                {t('writer.studio.result.copyFailed')}
               </p>
             )}
             {currentResult && !isLoading && activeTool !== 'synopsis' && (
