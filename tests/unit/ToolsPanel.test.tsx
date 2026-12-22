@@ -261,6 +261,9 @@ describe('ToolsPanel', () => {
       const group = screen.getByRole('group', { name: 'writer.tools.selectLabel' });
       const buttons = group.querySelectorAll('button');
       expect(buttons.length).toBe(11);
+      expect(
+        screen.getByRole('button', { name: 'writer.studio.tools.imagePrompt.title' }),
+      ).toBeInTheDocument();
       for (const btn of buttons) {
         const spans = btn.querySelectorAll('span');
         expect(spans.length).toBe(2);

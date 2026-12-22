@@ -40,7 +40,7 @@ function buildWriterTools(t: (key: string) => string): WriterToolDescriptor[] {
     { id: 'critic', title: t('writer.studio.tools.critic.title'), icon: ICONS.CRITIC },
     { id: 'plotholes', title: t('writer.studio.tools.plotholes.title'), icon: ICONS.TARGET },
     { id: 'consistency', title: t('writer.studio.tools.consistency.title'), icon: ICONS.WORLD },
-    { id: 'imagePrompt', title: 'Bild-Prompt', icon: ICONS.PHOTO },
+    { id: 'imagePrompt', title: t('writer.studio.tools.imagePrompt.title'), icon: ICONS.PHOTO },
   ];
 }
 
