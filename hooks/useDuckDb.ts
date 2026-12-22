@@ -81,6 +81,21 @@ export function useDuckDb() {
   /** The start this hook instance runs; null once it has finished or was given up. */
   const startRef = useRef<AbortController | null>(null);
 
+  // QNBS-v3: Relay OPFS fallback to Redux so Settings can show an in-memory badge. The storage mode belongs to the whole app: the relay outlives the view, covers a later re-init, and ends when the feature is turned off.
+  useEffect(() => {
+    duckdbClient.setOpfsFallbackHandler(
+      isEnabled
+        ? (reason) => {
+            dispatch(analyticsActions.setDuckDbPersistenceMode('memory'));
+            logger.warn(
+              'DuckDB OPFS unavailable — analytics will not persist across reloads:',
+              reason,
+            );
+          }
+        : null,
+    );
+  }, [isEnabled, dispatch]);
+
   // QNBS-v3 (#1438): no cleanup here. This effect changes the status it depends on, so its cleanup would abort the start it has just begun.
   useEffect(() => {
     if (!isEnabled || status !== 'idle' || startRef.current) return;
@@ -90,14 +105,6 @@ export function useDuckDb() {
     const { signal } = controller;
 
     dispatch(analyticsActions.setDuckDbStatus('initializing'));
-
-    // QNBS-v3: Relay OPFS fallback to Redux so Settings can show an in-memory badge.
-    duckdbClient.setOpfsFallbackHandler((reason) => {
-      if (!signal.aborted) {
-        dispatch(analyticsActions.setDuckDbPersistenceMode('memory'));
-        logger.warn('DuckDB OPFS unavailable — analytics will not persist across reloads:', reason);
-      }
-    });
 
     void (async () => {
       for (let attempt = 1; attempt <= MAX_INIT_ATTEMPTS; attempt++) {
@@ -127,11 +134,6 @@ export function useDuckDb() {
     })();
   }, [isEnabled, status, dispatch]);
 
-  // The storage mode belongs to the whole app, so its report outlives the view that started DuckDB and ends when the feature is turned off.
-  useEffect(() => {
-    if (!isEnabled) duckdbClient.setOpfsFallbackHandler(null);
-  }, [isEnabled]);
-
   // Ends the start only when the hook unmounts or the feature is turned off, and gives the status back for the next start.
   useEffect(() => {
     if (!isEnabled) return;
@@ -139,7 +141,6 @@ export function useDuckDb() {
       const start = startRef.current;
       if (!start) return;
       startRef.current = null;
-      duckdbClient.setOpfsFallbackHandler(null);
       start.abort();
       dispatch(analyticsActions.setDuckDbStatus('idle'));
     };

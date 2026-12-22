@@ -171,9 +171,7 @@ vi.mock('../../services/duckdb/duckdbListenerLoader', () => ({
   ),
   loadDuckdbMigration: vi.fn(() =>
     Promise.resolve({
-      runIfNeeded: vi.fn().mockResolvedValue(undefined),
-      // QNBS-v3: listenerMiddleware calls runMigrationWithRollback (not runIfNeeded) — see duckdbMigration.ts
-      runMigrationWithRollback: vi.fn().mockResolvedValue({ aborted: false }),
+      runIfNeeded: vi.fn().mockResolvedValue({ aborted: false }),
     }),
   ),
   loadRagVectorMigration: vi.fn(() =>

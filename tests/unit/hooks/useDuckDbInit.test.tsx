@@ -106,6 +106,11 @@ describe('useDuckDb initialization', () => {
       store.dispatch(featureFlagsActions.setEnableDuckDbAnalytics(false));
     });
     expect(report).toBeNull();
+
+    act(() => {
+      store.dispatch(featureFlagsActions.setEnableDuckDbAnalytics(true));
+    });
+    expect(report).toBeInstanceOf(Function);
   });
 
   it('leaves no timeout running after a finished start', async () => {

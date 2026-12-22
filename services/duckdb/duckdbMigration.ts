@@ -1,7 +1,8 @@
-// QNBS-v3: One-time IDB→DuckDB seed job. Reads project state, inserts plaintext analytics rows.
-//          Sensitive columns (content, backstory, etc.) are NOT migrated in P1 — deferred to P2.
-//          Idempotent: writes _meta marker on success; re-runs if marker absent.
-//          runMigrationWithRollback: deletes partial inserts on failure so state stays consistent.
+/**
+ * One-time seed of the DuckDB analytics tables from the open project.
+ * It writes plaintext analytics rows only; sensitive columns (content, backstory and similar) are not migrated.
+ * A failed seed keeps the rows it wrote: they are upserts of what every save writes, and without the marker the seed runs again.
+ */
 
 import { logger } from '../logger';
 import { duckdbDualWrite } from './duckdbAnalytics';
@@ -30,10 +31,6 @@ export interface MigratableProjectData {
 function countWords(text: string | undefined): number {
   if (!text) return 0;
   return (text.match(/\S+/g) ?? []).length;
-}
-
-function escapeSqlLiteral(value: string): string {
-  return value.replace(/'/g, "''");
 }
 
 /** Check whether the migration has already run for this schema version. */
@@ -130,50 +127,6 @@ export async function runIfNeeded(
   } catch (err) {
     logger.warn('[duckdbMigration] Seed migration failed (non-fatal):', err);
     // Marker NOT written → will retry on next app load
-    throw err;
-  }
-}
-
-/**
- * Run the seed migration with rollback: on failure, deletes any rows written for this project
- * so the tables stay consistent. The _meta marker is never written on failure, so the next
- * app load retries cleanly.
- */
-export async function runMigrationWithRollback(
-  project: MigratableProjectData,
-  // QNBS-v3: SEC — gate callback threaded to the seed write site (see runIfNeeded).
-  shouldPersist: () => boolean = () => true,
-): Promise<{ aborted: boolean }> {
-  if (await isMigrated()) return { aborted: false };
-
-  const projectId = project.id ?? 'default';
-  logger.debug('[duckdbMigration] Starting migration with rollback for project', projectId);
-
-  if (DRY_RUN) {
-    // QNBS-v3: SEC — dry-run writes nothing and no marker, so report it as NOT completed (aborted) so
-    // callers keep migration status retryable instead of marking it 'done'.
-    logger.debug('[duckdbMigration] DRY_RUN — skipping migration');
-    return { aborted: true };
-  }
-
-  try {
-    return await runIfNeeded(project, shouldPersist);
-  } catch (err) {
-    // QNBS-v3 (#1438): delete child rows (sections references projects.project_id) before projects, using escaped project_id and the real tables duckdbDualWrite populates.
-    const escapedProjectId = escapeSqlLiteral(projectId);
-    try {
-      const res = await duckdbClient.exec(
-        `DELETE FROM sections WHERE project_id = '${escapedProjectId}';
-         DELETE FROM writing_history WHERE project_id = '${escapedProjectId}';
-         DELETE FROM projects WHERE project_id = '${escapedProjectId}';
-         DELETE FROM _meta WHERE key = '${MIGRATION_MARKER_KEY}'`,
-      );
-      // The client reports a failed statement in its result instead of throwing.
-      if (!res.ok) throw new Error(res.error ?? 'unknown');
-      logger.debug('[duckdbMigration] Rollback complete for project', projectId);
-    } catch (rollbackErr) {
-      logger.warn('[duckdbMigration] Rollback failed (non-fatal):', rollbackErr);
-    }
     throw err;
   }
 }
