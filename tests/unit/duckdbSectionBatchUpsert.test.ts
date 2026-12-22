@@ -53,9 +53,11 @@ beforeEach(() => {
 describe('sections upsert batching (#1438)', () => {
   it.each([
     [1, 1],
+    [SECTION_UPSERT_BATCH_SIZE - 1, 1],
     [SECTION_UPSERT_BATCH_SIZE, 1],
     [SECTION_UPSERT_BATCH_SIZE + 1, 2],
     [850, 5],
+    [2000, 10],
   ])(
     'dispatches %i sections in %i statements, each section exactly once',
     async (count, statements) => {
@@ -89,6 +91,31 @@ describe('sections upsert batching (#1438)', () => {
     expect(sql).toContain("'2026-01-01T08:00'''");
     expect(sql).toContain("('s2', 'p''1', 'Undated',\n         1, 'draft', 2,\n         NULL, ");
     expect(sql).toContain('ON CONFLICT (section_id) DO UPDATE SET');
+    expect(sql).toContain('title = EXCLUDED.title');
+  });
+
+  it('stops dispatching further batches and rejects when a middle batch fails', async () => {
+    let sectionCalls = 0;
+    mockEnqueue.mockImplementation((_type: string, payload: { sql?: string }) => {
+      if (payload.sql?.includes('INSERT INTO sections')) {
+        sectionCalls += 1;
+        if (sectionCalls === 2) return handle(Promise.reject(new Error('worker OOM')));
+      }
+      return handle(Promise.resolve(undefined));
+    });
+    await expect(
+      duckdbDualWrite(
+        'p1',
+        'T',
+        'L',
+        0,
+        undefined,
+        null,
+        [],
+        sections(SECTION_UPSERT_BATCH_SIZE * 3),
+      ),
+    ).rejects.toThrow('worker OOM');
+    expect(sectionStatements()).toHaveLength(2);
   });
 
   it('keeps only the last occurrence of a repeated section id, as the per-section loop stored it', () => {
