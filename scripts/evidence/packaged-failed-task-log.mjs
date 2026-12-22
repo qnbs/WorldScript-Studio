@@ -428,10 +428,108 @@ async function until(ok, timeoutMs) {
   }
 }
 
+// A short visit to every main view, an edit that is saved, the palette, provider settings and the analytics state.
+const SECOND = 'Tourmarker2b8e55d1';
+async function runTour() {
+  await boot();
+  await byCss('#sidebar');
+  const names = await run(
+    "return [...document.querySelectorAll('#sidebar button')].map((b) => b.textContent.trim()).filter(Boolean);",
+  );
+  step('sidebar', names);
+  if (!names.includes('Story Overview'))
+    throw new Error('Story Overview is missing from the sidebar');
+  const problems = [];
+  const crashed = () => run("return document.body.textContent.includes('Something went wrong.');");
+  for (const name of names) {
+    await navigate(name);
+    await sleep(2500);
+    const length = await run(
+      "return document.querySelector('main')?.innerText.trim().length ?? 0;",
+    );
+    if ((await crashed()) || length < 20) problems.push(`${name}: ${length} characters`);
+    if (name === 'Story Overview') await shot('02-story-overview');
+  }
+  step('views opened', { count: names.length, problems });
+
+  await navigate('Manuscript');
+  await sleep(3000);
+  const editor = await byCss(EDITOR);
+  await click('manuscript editor', editor);
+  await call('POST', `/session/${id}/element/${editor[ELEMENT]}/value`, {
+    text: ` ${SECOND} ends the tour.`,
+  });
+  for (let i = 0; i < 20 && !(await editorText())?.includes(`${SECOND} ends the tour.`); i++)
+    await sleep(500);
+  await waitFor(
+    'save status',
+    "return document.body.textContent.includes('All changes saved');",
+    [],
+    30000,
+  );
+  step('edit saved', true);
+
+  await run(
+    "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));",
+  );
+  step(
+    'palette opens',
+    Boolean(await waitFor('palette', `return document.querySelector('[role="dialog"] input');`)),
+  );
+  await shot('03-palette');
+  await run(
+    "(document.querySelector('[role=\"dialog\"] input') ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));",
+  );
+  await waitFor('palette closed', `return !document.querySelector('[role="dialog"]');`);
+
+  await openSettings('ai');
+  await sleep(2500);
+  await shot('04-ai-provider');
+  if (await crashed()) problems.push('settings: ai');
+  await openSettings('experimental');
+  const analytics = await flagSwitch('Advanced analytics (fast story database)');
+  step(
+    'analytics switch',
+    await run(
+      "return { on: arguments[0].getAttribute('aria-checked'), disabled: arguments[0].disabled };",
+      [analytics],
+    ),
+  );
+  await shot('05-analytics');
+  step(
+    'databases',
+    await runAsync(
+      'const done = arguments[arguments.length - 1]; indexedDB.databases().then((d) => done(d.map((x) => x.name).sort()), (e) => done(String(e)));',
+    ),
+  );
+  if (problems.length > 0) throw new Error(`views with problems: ${problems.join('; ')}`);
+}
+async function runRestart() {
+  await boot();
+  await byCss('#sidebar');
+  await navigate('Manuscript');
+  await byCss(EDITOR);
+  const text = await editorText();
+  step('text after the restart', {
+    first: Boolean(text?.includes(MARKER)),
+    second: Boolean(text?.includes(SECOND)),
+  });
+  await sleep(5000);
+  if (!text?.includes(MARKER) || !text.includes(SECOND))
+    throw new Error('text was lost by the restart');
+}
+
 let failure = null;
 try {
   step('session', { mode, bus: BUS, browserVersion: session.capabilities?.browserVersion ?? null });
-  await { old: runOld, new: runNew, probe: runProbe, voice: runVoice }[mode]();
+  await {
+    old: runOld,
+    new: runNew,
+    probe: runProbe,
+    voice: runVoice,
+    tour: runTour,
+    restart: runRestart,
+  }[mode]();
 } catch (error) {
   failure = error;
   step('FAILURE', String(error?.stack ?? error));

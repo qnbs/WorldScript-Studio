@@ -89,6 +89,18 @@ jobs:
         run: |
           sleep 3
           python3 scripts/evidence/raw_scan.py "$HOME/.local/share/com.worldscript.studio" Quillmarker7f3a91c4 | tee out/raw-new.txt
+      - name: A tour of the candidate
+        if: env.CANDIDATE_RUN != ''
+        run: |
+          node scripts/evidence/packaged-failed-task-log.mjs /usr/bin/worldscript-studio out tour "$BUS"
+          sleep 3
+          python3 scripts/evidence/raw_scan.py "$HOME/.local/share/com.worldscript.studio" Quillmarker7f3a91c4 | tee out/raw-tour.txt
+      - name: The candidate restarts with all text
+        if: env.CANDIDATE_RUN != ''
+        run: |
+          node scripts/evidence/packaged-failed-task-log.mjs /usr/bin/worldscript-studio out restart "$BUS"
+          sleep 3
+          python3 scripts/evidence/raw_scan.py "$HOME/.local/share/com.worldscript.studio" Quillmarker7f3a91c4 | tee out/raw-restart.txt
       - name: Speech and microphone access of the packaged app
         if: always() && matrix.bus == 'on'
         run: node scripts/evidence/packaged-failed-task-log.mjs /usr/bin/worldscript-studio out probe "$BUS"
