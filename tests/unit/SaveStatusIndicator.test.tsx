@@ -19,8 +19,8 @@ vi.mock('../../hooks/useTranslation', () => ({
 }));
 
 vi.mock('../../components/ui/Spinner', () => ({
-  Spinner: ({ className }: { className?: string }) => (
-    <div data-testid="spinner" className={className} />
+  Spinner: ({ className, label }: { className?: string; label?: string }) => (
+    <div data-testid="spinner" className={className} data-label={label} />
   ),
 }));
 
@@ -48,5 +48,17 @@ describe('SaveStatusIndicator', () => {
     render(<SaveStatusIndicator />);
     expect(screen.getByText('common.saved')).toBeTruthy();
     expect(screen.queryByTestId('spinner')).toBeNull();
+  });
+
+  it('shows only a symbol on narrow screens and keeps the text for screen readers', () => {
+    mockSavingStatus = 'saving';
+    const { container, rerender } = render(<SaveStatusIndicator />);
+    expect(screen.getByTestId('spinner')).toHaveAttribute('data-label', 'common.saving');
+    expect(screen.getByText('common.saving')).toHaveClass('hidden', 'sm:inline');
+
+    mockSavingStatus = 'saved';
+    rerender(<SaveStatusIndicator />);
+    expect(container.querySelector('svg')).toHaveClass('sm:hidden');
+    expect(screen.getByText('common.saved')).toHaveClass('sr-only', 'sm:not-sr-only');
   });
 });
