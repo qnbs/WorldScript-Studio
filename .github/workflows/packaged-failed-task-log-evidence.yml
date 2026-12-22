@@ -208,8 +208,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
-      - name: Install tauri-driver 2.1.0
-        run: cargo install tauri-driver --locked --version 2.1.0
       - name: Install the app
         env:
           APP: ${{ matrix.app }}
@@ -226,16 +224,26 @@ jobs:
       - name: Probe the engines, then turn voice off
         env:
           APP: ${{ matrix.app }}
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222 --remote-allow-origins=* --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          & "$env:EDGEWEBDRIVER\msedgedriver.exe" --version
-          Start-Process tauri-driver -ArgumentList '--native-driver', "`"$env:EDGEWEBDRIVER\msedgedriver.exe`"" -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
-          for ($i = 0; $i -lt 30; $i++) { try { Invoke-RestMethod http://127.0.0.1:4444/status | Out-Null; break } catch { Start-Sleep 1 } }
-          node scripts/evidence/packaged-failed-task-log.mjs $env:APP_EXE out probe $env:APP
-          $probe = $LASTEXITCODE
-          Start-Sleep 5
-          node scripts/evidence/packaged-failed-task-log.mjs $env:APP_EXE out voice $env:APP
-          if ($LASTEXITCODE -ne 0 -or $probe -ne 0) { exit 1 }
+          Start-Process "$env:EDGEWEBDRIVER\msedgedriver.exe" -ArgumentList '--port=4444', '--verbose' -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
+          $failed = $false
+          foreach ($mode in 'probe', 'voice') {
+            $p = Start-Process -FilePath $env:APP_EXE -PassThru
+            $version = $null
+            for ($i = 0; $i -lt 45 -and -not $version; $i++) { try { $version = Invoke-RestMethod http://127.0.0.1:9222/json/version } catch { Start-Sleep 1 } }
+            Write-Host "RESULT $mode app alive: $(-not $p.HasExited); debugging port: $($version | ConvertTo-Json -Compress)"
+            if (-not $version) {
+              Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 2 -ExpandProperty CommandLine | ForEach-Object { Write-Host "RESULT command line: $_" }
+              exit 1
+            }
+            node scripts/evidence/packaged-failed-task-log.mjs $env:APP_EXE out $mode $env:APP
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep 5
+          }
+          if ($failed) { exit 1 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

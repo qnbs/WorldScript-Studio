@@ -31,21 +31,12 @@ const step = (name, value) => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The driver connects through its own WebView2 arguments, so a second set in the environment would replace them.
-const fakeMicrophone =
+// On Windows the workflow starts the app with a fixed debugging port and the driver attaches to it.
+const capabilities =
   process.platform === 'win32'
-    ? {
-        webviewOptions: {
-          additionalBrowserArguments: [
-            '--use-fake-device-for-media-stream',
-            '--use-fake-ui-for-media-stream',
-          ],
-        },
-      }
-    : {};
-const session = await call('POST', '/session', {
-  capabilities: { alwaysMatch: { 'tauri:options': { application, ...fakeMicrophone } } },
-});
+    ? { browserName: 'webview2', 'ms:edgeOptions': { debuggerAddress: '127.0.0.1:9222' } }
+    : { 'tauri:options': { application } };
+const session = await call('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
 const id = session.sessionId;
 const run = (script, args = []) => call('POST', `/session/${id}/execute/sync`, { script, args });
 const runAsync = (script, args = []) =>
