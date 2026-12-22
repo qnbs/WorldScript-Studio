@@ -635,4 +635,158 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     await Promise.all([first, second]);
     expect(engine.stop).toHaveBeenCalledTimes(1);
   });
+
+  it('revoking Web Speech consent immediately stops an active Web Speech listening or dictation session', async () => {
+    await service.startListening();
+    const engine = await sttEngine();
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(1));
+
+    service.updateConfig({ webSpeechConsentGranted: true });
+    await service.startDictation();
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps a session when another setting changes while the consent value stays the same', async () => {
+    service.updateConfig({ webSpeechConsentGranted: false });
+    await service.startDictation();
+    const engine = await sttEngine();
+    service.updateConfig({ webSpeechConsentGranted: false, speechRate: 1.2 });
+    await settledTick();
+    expect(engine.stop).not.toHaveBeenCalled();
+  });
+
+  it('revoking Web Speech consent leaves an active local STT session running', async () => {
+    vi.mocked(createSttEngine).mockResolvedValueOnce({
+      id: 'whisper',
+      isLocal: true,
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      dispose: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Awaited<ReturnType<typeof createSttEngine>>);
+    const localService = new VoiceCommandService({ enableVoiceWasm: false });
+    await localService.startListening();
+    const engine = await vi.mocked(createSttEngine).mock.results.at(-1)?.value;
+    localService.updateConfig({ webSpeechConsentGranted: false });
+    await settledTick();
+    expect(engine.stop).not.toHaveBeenCalled();
+    await localService.dispose();
+  });
+
+  it('disabling voice immediately stops an active session and cancels TTS speech', async () => {
+    await service.startListening();
+    const engine = await sttEngine();
+    const tts = await vi.mocked(createTtsEngine).mock.results[0]?.value;
+    service.updateConfig({ enabled: false });
+    await vi.waitFor(() => expect(engine.stop).toHaveBeenCalledTimes(1));
+    expect(tts.cancel).toHaveBeenCalled();
+  });
+
+  it('stopping dictation while engine.start() is still pending stops the engine once start resolves', async () => {
+    const engine = await sttEngine();
+    let finishStart!: () => void;
+    vi.mocked(engine.start).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishStart = resolve)),
+    );
+    const starting = service.startDictation();
+    await vi.waitFor(() => expect(engine.start).toHaveBeenCalledTimes(1));
+    await service.stopDictation();
+    vi.mocked(engine.stop).mockClear();
+
+    finishStart();
+    await starting;
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['dictation', () => service.startDictation()],
+    ['listening', () => service.startListening()],
+  ])(
+    'a late cleanup of a stopped dictation start never stops a newer %s session',
+    async (_name, startNewer) => {
+      const engine = await sttEngine();
+      const calls: string[] = [];
+      let finishFirstStart!: () => void;
+      vi.mocked(engine.start)
+        .mockImplementationOnce(() => {
+          calls.push('start 1');
+          return new Promise<void>((resolve) => (finishFirstStart = resolve));
+        })
+        .mockImplementationOnce(async () => {
+          calls.push('start 2');
+        });
+      vi.mocked(engine.stop).mockImplementation(async () => {
+        calls.push('stop');
+      });
+
+      const first = service.startDictation();
+      await vi.waitFor(() => expect(calls).toEqual(['start 1']));
+      await service.stopDictation();
+      const second = startNewer();
+      await settledTick();
+      finishFirstStart();
+      await Promise.all([first, second]);
+
+      expect(calls.at(-1)).toBe('start 2');
+      expect(calls.filter((call) => call === 'start 2')).toHaveLength(1);
+    },
+  );
+
+  it.each<[string, () => Promise<unknown>, (engine: { start: unknown }) => void]>([
+    [
+      'listening session failed to start',
+      () => service.startListening().catch(() => undefined),
+      (engine) =>
+        vi.mocked(engine.start as () => Promise<void>).mockRejectedValueOnce(new Error('denied')),
+    ],
+    [
+      'dictation session failed to start',
+      () => service.startDictation().catch(() => undefined),
+      (engine) =>
+        vi.mocked(engine.start as () => Promise<void>).mockRejectedValueOnce(new Error('denied')),
+    ],
+    [
+      'dictation session was started and stopped again',
+      async () => {
+        await service.startDictation();
+        await service.stopDictation();
+      },
+      () => undefined,
+    ],
+    [
+      'listening session was started and stopped again',
+      async () => {
+        await service.startListening();
+        await service.stopListening();
+      },
+      () => undefined,
+    ],
+  ])(
+    'closes the microphone of a late dictation start after a newer %s',
+    async (_name, runNewer, prepare) => {
+      const engine = await sttEngine();
+      let finishFirstStart!: () => void;
+      vi.mocked(engine.start).mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finishFirstStart = resolve)),
+      );
+      const first = service.startDictation();
+      await vi.waitFor(() => expect(engine.start).toHaveBeenCalledTimes(1));
+      await service.stopDictation();
+      prepare(engine);
+      await runNewer();
+      vi.mocked(engine.stop).mockClear();
+
+      finishFirstStart();
+      await first;
+      expect(engine.stop).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('closes the shared engine when a direct listening start fails', async () => {
+    const engine = await sttEngine();
+    vi.mocked(engine.start).mockRejectedValueOnce(new Error('denied'));
+    await expect(service.startListening()).rejects.toThrow('denied');
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
 });

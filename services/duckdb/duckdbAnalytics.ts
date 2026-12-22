@@ -298,6 +298,7 @@ export function sectionUpsertStatements(
       `INSERT INTO sections (section_id, project_id, title, word_count, status, position, scene_start, indexed_at)
        VALUES ${rows.slice(i, i + SECTION_UPSERT_BATCH_SIZE).join(',\n         ')}
        ON CONFLICT (section_id) DO UPDATE SET
+         title = EXCLUDED.title,
          word_count = EXCLUDED.word_count, status = EXCLUDED.status,
          position = EXCLUDED.position, scene_start = EXCLUDED.scene_start,
          indexed_at = EXCLUDED.indexed_at`,

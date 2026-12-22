@@ -164,4 +164,37 @@ describe('useStoredApiKeyDraft', () => {
     await act(() => expect(result.current.save()).rejects.toThrow('quota'));
     expect(result.current.isSaving).toBe(false);
   });
+
+  it('does not overwrite a user-typed draft when the initial stored-key lookup resolves late', async () => {
+    let resolveLoad: (value: string | null) => void = () => {};
+    vi.mocked(storageService.getApiKey).mockImplementationOnce(
+      () => new Promise((resolve) => (resolveLoad = resolve)),
+    );
+    const { result } = renderHook(() => useStoredApiKeyDraft('openai'));
+    act(() => result.current.setValue('sk-user-typed'));
+    await act(async () => {
+      resolveLoad('sk-old-stored');
+    });
+    expect(result.current.value).toBe('sk-user-typed');
+  });
+
+  it('ignores a stale getApiKey result from a previous provider after switching providers', async () => {
+    let resolveFirst: (value: string | null) => void = () => {};
+    let resolveSecond: (value: string | null) => void = () => {};
+    vi.mocked(storageService.getApiKey)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)));
+    const { result, rerender } = renderHook(({ provider }) => useStoredApiKeyDraft(provider), {
+      initialProps: { provider: 'openai' },
+    });
+    rerender({ provider: 'grok' });
+    await act(async () => {
+      resolveSecond('xai-current');
+    });
+    expect(result.current.value).toBe('xai-current');
+    await act(async () => {
+      resolveFirst('sk-stale-openai');
+    });
+    expect(result.current.value).toBe('xai-current');
+  });
 });

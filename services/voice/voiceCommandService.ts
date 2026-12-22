@@ -80,6 +80,10 @@ export interface VoiceServiceConfig {
   dictationAutoPunctuation: boolean;
   /** When true, prefers WasmSttEngine (Whisper) + SileroVadEngine over Web Speech API. */
   enableVoiceWasm: boolean;
+  /** Live master enable flag; setting false terminates active sessions and speech immediately. */
+  enabled?: boolean | undefined;
+  /** Live Web Speech GDPR consent flag; setting false terminates an active cloud STT session immediately. */
+  webSpeechConsentGranted?: boolean | undefined;
 }
 
 export class VoiceCommandService {
@@ -107,6 +111,10 @@ export class VoiceCommandService {
   /** Bumped by every dictation stop: a dictation start that is still preparing then never starts the engine. */
   private dictationClaim = 0;
   private dictationStop: Promise<void> | null = null;
+  /** Numbers the engine starts (listening and dictation), so that each one can be told apart. */
+  private engineStarts = 0;
+  /** The start whose session uses the shared engine; 0 when none does, because it was stopped or failed. */
+  private engineOwner = 0;
   /** The command-listening stop in progress; a second stop awaits it instead of tearing down again. */
   private commandStop: Promise<void> | null = null;
   /** Settles when a command-listening start finishes, so a dictation start can take over only afterwards. */
@@ -382,6 +390,7 @@ export class VoiceCommandService {
 
       this.emit({ type: 'listening-started', timestamp: Date.now() });
 
+      this.engineOwner = ++this.engineStarts;
       let capture: { stop(): Promise<void> } = stt;
       // QNBS-v3: Route through VoiceActivityCoordinator when Whisper WASM is active —
       // feeds PCM frames to the VAD and triggers STT on detected speech boundaries.
@@ -395,10 +404,7 @@ export class VoiceCommandService {
           (error) => this.handleSttError(error),
         );
       } else {
-        await stt.start(
-          (result) => this.handleSttResult(result),
-          (error) => this.handleSttError(error),
-        );
+        await this.startOwnedEngine(stt, (result) => this.handleSttResult(result));
       }
 
       // A stop while the engine started may have run before it was running: end it here, and leave no timer behind.
@@ -426,6 +432,7 @@ export class VoiceCommandService {
           /* best-effort teardown */
         }
         this.coordinator = null;
+        this.engineOwner = 0;
       }
       throw err;
     } finally {
@@ -523,12 +530,38 @@ export class VoiceCommandService {
     if (this.isDictating || this.dictationStop) await this.stopDictation();
   }
 
-  private async startDictationEngine(engine: SttEngine, claim: number): Promise<void> {
+  /** Starts the engine for the session that owns it now, and closes it again when that start fails. */
+  private async startOwnedEngine(
+    engine: SttEngine,
+    onResult: (result: SttResult) => void,
+  ): Promise<void> {
+    const owner = this.engineOwner;
     try {
-      await engine.start(
-        (result) => this.handleDictationResult(result),
-        (error) => this.handleSttError(error),
-      );
+      await engine.start(onResult, (error) => this.handleSttError(error));
+    } catch (err) {
+      // An older start may have opened the shared engine meanwhile and left it to this session.
+      if (this.engineOwner === owner) await this.releaseEngine(engine);
+      throw err;
+    }
+  }
+
+  private async releaseEngine(engine: SttEngine): Promise<void> {
+    this.engineOwner = 0;
+    try {
+      await engine.stop();
+    } catch (err) {
+      logger.warn('Voice engine did not stop cleanly', err);
+    }
+  }
+
+  private async startDictationEngine(engine: SttEngine, claim: number): Promise<void> {
+    const owner = ++this.engineStarts;
+    this.engineOwner = owner;
+    try {
+      await this.startOwnedEngine(engine, (result) => this.handleDictationResult(result));
+      // QNBS-v3 (#1262): a stop or consent revocation while engine.start() awaited must not leave the microphone open, but a newer session on the same engine must survive this cleanup.
+      const ownedByNewer = this.engineOwner !== 0 && this.engineOwner !== owner;
+      if (claim !== this.dictationClaim && !ownedByNewer) await this.releaseEngine(engine);
     } catch (err) {
       // QNBS-v3 (#556, #1265): a failed start must not leave dictation shown as active, but only while it still owns the session.
       if (claim === this.dictationClaim) {
@@ -573,6 +606,7 @@ export class VoiceCommandService {
       this.listeningTimer = null;
     }
 
+    this.engineOwner = 0;
     this.d(setVoiceMode('inactive'));
     this.d(setDictationActive(false));
 
@@ -599,6 +633,7 @@ export class VoiceCommandService {
   private async drainDictation(): Promise<void> {
     try {
       // QNBS-v3 (#556): stop the engine first; its last window is transcribed while dictation is still active, so the editor gets it.
+      this.engineOwner = 0;
       if (this.isDictating && this.sttEngine) await this.sttEngine.stop();
     } finally {
       this.isDictating = false;
@@ -752,13 +787,36 @@ export class VoiceCommandService {
 
   // ── Configuration ──────────────────────────────────────────────────────────
 
+  private hasActiveCapture(): boolean {
+    return this.isDictating || this.listeningTimer !== null || this.isStarting;
+  }
+
+  private enforcePrivacyConfig(
+    config: Partial<VoiceServiceConfig>,
+    previousConsent: boolean | undefined,
+  ): void {
+    if (config.ttsMuted === true) this.cancelSpeech();
+    // QNBS-v3 (#1262): disabling voice or revoking GDPR Web Speech consent must terminate live audio capture immediately.
+    if (config.enabled === false) {
+      if (this.hasActiveCapture()) void this.stopListening();
+      this.cancelSpeech();
+      return;
+    }
+    // Only a withdrawal ends the session: an unrelated setting change must not cancel a start whose consent dialog is open.
+    if (config.webSpeechConsentGranted === false && previousConsent !== false) {
+      this.endWebSpeechSession();
+    }
+  }
+
   updateConfig(config: Partial<VoiceServiceConfig>): void {
     const engineChanged = ENGINE_CONFIG_KEYS.some(
       (key) => key in config && config[key] !== this.config[key],
     );
+    const previousConsent = this.config.webSpeechConsentGranted;
     this.config = { ...this.config, ...config };
     this.feedbackService.setFeedbackLevel(this.config.feedbackLevel);
     this.feedbackService.setMuted(this.config.ttsMuted);
+    this.enforcePrivacyConfig(config, previousConsent);
     // QNBS-v3 (#1261): never torn down from here (a start may be using the engines); the next start applies the change itself.
     if (engineChanged) this.engineChoiceChanged = true;
   }
