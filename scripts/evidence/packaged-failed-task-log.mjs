@@ -324,10 +324,10 @@ async function runVoice() {
   await watchTracks();
 
   await click('start dictation', await panelButton('Start dictation'));
-  if (!(await until((t) => t.dictation > 0, 120000))) {
-    await shot('03-no-microphone');
-    step('tracks', await tracks());
-    throw new Error('POSITIVE CONTROL MISSING: dictation never opened the microphone');
+  if (!(await until((t) => t.dictation > 0, 60000))) {
+    await shot('03-no-dictation');
+    step('NOT TESTABLE: dictation does not keep the microphone open in this app', await tracks());
+    return listening();
   }
   // Hands off for longer than the listening timeout: whatever closes the microphone later is the switch, not a timer.
   await sleep(20000);
@@ -369,14 +369,54 @@ async function runVoice() {
     throw new Error('a start that was still running left the microphone open');
 }
 
+// Command listening ends by itself after 8 s, so only a close clearly before that proves the switch.
+async function listening() {
+  const listen = async (label) => {
+    await click(label, await panelButton('Start listening'));
+    if (!(await until((t) => t.dictation > 0, 60000))) {
+      step('tracks', await tracks());
+      await shot('05-no-listening');
+      throw new Error('NOT TESTABLE: command listening does not open the microphone either');
+    }
+  };
+  await listen('start listening (control)');
+  let from = Date.now();
+  await until((t) => t.dictation === 0, 20000);
+  const alone = Date.now() - from;
+  step('listening ends by itself after ms', alone);
+  if (alone < 5000)
+    throw new Error('CONTROL: listening ends too early to tell the switch from the timer');
+  await sleep(1000);
+  await listen('start listening');
+  await sleep(1000);
+  await click('voice off while listening', await masterSwitch());
+  from = Date.now();
+  await until((t) => t.dictation === 0, 20000);
+  const off = Date.now() - from;
+  step('microphone closed after turning voice off, ms', {
+    off,
+    ...(await tracks()),
+    recorders: recorderList(),
+  });
+  if (BUS === '1.29.10') {
+    if (off < 3000) throw new Error('CONTROL: 1.29.10 closes the microphone at once too');
+  } else if (off >= 3000) throw new Error('the microphone stayed open after voice was turned off');
+}
+
 // Dictation asks for a sample rate, the level meter for plain audio; that tells the two microphone users apart.
 const watchTracks = () =>
-  run(`window.__mic = [];
+  run(`window.__mic = []; window.__errors = []; window.__from = performance.now();
+    const note = (what, e) => window.__errors.push(Math.round(performance.now() - window.__from) + ' ms ' + what + ': ' + (e?.name ?? '') + ' ' + String(e?.message ?? e).slice(0, 300));
+    for (const level of ['error', 'warn']) { const old = console[level]; console[level] = (...args) => { note('console.' + level, args.map((x) => x?.message ?? (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ')); old.apply(console, args); }; }
+    addEventListener('unhandledrejection', (e) => note('unhandledrejection', e.reason));
+    const wrap = (owner, name) => { const Old = owner[name]; if (!Old) return note('missing', name); owner[name] = new Proxy(Old, { construct(T, args, N) { try { return Reflect.construct(T, args, N); } catch (e) { note('new ' + name + '(' + JSON.stringify(args.slice(name === 'MediaRecorder' ? 1 : 0)) + ')', e); throw e; } } }); };
+    wrap(window, 'AudioContext'); wrap(window, 'MediaRecorder');
+    for (const [proto, method] of [[MediaRecorder.prototype, 'start'], [AudioContext.prototype, 'createMediaStreamSource']]) { const old = proto[method]; proto[method] = function (...args) { try { return old.apply(this, args); } catch (e) { note(method, e); throw e; } }; }
     const media = navigator.mediaDevices, original = media.getUserMedia.bind(media);
-    media.getUserMedia = async (c) => { const s = await original(c); for (const t of s.getAudioTracks()) window.__mic.push({ kind: c?.audio?.sampleRate ? 'dictation' : 'meter', t }); return s; };`);
+    media.getUserMedia = async (c) => { const s = await original(c); for (const t of s.getAudioTracks()) window.__mic.push({ at: Math.round(performance.now() - window.__from), kind: c?.audio?.sampleRate ? 'dictation' : 'meter', t }); return s; };`);
 const tracks = () =>
   run(`const live = (k) => window.__mic.filter((m) => m.kind === k && m.t.readyState === 'live').length;
-    return { dictation: live('dictation'), meter: live('meter'), openedSoFar: window.__mic.length };`);
+    return { dictation: live('dictation'), meter: live('meter'), openedSoFar: window.__mic.map((m) => m.kind + ' at ' + m.at + ' ms'), errors: window.__errors };`);
 async function until(ok, timeoutMs) {
   const end = Date.now() + timeoutMs;
   for (;;) {
