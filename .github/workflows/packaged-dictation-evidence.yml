@@ -1,0 +1,172 @@
+# Throwaway evidence workflow for #1474 and #1475. It lives only on an evidence branch and is never merged.
+name: Packaged dictation evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/dictation-*'
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE_RUN: '@RUN@'
+
+jobs:
+  linux:
+    name: Dictation on Linux (${{ matrix.variant }})
+    if: "!startsWith(github.event.head_commit.message, 'evidence(build)')"
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [new-bare, new-plugins, old-bare]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VARIANT: ${{ matrix.variant }}
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Reuse the published package
+        if: matrix.variant == 'old-bare'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: old
+          key: published-1.29.11-amd64-deb
+      - name: Get the package
+        run: |
+          set -euo pipefail
+          mkdir -p pkg out
+          if [ "$VARIANT" = old-bare ]; then
+            test -n "$(find old -name '*.deb' 2>/dev/null)" || gh release download v1.29.11 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.11_amd64.deb' --dir old
+            want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.11" --jq '.assets[] | select(.name | endswith("_1.29.11_amd64.deb")) | .digest')"
+            test "sha256:$(sha256sum old/*.deb | cut -d' ' -f1)" = "$want"
+            cp old/*.deb pkg/app.deb
+          else
+            gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-ubuntu-22.04 --dir cand
+            cp "$(find cand -name '*_amd64.deb' -print -quit)" pkg/app.deb
+          fi
+          sha256sum pkg/app.deb
+      - name: Install the app, its driver and a sound server
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          extra=(); [ "$VARIANT" != new-plugins ] || extra=(gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav)
+          bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb pulseaudio gstreamer1.0-pulseaudio gstreamer1.0-plugins-good libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0 "${extra[@]}"
+          sudo dpkg -i pkg/app.deb
+          dpkg -l | grep -E 'gstreamer1.0-(plugins|libav)' | awk '{print "RESULT", $2, $3}'
+      - name: Reuse tauri-driver
+        id: driver
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-2.1.0-ubuntu-22.04
+      - name: Install tauri-driver 2.1.0
+        if: steps.driver.outputs.cache-hit != 'true'
+        run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Start the display, a synthetic microphone and the driver
+        run: |
+          set -euo pipefail
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink sink_name=synthetic
+          pactl load-module module-remap-source master=synthetic.monitor source_name=synthetic_mic source_properties=device.description=SyntheticMic
+          pactl set-default-source synthetic_mic
+          nohup Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          DISPLAY=:99 nohup tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status > /dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4444/status
+      - name: Try to dictate
+        run: node scripts/evidence/packaged-dictation.mjs /usr/bin/worldscript-studio out message "$VARIANT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dictation-linux-${{ matrix.variant }}
+          path: out/
+          retention-days: 14
+
+  dictate:
+    name: Dictation on macOS (${{ matrix.variant }})
+    if: "!startsWith(github.event.head_commit.message, 'evidence(build)')"
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [as-packaged]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the candidate and build the accessibility helper
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-macos-latest --dir pkg
+          hdiutil attach "$(find pkg -name '*_aarch64.dmg' -print -quit)" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m" > /dev/null
+          APP="/Applications/WorldScript Studio.app"
+          cp -R "$RUNNER_TEMP/m/WorldScript Studio.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/m" > /dev/null
+          if [ "$VARIANT" = declared ]; then
+            for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
+              /usr/libexec/PlistBuddy -c "Add :$key string Evidence run for dictation" "$APP/Contents/Info.plist"
+            done
+            codesign --force --deep -s - "$APP"
+          fi
+          for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription CFBundleShortVersionString; do
+            echo "RESULT $key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Contents/Info.plist")"
+          done
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          swiftc -O scripts/evidence/ax.swift -o ax
+          system_profiler SPAudioDataType | head -30
+      - name: Start dictation in the manuscript
+        run: |
+          set -uo pipefail
+          APP="/Applications/WorldScript Studio.app"
+          state() { if kill -0 "$PID" 2>/dev/null; then echo "RESULT $1: app running"; else echo "RESULT $1: app GONE"; fi; screencapture -x "out/$1.png" || true; }
+          log stream --style compact --predicate 'subsystem == "com.apple.TCC" OR process == "tccd"' > out/tcc.log 2>&1 &
+          sleep 2
+          open "$APP"; sleep 12
+          PID="$(pgrep -f 'WorldScript Studio.app/Contents/MacOS' | head -1)"
+          ./ax "$PID" dump > out/01-start.txt; state 01-start
+          ./ax "$PID" press EN 5 || true
+          ./ax "$PID" press 'Load demo project' 20; sleep 4
+          ./ax "$PID" press Manuscript 10; sleep 4
+          ./ax "$PID" dump > out/02-manuscript.txt; state 02-manuscript
+          ./ax "$PID" press 'Start dictation' 10; sleep 4
+          ./ax "$PID" dump > out/03-after-press.txt; state 03-after-press
+          ./ax "$PID" press 'Acknowledge & Enable' 5 || grep -i 'AXButton' out/03-after-press.txt | tail -8
+          sleep 14; ./ax "$PID" dump > out/04-dictation.txt; state 04-dictation
+          echo "RESULT behind the dialog for more than 8 s: $(grep -E 'AXButton' out/04-dictation.txt | grep -iE '(start|stop) dictation' | tr '\n' ';')"
+          grep -iE 'No speech was|dictation could|denied' out/04-dictation.txt | sed 's/^/RESULT message: /' || true
+          # Declining the system dialog must end in our message. The dialog belongs to another process.
+          for name in UserNotificationCenter universalAccessAuthWarn; do D="$(pgrep -x "$name" | head -1)"; [ -n "$D" ] || continue; ./ax "$D" dump | sed "s/^/DIALOG $name /"; ./ax "$D" press "Don’t Allow" 5 || ./ax "$D" press "Don't Allow" 3 || true; done
+          for i in 1 2 3 4 5 6; do sleep 1; ./ax "$PID" dump > "out/05-declined-$i.txt"; done; state 05-declined
+          grep -hiE 'Microphone access was denied|not available here|could not start' out/05-declined-*.txt | sort -u | sed 's/^/RESULT after declining: /' || true
+          echo "RESULT button after declining: $(grep -hE 'AXButton' out/05-declined-6.txt | grep -iE '(start|stop) dictation' | tr '\n' ';')"
+          grep -E 'kTCCServiceMicrophone|kTCCServiceSpeechRecognition|usage description|NSMicrophone|NSSpeech' out/tcc.log | cut -c1-600 | head -25 | sed 's/^/TCC /'
+          grep -E 'AXButton' out/04-dictation.txt | grep -iE 'dictation|allow|ok$' | sed 's/^/AFTER /'
+          find "$HOME/Library/Logs/DiagnosticReports" -type f | sed 's/^/CRASH /'
+          cp "$HOME"/Library/Logs/DiagnosticReports/*orld* out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-mic-${{ matrix.variant }}
+          path: out/
+          retention-days: 14
