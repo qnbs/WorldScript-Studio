@@ -1,0 +1,12 @@
+# Snyk policy. Every ignore needs a reason and an expiry date; Snyk reports the finding again after that date.
+version: v1.25.0
+ignore:
+  SNYK-JS-ADMZIP-23787353:
+    - '*':
+        reason: >-
+          CVE-2026-144590 (adm-zip through 0.6.1, crash in extractAllToAsync), no fixed version exists. Only path:
+          @huggingface/transformers > onnxruntime-node > adm-zip. onnxruntime-node uses it only in its install script,
+          which allowBuilds in pnpm-workspace.yaml denies. The web and desktop apps do not ship onnxruntime-node.
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-12-22T00:00:00.000Z
+patch: {}

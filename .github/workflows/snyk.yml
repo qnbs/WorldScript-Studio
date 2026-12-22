@@ -1,0 +1,114 @@
+name: Snyk Security Signal
+
+# Weekly additional signal next to the daily OSV scan (security-scheduled.yml). It is not a merge gate and scans npm only;
+# Cargo stays with OSV. Without SNYK_TOKEN the run reports "skipped", never "clean".
+
+on:
+  schedule:
+    - cron: '43 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snyk-security-signal
+  cancel-in-progress: true
+
+jobs:
+  snyk:
+    name: Snyk dependency scan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # .mcp has its own package.json without a lockfile, so Snyk cannot resolve it without an install.
+      SNYK_ARGS: --all-projects --exclude=.mcp --policy-path=.snyk
+    steps:
+      - name: Detect SNYK_TOKEN
+        id: token
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -n "$SNYK_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SNYK_TOKEN is not configured. The Snyk scan was skipped. This is not a clean result."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # QNBS-v3: the setup action installs one fixed CLI version and checks its SHA-256; snyk/actions/node would run a mutable image tag.
+      - name: Install the Snyk CLI
+        id: cli
+        if: steps.token.outputs.present == 'true'
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
+        with:
+          snyk-version: v1.1310.0
+
+      # The lockfile is enough for the scan, so nothing is installed and no package script runs next to the token.
+      - name: Scan
+        id: scan
+        if: steps.token.outputs.present == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          snyk test $SNYK_ARGS --severity-threshold=high --json-file-output=snyk.json
+          code=$?
+          case "$code" in
+            0) result=clean ;;
+            1) result=findings ;;
+            *) result=error ;;
+          esac
+          # A result counts only when the root and every workspace were really tested.
+          if [ "$result" != error ]; then
+            jq -r '(if type == "array" then . else [.] end)[] | "\(.displayTargetFile) \(.dependencyCount)"' snyk.json > coverage.txt
+            root="$(awk '$1 == "package.json" { print $2 }' coverage.txt)"
+            [ "${root:-0}" -ge 100 ] || { echo "::error::root project: ${root:-0} dependencies tested"; result=incomplete; }
+            for file in packages/*/package.json; do
+              grep -q "^$file " coverage.txt || { echo "::error::$file was not tested"; result=incomplete; }
+            done
+          fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          [ "$result" = clean ]
+
+      # Findings must not stop the snapshot; otherwise the Snyk account would keep an old state or none.
+      - name: Update the Snyk account
+        id: monitor
+        if: always() && steps.cli.outcome == 'success'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          # shellcheck disable=SC2086
+          snyk monitor $SNYK_ARGS
+
+      - name: Summarize
+        if: always()
+        env:
+          TOKEN_PRESENT: ${{ steps.token.outputs.present }}
+          RESULT: ${{ steps.scan.outputs.result }}
+          MONITOR: ${{ steps.monitor.outcome }}
+        run: |
+          {
+            echo "## Snyk signal"
+            echo ""
+            if [ "$TOKEN_PRESENT" != true ]; then
+              echo "- Result: **skipped**. SNYK_TOKEN is not configured. This is not a clean scan."
+            else
+              echo "- Result at severity high: **${RESULT:-error}**"
+              echo "- Snyk account updated: \`$MONITOR\`"
+              if [ -s coverage.txt ]; then
+                echo ""
+                echo "| Project | Dependencies tested |"
+                echo "| --- | --- |"
+                awk '{ print "| `" $1 "` | " $2 " |" }' coverage.txt
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
