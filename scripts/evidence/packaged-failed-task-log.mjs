@@ -259,15 +259,18 @@ async function runProbe() {
 }
 
 // Microphone state as the audio server sees it, independent of the page.
-const recorders = () =>
+// The synthetic microphone is itself a recorder of its sink; only other recorders count.
+const recorderList = () =>
   execFileSync('pactl', ['list', 'short', 'source-outputs'], { encoding: 'utf8' })
     .split('\n')
-    .filter(Boolean).length;
+    .filter(Boolean);
+const recorders = () =>
+  recorderList().filter((line) => !line.includes('module-remap-source')).length;
 async function microphone(label, want, timeoutMs) {
   const end = Date.now() + timeoutMs;
   while (recorders() > 0 !== want && Date.now() < end) await sleep(250);
   const open = recorders() > 0;
-  step(`microphone ${label}`, open ? 'open' : 'closed');
+  step(`microphone ${label}`, { state: open ? 'open' : 'closed', recorders: recorderList() });
   return open;
 }
 const openSettings = async (page) => {
