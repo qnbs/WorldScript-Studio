@@ -1,0 +1,80 @@
+# Throwaway evidence workflow for #1475. It lives only on an evidence branch and is never merged.
+name: macOS microphone evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/macos-mic-*'
+
+permissions:
+  contents: read
+
+jobs:
+  dictate:
+    name: Dictation on macOS (${{ matrix.variant }})
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Package built from PR 1477; the control without the declarations is run 51067381705.
+        variant: [as-packaged]
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the candidate and build the accessibility helper
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          gh run download 51087049288 --repo "$GITHUB_REPOSITORY" --name tauri-bundle-macos-latest --dir pkg
+          hdiutil attach "$(find pkg -name '*_aarch64.dmg' -print -quit)" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m" > /dev/null
+          APP="/Applications/WorldScript Studio.app"
+          cp -R "$RUNNER_TEMP/m/WorldScript Studio.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/m" > /dev/null
+          if [ "$VARIANT" = declared ]; then
+            for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
+              /usr/libexec/PlistBuddy -c "Add :$key string Evidence run for dictation" "$APP/Contents/Info.plist"
+            done
+            codesign --force --deep -s - "$APP"
+          fi
+          for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription CFBundleShortVersionString; do
+            echo "RESULT $key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Contents/Info.plist")"
+          done
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          swiftc -O scripts/evidence/ax.swift -o ax
+          system_profiler SPAudioDataType | head -30
+      - name: Start dictation in the manuscript
+        run: |
+          set -uo pipefail
+          APP="/Applications/WorldScript Studio.app"
+          state() { if kill -0 "$PID" 2>/dev/null; then echo "RESULT $1: app running"; else echo "RESULT $1: app GONE"; fi; screencapture -x "out/$1.png" || true; }
+          log stream --style compact --predicate 'subsystem == "com.apple.TCC" OR process == "tccd"' > out/tcc.log 2>&1 &
+          sleep 2
+          open "$APP"; sleep 12
+          PID="$(pgrep -f 'WorldScript Studio.app/Contents/MacOS' | head -1)"
+          ./ax "$PID" dump > out/01-start.txt; state 01-start
+          ./ax "$PID" press EN 5 || true
+          ./ax "$PID" press 'Load demo project' 20; sleep 4
+          ./ax "$PID" press Manuscript 10; sleep 4
+          ./ax "$PID" dump > out/02-manuscript.txt; state 02-manuscript
+          ./ax "$PID" press 'Start dictation' 10; sleep 4
+          ./ax "$PID" dump > out/03-after-press.txt; state 03-after-press
+          ./ax "$PID" press 'Acknowledge & Enable' 5 || grep -i 'AXButton' out/03-after-press.txt | tail -8
+          sleep 8; ./ax "$PID" dump > out/04-dictation.txt; state 04-dictation
+          grep -E 'kTCCServiceMicrophone|kTCCServiceSpeechRecognition|usage description|NSMicrophone|NSSpeech' out/tcc.log | cut -c1-600 | head -25 | sed 's/^/TCC /'
+          grep -E 'AXButton' out/04-dictation.txt | grep -iE 'dictation|allow|ok$' | sed 's/^/AFTER /'
+          find "$HOME/Library/Logs/DiagnosticReports" -type f | sed 's/^/CRASH /'
+          cp "$HOME"/Library/Logs/DiagnosticReports/*orld* out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-mic-${{ matrix.variant }}
+          path: out/
+          retention-days: 14
