@@ -94,7 +94,7 @@ export function DuckDbMigrationBanner() {
               shrink-0
               rounded-[var(--radius-sc-sm)]
               p-1
-              text-[var(--sc-text-tertiary)]
+              text-[var(--sc-text-muted)]
               hover:bg-[var(--sc-surface-raised)]
               hover:text-[var(--sc-text-primary)]
               focus-visible:ring-2

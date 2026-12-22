@@ -84,7 +84,7 @@ export const VoiceSettingsSection: FC = () => {
           {voice.enabled && (
             <>
               {/* Privacy Notice */}
-              <div className="rounded-lg border border-[var(--sc-info)]/30 bg-[var(--sc-info)]/10 p-3">
+              <div className="rounded-lg border border-[var(--sc-info-border)] bg-[var(--sc-info-bg)] p-3">
                 <p className="text-xs text-[var(--sc-text-secondary)]">
                   {t('settings.voice.privacyNotice')}
                 </p>

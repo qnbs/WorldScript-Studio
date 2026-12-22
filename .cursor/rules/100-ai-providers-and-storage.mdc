@@ -4,42 +4,67 @@ globs: app/listenerMiddleware.ts,app/persistenceCoordinator.ts,app/persistedStat
 alwaysApply: false
 ---
 
-# KI-Anbieter, Speicher & Workspace-Pakete
+# AI providers, storage and workspace packages
 
-## Orchestrierung (kanonisch)
+## Orchestration
 
-- Einstieg **`services/ai/index.ts`**: Strangler neben Legacy; Writer-Streaming → **`writer`-Slice**, Manuskript erst nach **Accept**.
-- Netzwerk-KI: **`aiProviderService.ts`**, **`geminiService.ts`** — keine parallele SDK-Init in Komponenten.
-- Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/openai`): new paths belong in `services/ai/` and `hooks/useWorldScriptAI.ts`; do not duplicate retry logic.
-- **`assertCloudAiAllowed`:** Cloud nur wenn Policy/Settings es erlauben.
+- Entry point: `services/ai/index.ts`, a strangler beside the legacy paths. Its header comment
+  maps legacy thunks to their replacements. Writer streaming goes to the `writer` slice; the
+  manuscript changes only after Accept.
+- Network AI goes through `services/aiProviderService.ts` and `services/geminiService.ts`;
+  components never initialise an SDK themselves.
+- Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/openai`): new paths belong in `services/ai/`
+  and `hooks/useWorldScriptAI.ts`; do not duplicate retry logic.
+- Cloud calls pass `assertCloudAiAllowed` / `assertCloudAiAllowedSync` from
+  `services/ai/aiPolicy.ts`, which reads the active AI mode: `local` and `eco` block cloud
+  calls, `hybrid` and `cloud` allow them.
 
-## Hybrid & lokale Inferenz
+## Hybrid and local inference
 
-- Presets: Ollama/LM Studio/vLLM via `settings.advancedAi`; Cloud-Router über `openAiCompatibleBaseUrl` + Key-Slot.
-- Fallback-Kette in `aiProviderService` für Legacy-Thunks respektieren.
-- WebLLM/GPU: **`gpuResourceManager`**, Tab-Leader (`packages/ai-core` / BroadcastChannel) — kein zweiter schwerer Inferenz-Tab.
-- WebLLM offload follows ADR 0005: keep the dedicated worker-first pool, capability-based main-thread fallback, and progress bridge; do not couple it to `enableWorkerBusV2` or move model loading back to the UI thread.
-- Lokales RAG/Embeddings: bestehende Speicher (`saveRagVectors`), chunked yields; `@huggingface/transformers` nur über etablierte Pfade.
+- Local presets (Ollama, LM Studio, vLLM) live in `settings.advancedAi`; cloud routers use
+  `openAiCompatibleBaseUrl` plus their own key slot.
+- Respect the fallback chain in `services/aiProviderService.ts` for legacy thunks.
+- WebLLM and GPU work go through `gpuResourceManager` and the tab leader (`packages/ai-core`,
+  BroadcastChannel); never start a second heavy inference tab.
+- WebLLM offload follows ADR 0005: keep the dedicated worker-first pool, the capability-based
+  main-thread fallback and the progress bridge; do not couple it to `enableWorkerBusV2` or move
+  model loading back to the UI thread.
+- Local RAG and embeddings use the existing stores (`saveRagVectors`) with chunked yields;
+  `@huggingface/transformers` only through the established paths.
 
 ## Google GenAI
 
-- Facade `geminiService.ts`, Typen `types.ts`; Schema/Streaming wie im Bestand.
+- The facade is `services/geminiService.ts`, the types are in `types.ts`; keep the existing
+  schema and streaming patterns.
 
-## IndexedDB & Storage
+## IndexedDB and storage
 
-- Zugriff über `dbService.ts`, `storageService.ts`, **`storageBackend.ts`** (`saveEnvelopeFromProjectData` — kein roher Cast im Listener).
-- Record-Keys/Migrationen nicht willkürlich umbenennen; Scene-Revisions → `sceneRevisionService.ts` (eigener Store).
-- `checkStorageHealth()` in `services/dbInitialization.ts` — liefert `StorageHealth`; wird beim App-Start ausgeführt (Low-Storage-Toast).
-- Kollaboration: nur **eine** CRDT-Schicht (`collaborationService.ts` + Yjs). RTCDataChannel-Verschlüsselung lebt in `packages/collab-transport`; Änderungen folgen `VENDOR-FORKS.md` und `pnpm run verify:vendor` — keine parallele Schicht implementieren.
+- Access goes through `services/dbService.ts`, `services/storageService.ts` and
+  `services/storageBackend.ts` (`saveEnvelopeFromProjectData`, never a raw cast in a listener).
+- Unknown, malformed or future data is preserved and refused, never normalised or dropped; see
+  the preserve-first rules in `AGENTS.md`. Persistence changes are a binding-tier PR scope.
+- Do not rename record keys or migrations casually. Scene revisions have their own store in
+  `services/sceneRevisionService.ts`.
+- A new nested settings object updates both `normalizePersistedSettings`
+  (`services/storage/idbProjectStore.ts`) and `setSettings` (`features/settings/settingsSlice.ts`).
+- `checkStorageHealth()` in `services/dbInitialization.ts` returns a `StorageHealth` and runs at
+  startup (the low-storage toast).
+- Collaboration has exactly one CRDT layer (`services/collaborationService.ts` plus Yjs).
+  RTCDataChannel encryption lives in `packages/collab-transport`; changes follow
+  `VENDOR-FORKS.md` and `pnpm run verify:vendor`.
 
 ## Privacy
 
-- Offline-first: keine stillen Cloud-Uploads; neue Netzwerkpfade dokumentieren und nutzersteuerbar halten.
+- Offline-first: no silent cloud uploads. Document every new network path and keep it under
+  user control.
 
 <example>
-Neuer Writer-Stream: Hook/`streamText` in `services/ai/`, Redux-Update im `writer`-Slice; Cloud-Gate via `assertCloudAiAllowed`.
+A new writer stream: a hook with `streamText` in `services/ai/`, the Redux update in the
+`writer` slice, the cloud gate through `assertCloudAiAllowed`.
 </example>
 
 <example type="invalid">
-`new GoogleGenAI({ apiKey: '…' })` in `components/`; zweites IndexedDB-Schema für Projektstate; WebLLM ohne Tab-Leader auf allen Tabs starten.
+`new GoogleGenAI({ apiKey: '…' })` in `components/`; a second IndexedDB schema for project
+state; WebLLM started in every tab without the tab leader; a settings object added to the slice
+defaults but not to `normalizePersistedSettings`.
 </example>

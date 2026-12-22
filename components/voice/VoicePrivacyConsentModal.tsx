@@ -61,7 +61,7 @@ export default function VoicePrivacyConsentModal({
           <button
             type="button"
             onClick={handleAcknowledge}
-            className="rounded-sc-md bg-[var(--sc-interactive-primary)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-interactive)] hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] outline-none"
+            className="rounded-sc-md bg-[var(--sc-accent)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] outline-none"
           >
             {t('settings.voice.privacy.consentAcknowledge')}
           </button>

@@ -46,7 +46,7 @@ function AdapterCard({ adapter }: { adapter: LoraAdapter }) {
       className={`rounded-sc-lg border p-4 transition-colors ${
         adapter.isActive
           ? 'border-[var(--sc-border-focus)] bg-[var(--sc-surface-raised)]'
-          : 'border-[var(--sc-border-default)] bg-[var(--sc-surface-base)]'
+          : 'border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]'
       }`}
       aria-label={adapter.name}
     >
@@ -55,7 +55,7 @@ function AdapterCard({ adapter }: { adapter: LoraAdapter }) {
           <div className="flex items-center gap-2">
             <h3 className="truncate font-medium text-[var(--sc-text-primary)]">{adapter.name}</h3>
             {adapter.isActive && (
-              <span className="shrink-0 rounded-full bg-[var(--sc-interactive-primary)] px-2 py-0.5 text-xs text-[var(--sc-text-on-accent)]">
+              <span className="shrink-0 rounded-full bg-[var(--sc-accent)] px-2 py-0.5 text-xs text-[var(--sc-text-on-accent)]">
                 {t('lora.adapter.active')}
               </span>
             )}
@@ -66,7 +66,7 @@ function AdapterCard({ adapter }: { adapter: LoraAdapter }) {
             {adapter.version !== undefined && ` · v${adapter.version}`}
           </p>
           {adapter.description && (
-            <p className="mt-1 text-xs text-[var(--sc-text-tertiary)] line-clamp-2">
+            <p className="mt-1 text-xs text-[var(--sc-text-muted)] line-clamp-2">
               {adapter.description}
             </p>
           )}
@@ -76,7 +76,7 @@ function AdapterCard({ adapter }: { adapter: LoraAdapter }) {
           <button
             type="button"
             onClick={handleToggle}
-            className="rounded-sc-md bg-[var(--sc-surface-raised)] px-3 py-1 text-xs font-medium text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-elevated)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+            className="rounded-sc-md bg-[var(--sc-surface-raised)] px-3 py-1 text-xs font-medium text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
             aria-pressed={adapter.isActive}
           >
             {adapter.isActive ? t('lora.adapter.deactivate') : t('lora.adapter.activate')}
@@ -84,7 +84,7 @@ function AdapterCard({ adapter }: { adapter: LoraAdapter }) {
           <button
             type="button"
             onClick={() => deleteAdapter(adapter.id)}
-            className="rounded-sc-md p-1.5 text-[var(--sc-text-secondary)] hover:text-[var(--sc-status-error)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
+            className="rounded-sc-md p-1.5 text-[var(--sc-text-secondary)] hover:text-[var(--sc-danger-fg)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)]"
             aria-label={t('lora.adapter.delete')}
           >
             <Icon name="trash" size="sm" />
@@ -112,7 +112,7 @@ export default React.memo(function LoraAdapterLibrary() {
           type="button"
           onClick={openWizard}
           disabled={isTraining}
-          className="rounded-sc-md bg-[var(--sc-interactive-primary)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] disabled:opacity-50"
+          className="rounded-sc-md bg-[var(--sc-accent)] px-4 py-2 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] disabled:opacity-50"
         >
           {t('lora.wizard.startFirstTraining')}
         </button>
@@ -130,7 +130,7 @@ export default React.memo(function LoraAdapterLibrary() {
           type="button"
           onClick={openWizard}
           disabled={isTraining}
-          className="rounded-sc-md bg-[var(--sc-interactive-primary)] px-3 py-1.5 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-interactive-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] disabled:opacity-50"
+          className="rounded-sc-md bg-[var(--sc-accent)] px-3 py-1.5 text-sm font-medium text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--sc-border-focus)] disabled:opacity-50"
         >
           {t('lora.wizard.trainNew')}
         </button>

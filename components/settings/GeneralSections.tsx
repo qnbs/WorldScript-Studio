@@ -34,7 +34,7 @@ const PWAInstallCard: FC = () => {
       <CardHeader>
         <div className="flex items-center gap-2">
           {/* QNBS-v3: shared CustomIcon keeps the PWA section glyph on the tokenized shell. */}
-          <CustomIcon className="h-5 w-5 text-[var(--sc-text-accent)]" aria-hidden="true">
+          <CustomIcon className="h-5 w-5 text-[var(--sc-accent)]" aria-hidden="true">
             {/* device-phone-mobile — represents PWA / home screen install */}
             <path
               strokeLinecap="round"
@@ -70,7 +70,7 @@ const PWAInstallCard: FC = () => {
             <p className="text-sm text-[var(--sc-text-secondary)]">
               {t('settings.pwa.description')}
             </p>
-            <p className="text-xs text-[var(--sc-text-tertiary)]">{t('settings.pwa.benefits')}</p>
+            <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.pwa.benefits')}</p>
             <Button
               variant="primary"
               onClick={() => void installApp()}
@@ -91,8 +91,8 @@ const PWAInstallCard: FC = () => {
         )}
 
         {/* Cache clear — always visible as a secondary action */}
-        <div className="border-t border-[var(--sc-border-default)] pt-4">
-          <p className="text-xs text-[var(--sc-text-tertiary)] mb-2">
+        <div className="border-t border-[var(--sc-border-subtle)] pt-4">
+          <p className="text-xs text-[var(--sc-text-muted)] mb-2">
             {t('settings.pwa.clearCacheDescription')}
           </p>
           <Button

@@ -277,19 +277,31 @@ describe('Select popover placement (#1397)', () => {
   it('opens upward with a measured height when the trigger sits near the bottom edge', () => {
     const { trigger } = renderPicker();
     trigger.getBoundingClientRect = () =>
-      ({ top: window.innerHeight - 60, bottom: window.innerHeight - 20 }) as DOMRect;
+      ({
+        left: 0,
+        right: 200,
+        width: 200,
+        top: window.innerHeight - 60,
+        bottom: window.innerHeight - 20,
+      }) as DOMRect;
     tapOpen(trigger);
-    const panel = screen.getByRole('listbox').parentElement;
-    expect(panel?.className).toContain('bottom-full');
+    const panel = screen.getByRole('listbox').closest('[data-placement]') as HTMLElement | null;
+    expect(panel?.parentElement).toBe(document.body);
+    expect(panel?.getAttribute('data-placement')).toBe('top');
+    expect(panel?.style.position).toBe('fixed');
+    expect(panel?.className).toContain('z-[var(--sc-z-popover)]');
     expect(panel?.style.maxHeight).toBe('384px');
   });
 
   it('opens downward with room below', () => {
     const { trigger } = renderPicker();
-    trigger.getBoundingClientRect = () => ({ top: 40, bottom: 80 }) as DOMRect;
+    trigger.getBoundingClientRect = () =>
+      ({ left: 0, right: 200, width: 200, top: 40, bottom: 80 }) as DOMRect;
     tapOpen(trigger);
-    const panel = screen.getByRole('listbox').parentElement;
-    expect(panel?.className).toContain('top-full');
+    const panel = screen.getByRole('listbox').closest('[data-placement]') as HTMLElement | null;
+    expect(panel?.parentElement).toBe(document.body);
+    expect(panel?.getAttribute('data-placement')).toBe('bottom');
+    expect(panel?.style.position).toBe('fixed');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

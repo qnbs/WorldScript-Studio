@@ -383,6 +383,40 @@ operator-name policy change. No handoff waives any state, CI, security, HTTP,
 alias, rollback, or post-proof predicate above. This record becomes active only
 after this policy change merges and its resulting-main gates pass.
 
+## Operator eligibility from 2026-12-20: local Antigravity CLI admission
+
+This dated successor extends only the local workstation operator set while
+preserving the 2026-11-06 record above as history. On 2026-12-20 the maintainer
+authorized admitting **local Antigravity CLI (`agy`)** on the maintainer's local
+VS Code/Ubuntu workstation into the one-at-a-time local operator lease alongside
+local Claude Code CLI and local Codex CLI, recorded in
+[GH #627](https://github.com/qnbs/WorldScript-Studio/issues/627#issuecomment-7881991203).
+Local Antigravity CLI operates in the identical local physical trust boundary,
+executes the unchanged canonical Node 22 (`>=22.19.0`, major 22) runner
+(`scripts/vercel-retention/cli.mjs`) against exact `origin/main` source, uses
+the local host's authenticated Vercel CLI without copying any token across
+environments, signs commits with the repository's ED25519 SSH key, and
+serializes runs via `scripts/vercel-retention/lock.mjs`.
+
+```text
+ACTIVE_MODE = ordinary per-merge Preview retention
+OPERATOR_ELIGIBILITY = local Claude Code CLI | local Codex CLI | local Antigravity CLI (agy) | Cursor Cloud after GH #1174 capability admission
+OPERATOR_LEASE = exactly one active operator/session at a time
+OPERATOR_SELECTION = current maintainer-directed session
+SUPERSESSION_AUTHORITY = maintainer decision, GH #627 comment 7881991203
+RETENTION_RUNTIME = Node 22.19+ with major 22, enforced by the unchanged runner
+CURSOR_CLOUD_DESTRUCTIVE_ACCESS = NOT_ADMITTED until explicit maintainer approval in GH #1174
+SAFE_ONLY = YES
+PER_MERGE_FULL_RECONCILIATION = REQUIRED
+TAG_AND_PUBLISH = not granted
+GATE_7 = maintainer only
+PRODUCTION_AUTHORITY_SWITCH = forbidden
+```
+
+Every protection predicate, exact-main CI/CodeQL/Docker/Production verification,
+per-ID revalidation, SAFE-only deletion boundary, redaction rule, post-cleanup
+proof, and Cursor Cloud `NOT_ADMITTED` boundary under #1174 remains unchanged.
+
 ## Bounded GitHub Pages delivery incident mode — GH #1176 (2026-11-06)
 
 This dated exception addresses only the repeated GitHub Pages `syncing_files`
