@@ -26,6 +26,7 @@ import type { VoiceFeedbackLevel } from '../../types';
 // QNBS-v3: B5 — eco-mode forces lightweight WebSpeech backend when battery is low
 import { ecoModeService } from '../ai/ecoModeService';
 import { logger } from '../logger';
+import { problemFromError, reportDictationProblem } from './dictationProblem';
 import { sttEngineUnderEco } from './engineChoice';
 import { FeedbackService } from './feedbackService';
 import { HybridIntentEngine } from './intentEngine';
@@ -390,7 +391,8 @@ export class VoiceCommandService {
 
       this.emit({ type: 'listening-started', timestamp: Date.now() });
 
-      this.engineOwner = ++this.engineStarts;
+      const owner = ++this.engineStarts;
+      this.engineOwner = owner;
       let capture: { stop(): Promise<void> } = stt;
       // QNBS-v3: Route through VoiceActivityCoordinator when Whisper WASM is active —
       // feeds PCM frames to the VAD and triggers STT on detected speech boundaries.
@@ -401,7 +403,7 @@ export class VoiceCommandService {
         capture = this.coordinator;
         await this.coordinator.start(
           (result) => this.handleSttResult(result),
-          (error) => this.handleSttError(error),
+          (error) => this.handleSttError(error, owner),
         );
       } else {
         await this.startOwnedEngine(stt, (result) => this.handleSttResult(result));
@@ -421,6 +423,7 @@ export class VoiceCommandService {
       //          UI/Redux don't stay stuck in listening when capture never actually started.
       this.d(setVoiceMode('inactive'));
       this.d(setVoiceError(err instanceof Error ? err.message : 'Voice start failed'));
+      if (claim === this.listeningClaim) this.reportProblem(err);
       if (this.listeningTimer) {
         clearTimeout(this.listeningTimer);
         this.listeningTimer = null;
@@ -462,7 +465,10 @@ export class VoiceCommandService {
       this.emit({ type: 'dictation-started', timestamp: Date.now() });
       await this.startDictationEngine(engine, claim);
     } catch (err) {
-      if (claim === this.dictationClaim) this.isDictating = false;
+      if (claim === this.dictationClaim) {
+        this.isDictating = false;
+        this.reportProblem(err);
+      }
       throw err;
     }
   }
@@ -537,7 +543,7 @@ export class VoiceCommandService {
   ): Promise<void> {
     const owner = this.engineOwner;
     try {
-      await engine.start(onResult, (error) => this.handleSttError(error));
+      await engine.start(onResult, (error) => this.handleSttError(error, owner));
     } catch (err) {
       // An older start may have opened the shared engine meanwhile and left it to this session.
       if (this.engineOwner === owner) await this.releaseEngine(engine);
@@ -665,7 +671,17 @@ export class VoiceCommandService {
     }
   }
 
-  private handleSttError(error: Error): void {
+  /** QNBS-v3 (#1474): tells the user why speech input did not start or ended; declining the consent dialog needs no message. */
+  private reportProblem(error: unknown): void {
+    if (error instanceof ConsentRequiredError) return;
+    const localOnly = error instanceof Error && error.message === WEB_SPEECH_LOCAL_ONLY_MESSAGE;
+    const unavailable = !this.sttEngine;
+    void reportDictationProblem(
+      localOnly ? 'localOnly' : unavailable ? 'unavailable' : problemFromError(error),
+    );
+  }
+
+  private handleSttError(error: Error, owner: number): void {
     // QNBS-v3 (#1265): capture goes on after a window problem, so the session must stay shown as active.
     if (error instanceof RecoverableSttError) {
       logger.warn('STT window problem:', error.message);
@@ -675,6 +691,13 @@ export class VoiceCommandService {
     logger.error('STT error:', error);
     this.d(setVoiceError(error.message));
     this.emit({ type: 'error', payload: error.message, timestamp: Date.now() });
+    this.reportProblem(error);
+    // QNBS-v3 (#1474): the engine has ended its session, so nothing may stay shown as active; a late error of an older session leaves a newer one alone.
+    if (this.engineOwner === owner) {
+      this.stopListening().catch((err: unknown) =>
+        logger.warn('Speech input did not stop cleanly', err),
+      );
+    }
     void this.feedbackService.error('Speech recognition error. Please try again.');
   }
 
