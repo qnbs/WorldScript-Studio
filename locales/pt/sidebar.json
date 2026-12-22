@@ -22,5 +22,6 @@
   "sidebar.templates": "Modelos",
   "sidebar.world": "Construção Mundial",
   "sidebar.writer": "Estúdio de redação de IA",
-  "sidebar.scenario": "Cenário / Roteiro"
+  "sidebar.scenario": "Visão geral da história",
+  "sidebar.scenarioHint": "A história num relance, apenas para leitura. A edição é feita nas áreas indicadas abaixo."
 }

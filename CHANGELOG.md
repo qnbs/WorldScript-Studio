@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
-- **Docs: README screenplay and AI context-index truth alignment:** clarified that the current Scenario workspace is a read-only projection while dedicated screenplay/scriptwriting capabilities remain planned roadmap tracks, and documented the derived AI context index's 2,000-chunk coverage cap in `README.md`.
+- **"Scenario / Screenplay" is now called "Story Overview":** the page shows your title, logline, counts and chapters, and never was a screenplay editor. It has a fitting name in all 20 languages and a line saying that it is read-only and where to edit. Links to the page keep working. The README no longer lists screenplays as supported and states that the local AI index covers at most 2,000 text chunks. The new texts have not been reviewed by native speakers (Part of #347).
 
 - **AI Writing Studio: translated Image Prompt tool and a clear message when copying fails:** the Image Prompt tool showed the German name "Bild-Prompt" in every language and is now translated in all 20. When the browser blocks copying a result, the app now says so and suggests copying the text by hand, instead of showing "Something went wrong". The "Copy to Clipboard" label, which was half English in Greek, Japanese, Portuguese and Chinese, is now fully translated (PR #1461; issue #1459).
 

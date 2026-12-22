@@ -22,5 +22,6 @@
   "sidebar.templates": "القوالب",
   "sidebar.world": "بناء العالم",
   "sidebar.writer": "استوديو الكتابة بالذكاء الاصطناعي",
-  "sidebar.scenario": "السيناريو / السيناريو السينمائي"
+  "sidebar.scenario": "نظرة عامة على القصة",
+  "sidebar.scenarioHint": "عرض موجز للقصة للقراءة فقط. يتم التحرير في الأقسام المرتبطة أدناه."
 }

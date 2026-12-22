@@ -22,5 +22,6 @@
   "sidebar.templates": "Vorlagen",
   "sidebar.world": "Weltenbau",
   "sidebar.writer": "KI-Schreibstudio",
-  "sidebar.scenario": "Szenario / Drehbuch"
+  "sidebar.scenario": "Story-Übersicht",
+  "sidebar.scenarioHint": "Die Geschichte auf einen Blick, nur zum Lesen. Bearbeitet wird in den unten verlinkten Bereichen."
 }
