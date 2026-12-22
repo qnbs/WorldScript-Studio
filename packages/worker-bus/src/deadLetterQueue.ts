@@ -21,13 +21,13 @@ export interface DeadLetterEntry {
   readonly deadAt: number;
 }
 
-// QNBS-v3 (#721): strip raw task/result payloads and transferables so plaintext IndexedDB never stores manuscript text, prompts, or credentials.
+// QNBS-v3 (#721): strip payloads, results, transferables and error texts so plaintext IndexedDB never stores manuscript text, prompts, or credentials. An error text can quote its input (JSON.parse does), so only the code stays.
 function sanitizeDeadLetterEntry(entry: DeadLetterEntry): DeadLetterEntry {
   const { payload: _payload, transferables: _transferables, ...safeTask } = entry.task;
-  const { result: _result, ...safeResult } = entry.result;
+  const { result: _result, error, ...safeResult } = entry.result;
   return {
     task: { ...safeTask, payload: undefined },
-    result: safeResult,
+    result: error ? { ...safeResult, error: { ...error, message: error.code } } : safeResult,
     retryCount: entry.retryCount,
     deadAt: entry.deadAt,
   };
@@ -121,6 +121,30 @@ export class DeadLetterQueue {
     } catch (err) {
       log.warn('DLQ load failed', err);
     }
+  }
+}
+
+/**
+ * Rewrites the records an earlier version stored with their payloads. Runs in one transaction, so a concurrent write
+ * of the queue comes either before or after it. Nothing else reads the stored records, so without this they would keep
+ * their text until the next failed task.
+ */
+export async function redactStoredDeadLetters(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openDlqDb();
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    const done = waitForTransaction(tx);
+    const request = tx.objectStore(IDB_STORE).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.update(sanitizeDeadLetterEntry(cursor.value as DeadLetterEntry));
+      cursor.continue();
+    };
+    await done;
+  } catch (err) {
+    log.warn('DLQ redaction failed', err);
   }
 }
 

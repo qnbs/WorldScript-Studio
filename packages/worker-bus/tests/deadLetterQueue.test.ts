@@ -3,7 +3,7 @@
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginIdbReset, endIdbReset } from '../../../services/storage/idbResetGate';
-import { DeadLetterQueue } from '../src/deadLetterQueue';
+import { DeadLetterQueue, redactStoredDeadLetters } from '../src/deadLetterQueue';
 import type { TaskResult } from '../src/types';
 
 function createMockIDB(entries: unknown[] = []) {
@@ -70,6 +70,52 @@ function makeEntry(taskId: string, deadAt: number) {
   return { task: workerTask, result: { success: false } as TaskResult, retryCount: 2, deadAt };
 }
 
+/** Reads or writes the stored records directly: load() redacts what it returns, so it cannot show what is stored. */
+async function withRawStore<T>(use: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open('worldscript-dead-letter-db', 1);
+    open.onupgradeneeded = () =>
+      open.result.createObjectStore('dead_letters', { autoIncrement: true });
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    const tx = db.transaction('dead_letters', 'readwrite');
+    const request = use(tx.objectStore('dead_letters'));
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    return request.result;
+  } finally {
+    db.close();
+  }
+}
+
+const SECRET = 'CONFIDENTIAL CHAPTER';
+
+function makeSecretEntry(taskId: string, deadAt: number) {
+  return {
+    task: { taskId, taskType: 'inference.text', payload: { manuscript: SECRET } },
+    result: {
+      taskId,
+      success: false,
+      result: SECRET,
+      error: {
+        code: 'FAILED',
+        message: `Unexpected token in "${SECRET}"`,
+        recoverable: false,
+        retryCount: 1,
+      },
+      latencyMs: 12,
+      queueTimeMs: 3,
+      layer: 'web',
+    },
+    retryCount: 1,
+    deadAt,
+  } as unknown as import('../src/deadLetterQueue').DeadLetterEntry;
+}
+
 describe('DeadLetterQueue', () => {
   let dlq: DeadLetterQueue;
 
@@ -133,7 +179,10 @@ describe('DeadLetterQueue', () => {
   describe('reset-gate interaction', () => {
     let originalIDB: unknown;
 
-    beforeEach(() => {
+    beforeEach(async () => {
+      // Closes the connection the module caches, so each case works on its own database.
+      await beginIdbReset();
+      endIdbReset();
       originalIDB = globalThis.indexedDB;
       (globalThis as unknown as { indexedDB: unknown }).indexedDB = new IDBFactory();
       (globalThis as unknown as { IDBKeyRange: unknown }).IDBKeyRange = IDBKeyRange;
@@ -255,6 +304,31 @@ describe('DeadLetterQueue', () => {
       target.clear();
       await loadPromise;
       expect(target.count()).toBe(0);
+    });
+
+    it('stores no manuscript text, also not inside an error message', async () => {
+      new DeadLetterQueue(4).add(makeSecretEntry('new-task', 1));
+      await vi.waitFor(async () => {
+        const stored = await withRawStore((store) => store.getAll());
+        expect(stored).toHaveLength(1);
+        expect(JSON.stringify(stored)).not.toContain(SECRET);
+        expect(stored[0].result.error).toMatchObject({ code: 'FAILED', message: 'FAILED' });
+      });
+    });
+
+    it('redacts records an earlier version stored, and keeps their failure evidence', async () => {
+      await withRawStore((store) => store.add(makeSecretEntry('old-1', 1)));
+      await withRawStore((store) => store.add(makeSecretEntry('old-2', 2)));
+      expect(JSON.stringify(await withRawStore((store) => store.getAll()))).toContain(SECRET);
+
+      await redactStoredDeadLetters();
+
+      const stored = await withRawStore((store) => store.getAll());
+      expect(JSON.stringify(stored)).not.toContain(SECRET);
+      expect(stored.map((e) => [e.task.taskId, e.deadAt, e.result.error.code])).toEqual([
+        ['old-1', 1, 'FAILED'],
+        ['old-2', 2, 'FAILED'],
+      ]);
     });
   });
 });

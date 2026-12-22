@@ -763,6 +763,10 @@ listenerMiddleware.startListening({
  * we must initialize synchronously on startup before the first task can be enqueued.
  */
 export async function initWorkerBusOnStartup(enabled: boolean): Promise<void> {
+  // QNBS-v3 (#721): runs before the flag check, because records stored while the bus was on keep their text after it is turned off.
+  void import('@domain/worker-bus')
+    .then(({ redactStoredDeadLetters }) => redactStoredDeadLetters())
+    .catch((err) => logger.warn('Dead-letter redaction could not start', err));
   if (!enabled) return;
   try {
     const { initWorkerBus } = await import('../services/workerBusManager');
