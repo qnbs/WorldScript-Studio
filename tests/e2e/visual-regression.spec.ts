@@ -44,6 +44,10 @@ test.describe('Visual regression', () => {
         /* ignore */
       }
     });
+    // The save status comes and goes with the autosave and moves the search field, so it would make the image depend on timing.
+    await page.addStyleTag({
+      content: '[data-testid="save-status"] { display: none !important; }',
+    });
     // Short rAF flush so CSS transitions settle before the screenshot.
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
   }

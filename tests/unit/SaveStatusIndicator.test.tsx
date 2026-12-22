@@ -30,10 +30,16 @@ beforeEach(() => {
 });
 
 describe('SaveStatusIndicator', () => {
-  it('renders nothing when saving status is idle', () => {
-    mockSavingStatus = 'idle';
-    const { container } = render(<SaveStatusIndicator />);
-    expect(container.firstChild).toBeNull();
+  it('takes no room when idle, but keeps its status region so the next save is announced', () => {
+    const { rerender } = render(<SaveStatusIndicator />);
+    expect(screen.getByTestId('save-status')).toHaveClass('sr-only');
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    mockSavingStatus = 'saved';
+    rerender(<SaveStatusIndicator />);
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region).toHaveTextContent('common.saved');
   });
 
   it('shows spinner and saving text when status is saving', () => {
