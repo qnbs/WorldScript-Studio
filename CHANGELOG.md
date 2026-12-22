@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **macOS asks for microphone and speech recognition (part of #1475):** the desktop app now declares why it needs both. The declarations were missing, so macOS refused without asking. The eight-second wait for speech now starts when recognition starts, not while macOS or the browser is still asking for permission (PR #1477).
 - **A refused microphone ends voice control:** browser speech recognition restarted without pause after such an error (PR #1477).
 
+### Security
+
+- **`fflate` 0.8.4 (CVE-2026-142183):** a crafted ZIP archive could block the program for a long time while unpacking. The library comes with the DOCX and PDF export, which only create files and never unpack them, so the app was not affected (PR #1478).
+- **`undici` 7.30.5 and `axios` 1.22.0:** several high and critical advisories in development tools. Neither library is part of the app (PR #1478).
+- **Weekly Snyk signal:** an additional dependency scan runs next to the daily OSV scan. It does not block merges, and without its token it reports "skipped" instead of "clean" (PR #1478).
+
 ## [1.29.11] — 2026-12-22
 
 - **Release status:** 1.29.11 is a maintenance release after 1.29.10. It brings two privacy fixes to the desktop apps: failed background tasks no longer leave manuscript text unencrypted in local storage, and the microphone stops as soon as you turn voice off or withdraw consent for browser speech recognition. It also makes the AI Writing Studio usable on phones and corrects menus, dialogs, symbols and labels. Project data keeps its storage format, and no dependency of the shipped app changes.
