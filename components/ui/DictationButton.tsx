@@ -10,7 +10,8 @@ interface DictationButtonProps {
 
 // QNBS-v3 (#341/#344): extracted from Textarea.tsx's default-variant mic button so overlay consumers (ContextPanel, ManuscriptEditor) can render it as a sibling instead of losing dictation entirely.
 export const DictationButton: FC<DictationButtonProps> = ({ targetRef }) => {
-  const { isListening, transcript, toggleListening, setTranscript } = useSpeechRecognition();
+  const { isSupported, isListening, transcript, toggleListening, setTranscript } =
+    useSpeechRecognition();
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -32,6 +33,8 @@ export const DictationButton: FC<DictationButtonProps> = ({ targetRef }) => {
       setTranscript('');
     }
   }, [transcript, setTranscript, targetRef]);
+
+  if (!isSupported) return null;
 
   return (
     <button

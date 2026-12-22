@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appStoreRef } from '../app/storeRef';
 import { statusActions } from '../features/status/statusSlice';
 import { logger } from '../services/logger';
+import { recognitionLanguage } from '../services/voice/recognitionLanguage';
 import {
   ensureWebSpeechConsent,
   isWebSpeechBlocked,
@@ -10,7 +11,6 @@ import {
 } from '../services/voice/webSpeechConsent';
 import type { ISpeechRecognition } from '../types';
 
-const LANG_PREFERENCES = ['de-DE', 'de-AT', 'en-US', 'en-GB'];
 const MIC_TIMEOUT_MS = 8000; // 8 Sekunden ohne Ergebnis → Timeout
 
 const stripControlChars = (value: string): string => {
@@ -24,6 +24,11 @@ const stripControlChars = (value: string): string => {
 
 const sanitizeSpeechTranscript = (text: string): string =>
   stripControlChars(text).replace(/\s+/g, ' ').trim().slice(0, 1024);
+
+const speechRecognitionConstructor = () =>
+  typeof window === 'undefined'
+    ? undefined
+    : window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export const useSpeechRecognition = () => {
   const [isListening, setIsListening] = useState(false);
@@ -48,17 +53,12 @@ export const useSpeechRecognition = () => {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const SpeechRecognition = speechRecognitionConstructor();
       if (SpeechRecognition) {
         recognitionRef.current = new SpeechRecognition();
         if (recognitionRef.current) {
           recognitionRef.current.continuous = true;
           recognitionRef.current.interimResults = true;
-
-          const browserLang = navigator.language || 'de-DE';
-          const preferred =
-            LANG_PREFERENCES.find((l) => l.startsWith(browserLang.slice(0, 2))) || 'de-DE';
-          recognitionRef.current.lang = preferred;
 
           recognitionRef.current.onresult = (event) => {
             clearMicTimeout();
@@ -105,12 +105,7 @@ export const useSpeechRecognition = () => {
                 setMicError('Network error during speech recognition.');
                 break;
               case 'language-not-supported':
-                if (recognitionRef.current && recognitionRef.current.lang !== 'en-US') {
-                  recognitionRef.current.lang = 'en-US';
-                  setMicError(null);
-                } else {
-                  setMicError('Language not supported by the browser.');
-                }
+                setMicError('Language not supported by the browser.');
                 break;
               default:
                 setMicError(`Speech recognition error: ${event.error}`);
@@ -149,6 +144,7 @@ export const useSpeechRecognition = () => {
       setTranscript('');
       setMicError(null);
       try {
+        recognition.lang = recognitionLanguage(); // read at every start, so a changed app language applies at once
         recognition.start();
         // QNBS-v3 (#1261): set at once, not by the effect, so a stop (e.g. a local-only switch) right after the start sees it.
         isListeningRef.current = true;
@@ -190,6 +186,8 @@ export const useSpeechRecognition = () => {
   }, [startListening, stopListening]);
 
   return {
+    /** False where the platform has no speech recognition (the Linux desktop app); a microphone would do nothing there. */
+    isSupported: speechRecognitionConstructor() !== undefined,
     isListening,
     transcript,
     micError,

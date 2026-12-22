@@ -71,8 +71,14 @@ export function useCommandPalette({
   const characters = useAppSelector(selectAllCharacters);
   const worlds = useAppSelector(selectAllWorlds);
   const featureFlags = useAppSelector(selectFeatureFlags);
-  const { isListening, transcript, toggleListening, stopListening, setTranscript } =
-    useSpeechRecognition();
+  const {
+    isSupported: isVoiceSupported,
+    isListening,
+    transcript,
+    toggleListening,
+    stopListening,
+    setTranscript,
+  } = useSpeechRecognition();
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -434,6 +440,7 @@ export function useCommandPalette({
     runCommand,
     togglePin,
     paletteLiveStatus,
+    isVoiceSupported,
     isListening,
     toggleListening,
     isTouchDevice,

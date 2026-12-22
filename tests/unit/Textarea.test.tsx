@@ -26,6 +26,7 @@ let mockDir: 'ltr' | 'rtl' = 'ltr';
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: () => ({
+    isSupported: true,
     isListening: mockIsListening,
     transcript: mockTranscript,
     toggleListening: mockToggleListening,
