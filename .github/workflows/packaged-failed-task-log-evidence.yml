@@ -224,15 +224,20 @@ jobs:
       - name: Probe the engines, then turn voice off
         env:
           APP: ${{ matrix.app }}
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222 --remote-allow-origins=* --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
+          # The packaged app sets its own WebView2 arguments and ignores the environment (run 51066241613); the machine policy is the documented override.
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=9222 --remote-allow-origins=* --use-fake-device-for-media-stream --use-fake-ui-for-media-stream'
+          }
           Start-Process "$env:EDGEWEBDRIVER\msedgedriver.exe" -ArgumentList '--port=4444', '--verbose' -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
           $failed = $false
           foreach ($mode in 'probe', 'voice') {
             $p = Start-Process -FilePath $env:APP_EXE -PassThru
             $version = $null
-            for ($i = 0; $i -lt 45 -and -not $version; $i++) { try { $version = Invoke-RestMethod http://127.0.0.1:9222/json/version } catch { Start-Sleep 1 } }
+            for ($i = 0; $i -lt 25 -and -not $version; $i++) { try { $version = Invoke-RestMethod http://127.0.0.1:9222/json/version } catch { Start-Sleep 1 } }
             Write-Host "RESULT $mode app alive: $(-not $p.HasExited); debugging port: $($version | ConvertTo-Json -Compress)"
             if (-not $version) {
               Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 2 -ExpandProperty CommandLine | ForEach-Object { Write-Host "RESULT command line: $_" }
