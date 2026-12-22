@@ -9,7 +9,7 @@ import { useVoice } from '../hooks/useVoice';
 import { viewNavigationLabelKey } from '../services/viewNavigationLabels';
 import type { View } from '../types';
 // QNBS-v3: the shared icon wrapper keeps action glyphs decorative and ref-safe.
-import { CustomIcon } from './ui/Icon';
+import { CustomIcon, Icon } from './ui/Icon';
 import { SaveStatusIndicator } from './ui/SaveStatusIndicator';
 import { SectionIcon } from './ui/SectionIcon';
 import { Tooltip } from './ui/Tooltip';
@@ -94,16 +94,12 @@ export const Header: React.FC<HeaderProps> = ({
             className="w-full h-11 rounded-sc-lg bg-[var(--sc-surface-overlay)] border border-[var(--sc-border-subtle)] hover:border-[var(--border-interactive)] hover:bg-[var(--sc-surface-raised)] hover:shadow-[var(--sc-shadow-sm)] transition-all flex items-center px-4 text-sm text-[var(--sc-text-muted)] group shadow-sm"
           >
             {/* QNBS-v3: decorative palette glyph is hidden because the button has a text label. */}
-            <CustomIcon
-              className="w-4 h-4 mr-3 group-hover:text-[var(--sc-text-primary)] transition-colors"
+            <Icon
+              name="search"
+              size="sm"
+              className="me-3 group-hover:text-[var(--sc-text-primary)] transition-colors"
               aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 001.061 1.061z"
-              />
-            </CustomIcon>
+            />
             <span className="flex-grow text-left group-hover:text-[var(--sc-text-secondary)] transition-colors">
               {t('palette.placeholder')}...
             </span>
@@ -123,13 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="sm:hidden p-2 text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]"
           aria-label={t('palette.placeholder')}
         >
-          <CustomIcon className="w-6 h-6" aria-hidden="true">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 001.061 1.061z"
-            />
-          </CustomIcon>
+          <Icon name="search" size="lg" aria-hidden="true" />
         </button>
 
         {/* Voice Control Button — only shown when voice is enabled in feature flags */}

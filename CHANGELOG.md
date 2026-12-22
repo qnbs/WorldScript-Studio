@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **The save status fits on small phones:** the header now shows only a symbol there, because the full text was cut off, for example in Arabic. Screen readers still get the text and now announce when everything is saved. The search symbol in the header is drawn correctly again, and Greek and Korean now say "saving" in the sense of storing, not of saving money (PR #1469; issue #1459).
+
 - **"Scenario / Screenplay" is now called "Story Overview":** the page shows your title, logline, counts and chapters, and never was a screenplay editor. It has a fitting name in all 20 languages and a line saying that it is read-only and where to edit. Links to the page keep working. The README no longer lists screenplays as supported and states that the local AI index covers at most 2,000 text chunks. The new texts have not been reviewed by native speakers (PR #1468; issue #347).
 
 - **Dialogs and pop-ups stay in the right order:** the list for assigning scenes to a subplot is no longer cut off by the sidebar, works with the keyboard, and gives focus back when you close it. The subplot buttons now also appear on keyboard focus. The command palette, dialogs, messages and app notices share one fixed layer order, so the palette opens above a normal dialog and messages stay visible above both (PR #1467; issue #1415).
