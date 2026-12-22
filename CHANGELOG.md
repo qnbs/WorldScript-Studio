@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Evidence only, never merged (v1.29.11 readback):** this branch carries throwaway workflows that check the published v1.29.11 files, the container image and the upgrade from the published v1.29.10 packages. Nothing on it ships.
+
 ## [1.29.11] — 2026-12-22
 
 - **Release status:** 1.29.11 is a maintenance release after 1.29.10. It brings two privacy fixes to the desktop apps: failed background tasks no longer leave manuscript text unencrypted in local storage, and the microphone stops as soon as you turn voice off or withdraw consent for browser speech recognition. It also makes the AI Writing Studio usable on phones and corrects menus, dialogs, symbols and labels. Project data keeps its storage format, and no dependency of the shipped app changes.
