@@ -36,8 +36,10 @@ const fakeMicrophone =
   process.platform === 'win32'
     ? {
         webviewOptions: {
-          additionalBrowserArguments:
-            '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream',
+          additionalBrowserArguments: [
+            '--use-fake-device-for-media-stream',
+            '--use-fake-ui-for-media-stream',
+          ],
         },
       }
     : {};
