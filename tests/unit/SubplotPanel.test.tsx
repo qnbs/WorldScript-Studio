@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RootState } from '../../app/store';
 import type { Subplot } from '../../types';
@@ -161,5 +162,29 @@ describe('SubplotPanel', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'sceneboard.subplot.assignScenes' })).toBeNull();
     expect(document.activeElement).toBe(assignBtn);
+  });
+
+  it('moves keyboard focus into the portalled popover, keeps Tab inside it, and gives focus back on Close (#1415)', async () => {
+    const { useAppSelectorShallow } = await import('../../app/hooks');
+    vi.mocked(useAppSelectorShallow).mockImplementation((selector: (s: RootState) => unknown) =>
+      selector(makeMockState({ plotSubplots: [mockSubplot] })),
+    );
+    const user = userEvent.setup();
+    render(<SubplotPanel sections={mockSections} t={mockT} />);
+    const assignBtn = screen.getByRole('button', { name: 'sceneboard.subplot.assignScenes' });
+    assignBtn.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('checkbox', { name: 'Opening' })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    const close = screen.getByRole('button', { name: 'common.close' });
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Opening' })).toHaveFocus();
+
+    await user.click(close);
+    expect(screen.queryByRole('dialog', { name: 'sceneboard.subplot.assignScenes' })).toBeNull();
+    expect(assignBtn).toHaveFocus();
   });
 });

@@ -12,25 +12,26 @@ Runtime styling is **CSS-first** (`index.css`); TypeScript mirrors live in `@dom
 
 ## Semantic tokens (overview)
 
-| Category | Tokens |
-|----------|--------|
-| Surface | `--sc-surface-base`, `--sc-surface-raised`, `--sc-surface-overlay`, `--sc-surface-inverse` |
-| Text | `--sc-text-primary`, `--sc-text-secondary`, `--sc-text-muted`, `--sc-text-on-accent` |
-| Accent | `--sc-accent`, `--sc-accent-hover`, `--sc-accent-subtle`, `--sc-accent-glow` |
-| Border / focus | `--sc-border-subtle`, `--sc-border-strong`, `--sc-ring-focus` |
-| Semantic status | `--sc-danger-{bg,fg,border}`, `--sc-success-{bg,fg}`, `--sc-warning-{bg,fg}`, `--sc-info-{bg,fg}` |
-| Data-viz | `--sc-data-1` … `--sc-data-8` (categorical), `--sc-heat-0` … `--sc-heat-4` (sequential) |
-| Elevation | `--sc-shadow-xs` … `--sc-shadow-xl` (raw scale); `--sc-elevation-{flat,surface,popover,modal}` (semantic roles, DS-6) |
-| Radius | `--radius-sc-{sm,md,lg,xl}` (Tailwind v4 `@theme` scale); `--sc-radius-{control,panel,hero}` (semantic roles, DS-6) |
-| Motion | `--sc-duration-fast` (150ms), `--sc-duration-normal` (280ms), `--sc-ease-standard`, `--sc-ease-emphasized` |
-| Typography | `--font-ui`, `--font-editor`, `--font-mono`, `--sc-prose-measure` |
-| Z-index | `--sc-z-docked` (10) → `--sc-z-sticky` (100) → `--sc-z-command` (150) → `--sc-z-modal` (200) → `--sc-z-toast` (300) |
-| Glass | `--glass-bg`, `--glass-bg-hover`, `--glass-border`, `--glass-highlight` |
-| Navigation | `--nav-background-hover`, `--nav-background-active`, `--nav-text-active`, `--nav-border-active` |
+| Category        | Tokens                                                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surface         | `--sc-surface-base`, `--sc-surface-raised`, `--sc-surface-overlay`, `--sc-surface-inverse`                                                   |
+| Text            | `--sc-text-primary`, `--sc-text-secondary`, `--sc-text-muted`, `--sc-text-on-accent`                                                         |
+| Accent          | `--sc-accent`, `--sc-accent-hover`, `--sc-accent-subtle`, `--sc-accent-glow`                                                                 |
+| Border / focus  | `--sc-border-subtle`, `--sc-border-strong`, `--sc-ring-focus`                                                                                |
+| Semantic status | `--sc-danger-{bg,fg,border}`, `--sc-success-{bg,fg}`, `--sc-warning-{bg,fg}`, `--sc-info-{bg,fg}`                                            |
+| Data-viz        | `--sc-data-1` … `--sc-data-8` (categorical), `--sc-heat-0` … `--sc-heat-4` (sequential)                                                      |
+| Elevation       | `--sc-shadow-xs` … `--sc-shadow-xl` (raw scale); `--sc-elevation-{flat,surface,popover,modal}` (semantic roles, DS-6)                        |
+| Radius          | `--radius-sc-{sm,md,lg,xl}` (Tailwind v4 `@theme` scale); `--sc-radius-{control,panel,hero}` (semantic roles, DS-6)                          |
+| Motion          | `--sc-duration-fast` (150ms), `--sc-duration-normal` (280ms), `--sc-ease-standard`, `--sc-ease-emphasized`                                   |
+| Typography      | `--font-ui`, `--font-editor`, `--font-mono`, `--sc-prose-measure`                                                                            |
+| Z-index         | `--sc-z-docked` (10) → `--sc-z-sticky` (100) → `--sc-z-modal` (200) → `--sc-z-command` (205) → `--sc-z-popover` (250) → `--sc-z-toast` (300) |
+| Glass           | `--glass-bg`, `--glass-bg-hover`, `--glass-border`, `--glass-highlight`                                                                      |
+| Navigation      | `--nav-background-hover`, `--nav-background-active`, `--nav-text-active`, `--nav-border-active`                                              |
 
 ### Contrast compliance (WCAG 2.2)
 
 `--sc-text-muted` is set per-theme for AAA compliance:
+
 - **Dark** (`#94a3b8`): 7.97:1 on `--sc-surface-base` — AAA ✓
 - **Light** (`#4b5563`): 7.39:1 on `#ffffff` — AAA ✓
 
@@ -38,22 +39,22 @@ Runtime styling is **CSS-first** (`index.css`); TypeScript mirrors live in `@dom
 
 These aliases still exist in `index.css` but must not be used in new or modified component code.
 
-| **Old (DEPRECATED)** | **Replacement** |
-|----------------------|-----------------|
-| `var(--background-primary)` | `var(--sc-surface-base)` |
-| `var(--background-secondary)` | `var(--sc-surface-raised)` |
-| `var(--background-tertiary)` | `var(--sc-surface-overlay)` |
-| `var(--background-interactive)` | `var(--sc-accent)` |
-| `var(--background-interactive-hover)` | `var(--sc-accent-hover)` |
-| `var(--background-interactive-subtle)` | `var(--sc-accent-subtle)` |
-| `var(--foreground-primary)` | `var(--sc-text-primary)` |
-| `var(--foreground-secondary)` | `var(--sc-text-secondary)` |
-| `var(--foreground-muted)` | `var(--sc-text-muted)` |
-| `var(--foreground-interactive)` | `var(--sc-text-on-accent)` |
-| `var(--border-primary)` | `var(--sc-border-subtle)` |
-| `var(--border-highlight)` | `var(--sc-border-strong)` |
-| `var(--ring-focus)` | `var(--sc-ring-focus)` |
-| `var(--color-accent)` | `var(--sc-accent)` |
+| **Old (DEPRECATED)**                   | **Replacement**             |
+| -------------------------------------- | --------------------------- |
+| `var(--background-primary)`            | `var(--sc-surface-base)`    |
+| `var(--background-secondary)`          | `var(--sc-surface-raised)`  |
+| `var(--background-tertiary)`           | `var(--sc-surface-overlay)` |
+| `var(--background-interactive)`        | `var(--sc-accent)`          |
+| `var(--background-interactive-hover)`  | `var(--sc-accent-hover)`    |
+| `var(--background-interactive-subtle)` | `var(--sc-accent-subtle)`   |
+| `var(--foreground-primary)`            | `var(--sc-text-primary)`    |
+| `var(--foreground-secondary)`          | `var(--sc-text-secondary)`  |
+| `var(--foreground-muted)`              | `var(--sc-text-muted)`      |
+| `var(--foreground-interactive)`        | `var(--sc-text-on-accent)`  |
+| `var(--border-primary)`                | `var(--sc-border-subtle)`   |
+| `var(--border-highlight)`              | `var(--sc-border-strong)`   |
+| `var(--ring-focus)`                    | `var(--sc-ring-focus)`      |
+| `var(--color-accent)`                  | `var(--sc-accent)`          |
 
 > **Migration status (DS-1, DS-2, DS-3 — June 2026):** All status-color occurrences in `components/` have been migrated to `--sc-*` tokens. Data-viz colors (`TYPE_COLORS`, `STATUS_META`) now use `--sc-data-*` and `--sc-heat-*` tokens. The bridge block in `index.css` will be removed in DS-5 after production verification.
 
@@ -84,6 +85,7 @@ These aliases still exist in `index.css` but must not be used in new or modified
 Stories live in `stories/`. Global decorators (`withTheme`, `withAppearance`) switch `body` theme classes.
 
 **Toolbar states to test every story against:**
+
 - Theme: Dark / Light
 - Appearance: Default / Sepia
 
@@ -93,18 +95,18 @@ The `@storybook/addon-a11y` addon runs axe-core per story — all stories must p
 
 ## Helper UI primitives
 
-| Primitive | Path | Notes |
-|-----------|------|--------|
-| **Button** | `components/ui/Button.tsx` | `variant`: primary/secondary/danger/ghost/outline; `size`: sm/default/lg |
-| **Card** | `components/ui/Card.tsx` | `as="button"` for interactive cards; glass-morphism with specular highlight |
-| **Modal** | `components/ui/Modal.tsx` | Focus trap via `useFocusTrap`; `size`: default/lg/xl |
-| **Drawer** | `components/ui/Drawer.tsx` | `position`: left/right; focus trap + Escape close |
-| **BottomSheet** | `components/ui/BottomSheet.tsx` | Mobile only; drag-to-dismiss (30% threshold); focus trap |
-| **Toast** | `components/ui/Toast.tsx` | `type`: success/error/info; optional `actionLabel` + `commandId` |
-| **Tooltip** | `components/ui/Tooltip.tsx` | `label` + optional `shortcut`; prefer over raw `title` |
-| **EmptyState** | `components/ui/EmptyState.tsx` | Primary/secondary actions + optional icon slot |
-| **Skeleton** | `components/ui/Skeleton.tsx` | Loading placeholder; use before data arrives (not a generic spinner) |
-| **ViewErrorBoundary** | `components/ui/ViewErrorBoundary.tsx` | Wraps every lazy view; retry + live-region announce |
-| **Input** | `components/ui/Input.tsx` | Text input with optional voice dictation button; glass-morphism styling |
-| **Select** | `components/ui/Select.tsx` | Custom accessible dropdown with `role="listbox"`; replaces native `<select>` |
-| **LanguageSelector** | `components/ui/LanguageSelector.tsx` | Language picker with search, flags, beta indicators; uses Select pattern |
+| Primitive             | Path                                  | Notes                                                                        |
+| --------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
+| **Button**            | `components/ui/Button.tsx`            | `variant`: primary/secondary/danger/ghost/outline; `size`: sm/default/lg     |
+| **Card**              | `components/ui/Card.tsx`              | `as="button"` for interactive cards; glass-morphism with specular highlight  |
+| **Modal**             | `components/ui/Modal.tsx`             | Focus trap via `useFocusTrap`; `size`: default/lg/xl                         |
+| **Drawer**            | `components/ui/Drawer.tsx`            | `position`: left/right; focus trap + Escape close                            |
+| **BottomSheet**       | `components/ui/BottomSheet.tsx`       | Mobile only; drag-to-dismiss (30% threshold); focus trap                     |
+| **Toast**             | `components/ui/Toast.tsx`             | `type`: success/error/info; optional `actionLabel` + `commandId`             |
+| **Tooltip**           | `components/ui/Tooltip.tsx`           | `label` + optional `shortcut`; prefer over raw `title`                       |
+| **EmptyState**        | `components/ui/EmptyState.tsx`        | Primary/secondary actions + optional icon slot                               |
+| **Skeleton**          | `components/ui/Skeleton.tsx`          | Loading placeholder; use before data arrives (not a generic spinner)         |
+| **ViewErrorBoundary** | `components/ui/ViewErrorBoundary.tsx` | Wraps every lazy view; retry + live-region announce                          |
+| **Input**             | `components/ui/Input.tsx`             | Text input with optional voice dictation button; glass-morphism styling      |
+| **Select**            | `components/ui/Select.tsx`            | Custom accessible dropdown with `role="listbox"`; replaces native `<select>` |
+| **LanguageSelector**  | `components/ui/LanguageSelector.tsx`  | Language picker with search, flags, beta indicators; uses Select pattern     |

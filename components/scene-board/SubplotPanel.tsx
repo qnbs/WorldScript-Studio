@@ -9,6 +9,7 @@ import {
 } from '../../features/plotBoard/plotBoardSlice';
 import { selectPlotSubplots } from '../../features/project/projectSelectors';
 import { projectActions } from '../../features/project/projectSlice';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { StorySection, Subplot } from '../../types';
 import { AnchoredPopover } from '../ui/AnchoredPopover';
 import { Icon } from '../ui/Icon';
@@ -42,8 +43,76 @@ interface AssignPopoverProps {
   t: (key: string) => string;
 }
 
-const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, onClose, t }) => {
+/** The popover's content. Mounted only once the popover has its position, so the focus trap finds its controls. */
+const AssignPanel: FC<Omit<AssignPopoverProps, 'triggerRef'>> = ({
+  subplot,
+  sections,
+  onClose,
+  t,
+}) => {
   const dispatch = useAppDispatch();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // QNBS-v3 (#1415): the panel sits at the end of <body>, so Tab from the trigger would never reach it.
+  useFocusTrap(panelRef, { isActive: true });
+
+  const toggle = useCallback(
+    (sectionId: string) => {
+      if (subplot.sectionIds.includes(sectionId)) {
+        dispatch(projectActions.removeSectionFromPlotSubplot({ sectionId, subplotId: subplot.id }));
+      } else {
+        dispatch(projectActions.assignSectionToPlotSubplot({ sectionId, subplotId: subplot.id }));
+      }
+    },
+    [dispatch, subplot],
+  );
+
+  return (
+    <div
+      ref={panelRef}
+      className="bg-[var(--sc-surface-raised)] p-2"
+      role="dialog"
+      aria-label={t('sceneboard.subplot.assignScenes')}
+    >
+      <p className="text-xs font-medium text-[var(--sc-text-muted)] mb-2 px-1">
+        {t('sceneboard.subplot.assignScenes')}
+      </p>
+      {sections.length === 0 ? (
+        <p className="text-xs text-[var(--sc-text-muted)] px-1">
+          {t('sceneboard.subplot.noScenes')}
+        </p>
+      ) : (
+        <ul className="space-y-0.5 max-h-52 overflow-y-auto">
+          {sections.map((s) => {
+            const checked = subplot.sectionIds.includes(s.id);
+            return (
+              <li key={s.id}>
+                <label className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-[var(--sc-surface-overlay)] cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggle(s.id)}
+                    className="accent-[var(--sc-accent)]"
+                    aria-label={s.title}
+                  />
+                  <span className="truncate text-[var(--sc-text-primary)]">{s.title}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button
+        type="button"
+        className="mt-2 w-full text-xs text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-right pr-1"
+        onClick={onClose}
+      >
+        {t('common.close')}
+      </button>
+    </div>
+  );
+};
+
+const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, onClose, t }) => {
   const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,17 +135,6 @@ const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, 
     };
   }, [onClose, triggerRef]);
 
-  const toggle = useCallback(
-    (sectionId: string) => {
-      if (subplot.sectionIds.includes(sectionId)) {
-        dispatch(projectActions.removeSectionFromPlotSubplot({ sectionId, subplotId: subplot.id }));
-      } else {
-        dispatch(projectActions.assignSectionToPlotSubplot({ sectionId, subplotId: subplot.id }));
-      }
-    },
-    [dispatch, subplot],
-  );
-
   // QNBS-v3 (#1415): portal through AnchoredPopover so the scene-assign dialog escapes the sidebar's overflow-hidden/overflow-y-auto clipping.
   return (
     <AnchoredPopover
@@ -84,47 +142,7 @@ const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, 
       layerRef={layerRef}
       panelWidth={ASSIGN_POPOVER_WIDTH_PX}
     >
-      <div
-        className="bg-[var(--sc-surface-raised)] p-2"
-        role="dialog"
-        aria-label={t('sceneboard.subplot.assignScenes')}
-      >
-        <p className="text-xs font-medium text-[var(--sc-text-muted)] mb-2 px-1">
-          {t('sceneboard.subplot.assignScenes')}
-        </p>
-        {sections.length === 0 ? (
-          <p className="text-xs text-[var(--sc-text-muted)] px-1">
-            {t('sceneboard.subplot.noScenes')}
-          </p>
-        ) : (
-          <ul className="space-y-0.5 max-h-52 overflow-y-auto">
-            {sections.map((s) => {
-              const checked = subplot.sectionIds.includes(s.id);
-              return (
-                <li key={s.id}>
-                  <label className="flex items-center gap-2 px-1 py-0.5 rounded hover:bg-[var(--sc-surface-overlay)] cursor-pointer text-xs">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggle(s.id)}
-                      className="accent-[var(--sc-accent)]"
-                      aria-label={s.title}
-                    />
-                    <span className="truncate text-[var(--sc-text-primary)]">{s.title}</span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <button
-          type="button"
-          className="mt-2 w-full text-xs text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-right pr-1"
-          onClick={onClose}
-        >
-          {t('common.close')}
-        </button>
-      </div>
+      <AssignPanel subplot={subplot} sections={sections} onClose={onClose} t={t} />
     </AnchoredPopover>
   );
 };
