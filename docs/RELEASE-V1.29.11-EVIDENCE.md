@@ -39,8 +39,8 @@ version and candidate (GO 1), packaging and qualification (GO 2), tag and public
 
 - The new translations have no native-speaker review. The interface changes were not checked with a real phone or
   screen reader.
-- **Old text in the database file:** the log is clean after the first start, but the old bytes can stay in the SQLite
-  file until the browser engine takes over its write-ahead log. In the test they were gone after the next start.
+- **Old text in the database file:** the first start cleans every entry the app recognizes; an entry in an unrecognized
+  format keeps its content. The old bytes of cleaned entries can stay in the SQLite file until the browser engine takes over its write-ahead log. In the test they were gone after the next start.
 - **Withdrawn consent** for browser speech recognition is covered by unit tests only. No tested package could run that
   engine.
 - **macOS dictation** in the manuscript does nothing, because the package lacks the usage descriptions (#1475). 1.29.10
