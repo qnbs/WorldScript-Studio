@@ -25,6 +25,7 @@ import {
   runIfNeeded,
   runMigrationWithRollback,
 } from '../../services/duckdb/duckdbMigration';
+import { logger } from '../../services/logger';
 
 const mockQuery = vi.mocked(duckdbClient.query);
 const mockExec = vi.mocked(duckdbClient.exec);
@@ -181,6 +182,20 @@ describe('runMigrationWithRollback', () => {
     // sections references projects(project_id), so child delete must precede parent delete.
     expect(rollbackCall!.indexOf('DELETE FROM sections')).toBeLessThan(
       rollbackCall!.indexOf('DELETE FROM projects'),
+    );
+  });
+
+  it('reports a rollback the client answers with ok: false, and keeps the original error', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] })
+      .mockResolvedValueOnce({ messageId: 'm', ok: true, rows: [] });
+    mockDualWrite.mockRejectedValueOnce(new Error('original'));
+    mockExec.mockResolvedValueOnce({ messageId: 'm', ok: false, error: 'constraint' });
+
+    await expect(runMigrationWithRollback(sampleProject)).rejects.toThrow('original');
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      expect.stringContaining('Rollback failed'),
+      expect.objectContaining({ message: 'constraint' }),
     );
   });
 

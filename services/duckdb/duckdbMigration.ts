@@ -162,12 +162,14 @@ export async function runMigrationWithRollback(
     // QNBS-v3 (#1438): delete child rows (sections references projects.project_id) before projects, using escaped project_id and the real tables duckdbDualWrite populates.
     const escapedProjectId = escapeSqlLiteral(projectId);
     try {
-      await duckdbClient.exec(
+      const res = await duckdbClient.exec(
         `DELETE FROM sections WHERE project_id = '${escapedProjectId}';
          DELETE FROM writing_history WHERE project_id = '${escapedProjectId}';
          DELETE FROM projects WHERE project_id = '${escapedProjectId}';
          DELETE FROM _meta WHERE key = '${MIGRATION_MARKER_KEY}'`,
       );
+      // The client reports a failed statement in its result instead of throwing.
+      if (!res.ok) throw new Error(res.error ?? 'unknown');
       logger.debug('[duckdbMigration] Rollback complete for project', projectId);
     } catch (rollbackErr) {
       logger.warn('[duckdbMigration] Rollback failed (non-fatal):', rollbackErr);

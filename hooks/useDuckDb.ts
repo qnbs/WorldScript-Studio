@@ -127,6 +127,11 @@ export function useDuckDb() {
     })();
   }, [isEnabled, status, dispatch]);
 
+  // The storage mode belongs to the whole app, so its report outlives the view that started DuckDB and ends when the feature is turned off.
+  useEffect(() => {
+    if (!isEnabled) duckdbClient.setOpfsFallbackHandler(null);
+  }, [isEnabled]);
+
   // Ends the start only when the hook unmounts or the feature is turned off, and gives the status back for the next start.
   useEffect(() => {
     if (!isEnabled) return;

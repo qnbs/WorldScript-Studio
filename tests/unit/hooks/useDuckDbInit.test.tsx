@@ -89,8 +89,28 @@ describe('useDuckDb initialization', () => {
     await waitFor(() => expect(second.result.current.isReady).toBe(true));
   });
 
+  it('keeps reporting the storage mode after the view closes, until the feature is turned off', async () => {
+    let report: ((reason: string) => void) | null = null;
+    client.setOpfsFallbackHandler.mockImplementation((cb) => {
+      report = cb;
+    });
+    const { store, wrapper } = setup();
+    const first = renderHook(() => useDuckDb(), { wrapper });
+    await waitFor(() => expect(first.result.current.isReady).toBe(true));
+    first.unmount();
+    act(() => report?.('unavailable'));
+    expect(store.getState().analytics.duckDbPersistenceMode).toBe('memory');
+
+    renderHook(() => useDuckDb(), { wrapper });
+    act(() => {
+      store.dispatch(featureFlagsActions.setEnableDuckDbAnalytics(false));
+    });
+    expect(report).toBeNull();
+  });
+
   it('leaves no timeout running after a finished start', async () => {
-    vi.useFakeTimers();
+    // Only timeouts: the logger stores its entries through setImmediate in the fake IndexedDB.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { wrapper, status } = setup();
       renderHook(() => useDuckDb(), { wrapper });
