@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
-- **Overlays & stacking-layer governance:** portalled the Scene Board subplot scene-assignment popover via `AnchoredPopover` so it escapes the `overflow-hidden` sidebar, restores focus on Escape, and exposes row actions on keyboard focus; aligned `CommandPalette`, `Modal`, `Toast`, `PWAComponents`, and `DuckDbMigrationBanner` onto the canonical `--sc-z-*` token scale instead of raw `z-50` / `z-[9998]` / `z-[9999]` layers (Part of #1415).
+- **Dialogs and pop-ups stay in the right order:** the list for assigning scenes to a subplot is no longer cut off by the sidebar, works with the keyboard, and gives focus back when you close it. The subplot buttons now also appear on keyboard focus. The command palette, dialogs, messages and app notices share one fixed layer order, so the palette opens above a normal dialog and messages stay visible above both (PR #1467; issue #1415).
 
 - **DuckDB analytics (still switched off): three defects fixed:** the start cancelled itself, so analytics could never become ready. A failed first import now simply runs again and no longer tries to delete data, and turning analytics off during the import is respected up to its last step. Renamed chapters now keep their new title in analytics. Nothing changes in the app for now, because this version runs without DuckDB (PR #1465; issue #1438).
 
