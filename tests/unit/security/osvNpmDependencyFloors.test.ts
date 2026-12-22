@@ -97,6 +97,8 @@ const fixedFloors = [
   // 2026-12-22, found by Snyk and unknown to OSV: CVE-2026-142183, and CVE-2026-139876 with its siblings (undici above: CVE-2026-139849 and others).
   { name: 'fflate', minimumVersion: '0.8.4', major: '0', override: '>=0.8.4 <1' },
   { name: 'axios', minimumVersion: '1.21.0', major: '1', override: '>=1.21.0 <2' },
+  // 2026-12-22: GHSA-mc5p-3gj7-h877.
+  { name: 'es-toolkit', minimumVersion: '1.53.1', major: '1', override: '>=1.53.1 <2' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
@@ -197,6 +199,13 @@ describe('OSV npm dependency floors', () => {
         expect(compareNumericVersionTriples(version, minimumVersion)).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+
+  it('keeps the unfixable domutils 1.x chain of the Storybook test-runner out of the lockfile', () => {
+    // GHSA-42h4-gpjh-8xhf, -5pwf-qwq7-cwxj, -f3vc-4w2g-4762, -pvqx-4ghw-x6gp: the parser is removed and test-runner-jest.config.js does not load the serializer.
+    expect(workspace.overrides?.['jest-serializer-html>diffable-html']).toBe('-');
+    for (const name of ['diffable-html', 'htmlparser2', 'domutils'])
+      expect(resolvedVersions(name)).toEqual([]);
   });
 
   it('keeps shipped AI SDK provider snapshots off unpatched undici releases', () => {
