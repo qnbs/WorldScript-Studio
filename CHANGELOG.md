@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
-- **AI provider settings: async concurrency and lifecycle guards:** switching away from WebLLM while a WebGPU hardware probe is in flight now clears the probing busy state and discards the stale result; overlapping local model loads and local port scans keep independent request generations so slow earlier requests cannot overwrite newer results or clear active loading indicators; slow stored API-key lookups no longer overwrite text the user has already typed or leak across provider switches (Part of #1452).
+- **AI provider settings keep the latest result:** when you load models or scan for local servers twice in a row, a slow first answer no longer replaces the newer one or ends its progress display. Leaving WebLLM during the graphics check no longer leaves the check running on screen, and a saved API key that loads slowly no longer overwrites what you are typing (PR #1466; issue #1452).
 
 - **Failed background tasks no longer leave manuscript text in browser storage:** the diagnostic log of failed tasks used to keep the task's input and result, which can contain manuscript text or prompts, unencrypted on your device. It now keeps only technical details such as the task type and error code, and entries stored by earlier versions are cleaned at the next start, except records in a format the app does not recognize, which stay unchanged. Cleared entries stay cleared after a reload. A cancelled task no longer counts as a failure or blocks later tasks of the same kind while the app is recovering from errors (PR #1464; part of #721).
 
