@@ -5,6 +5,7 @@
 
 import type { VoiceSttEngine } from '../../types';
 import { logger } from '../logger';
+import { recognitionLanguage } from './recognitionLanguage';
 import { getVoiceTestHarness } from './voiceTestSeam';
 import type { AudioStreamConfig, SttEngine, SttResult } from './voiceTypes';
 
@@ -80,7 +81,7 @@ export class WebSpeechSttEngine implements SttEngine {
     this.recognition = new SpeechRecognitionCtor();
     this.recognition.continuous = true;
     this.recognition.interimResults = true;
-    this.recognition.lang = document.documentElement.lang || 'en-US';
+    this.recognition.lang = recognitionLanguage();
 
     this.onResultCallback = onResult;
     this.onErrorCallback = onError;
@@ -100,7 +101,11 @@ export class WebSpeechSttEngine implements SttEngine {
 
     this.recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
       if (event.error === 'no-speech' || event.error === 'aborted') return;
-      this.onErrorCallback?.(new Error(`Speech recognition error: ${event.error}`));
+      // QNBS-v3 (#1475): these errors are final; restarting on `end` would fail again without pause.
+      this.isRunning = false;
+      this.onErrorCallback?.(
+        new Error(`Speech recognition error: ${event.error}`, { cause: event.error }),
+      );
     };
 
     this.recognition.onend = () => {

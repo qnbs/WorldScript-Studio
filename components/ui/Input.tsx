@@ -35,7 +35,8 @@ export const DictationInput = React.memo(
       const innerRef = useRef<HTMLInputElement>(null);
       const inputRef = (ref as React.RefObject<HTMLInputElement>) || innerRef;
 
-      const { isListening, transcript, toggleListening, setTranscript } = useSpeechRecognition();
+      const { isSupported, isListening, transcript, toggleListening, setTranscript } =
+        useSpeechRecognition();
       const { t } = useTranslation();
 
       useEffect(() => {
@@ -60,27 +61,29 @@ export const DictationInput = React.memo(
       return (
         <div className="relative w-full group">
           <input
-            className={`${inputBaseClasses} pr-10 ${className ?? ''}`}
+            className={`${inputBaseClasses} ${isSupported ? 'pr-10' : ''} ${className ?? ''}`}
             ref={inputRef}
             {...props}
           />
-          <button
-            type="button"
-            onClick={toggleListening}
-            className={`absolute end-3 top-1/2 -translate-y-1/2 p-1.5 rounded-sc-md transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] z-10 ${
-              isListening
-                ? 'text-[var(--sc-danger-fg)] bg-[var(--sc-danger-bg)] animate-pulse ring-1 ring-[var(--sc-danger-fg)]/50'
-                : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--glass-bg-hover)]'
-            }`}
-            title={t('common.dictation.title')}
-            aria-label={isListening ? t('common.dictation.stop') : t('common.dictation.start')}
-          >
-            {isListening ? (
-              <Icon name="microphone-solid" size="sm" />
-            ) : (
-              <Icon name="microphone" size="sm" />
-            )}
-          </button>
+          {isSupported && (
+            <button
+              type="button"
+              onClick={toggleListening}
+              className={`absolute end-3 top-1/2 -translate-y-1/2 p-1.5 rounded-sc-md transition-all duration-sc-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] z-10 ${
+                isListening
+                  ? 'text-[var(--sc-danger-fg)] bg-[var(--sc-danger-bg)] animate-pulse ring-1 ring-[var(--sc-danger-fg)]/50'
+                  : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--glass-bg-hover)]'
+              }`}
+              title={t('common.dictation.title')}
+              aria-label={isListening ? t('common.dictation.stop') : t('common.dictation.start')}
+            >
+              {isListening ? (
+                <Icon name="microphone-solid" size="sm" />
+              ) : (
+                <Icon name="microphone" size="sm" />
+              )}
+            </button>
+          )}
         </div>
       );
     },

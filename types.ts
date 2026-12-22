@@ -940,6 +940,7 @@ export interface ISpeechRecognition {
   lang: string;
   start: () => void;
   stop: () => void;
+  onstart: () => void;
   onresult: (event: ISpeechRecognitionEvent) => void;
   onend: () => void;
   onerror: (event: ISpeechRecognitionError) => void;

@@ -68,6 +68,7 @@ vi.mock('../../hooks/useTranslation', () => ({
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: vi.fn(() => ({
+    isSupported: true,
     isListening: false,
     transcript: '',
     toggleListening: vi.fn(),
@@ -363,6 +364,7 @@ describe('CommandPalette', () => {
     const original = speech.getMockImplementation();
     const stopListening = vi.fn();
     speech.mockReturnValue({
+      isSupported: true,
       isListening: false,
       transcript: '',
       toggleListening: vi.fn(),

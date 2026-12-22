@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 const mockToggleListening = vi.fn();
 const mockSetTranscript = vi.fn();
 const mockSpeechRec = vi.fn(() => ({
+  isSupported: true,
   isListening: false,
   transcript: '',
   toggleListening: mockToggleListening,
@@ -68,6 +69,7 @@ describe('Input', () => {
 
   it('shows dictation stop button when listening', () => {
     mockSpeechRec.mockReturnValueOnce({
+      isSupported: true,
       isListening: true,
       transcript: '',
       toggleListening: mockToggleListening,

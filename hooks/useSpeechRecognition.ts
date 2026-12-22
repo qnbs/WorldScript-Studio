@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { appStoreRef } from '../app/storeRef';
-import { statusActions } from '../features/status/statusSlice';
 import { logger } from '../services/logger';
+import {
+  type DictationProblem,
+  problemFromCode,
+  problemFromError,
+  reportDictationProblem,
+} from '../services/voice/dictationProblem';
+import { recognitionLanguage } from '../services/voice/recognitionLanguage';
 import {
   ensureWebSpeechConsent,
   isWebSpeechBlocked,
   onWebSpeechBlocked,
-  WEB_SPEECH_LOCAL_ONLY_MESSAGE,
 } from '../services/voice/webSpeechConsent';
 import type { ISpeechRecognition } from '../types';
 
-const LANG_PREFERENCES = ['de-DE', 'de-AT', 'en-US', 'en-GB'];
 const MIC_TIMEOUT_MS = 8000; // 8 Sekunden ohne Ergebnis → Timeout
 
 const stripControlChars = (value: string): string => {
@@ -25,10 +28,15 @@ const stripControlChars = (value: string): string => {
 const sanitizeSpeechTranscript = (text: string): string =>
   stripControlChars(text).replace(/\s+/g, ' ').trim().slice(0, 1024);
 
+const speechRecognitionConstructor = () =>
+  typeof window === 'undefined'
+    ? undefined
+    : window.SpeechRecognition || window.webkitSpeechRecognition;
+
 export const useSpeechRecognition = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [micError, setMicError] = useState<string | null>(null);
+  const [micError, setMicError] = useState<DictationProblem | null>(null);
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isListeningRef = useRef(false);
@@ -46,19 +54,37 @@ export const useSpeechRecognition = () => {
     }
   }, []);
 
+  /** Ends the session and tells the user why; the microphones themselves have no room for a message. */
+  const fail = useCallback(
+    (problem: DictationProblem) => {
+      clearMicTimeout();
+      isListeningRef.current = false;
+      setIsListening(false);
+      setMicError(problem);
+      void reportDictationProblem(problem);
+    },
+    [clearMicTimeout],
+  );
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const SpeechRecognition = speechRecognitionConstructor();
       if (SpeechRecognition) {
         recognitionRef.current = new SpeechRecognition();
         if (recognitionRef.current) {
           recognitionRef.current.continuous = true;
           recognitionRef.current.interimResults = true;
 
-          const browserLang = navigator.language || 'de-DE';
-          const preferred =
-            LANG_PREFERENCES.find((l) => l.startsWith(browserLang.slice(0, 2))) || 'de-DE';
-          recognitionRef.current.lang = preferred;
+          // QNBS-v3 (#1475): counted from the real start; the system may still be asking for permission after start().
+          recognitionRef.current.onstart = () => {
+            clearMicTimeout();
+            timeoutRef.current = setTimeout(() => {
+              if (isListeningRef.current) {
+                recognitionRef.current?.stop();
+                fail('noSpeech');
+              }
+            }, MIC_TIMEOUT_MS);
+          };
 
           recognitionRef.current.onresult = (event) => {
             clearMicTimeout();
@@ -84,37 +110,11 @@ export const useSpeechRecognition = () => {
           };
 
           recognitionRef.current.onerror = (event) => {
-            clearMicTimeout();
+            // A session the user or the timeout already ended may still report an error; it needs no second message.
+            if (!isListeningRef.current || event.error === 'aborted') return;
             logger.error('Speech recognition error', event.error);
-            setIsListening(false);
 
-            switch (event.error) {
-              case 'not-allowed':
-              case 'permission-denied':
-                setMicError(
-                  'Microphone access denied. Please grant permission in browser settings.',
-                );
-                break;
-              case 'no-speech':
-                setMicError('No speech signal detected. Please try again.');
-                break;
-              case 'audio-capture':
-                setMicError('No microphone found. Please connect a microphone.');
-                break;
-              case 'network':
-                setMicError('Network error during speech recognition.');
-                break;
-              case 'language-not-supported':
-                if (recognitionRef.current && recognitionRef.current.lang !== 'en-US') {
-                  recognitionRef.current.lang = 'en-US';
-                  setMicError(null);
-                } else {
-                  setMicError('Language not supported by the browser.');
-                }
-                break;
-              default:
-                setMicError(`Speech recognition error: ${event.error}`);
-            }
+            fail(problemFromCode(event.error));
           };
         }
       }
@@ -126,18 +126,14 @@ export const useSpeechRecognition = () => {
       // A start still waiting for consent belongs to this instance; clearing it keeps that start from capturing later.
       recognitionRef.current = null;
     };
-  }, [clearMicTimeout]);
+  }, [clearMicTimeout, fail]);
 
   const startListening = useCallback(async () => {
     const recognition = recognitionRef.current;
     if (!recognition || isListeningRef.current) return;
     // QNBS-v3 (#1261): a local-only AI mode blocks Web Speech outright, whatever consent is stored; tell the user why.
     if (isWebSpeechBlocked()) {
-      setMicError(WEB_SPEECH_LOCAL_ONLY_MESSAGE);
-      // The editor microphones do not render micError; the toast tells the user why nothing starts.
-      appStoreRef.current?.dispatch(
-        statusActions.addNotification({ type: 'info', title: WEB_SPEECH_LOCAL_ONLY_MESSAGE }),
-      );
+      fail('localOnly');
       return;
     }
     const request = ++startRequestRef.current;
@@ -149,24 +145,17 @@ export const useSpeechRecognition = () => {
       setTranscript('');
       setMicError(null);
       try {
+        recognition.lang = recognitionLanguage(); // read at every start, so a changed app language applies at once
         recognition.start();
         // QNBS-v3 (#1261): set at once, not by the effect, so a stop (e.g. a local-only switch) right after the start sees it.
         isListeningRef.current = true;
         setIsListening(true);
-
-        timeoutRef.current = setTimeout(() => {
-          if (isListeningRef.current) {
-            recognitionRef.current?.stop();
-            setIsListening(false);
-            setMicError('No speech signal detected. Please speak clearly into the microphone.');
-          }
-        }, MIC_TIMEOUT_MS);
       } catch (e) {
         logger.error('Failed to start recognition', e);
-        setMicError('Speech recognition could not be started.');
+        fail(problemFromError(e));
       }
     }
-  }, []);
+  }, [fail]);
 
   const stopListening = useCallback(() => {
     clearMicTimeout();
@@ -190,6 +179,8 @@ export const useSpeechRecognition = () => {
   }, [startListening, stopListening]);
 
   return {
+    /** False where the platform has no speech recognition (the Linux desktop app); a microphone would do nothing there. */
+    isSupported: speechRecognitionConstructor() !== undefined,
     isListening,
     transcript,
     micError,
