@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appStoreRef } from '../../app/storeRef';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { setActiveAiMode } from '../../services/ai/aiModeService';
-import {
-  registerWebSpeechConsentPrompt,
-  WEB_SPEECH_LOCAL_ONLY_MESSAGE,
-} from '../../services/voice/webSpeechConsent';
+import { registerWebSpeechConsentPrompt } from '../../services/voice/webSpeechConsent';
+
+vi.mock('../../services/i18n/staticTranslate', () => ({
+  getStaticTranslation: vi.fn(async (key: string) => key),
+}));
 
 beforeEach(() => {
   // jsdom has no SpeechRecognition — ensure it's absent
@@ -216,17 +217,43 @@ describe('useSpeechRecognition (with mocked SpeechRecognition)', () => {
       await act(async () => {
         await result.current.startListening();
       });
-      expect(result.current.micError).toBe(WEB_SPEECH_LOCAL_ONLY_MESSAGE);
+      expect(result.current.micError).toBe('localOnly');
       // The editor microphones do not render micError, so the reason also goes out as a toast.
       expect(appStoreRef.current?.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'status/addNotification',
-          payload: expect.objectContaining({ title: WEB_SPEECH_LOCAL_ONLY_MESSAGE }),
+          payload: expect.objectContaining({ title: 'common.dictation.error.localOnly' }),
         }),
       );
     } finally {
       setActiveAiMode('hybrid');
     }
+  });
+
+  // #1475: every failure used to end in a fixed English text that no microphone showed.
+  it.each([
+    ['not-allowed', 'denied'],
+    ['audio-capture', 'noMicrophone'],
+    ['network', 'network'],
+    ['language-not-supported', 'language'],
+  ] as const)('the error %s ends the session and is shown once', async (code, problem) => {
+    const started = installSpeechRecognition();
+    consentStore(true);
+    const { result } = renderHook(() => useSpeechRecognition());
+    expect(result.current.isSupported).toBe(true);
+    await act(async () => {
+      await result.current.startListening();
+    });
+    const onerror = started.instance['onerror'] as (event: { error: string }) => void;
+    await act(async () => {
+      onerror({ error: code });
+      onerror({ error: code });
+    });
+    expect(result.current.isListening).toBe(false);
+    expect(result.current.micError).toBe(problem);
+    const { dispatch } = appStoreRef.current as unknown as { dispatch: ReturnType<typeof vi.fn> };
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]?.[0].payload.title).toBe(`common.dictation.error.${problem}`);
   });
 
   // #1475: macOS asks for permission after start(); the wait for speech used to run out behind that dialog.

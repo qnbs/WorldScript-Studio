@@ -248,7 +248,7 @@ export class WasmSttEngine implements SttEngine {
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      throw new Error(`Microphone access denied: ${msg}`);
+      throw new Error(`Microphone access denied: ${msg}`, { cause: err });
     }
   }
 

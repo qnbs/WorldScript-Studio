@@ -23,6 +23,7 @@ vi.mock('../../../../services/voice/feedbackService', () => ({
     setMuted = vi.fn();
     setTtsEngine = vi.fn();
     cancel = vi.fn();
+    error = vi.fn();
   },
 }));
 
@@ -565,6 +566,20 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     return vi.mocked(createSttEngine).mock.results.at(-1)?.value;
   }
 
+  it.each([
+    ['NotAllowedError', 'dictation-denied'],
+    ['NotFoundError', 'dictation-noMicrophone'],
+  ])('a microphone that fails with %s during setup is named by the start', async (name, id) => {
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new DOMException('no', name));
+    const fresh = new VoiceCommandService({ enableVoiceWasm: false });
+    fresh.setDispatch(vi.fn() as never, vi.fn() as never);
+    await fresh.startDictation().catch(() => undefined);
+    const shown = () =>
+      vi.mocked(appStoreRef.current?.dispatch as never as ReturnType<typeof vi.fn>).mock.calls;
+    await vi.waitFor(() => expect(shown().at(-1)?.[0].payload.id).toBe(id));
+    await fresh.dispose();
+  });
+
   it('a recoverable window error is reported without ending dictation', async () => {
     const { reportVoiceIssue, setVoiceError, setDictationActive } = await import(
       '../../../../features/voice/voiceSlice'
@@ -581,6 +596,70 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     expect(setDictationActive).not.toHaveBeenCalled();
     expect(engine.stop).not.toHaveBeenCalled();
   });
+
+  // #1474: the recorder failed two seconds into a dictation, and the app neither ended it nor said why.
+  it('a final engine error ends dictation and is shown to the user', async () => {
+    const { setDictationActive } = await import('../../../../features/voice/voiceSlice');
+    const problems = await import('../../../../services/voice/dictationProblem');
+    const report = vi.spyOn(problems, 'reportDictationProblem').mockResolvedValue();
+    await service.startDictation();
+    const engine = await sttEngine();
+    const onError = vi.mocked(engine.start).mock.calls.at(-1)?.[1] as (error: Error) => void;
+
+    onError(new DOMException('unsupported', 'NotSupportedError'));
+
+    await vi.waitFor(() => expect(setDictationActive).toHaveBeenLastCalledWith(false));
+    expect(engine.stop).toHaveBeenCalled();
+    expect(report.mock.calls).toEqual([['recording']]);
+    report.mockRestore();
+  });
+
+  it('a final engine error ends command listening, so it can be started again', async () => {
+    const { setVoiceMode } = await import('../../../../features/voice/voiceSlice');
+    await service.startListening();
+    const engine = await sttEngine();
+    const onError = vi.mocked(engine.start).mock.calls.at(-1)?.[1] as (error: Error) => void;
+
+    onError(new Error('Speech recognition error: network', { cause: 'network' }));
+    await vi.waitFor(() => expect(setVoiceMode).toHaveBeenLastCalledWith('inactive'));
+    expect(engine.stop).toHaveBeenCalled();
+
+    const starts = vi.mocked(engine.start).mock.calls.length;
+    await service.startListening();
+    expect(vi.mocked(engine.start).mock.calls.length).toBe(starts + 1);
+
+    // The first session reports once more, late: the new one keeps running and no message appears over it.
+    vi.mocked(engine.stop).mockClear();
+    vi.mocked(setVoiceError).mockClear();
+    onError(new Error('late'));
+    await Promise.resolve();
+    expect(setVoiceError).not.toHaveBeenCalled();
+    expect(engine.stop).not.toHaveBeenCalled();
+    expect(setVoiceMode).toHaveBeenLastCalledWith('listening');
+  });
+
+  it.each([
+    ['dictation', () => service.startDictation(), () => service.stopDictation()],
+    ['listening', () => service.startListening(), () => service.stopListening()],
+  ])(
+    'an error counts while %s is still ending, but not once it has ended',
+    async (_name, start, stop) => {
+      await start();
+      const engine = await sttEngine();
+      const onError = vi.mocked(engine.start).mock.calls.at(-1)?.[1] as (error: Error) => void;
+      const drained = holdNext(engine.stop);
+      const stopping = stop();
+      await settledTick();
+      vi.mocked(setVoiceError).mockClear();
+      onError(new Error('last window lost'));
+      expect(setVoiceError).toHaveBeenCalledTimes(1);
+
+      drained();
+      await stopping;
+      onError(new Error('too late'));
+      expect(setVoiceError).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('a stop issued while a start waits for the previous drain wins', async () => {
     await service.startDictation();
