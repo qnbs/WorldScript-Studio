@@ -56,17 +56,18 @@ jobs:
           sleep 2
           open "$APP"; sleep 12
           PID="$(pgrep -f 'WorldScript Studio.app/Contents/MacOS' | head -1)"
-          ./ax "$PID" dump > out/01-start.txt; head -40 out/01-start.txt; state 01-start
+          ./ax "$PID" dump > out/01-start.txt; state 01-start
           ./ax "$PID" press EN 5 || true
           ./ax "$PID" press 'Load demo project' 20; sleep 4
           ./ax "$PID" press Manuscript 10; sleep 4
           ./ax "$PID" dump > out/02-manuscript.txt; state 02-manuscript
           ./ax "$PID" press 'Start dictation' 10; sleep 4
           ./ax "$PID" dump > out/03-after-press.txt; state 03-after-press
-          ./ax "$PID" press 'Acknowledge I understand, continue Enable' 5 || grep -i 'AXButton' out/03-after-press.txt | tail -8
+          ./ax "$PID" press 'Acknowledge & Enable' 5 || grep -i 'AXButton' out/03-after-press.txt | tail -8
           sleep 8; ./ax "$PID" dump > out/04-dictation.txt; state 04-dictation
-          grep -iE 'com.worldscript|usage ?description|kTCCServiceMicrophone|kTCCServiceSpeech' out/tcc.log | cut -c1-400 | tail -25 | sed 's/^/TCC /'
-          ls "$HOME/Library/Logs/DiagnosticReports" | sed 's/^/CRASH /'
+          grep -E 'kTCCServiceMicrophone|kTCCServiceSpeechRecognition|usage description|NSMicrophone|NSSpeech' out/tcc.log | cut -c1-600 | head -25 | sed 's/^/TCC /'
+          grep -E 'AXButton' out/04-dictation.txt | grep -iE 'dictation|allow|ok$' | sed 's/^/AFTER /'
+          find "$HOME/Library/Logs/DiagnosticReports" -type f | sed 's/^/CRASH /'
           cp "$HOME"/Library/Logs/DiagnosticReports/*orld* out/ 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
