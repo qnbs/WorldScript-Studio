@@ -2,6 +2,7 @@
 //          stays in plotBoardSlice (ephemeral viewport state).
 import type { FC, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAppDispatch, useAppSelectorShallow } from '../../app/hooks';
 import {
   plotBoardActions,
@@ -53,7 +54,7 @@ const AssignPanel: FC<Omit<AssignPopoverProps, 'triggerRef'>> = ({
   const dispatch = useAppDispatch();
   const panelRef = useRef<HTMLDivElement>(null);
   // QNBS-v3 (#1415): the panel sits at the end of <body>, so Tab from the trigger would never reach it.
-  useFocusTrap(panelRef, { isActive: true });
+  useFocusTrap(panelRef, { isActive: true, restoreFocus: false });
 
   const toggle = useCallback(
     (sectionId: string) => {
@@ -115,36 +116,55 @@ const AssignPanel: FC<Omit<AssignPopoverProps, 'triggerRef'>> = ({
 
 const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, onClose, t }) => {
   const layerRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
+
+  const dismiss = useCallback(() => {
+    onClose();
+    triggerRef.current?.focus();
+  }, [onClose, triggerRef]);
 
   useEffect(() => {
-    const handlePointerDown = (event: MouseEvent) => {
+    // Another overlay took the focus, such as the command palette: make way for it and leave the focus there.
+    const handleFocusIn = (event: FocusEvent) => {
       const target = event.target as Node;
-      if (layerRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      if (layerRef.current?.contains(target) || backdropRef.current === target) return;
       onClose();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
-      onClose();
-      triggerRef.current?.focus();
+      dismiss();
     };
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose, triggerRef]);
+  }, [onClose, dismiss]);
 
   // QNBS-v3 (#1415): portal through AnchoredPopover so the scene-assign dialog escapes the sidebar's overflow-hidden/overflow-y-auto clipping.
   return (
-    <AnchoredPopover
-      triggerRef={triggerRef}
-      layerRef={layerRef}
-      panelWidth={ASSIGN_POPOVER_WIDTH_PX}
-    >
-      <AssignPanel subplot={subplot} sections={sections} onClose={onClose} t={t} />
-    </AnchoredPopover>
+    <>
+      {createPortal(
+        <button
+          ref={backdropRef}
+          type="button"
+          tabIndex={-1}
+          className="fixed inset-0 z-[var(--sc-z-popover)] cursor-default"
+          onClick={dismiss}
+          aria-label={t('common.close')}
+        />,
+        document.body,
+      )}
+      <AnchoredPopover
+        triggerRef={triggerRef}
+        layerRef={layerRef}
+        panelWidth={ASSIGN_POPOVER_WIDTH_PX}
+      >
+        <AssignPanel subplot={subplot} sections={sections} onClose={dismiss} t={t} />
+      </AnchoredPopover>
+    </>
   );
 };
 
