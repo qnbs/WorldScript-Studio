@@ -62,4 +62,36 @@ describe('CircuitBreaker', () => {
     // first failure is pruned, so still closed
     expect(cb.getState()).toBe('closed');
   });
+
+  it('releases the half-open probe slot so a cancelled or backpressured probe cannot deadlock recovery', () => {
+    const cb = new CircuitBreaker(1, 60_000, 1_000);
+    expect(cb.tryAcquireExecution()).toEqual({ allowed: true, probe: null });
+    cb.recordFailure();
+    expect(cb.canExecute()).toBe(false);
+
+    vi.advanceTimersByTime(1_001);
+    const { probe } = cb.tryAcquireExecution();
+    expect(probe).not.toBeNull();
+    expect(cb.canExecute()).toBe(false);
+
+    cb.releaseHalfOpenProbe(probe as number);
+    expect(cb.getState()).toBe('half-open');
+    expect(cb.canExecute()).toBe(true);
+
+    cb.recordSuccess();
+    expect(cb.getState()).toBe('closed');
+  });
+
+  it('keeps the slot of a newer probe when a probe of an earlier recovery is released late', () => {
+    const cb = new CircuitBreaker(1, 60_000, 1_000);
+    cb.recordFailure();
+    vi.advanceTimersByTime(1_001);
+    const stale = cb.tryAcquireExecution().probe as number;
+    cb.recordFailure(); // an older task fails and reopens the breaker while the first probe is pending
+    vi.advanceTimersByTime(1_001);
+    expect(cb.tryAcquireExecution().allowed).toBe(true);
+
+    cb.releaseHalfOpenProbe(stale);
+    expect(cb.canExecute()).toBe(false);
+  });
 });

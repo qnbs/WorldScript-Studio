@@ -1163,4 +1163,157 @@ describe('WorkerBus', () => {
 
     await expect(handleB.result).resolves.toBe('real-B-result');
   });
+
+  it('releases the half-open circuit breaker probe when rejected by queue backpressure', async () => {
+    vi.useFakeTimers();
+    const smallBus = new WorkerBus({
+      maxQueueSize: 1,
+      maxPreemptions: 3,
+      workerPoolSize: 1,
+      enableCircuitBreaker: true,
+      circuitBreakerThreshold: 1,
+      circuitBreakerRecoveryMs: 1_000,
+      enableDeadLetter: true,
+      deadLetterCapacity: 4,
+      enableTracing: false,
+    });
+    smallBus.registerPool('fake-bp', ['inference.text'], {
+      maxWorkers: 1,
+      minWorkers: 1,
+      idleTimeoutMs: 120_000,
+      workerScript: '/fake.worker.js',
+      capabilities: ['inference.text'],
+      labels: {},
+    });
+    const pool = (smallBus as unknown as { pools: Map<string, WorkerPool> }).pools.get('fake-bp')!;
+    const tryAcquire = vi.spyOn(pool, 'tryAcquire').mockReturnValue(undefined);
+    try {
+      const cb = (
+        smallBus as unknown as { getCircuitBreaker: (t: string) => { recordFailure: () => void } }
+      ).getCircuitBreaker('probe.task');
+      cb.recordFailure();
+      await vi.advanceTimersByTimeAsync(1_001);
+
+      const blocker = smallBus.enqueue('other.task', {});
+      const backpressuredProbe = smallBus.enqueue('probe.task', {});
+      await expect(backpressuredProbe.result).rejects.toMatchObject({ code: 'BACKPRESSURE' });
+
+      blocker.cancel('make room');
+      await expect(blocker.result).rejects.toMatchObject({ code: 'CANCELLED' });
+
+      (smallBus as unknown as { runTask: () => Promise<TaskResult<string>> }).runTask = vi
+        .fn()
+        .mockResolvedValue({
+          taskId: 'x',
+          success: true,
+          result: 'recovered',
+          latencyMs: 1,
+          queueTimeMs: 0,
+          layer: 'web',
+        });
+      tryAcquire.mockReturnValue(schedulerWorker);
+
+      const nextProbe = smallBus.enqueue<null, string>('probe.task', null);
+      await expect(nextProbe.result).resolves.toBe('recovered');
+      expect(smallBus.getTelemetry().circuitBreakerStates['probe.task']).toBe('closed');
+    } finally {
+      vi.useRealTimers();
+      await smallBus.shutdown();
+    }
+  });
+
+  it('releases the half-open circuit breaker probe when cancelled before settlement', async () => {
+    vi.useFakeTimers();
+    try {
+      const cb = (
+        bus as unknown as { getCircuitBreaker: (t: string) => { recordFailure: () => void } }
+      ).getCircuitBreaker('cancel.probe');
+      cb.recordFailure();
+      cb.recordFailure();
+      cb.recordFailure();
+      await vi.advanceTimersByTimeAsync(1_001);
+
+      const cancelledProbe = bus.enqueue('cancel.probe', { secret: 'x' });
+      expect(bus.cancel(cancelledProbe.taskId, 'user cancelled')).toBe(true);
+      await expect(cancelledProbe.result).rejects.toMatchObject({ code: 'CANCELLED' });
+      expect(bus.getTelemetry().deadLetterCount).toBe(0);
+
+      (bus as unknown as { runTask: () => Promise<TaskResult<string>> }).runTask = vi
+        .fn()
+        .mockResolvedValue({
+          taskId: 'x',
+          success: true,
+          result: 'ok-after-cancel',
+          latencyMs: 1,
+          queueTimeMs: 0,
+          layer: 'web',
+        });
+      allowDispatch();
+
+      const recovered = bus.enqueue<null, string>('cancel.probe', null);
+      await expect(recovered.result).resolves.toBe('ok-after-cancel');
+      expect(bus.getTelemetry().circuitBreakerStates['cancel.probe']).toBe('closed');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not trip circuit breaker or enqueue DLQ on CANCELLED attempt results and respects enableDeadLetter=false', async () => {
+    const noDlqBus = new WorkerBus({
+      maxQueueSize: 4,
+      maxPreemptions: 3,
+      workerPoolSize: 1,
+      enableCircuitBreaker: true,
+      circuitBreakerThreshold: 1,
+      circuitBreakerRecoveryMs: 1_000,
+      enableDeadLetter: false,
+      deadLetterCapacity: 4,
+      enableTracing: false,
+    });
+    noDlqBus.registerPool('fake-nodlq', ['inference.text'], {
+      maxWorkers: 1,
+      minWorkers: 1,
+      idleTimeoutMs: 120_000,
+      workerScript: '/fake.worker.js',
+      capabilities: ['inference.text'],
+      labels: {},
+    });
+    const pool = (noDlqBus as unknown as { pools: Map<string, WorkerPool> }).pools.get(
+      'fake-nodlq',
+    )!;
+    vi.spyOn(pool, 'tryAcquire').mockReturnValue(schedulerWorker);
+
+    try {
+      (noDlqBus as unknown as { runTask: () => Promise<TaskResult<string>> }).runTask = vi
+        .fn()
+        .mockResolvedValueOnce({
+          taskId: 'x',
+          success: false,
+          error: { code: 'CANCELLED', message: 'Aborted', recoverable: false, retryCount: 0 },
+          latencyMs: 1,
+          queueTimeMs: 0,
+          layer: 'web',
+        })
+        .mockResolvedValueOnce({
+          taskId: 'y',
+          success: false,
+          error: { code: 'BOOM', message: 'real failure', recoverable: false, retryCount: 0 },
+          latencyMs: 2,
+          queueTimeMs: 0,
+          layer: 'web',
+        });
+
+      const cancelled = noDlqBus.enqueue('nodlq.task', { secret: 'a' });
+      await expect(cancelled.result).rejects.toMatchObject({ code: 'CANCELLED' });
+      expect(noDlqBus.getTelemetry().circuitBreakerStates['nodlq.task']).toBe('closed');
+      expect(noDlqBus.getTelemetry().deadLetterCount).toBe(0);
+
+      const failed = noDlqBus.enqueue('nodlq.task', { secret: 'b' });
+      await expect(failed.result).rejects.toMatchObject({ code: 'BOOM' });
+      expect(noDlqBus.getTelemetry().circuitBreakerStates['nodlq.task']).toBe('open');
+      expect(noDlqBus.getTelemetry().deadLetterCount).toBe(0);
+    } finally {
+      await noDlqBus.shutdown();
+    }
+  });
 });

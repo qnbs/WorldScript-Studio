@@ -21,7 +21,7 @@ export {
   WORKER_PING_INTERVAL_MS,
   WORKER_PONG_TIMEOUT_MS,
 } from './constants';
-export { DeadLetterQueue } from './deadLetterQueue';
+export { DeadLetterQueue, redactStoredDeadLetters } from './deadLetterQueue';
 export {
   createCancelMessage,
   createPingMessage,
