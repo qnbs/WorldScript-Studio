@@ -134,10 +134,11 @@ const ToolsPanel: FC = React.memo(() => {
             </ul>
           )}
         </CardHeader>
-        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-hidden p-3 sm:p-4 md:p-6">
+        {/* QNBS-v3 (#1459): the whole column scrolls on desktop; a scroller around the options alone was squeezed to about 37 px at 1280×720. */}
+        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-y-auto md:scroll-pb-24 p-3 sm:p-4 md:p-6">
           {/* biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical. */}
           <div
-            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-5 gap-2 flex-shrink-0"
+            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 flex-shrink-0"
             role="group"
             aria-label={t('writer.tools.selectLabel')}
           >
@@ -155,20 +156,20 @@ const ToolsPanel: FC = React.memo(() => {
                 aria-label={tool.title}
                 aria-pressed={activeTool === tool.id}
               >
-                <CustomIcon className="w-5 h-5 md:w-6 md:h-6 mb-1 shrink-0" aria-hidden="true">
+                <CustomIcon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true">
                   {tool.icon}
                 </CustomIcon>
-                <span className="md:hidden text-[11px] text-center leading-tight line-clamp-2 break-words w-full">
+                <span className="text-[11px] text-center leading-tight break-words hyphens-auto w-full">
                   {tool.title}
-                </span>
-                <span className="hidden md:block text-[10px] text-center leading-none">
-                  {tool.title.split(' ')[0]}
                 </span>
               </button>
             ))}
           </div>
 
-          <div className="flex-grow min-h-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4 md:overflow-y-auto">
+          <div
+            data-testid="writer-tool-options"
+            className="flex-shrink-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4"
+          >
             <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
               {activeToolInfo?.icon}
               {activeToolInfo?.title}
@@ -219,7 +220,10 @@ const ToolsPanel: FC = React.memo(() => {
             )}
           </div>
 
-          <div className="flex-shrink-0 pt-2">
+          <div
+            data-testid="writer-generate-bar"
+            className="flex-shrink-0 py-2 md:sticky md:bottom-0 bg-[var(--sc-surface-raised)]"
+          >
             {isLoading ? (
               <Button
                 onClick={handleGenerate}

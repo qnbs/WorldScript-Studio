@@ -110,6 +110,65 @@ test.describe('AI Writer Flow (CI-only)', () => {
     await expect(page.locator('body')).toBeVisible();
   });
 
+  // QNBS-v3 (#1459): the options field was squeezed to about 37 px and labels were cut to their first word; Greek has the longest names, Arabic runs right to left.
+  for (const language of ['en', 'el', 'ar']) {
+    test(`desktop tools show full names and reachable options in ${language} (#1459)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'desktop layout');
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await selectEnglish(page);
+      await ensureBlankProject(page);
+      // The autosave must finish first, or the reload shows the welcome page again.
+      await page.waitForTimeout(3000);
+      await page.evaluate((lang) => localStorage.setItem('worldscript-language', lang), language);
+      await page.reload();
+      await waitForSpaReady(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      // Dashboard, manuscript, writer: the order does not depend on the language.
+      await page.locator('#sidebar').getByRole('button').nth(2).click();
+      const panel = page.locator('#writer-panel-tools');
+      const tools = panel.getByRole('group').first().getByRole('button');
+      await expect(tools).toHaveCount(11);
+
+      for (const size of [
+        { width: 1280, height: 720 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        const cut = await tools.evaluateAll((buttons) =>
+          buttons
+            .filter((button) => {
+              const label = button.querySelector('span') as HTMLElement;
+              const outer = button.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(label);
+              const text = range.getBoundingClientRect();
+              return (
+                label.textContent !== button.getAttribute('aria-label') ||
+                text.left < outer.left ||
+                text.right > outer.right ||
+                text.bottom > outer.bottom
+              );
+            })
+            .map((button) => button.getAttribute('aria-label')),
+        );
+        expect(cut, `labels outside their button at ${size.width}`).toEqual([]);
+
+        // The options may need scrolling, but nothing may clip them, and Generate stays in view.
+        const options = panel.getByTestId('writer-tool-options');
+        expect(await options.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
+        const style = options.getByRole('combobox').first();
+        await style.scrollIntoViewIfNeeded();
+        await style.click({ trial: true });
+        await expect(panel.getByTestId('writer-generate-bar').getByRole('button')).toBeInViewport({
+          ratio: 1,
+        });
+      }
+    });
+  }
+
   // QNBS-v3 (#1459): proves real hit-test reachability (elementFromPoint) across narrow mobile and short landscape viewports so overflow-hidden or min-height clipping cannot regress silently.
   for (const viewport of [
     { name: '320x568', width: 320, height: 568 },

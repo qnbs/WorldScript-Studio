@@ -132,7 +132,7 @@
   "consistencyChecker.title": "一致性检查器",
   "critic.analyzeButton": "分析文本",
   "critic.description": "获取有关您写作的专业反馈并发现故事中的情节漏洞。",
-  "critic.detectPlotHoles": "检测绘图孔",
+  "critic.detectPlotHoles": "检测情节漏洞",
   "critic.noResults": "还没有分析结果。",
   "critic.plotAnalysis": "情节分析",
   "critic.results": "分析结果",
