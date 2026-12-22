@@ -132,7 +132,7 @@
   "consistencyChecker.title": "Konzisztencia-ellenőrző",
   "critic.analyzeButton": "Szöveg elemzése",
   "critic.description": "Szerezzen professzionális visszajelzést írásáról, és fedezze fel a cselekmény lyukait a történetében.",
-  "critic.detectPlotHoles": "Teleklyukak észlelése",
+  "critic.detectPlotHoles": "Cselekménylyukak keresése",
   "critic.noResults": "Még nincsenek elemzési eredmények.",
   "critic.plotAnalysis": "Telekelemzés",
   "critic.results": "Elemzési eredmények",

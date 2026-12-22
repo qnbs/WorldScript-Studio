@@ -44,6 +44,45 @@ function buildWriterTools(t: (key: string) => string): WriterToolDescriptor[] {
   ];
 }
 
+const ToolButtons: FC<{
+  tools: WriterToolDescriptor[];
+  activeTool: WriterTool;
+  onSelect: (tool: WriterTool) => void;
+}> = ({ tools, activeTool, onSelect }) => {
+  const { t } = useTranslation();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical.
+    <div
+      className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 md:gap-1.5 flex-shrink-0"
+      role="group"
+      aria-label={t('writer.tools.selectLabel')}
+    >
+      {tools.map((tool) => (
+        <button
+          type="button"
+          key={tool.id}
+          title={tool.title}
+          onClick={() => onSelect(tool.id)}
+          className={`flex flex-col items-center justify-center p-2 md:px-1 md:py-1.5 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
+            activeTool === tool.id
+              ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
+              : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
+          }`}
+          aria-label={tool.title}
+          aria-pressed={activeTool === tool.id}
+        >
+          <CustomIcon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true">
+            {tool.icon}
+          </CustomIcon>
+          <span className="text-[11px] text-center leading-tight break-words hyphens-auto w-full">
+            {tool.title}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const ToolsPanel: FC = React.memo(() => {
   const { t } = useTranslation();
   const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
@@ -70,7 +109,7 @@ const ToolsPanel: FC = React.memo(() => {
     <div className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0">
       {/* QNBS-v3 (#1459): mobile grows inside <main> scroll instead of clipping Generate/Grammar below overflow-hidden; desktop keeps full-height split pane. */}
       <Card className="md:h-full flex flex-col max-md:flex-1 max-md:min-h-0 border-0 sm:border">
-        <CardHeader className="p-3 sm:p-4 md:p-6 space-y-2">
+        <CardHeader className="p-3 sm:p-4 space-y-2">
           <h2 className="hidden md:block text-xl font-semibold text-[var(--sc-text-primary)]">
             {t('writer.studio.tools.title')}
           </h2>
@@ -134,41 +173,18 @@ const ToolsPanel: FC = React.memo(() => {
             </ul>
           )}
         </CardHeader>
-        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-hidden p-3 sm:p-4 md:p-6">
-          {/* biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical. */}
-          <div
-            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-5 gap-2 flex-shrink-0"
-            role="group"
-            aria-label={t('writer.tools.selectLabel')}
-          >
-            {tools.map((tool) => (
-              <button
-                type="button"
-                key={tool.id}
-                title={tool.title}
-                onClick={() => dispatch(writerActions.setActiveTool(tool.id as WriterTool))}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
-                  activeTool === tool.id
-                    ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
-                    : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
-                }`}
-                aria-label={tool.title}
-                aria-pressed={activeTool === tool.id}
-              >
-                <CustomIcon className="w-5 h-5 md:w-6 md:h-6 mb-1 shrink-0" aria-hidden="true">
-                  {tool.icon}
-                </CustomIcon>
-                <span className="md:hidden text-[11px] text-center leading-tight line-clamp-2 break-words w-full">
-                  {tool.title}
-                </span>
-                <span className="hidden md:block text-[10px] text-center leading-none">
-                  {tool.title.split(' ')[0]}
-                </span>
-              </button>
-            ))}
-          </div>
+        {/* QNBS-v3 (#1459): the whole column scrolls on desktop; a scroller around the options alone was squeezed to about 37 px at 1280×720. */}
+        <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-y-auto md:scroll-pb-24 p-3 sm:p-4">
+          <ToolButtons
+            tools={tools}
+            activeTool={activeTool}
+            onSelect={(tool) => dispatch(writerActions.setActiveTool(tool))}
+          />
 
-          <div className="flex-grow min-h-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4 md:overflow-y-auto">
+          <div
+            data-testid="writer-tool-options"
+            className="flex-shrink-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4"
+          >
             <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
               {activeToolInfo?.icon}
               {activeToolInfo?.title}
@@ -219,7 +235,10 @@ const ToolsPanel: FC = React.memo(() => {
             )}
           </div>
 
-          <div className="flex-shrink-0 pt-2">
+          <div
+            data-testid="writer-generate-bar"
+            className="flex-shrink-0 py-2 md:sticky md:-bottom-4 md:pb-4 bg-[var(--sc-surface-raised)]"
+          >
             {isLoading ? (
               <Button
                 onClick={handleGenerate}

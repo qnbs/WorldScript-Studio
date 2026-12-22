@@ -256,24 +256,16 @@ describe('ToolsPanel', () => {
       expect(header?.className).not.toContain('hidden md:block');
     });
 
-    it('renders visible full tool labels on mobile and compact single-word labels on desktop', () => {
+    it('shows the full name of every tool on all screen sizes', () => {
       render(<ToolsPanel />);
       const group = screen.getByRole('group', { name: 'writer.tools.selectLabel' });
       const buttons = group.querySelectorAll('button');
       expect(buttons.length).toBe(11);
-      expect(
-        screen.getByRole('button', { name: 'writer.studio.tools.imagePrompt.title' }),
-      ).toBeInTheDocument();
       for (const btn of buttons) {
-        const spans = btn.querySelectorAll('span');
-        expect(spans.length).toBe(2);
-        const [mobileLabel, desktopLabel] = spans;
-        expect(mobileLabel?.className).toContain('md:hidden');
-        expect(mobileLabel?.textContent?.trim()).toBe(btn.getAttribute('aria-label'));
-        expect(desktopLabel?.className).toContain('hidden md:block');
-        expect(desktopLabel?.textContent?.trim()).toBe(
-          btn.getAttribute('aria-label')?.split(' ')[0],
-        );
+        const labels = btn.querySelectorAll('span');
+        expect(labels.length).toBe(1);
+        expect(labels[0]?.textContent).toBe(btn.getAttribute('aria-label'));
+        expect(labels[0]?.className).not.toMatch(/hidden|line-clamp|truncate/);
         expect(btn.className).toContain('min-h-touch');
       }
     });

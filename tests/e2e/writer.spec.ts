@@ -12,6 +12,37 @@ import {
 
 const isCI = process.env['CI'] === 'true';
 
+/** Tools whose visible name is shortened or runs out of its button. Runs in the page. */
+function namesOutsideButton(buttons: Element[]) {
+  const nameFits = (button: Element) => {
+    const label = button.querySelector('span') as HTMLElement;
+    const outer = button.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    const inside =
+      text.left >= outer.left && text.right <= outer.right && text.bottom <= outer.bottom;
+    return inside && label.textContent === button.getAttribute('aria-label');
+  };
+  return buttons.filter((b) => !nameFits(b)).map((b) => b.getAttribute('aria-label'));
+}
+
+/** Words that continue on the next line without a hyphen. Runs in the page. */
+function brokenWords(buttons: Element[]) {
+  const isBroken = (text: Text, start: number, end: number) => {
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return range.getClientRects().length > 1;
+  };
+  return buttons.flatMap((button) => {
+    const text = button.querySelector('span')?.firstChild as Text;
+    return [...text.data.matchAll(/[A-Za-z]+/g)]
+      .filter((word) => isBroken(text, word.index, word.index + word[0].length))
+      .map((word) => word[0]);
+  });
+}
+
 test.describe('AI Writer Flow (CI-only)', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!isCI, 'CI-only E2E suite');
@@ -109,6 +140,59 @@ test.describe('AI Writer Flow (CI-only)', () => {
     await waitForSpaReady(page);
     await expect(page.locator('body')).toBeVisible();
   });
+
+  // QNBS-v3 (#1459): the options field was squeezed to about 37 px and labels were cut to their first word; Greek has the longest names, Arabic runs right to left.
+  for (const language of ['en', 'el', 'ar']) {
+    test(`desktop tools show full names and reachable options in ${language} (#1459)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'desktop layout');
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await selectEnglish(page);
+      await ensureBlankProject(page);
+      // The autosave must finish first, or the reload shows the welcome page again.
+      await page.waitForTimeout(3000);
+      await page.evaluate((lang) => localStorage.setItem('worldscript-language', lang), language);
+      await page.reload();
+      await waitForSpaReady(page);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      // Dashboard, manuscript, writer: the order does not depend on the language.
+      await page.locator('#sidebar').getByRole('button').nth(2).click();
+      const panel = page.locator('#writer-panel-tools');
+      const tools = panel.getByRole('group').first().getByRole('button');
+      await expect(tools).toHaveCount(11);
+
+      for (const size of [
+        { width: 1280, height: 720 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        const cut = await tools.evaluateAll(namesOutsideButton);
+        expect(cut, `labels outside their button at ${size.width}`).toEqual([]);
+
+        if (language === 'en') {
+          const broken = await tools.evaluateAll(brokenWords);
+          expect(broken, `words broken in the middle at ${size.width}`).toEqual([]);
+        }
+
+        // The options may need scrolling, but nothing may clip them, and Generate stays in view.
+        const options = panel.getByTestId('writer-tool-options');
+        expect(await options.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
+        const style = options.locator('#style');
+        await style.scrollIntoViewIfNeeded();
+        await style.click({ trial: true });
+        await expect(panel.getByTestId('writer-generate-bar').getByRole('button')).toBeInViewport({
+          ratio: 1,
+        });
+        const gap = await panel.getByTestId('writer-generate-bar').evaluate((el) => {
+          const scroller = el.parentElement as HTMLElement;
+          return scroller.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+        });
+        expect(gap, 'nothing may show below the Generate button').toBeLessThan(1);
+      }
+    });
+  }
 
   // QNBS-v3 (#1459): proves real hit-test reachability (elementFromPoint) across narrow mobile and short landscape viewports so overflow-hidden or min-height clipping cannot regress silently.
   for (const viewport of [
