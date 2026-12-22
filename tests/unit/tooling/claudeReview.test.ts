@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import {
   buildReview,
@@ -12,6 +12,7 @@ import {
   parseRawEntries,
   parseReview,
   postingBlockers,
+  prepare,
   readExecution,
   receiptMarker,
   WORKFLOW_PATH,
@@ -181,6 +182,26 @@ describe('posting a claude review', () => {
     ['a second post', { reviews: [{ body: `x ${receiptMarker(5)}head=y -->` }] }],
   ])('refuses %s', (_name, change) => {
     expect(postingBlockers({ ...allowed, ...change })).toHaveLength(1);
+  });
+});
+
+// A manual run names any pull request, and the action's own fork check does not apply to it, so this refusal is the one that counts.
+describe('choosing the pull request', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const own = 'qnbs/WorldScript-Studio';
+  it.each([
+    ['comes from a fork', 'open', { full_name: 'someone/WorldScript-Studio' }],
+    ['comes from a deleted fork', 'open', null],
+    ['is closed', 'closed', { full_name: own }],
+  ])('refuses one that %s before anything is fetched', async (_name, state, repo) => {
+    const pull = { state, head: { sha: HEAD, repo }, base: { sha: HEAD, ref: 'main' } };
+    const request = vi.fn(async () => new Response(JSON.stringify(pull)));
+    vi.stubGlobal('fetch', request);
+    await expect(
+      prepare({ GITHUB_REPOSITORY: own, PR_NUMBER: '7', GH_TOKEN: 'test' }),
+    ).rejects.toThrow('only open pull requests from this repository are reviewed');
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -61,3 +61,4 @@ export function postingBlockers(options: {
 export function parseRawEntries(
   raw: string,
 ): { mode: string; blob: string; status: string; path: string }[];
+export function prepare(env: Record<string, string | undefined>): Promise<void>;

@@ -315,7 +315,7 @@ function storeInput(entries, identity) {
   return limits;
 }
 
-async function prepare(env) {
+export async function prepare(env) {
   const repo = env.GITHUB_REPOSITORY;
   const pr = Number(env.PR_NUMBER);
   if (!isId(pr)) throw new Error('a pull request number is required');
