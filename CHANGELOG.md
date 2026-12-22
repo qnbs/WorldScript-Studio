@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Voice: the microphone stops when you withdraw consent or turn voice off:** withdrawing consent for browser speech recognition now ends a running listening or dictation session at once; speech recognition that runs on your device is not affected. Turning voice off stops any recording and speech output, and muting speech output stops playback. Stopping dictation while the microphone is still starting now closes it once it is up, without ending a newer session (PR #1463; part of #1262).
+
 - **AI Writing Studio: translated Image Prompt tool and a clear message when copying fails:** the Image Prompt tool showed the German name "Bild-Prompt" in every language and is now translated in all 20. When the browser blocks copying a result, the app now says so and suggests copying the text by hand, instead of showing "Something went wrong". The "Copy to Clipboard" label, which was half English in Greek, Japanese, Portuguese and Chinese, is now fully translated (PR #1461; issue #1459).
 
 - **Security:** the test-only parser `parse5` moves to the patched 8.1.1 (GHSA-wp8c-jm64-5g84, crash on malformed input), which unblocks the OSV gate. An ignore for `glob` (GHSA-c6wh-w8c3-cv3g) is removed because the advisory no longer covers our versions. Nothing that ships in the app changes (PR #1462; issue #1163).
