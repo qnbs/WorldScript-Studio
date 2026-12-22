@@ -487,14 +487,13 @@ async function runTour() {
   await shot('04-ai-provider');
   if (await crashed()) problems.push('settings: ai');
   await openSettings('experimental');
-  const analytics = await flagSwitch('Advanced analytics (fast story database)');
-  step(
-    'analytics switch',
-    await run(
-      "return { on: arguments[0].getAttribute('aria-checked'), disabled: arguments[0].disabled };",
-      [analytics],
-    ),
+  // The build has no analytics, so its switch is hidden (#716); another switch proves that the list is loaded.
+  await flagSwitch(BUS_LABEL);
+  const analytics = await run(
+    "return document.body.textContent.includes('Advanced analytics (fast story database)');",
   );
+  step('analytics switch offered', analytics);
+  if (analytics) problems.push('the analytics switch is offered');
   await shot('05-analytics');
   step(
     'databases',
