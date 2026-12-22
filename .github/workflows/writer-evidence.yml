@@ -1,0 +1,48 @@
+# Throwaway evidence workflow for #1459. It lives only on an evidence branch and is never merged.
+name: Writer desktop evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/writer-desktop-*'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: ${{ matrix.kind }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [test, shots, old-layout]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: bash scripts/ci/playwright-install.sh chromium
+      - name: Run
+        env:
+          CI: true
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" = old-layout ]; then git checkout origin/main -- components/writing/ToolsPanel.tsx; fi
+          if [ "$KIND" = shots ]; then exec pnpm exec playwright test tests/e2e/writer-shots.spec.ts --project=chromium --retries=0; fi
+          code=0; pnpm exec playwright test tests/e2e/writer.spec.ts -g "desktop tools" --project=chromium --retries=0 --reporter=list > out.txt 2>&1 || code=$?
+          sed 's/\x1b\[[0-9;]*m//g' out.txt | tail -120
+          if [ "$KIND" = test ]; then exit "$code"; fi
+          test "$code" != 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: writer-${{ matrix.kind }}
+          path: |
+            shots/
+            out.txt
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
