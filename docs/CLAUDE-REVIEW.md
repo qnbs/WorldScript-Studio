@@ -50,5 +50,5 @@ retried automatically.
   files get an added `.txt`, so a changed `CLAUDE.md` is not loaded as instructions.
 - Claude can only read and search files. Pull requests from forks are refused.
 - Generated bundles, lockfiles and binary files are left out, and large input is cut. The posted
-  review names each of these limits.
+  review lists these limits and counts any that do not fit.
 - Results are public, like the pull request itself.

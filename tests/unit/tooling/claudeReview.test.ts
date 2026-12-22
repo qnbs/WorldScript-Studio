@@ -104,7 +104,7 @@ describe('claude review result', () => {
 });
 
 describe('posting a claude review', () => {
-  const result = { state: 'COMPLETED', pr: 7, head: HEAD, limits: [] as string[], review };
+  const result = { state: 'COMPLETED' as const, pr: 7, head: HEAD, limits: [] as string[], review };
   const patch = '@@ -1,2 +1,2 @@\n one\n-old\n+new';
   const files = [{ filename: 'src/a.ts', patch }];
 
@@ -137,6 +137,14 @@ describe('posting a claude review', () => {
     expect(built.body).toContain(receiptMarker(5));
   });
 
+  it('counts the limits it cannot list', () => {
+    const limits = Array.from({ length: 300 }, (_, index) => `file-${index}: ${'x'.repeat(100)}`);
+    const { body } = buildReview({ result: { ...result, limits }, files, runId: 5 });
+    const shown = body.match(/^- file-/gm)?.length ?? 0;
+    expect(shown).toBeGreaterThan(0);
+    expect(body).toContain(`- and ${300 - shown} more`);
+  });
+
   const allowed = {
     run: {
       id: 5,
@@ -163,7 +171,10 @@ describe('posting a claude review', () => {
     ['another repository', { run: { ...allowed.run, head_repository: { full_name: 'x/r' } } }],
     ['another trigger', { run: { ...allowed.run, event: 'push' } }],
     ['a failed run', { run: { ...allowed.run, conclusion: 'failure' } }],
-    ['an unfinished review', { result: { ...result, state: 'PROVIDER_QUOTA' } }],
+    [
+      'an unfinished review',
+      { result: { state: 'PROVIDER_QUOTA' as const, pr: 7, head: HEAD, limits: [] } },
+    ],
     ['another pull request', { pr: 8 }],
     ['a moved head', { pull: { state: 'open', head: { sha: 'b'.repeat(40) } } }],
     ['a closed pull request', { pull: { state: 'closed', head: { sha: HEAD } } }],

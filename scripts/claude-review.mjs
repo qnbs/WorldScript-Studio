@@ -31,6 +31,7 @@ const MAX_FILES = 300;
 const MAX_DIFF_BYTES = 400_000;
 const MAX_FILE_BYTES = 1_000_000;
 const MAX_BODY = 60_000;
+const MAX_LIMITS = 8000;
 const WAIT_MS = 35 * 60_000;
 const POLL_MS = 20_000;
 const SHA = /^[0-9a-f]{40}$/;
@@ -162,6 +163,21 @@ function listOutside(findings, budget) {
   return heading + items.join('\n');
 }
 
+/** Lists limits up to a length and counts the rest, so an omission is never silent. */
+function listLimits(limits) {
+  const items = limits.map((limit) => `- ${sanitize(limit, 400)}`);
+  let used = 0;
+  const shown = items.filter((item) => {
+    used += item.length + 1;
+    return used <= MAX_LIMITS;
+  });
+  const rest = items.length - shown.length;
+  return [
+    ...shown,
+    ...(rest > 0 ? [`- and ${rest} more, listed in the run's result file`] : []),
+  ].join('\n');
+}
+
 export const receiptMarker = (runId) => `<!-- claude-review-receipt:v1 run=${runId} `;
 
 /** One COMMENT review bound to the reviewed commit; it can neither approve nor block. */
@@ -169,12 +185,12 @@ export function buildReview({ result, files, runId, inline = true }) {
   const lines = new Map(files.map((file) => [file.filename, commentableLines(file.patch)]));
   const onDiff = (finding) => inline && Boolean(lines.get(finding.path)?.has(finding.line));
   const { findings, summary } = result.review;
-  const limits = result.limits.map((limit) => `- ${sanitize(limit, 400)}`).join('\n');
+  const limits = listLimits(result.limits);
   const intro = [
     '## Claude review (on demand)',
     `Reviewed commit \`${result.head}\`, read-only. Findings are suggestions and need checking.`,
     summary || 'No summary.',
-    limits && `**Not fully reviewed:**\n${limits.slice(0, 8000)}`,
+    limits && `**Not fully reviewed:**\n${limits}`,
     findings.length === 0 && 'No findings.',
   ]
     .filter(Boolean)

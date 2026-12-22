@@ -6,12 +6,22 @@ export type Finding = {
   body: string;
 };
 export type Review = { summary: string; findings: Finding[] };
-export type Result = {
-  state: string;
+type Outcome =
+  | { state: 'COMPLETED'; review: Review }
+  | {
+      state:
+        | 'PROVIDER_QUOTA'
+        | 'PROVIDER_RATE_LIMIT'
+        | 'PROVIDER_BILLING_BLOCKED'
+        | 'PROVIDER_UNAVAILABLE'
+        | 'TRANSIENT'
+        | 'REJECTED';
+      review?: undefined;
+    };
+export type Result = Outcome & {
   pr: number;
   head: string;
   limits: string[];
-  review: Review;
 };
 export const WORKFLOW_PATH: string;
 export const MAX_FINDINGS: number;
@@ -19,11 +29,11 @@ export function sanitize(text: unknown, max: number): string;
 export function isSafePath(path: unknown): boolean;
 export function parseReview(value: unknown): Review;
 export function classifyFailure(text: string): string;
-export function readExecution(raw: string, outcome: string): { state: string; review?: Review };
+export function readExecution(raw: string, outcome: string): Outcome;
 export function commentableLines(patch: string | undefined): Set<number>;
 export function receiptMarker(runId: number): string;
 export function buildReview(options: {
-  result: Result;
+  result: Extract<Result, { state: 'COMPLETED' }>;
   files: { filename: string; patch?: string }[];
   runId: number;
   inline?: boolean;
