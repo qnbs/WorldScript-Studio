@@ -64,13 +64,9 @@ function useConnectionContextReset(
   ]);
 }
 
-// QNBS-v3: converts an inline `if (requestIdRef.current === requestId) apply()` guard into a function call — extracted (like the hook above) purely to keep AiProviderCard's own cognitive complexity under the CI threshold; each inline guard counted as a branch against it.
-function applyIfCurrent(
-  requestIdRef: MutableRefObject<number>,
-  requestId: number,
-  apply: () => void,
-): void {
-  if (requestIdRef.current === requestId) apply();
+// QNBS-v3: converts an inline stale-request guard into a function call so hook callbacks stay under the cognitive complexity gate.
+function applyWhen(predicate: () => boolean, apply: () => void): void {
+  if (predicate()) apply();
 }
 
 /**
@@ -157,8 +153,11 @@ function useLocalModelList(
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [modelLoadOutcome, setModelLoadOutcome] = useState<ModelLoadOutcome>('idle');
+  // QNBS-v3 (#1452): separate load generation prevents overlapping loadModels() calls from clobbering newer state or prematurely clearing isLoadingModels.
+  const loadRequestIdRef = useRef(0);
   // QNBS-v3 (#1452): a context change clears the outcome with the list, so a stale "no models"/"failed" line never describes the new server.
   const resetModels = useCallback((models: string[]) => {
+    loadRequestIdRef.current += 1;
     setOllamaModels(models);
     setModelLoadOutcome('idle');
   }, []);
@@ -169,13 +168,15 @@ function useLocalModelList(
       setOllamaModels([]);
       return;
     }
-    // QNBS-v3: capture, don't increment — the context-change effect above owns invalidation; this only needs to detect whether ITS OWN in-flight request is still current before applying it.
-    const requestId = testRequestIdRef.current;
+    const contextId = testRequestIdRef.current;
+    const loadId = ++loadRequestIdRef.current;
+    const isLatest = () =>
+      testRequestIdRef.current === contextId && loadRequestIdRef.current === loadId;
     setIsLoadingModels(true);
     setModelLoadOutcome('idle');
     try {
       const models = await listLocalBackendModels(ollamaBaseUrl, localBackendPreset);
-      if (testRequestIdRef.current !== requestId) return;
+      if (!isLatest()) return;
       const result =
         models.length > 0
           ? { outcome: 'loaded' as const, models }
@@ -183,17 +184,17 @@ function useLocalModelList(
               { ollamaBaseUrl, localBackendPreset },
               browserOllamaEnabled,
             );
-      applyIfCurrent(testRequestIdRef, requestId, () => {
+      applyWhen(isLatest, () => {
         setOllamaModels(result.models);
         setModelLoadOutcome(result.outcome);
       });
     } catch {
-      applyIfCurrent(testRequestIdRef, requestId, () => {
+      applyWhen(isLatest, () => {
         setOllamaModels([]);
         setModelLoadOutcome('failed');
       });
     } finally {
-      applyIfCurrent(testRequestIdRef, requestId, () => setIsLoadingModels(false));
+      applyWhen(isLatest, () => setIsLoadingModels(false));
     }
   }, [testRequestIdRef, ollamaBaseUrl, localBackendPreset, browserOllamaEnabled]);
 
@@ -212,17 +213,20 @@ function useWebGpuProbe(testRequestIdRef: RequestIdRef, provider: AIProvider) {
   const [gpuInfo, setGpuInfo] = useState<WebGpuAdapterInfo>({ status: 'unknown' });
   // QNBS-v3: without this, the WebGPU badge rendered a permanent spinner until the user clicked Test Connection, since gpuInfo had no other signal for "a probe is currently running".
   const [isProbingGpu, setIsProbingGpu] = useState(false);
+  // QNBS-v3 (#1452): dedicated probe generation lets leaving webllm or overlapping probes invalidate in-flight results cleanly without leaking isProbingGpu.
+  const probeRequestIdRef = useRef(0);
 
   // QNBS-v3: shared by the auto-probe effect below and the manual Test Connection click.
   const probeWebGpu = useCallback(
     (requestId: number) => {
+      const probeId = ++probeRequestIdRef.current;
+      const isCurrentProbe = () =>
+        probeRequestIdRef.current === probeId && testRequestIdRef.current === requestId;
       setIsProbingGpu(true);
       void detectWebGpuDetails()
-        .then((info) => applyIfCurrent(testRequestIdRef, requestId, () => setGpuInfo(info)))
-        .catch(() =>
-          applyIfCurrent(testRequestIdRef, requestId, () => setGpuInfo({ status: 'unknown' })),
-        )
-        .finally(() => applyIfCurrent(testRequestIdRef, requestId, () => setIsProbingGpu(false)));
+        .then((info) => applyWhen(isCurrentProbe, () => setGpuInfo(info)))
+        .catch(() => applyWhen(isCurrentProbe, () => setGpuInfo({ status: 'unknown' })))
+        .finally(() => applyWhen(isCurrentProbe, () => setIsProbingGpu(false)));
     },
     [testRequestIdRef],
   );
@@ -232,7 +236,15 @@ function useWebGpuProbe(testRequestIdRef: RequestIdRef, provider: AIProvider) {
   // network request, so the CORS/privacy rationale for dropping the Ollama auto-test doesn't apply.
   // Runs after useConnectionContextReset's bump so it always reads the current request id.
   useEffect(() => {
-    if (provider === 'webllm') probeWebGpu(testRequestIdRef.current);
+    if (provider === 'webllm') {
+      probeWebGpu(testRequestIdRef.current);
+    } else {
+      probeRequestIdRef.current += 1;
+      setIsProbingGpu(false);
+    }
+    return () => {
+      probeRequestIdRef.current += 1;
+    };
   }, [provider, probeWebGpu, testRequestIdRef]);
 
   return { gpuInfo, isProbingGpu, probeWebGpu };
@@ -334,6 +346,12 @@ export function useAiProviderConnection({
   const { provider, ollamaBaseUrl, localBackendPreset, openAiCompatibleBaseUrl } = advancedAi;
   // QNBS-v3 (CodeRabbit CWE-209): monotonic guard against a stale in-flight test result (button click or the auto-test effect) overwriting state after the provider/desktop context has since moved on — e.g. a switch to Ollama-in-browser must not let an older request's raw error text land in testError once ollamaUntestable becomes true.
   const testRequestIdRef = useRef(0);
+  useEffect(
+    () => () => {
+      testRequestIdRef.current += 1;
+    },
+    [],
+  );
   const localDiagnosticContext = localDiagnosticContextKey(
     advancedAi,
     browserOllamaEnabled,

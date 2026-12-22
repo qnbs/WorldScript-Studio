@@ -2,7 +2,9 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiProviderCard } from '../../../components/settings/AiProviderCard';
+import { useLocalEndpointScan } from '../../../components/settings/OllamaProviderFields';
 import { useAiProviderConnection } from '../../../components/settings/useAiProviderConnection';
+import { detectWebGpuDetails } from '../../../services/ai/webGpuDetectorService';
 import {
   listLocalBackendModels,
   scanLocalOpenAiCompatibleEndpoints,
@@ -281,5 +283,107 @@ describe('useAiProviderConnection — failure paths', () => {
     await act(() => result.current.runTest());
     rerender(input('openai'));
     expect(result.current.testStatus).toBe('ok');
+  });
+
+  it('switching away from webllm while a WebGPU probe is in flight clears isProbingGpu and ignores the stale result', async () => {
+    let resolveProbe: (value: { status: 'available' }) => void = () => {};
+    vi.mocked(detectWebGpuDetails).mockImplementationOnce(
+      () => new Promise((resolve) => (resolveProbe = resolve)),
+    );
+    const { result, rerender } = renderHook((props) => useAiProviderConnection(props), {
+      initialProps: input('webllm'),
+    });
+    expect(result.current.isProbingGpu).toBe(true);
+
+    rerender(input('openai'));
+    expect(result.current.isProbingGpu).toBe(false);
+
+    await act(async () => {
+      resolveProbe({ status: 'available' });
+    });
+    expect(result.current.isProbingGpu).toBe(false);
+    expect(result.current.gpuInfo).toEqual({ status: 'unknown' });
+  });
+
+  it('overlapping loadModels calls keep the latest result and busy state when the first settles late', async () => {
+    let resolveFirst: (models: string[]) => void = () => {};
+    let resolveSecond: (models: string[]) => void = () => {};
+    vi.mocked(listLocalBackendModels)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)));
+    const { result } = renderHook(() => useAiProviderConnection(input('ollama', true)));
+
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
+    act(() => {
+      first = result.current.loadModels();
+      second = result.current.loadModels();
+    });
+    expect(result.current.isLoadingModels).toBe(true);
+
+    await act(async () => {
+      resolveFirst(['stale-model']);
+      await first;
+    });
+    expect(result.current.isLoadingModels).toBe(true);
+    expect(result.current.ollamaModels).toEqual([]);
+
+    await act(async () => {
+      resolveSecond(['fresh-model']);
+      await second;
+    });
+    expect(result.current.isLoadingModels).toBe(false);
+    expect(result.current.ollamaModels).toEqual(['fresh-model']);
+  });
+});
+
+describe('useLocalEndpointScan — concurrency', () => {
+  it('ignores a stale scan settling after a newer scan started and preserves busy state until the newer scan ends', async () => {
+    let resolveFirst: (
+      rows: Awaited<ReturnType<typeof scanLocalOpenAiCompatibleEndpoints>>,
+    ) => void = () => {};
+    let resolveSecond: (
+      rows: Awaited<ReturnType<typeof scanLocalOpenAiCompatibleEndpoints>>,
+    ) => void = () => {};
+    vi.mocked(scanLocalOpenAiCompatibleEndpoints)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)));
+    const { result } = renderHook(() => useLocalEndpointScan(vi.fn()));
+
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
+    act(() => {
+      first = result.current.run();
+      second = result.current.run();
+    });
+    expect(result.current.busy).toBe(true);
+
+    await act(async () => {
+      resolveFirst([
+        {
+          labelKey: 'settings.ai.scanLabelOllama',
+          baseUrl: 'http://stale:11434',
+          ok: true,
+          state: 'ok',
+        },
+      ]);
+      await first;
+    });
+    expect(result.current.busy).toBe(true);
+    expect(result.current.rows).toEqual([]);
+
+    await act(async () => {
+      resolveSecond([
+        {
+          labelKey: 'settings.ai.scanLabelLmStudio',
+          baseUrl: 'http://fresh:1234',
+          ok: true,
+          state: 'ok',
+        },
+      ]);
+      await second;
+    });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.rows.map((r) => r.baseUrl)).toEqual(['http://fresh:1234']);
   });
 });
