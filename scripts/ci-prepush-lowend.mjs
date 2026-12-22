@@ -18,6 +18,7 @@ import {
 } from './ci-prepush-related-tests.mjs';
 import { ensureDependencyState, runLocalBinaryDetailed, runNodeScript } from './hooks/shared.mjs';
 import { PR_BUDGET_EXIT_CODES } from './pr-budget.mjs';
+import { changedSinceBase, visualBaselineNotice } from './vrt-baselines.mjs';
 
 function report(name, status, detail = '') {
   console.log(`[local-admission] ${name.padEnd(26)} ${status}${detail ? ` — ${detail}` : ''}`);
@@ -201,6 +202,9 @@ async function main() {
   }
 
   await runRelatedTestsAdmission(classification);
+  // QNBS-v3 (#1416): informational only, because the images can be compared only on the CI runner.
+  const visual = visualBaselineNotice(changedSinceBase());
+  report('Visual baselines', visual.status, visual.detail);
 
   if (typecheckRequired) {
     await runDetailedCheck('TypeScript (single checker)', () =>

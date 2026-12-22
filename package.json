@@ -116,6 +116,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:storybook": "test-storybook",
+    "vrt:review": "node scripts/vrt-baselines.mjs review",
     "test:vrt": "PLAYWRIGHT_REUSE_SERVER=true playwright test tests/e2e/visual-regression.spec.ts --project=chromium",
     "analyze": "ANALYZE=true vite build",
     "bundle:budget": "node scripts/check-bundle-budget.mjs",

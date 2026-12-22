@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **On-demand Claude review:** the maintainer can start a read-only review of a pull request with one command and pause it with a repository switch. It is advisory, holds no write permission, and never reports a missing review as a clean one (PR #1471).
 - **Claude review, forged paths:** a file path with angle brackets is refused, so it cannot imitate the marker that prevents posting a review twice (PR #1481).
+- **Visual tests notice single symbols:** the image comparison allows 8 instead of 12,000 differing pixels, waits for the finished view and also covers the whole navigation. The push check and CI say when reference images need an update, and `pnpm run vrt:review` takes them over (PR #1482).
 - **Docs: v1.29.11 release record:** the evidence record states what was verified before and after publication: the cleaned failed-task log on a real 1.29.10 profile, the microphone in the packaged Linux and Windows apps, upgrades from the published packages, updater signatures, container image, and the known limits of dictation on macOS and Linux (PR #1476).
 
 ### Fixed

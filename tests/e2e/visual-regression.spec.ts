@@ -1,7 +1,7 @@
 /**
  * Visual regression — baseline PNGs live next to this spec (`*-snapshots/`).
- * Refresh: CI=true pnpm exec playwright test tests/e2e/visual-regression.spec.ts --update-snapshots --project=chromium
- * Local shortcut: pnpm run test:vrt
+ * The limits leave no room for another font or renderer, so a baseline must come from the CI runner. For an intended
+ * change: `pnpm run vrt:review <run id>`, look at the differences, then again with `--apply`.
  */
 import { expect, test } from '@playwright/test';
 import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
@@ -35,26 +35,47 @@ test.describe('Visual regression', () => {
     await expect(page.locator('body')).not.toContainText('Index of /');
   }
 
+  async function openBlankProject(page: import('@playwright/test').Page) {
+    await page.goto(APP_ENTRY, { waitUntil: 'domcontentloaded' });
+    await assertRealAppLoaded(page);
+    await selectEnglish(page);
+    await ensureBlankProject(page);
+  }
+
+  async function openView(page: import('@playwright/test').Page, navItem: RegExp) {
+    await openBlankProject(page);
+    await clickNavItem(page, navItem);
+  }
+
   async function settle(page: import('@playwright/test').Page) {
     await page.waitForLoadState('load');
-    await page.evaluate(async () => {
-      try {
-        await document.fonts.ready;
-      } catch {
-        /* ignore */
-      }
-    });
+    // A view that is still loading would make the spinner the reference image.
+    await expect(page.locator('#main-content [role="status"] .animate-spin')).toHaveCount(0);
     // The save status comes and goes with the autosave and moves the search field, so it would make the image depend on timing.
     await page.addStyleTag({
       content: '[data-testid="save-status"] { display: none !important; }',
     });
-    // Short rAF flush so CSS transitions settle before the screenshot.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+    // QNBS-v3 (#1416): a font subset is requested only once its characters are laid out, so fonts.ready alone can resolve before that request starts.
+    await page.evaluate(async () => {
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      do {
+        await frame();
+        await frame();
+        await document.fonts.ready;
+      } while (document.fonts.status !== 'loaded');
+      await frame();
+      // Cards fade in one after another; a picture taken in between shows them at a wrong place.
+      const finite = document
+        .getAnimations()
+        .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+      await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+    });
   }
 
+  // QNBS-v3 (#1416): measured on six CI runners: finished views of one build differ by 0 pixels, one missing navigation symbol by 14 to 112 (antialiased pixels do not count). The former 12,000 hid such defects.
   const opts = {
-    maxDiffPixels: 12_000,
-    maxDiffPixelRatio: 0.06,
+    threshold: 0.1,
+    maxDiffPixels: 8,
     animations: 'disabled' as const,
     timeout: 30_000,
   };
@@ -69,11 +90,7 @@ test.describe('Visual regression', () => {
 
   // QNBS-v3: '#view=writer' was never a real route (no code in the app parses it) — reuses the same clickNavItem/ensureBlankProject navigation every other e2e spec already relies on, instead of a URL fragment the router never read. 'manuscript' and 'writer' are distinct views (types.ts's View union); the canonical nav match for the actual Writer/editor view used across the rest of this suite (writer.spec.ts et al.) is /AI Writing Studio|Writer/i, not /Manuscript/i.
   test('writer view loads', async ({ page }) => {
-    await page.goto(APP_ENTRY, { waitUntil: 'domcontentloaded' });
-    await assertRealAppLoaded(page);
-    await selectEnglish(page);
-    await ensureBlankProject(page);
-    await clickNavItem(page, /AI Writing Studio|Writer/i);
+    await openView(page, /AI Writing Studio|Writer/i);
     // QNBS-v3: proves the Writer view specifically loaded, not just "some" app view — a screenshot diff alone can silently under-detect a wrong destination when both the wrong and right pages happen to be sparse enough to fall under the pixel-diff threshold.
     await expect(page.getByTestId('writer-studio-editor').first()).toBeVisible();
     await settle(page);
@@ -81,11 +98,7 @@ test.describe('Visual regression', () => {
   });
 
   test('characters view loads', async ({ page }) => {
-    await page.goto(APP_ENTRY, { waitUntil: 'domcontentloaded' });
-    await assertRealAppLoaded(page);
-    await selectEnglish(page);
-    await ensureBlankProject(page);
-    await clickNavItem(page, /Characters/i);
+    await openView(page, /Characters/i);
     // QNBS-v3: proves the Characters view specifically loaded — see the writer test's identical rationale above.
     await expect(page.getByRole('button', { name: /Add Manually/i })).toBeVisible();
     await settle(page);
@@ -93,16 +106,29 @@ test.describe('Visual regression', () => {
   });
 
   test('settings view loads', async ({ page }) => {
-    await page.goto(APP_ENTRY, { waitUntil: 'domcontentloaded' });
-    await assertRealAppLoaded(page);
-    await selectEnglish(page);
-    await ensureBlankProject(page);
-    await clickNavItem(page, /Settings/i);
+    await openView(page, /Settings/i);
     // QNBS-v3: proves the Settings view specifically loaded — see the writer test's identical rationale above.
     await expect(
-      page.getByRole('heading', { name: /Settings|Einstellungen/i }).first(),
+      page.locator('#main-content').getByRole('heading', { name: 'Settings', exact: true }),
     ).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('settings.png', opts);
+  });
+
+  // At 720 px the navigation scrolls, so the views above never show its last symbols.
+  // QNBS-v3 (#1416): three device pixels per CSS pixel, because a missing part of a 16 px symbol stays below the limit at one.
+  test('navigation shows every symbol', async ({ browser }) => {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 1600 },
+      deviceScaleFactor: 3,
+    });
+    await openBlankProject(page);
+    const sidebar = page.locator('#sidebar');
+    const items = sidebar.locator('button:has(svg)');
+    expect(await items.count()).toBeGreaterThan(8);
+    for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await settle(page);
+    await expect(sidebar).toHaveScreenshot('navigation.png', { ...opts, scale: 'device' });
+    await page.close();
   });
 });
