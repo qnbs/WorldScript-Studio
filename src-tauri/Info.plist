@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- QNBS-v3 (#1475): Tauri merges this file into the bundle; without both texts macOS refuses dictation without asking. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>WorldScript Studio uses the microphone for dictation and voice commands, only after you start them.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>WorldScript Studio turns your speech into text. Apple may process the audio on its servers.</string>
+</dict>
+</plist>

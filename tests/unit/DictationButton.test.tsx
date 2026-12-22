@@ -11,11 +11,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockToggleListening = vi.fn();
 const mockSetTranscript = vi.fn();
 
+let mockIsSupported = true;
 let mockIsListening = false;
 let mockTranscript = '';
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: () => ({
+    isSupported: mockIsSupported,
     isListening: mockIsListening,
     transcript: mockTranscript,
     toggleListening: mockToggleListening,
@@ -32,6 +34,7 @@ import { DictationButton } from '../../components/ui/DictationButton';
 describe('DictationButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIsSupported = true;
     mockIsListening = false;
     mockTranscript = '';
   });
@@ -40,6 +43,12 @@ describe('DictationButton', () => {
     const ref = createRef<HTMLTextAreaElement>();
     render(<DictationButton targetRef={ref} />);
     expect(screen.getByRole('button')).toBeInTheDocument();
+  });
+
+  it('renders nothing where the platform has no speech recognition', () => {
+    mockIsSupported = false;
+    const { container } = render(<DictationButton targetRef={createRef<HTMLTextAreaElement>()} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('calls toggleListening when clicked', async () => {

@@ -24,6 +24,7 @@ describe('useSpeechRecognition (no browser API available)', () => {
     expect(result.current.isListening).toBe(false);
     expect(result.current.transcript).toBe('');
     expect(result.current.micError).toBeNull();
+    expect(result.current.isSupported).toBe(false);
   });
 
   it('startListening is a no-op when SpeechRecognition is unavailable', () => {
@@ -62,8 +63,9 @@ describe('useSpeechRecognition (no browser API available)', () => {
 
 /** Installs a SpeechRecognition stand-in and returns how often recognition was started. */
 function installSpeechRecognition() {
-  const started = { count: 0, stops: 0 };
+  const started = { count: 0, stops: 0, instance: {} as Record<string, unknown> };
   function speechRecognitionConstructor(this: Record<string, unknown>) {
+    started.instance = this;
     this['continuous'] = false;
     this['interimResults'] = false;
     this['lang'] = '';
@@ -224,6 +226,52 @@ describe('useSpeechRecognition (with mocked SpeechRecognition)', () => {
       );
     } finally {
       setActiveAiMode('hybrid');
+    }
+  });
+
+  // #1475: macOS asks for permission after start(); the wait for speech used to run out behind that dialog.
+  it('waits for speech only from the real start of the recognition', async () => {
+    const started = installSpeechRecognition();
+    consentStore(true);
+    const { result } = renderHook(() => useSpeechRecognition());
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        await result.current.startListening();
+      });
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(result.current.isListening).toBe(true);
+
+      act(() => (started.instance['onstart'] as () => void)());
+      act(() => vi.advanceTimersByTime(7_999));
+      expect(result.current.isListening).toBe(true);
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current.isListening).toBe(false);
+      expect(started.stops).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('recognizes in the app language, read at every start', async () => {
+    const started = installSpeechRecognition();
+    consentStore(true);
+    const before = document.documentElement.lang;
+    try {
+      const { result } = renderHook(() => useSpeechRecognition());
+      for (const [lang, tag] of [
+        ['fr', 'fr-FR'],
+        ['ja', 'ja-JP'],
+      ] as const) {
+        document.documentElement.lang = lang;
+        await act(async () => {
+          await result.current.startListening();
+        });
+        expect(started.instance['lang']).toBe(tag);
+        act(() => result.current.stopListening());
+      }
+    } finally {
+      document.documentElement.lang = before;
     }
   });
 

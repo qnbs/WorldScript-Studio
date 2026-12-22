@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Docs: v1.29.11 release record:** the evidence record states what was verified before and after publication: the cleaned failed-task log on a real 1.29.10 profile, the microphone in the packaged Linux and Windows apps, upgrades from the published packages, updater signatures, container image, and the known limits of dictation on macOS and Linux (PR #1476).
 
+### Fixed
+
+- **Dictation uses the app language (part of #1475):** text fields and the command palette recognized German for every system language except German and English. They now follow the language chosen in the app, in your regional variant where the browser names one (PR #1477).
+- **No microphone button without speech recognition:** text fields and the command palette hide it where the platform has no speech recognition, as in the Linux desktop app. Voice control and offline dictation are not affected (PR #1477).
+- **macOS asks for microphone and speech recognition (part of #1475):** the desktop app now declares why it needs both. The declarations were missing, so macOS refused without asking. The eight-second wait for speech now starts when recognition starts, not while macOS or the browser is still asking for permission (PR #1477).
+- **A refused microphone ends voice control:** browser speech recognition restarted without pause after such an error (PR #1477).
+
 ### Security
 
 - **`fflate` 0.8.4 (CVE-2026-142183):** a crafted ZIP archive could block the program for a long time while unpacking. The library comes with the DOCX and PDF export, which only create files and never unpack them, so the app was not affected (PR #1478).

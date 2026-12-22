@@ -14,11 +14,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockToggleListening = vi.fn();
 const mockSetTranscript = vi.fn();
 
+let mockIsSupported = true;
 let mockIsListening = false;
 let mockTranscript = '';
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: () => ({
+    isSupported: mockIsSupported,
     isListening: mockIsListening,
     transcript: mockTranscript,
     toggleListening: mockToggleListening,
@@ -50,6 +52,17 @@ describe('Input', () => {
   it('renders an <input> element', () => {
     render(<Input placeholder="Type here" />);
     expect(screen.getByPlaceholderText('Type here')).toBeInTheDocument();
+  });
+
+  it('is a plain text field where the platform has no speech recognition', () => {
+    mockIsSupported = false;
+    try {
+      render(<Input />);
+      expect(screen.getByRole('textbox')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+    } finally {
+      mockIsSupported = true;
+    }
   });
 
   it('renders the microphone button', () => {
