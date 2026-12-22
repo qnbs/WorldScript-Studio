@@ -12,21 +12,21 @@ Runtime styling is **CSS-first** (`index.css`); TypeScript mirrors live in `@dom
 
 ## Semantic tokens (overview)
 
-| Category        | Tokens                                                                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Surface         | `--sc-surface-base`, `--sc-surface-raised`, `--sc-surface-overlay`, `--sc-surface-inverse`                                                   |
-| Text            | `--sc-text-primary`, `--sc-text-secondary`, `--sc-text-muted`, `--sc-text-on-accent`                                                         |
-| Accent          | `--sc-accent`, `--sc-accent-hover`, `--sc-accent-subtle`, `--sc-accent-glow`                                                                 |
-| Border / focus  | `--sc-border-subtle`, `--sc-border-strong`, `--sc-ring-focus`                                                                                |
-| Semantic status | `--sc-danger-{bg,fg,border}`, `--sc-success-{bg,fg}`, `--sc-warning-{bg,fg}`, `--sc-info-{bg,fg}`                                            |
-| Data-viz        | `--sc-data-1` … `--sc-data-8` (categorical), `--sc-heat-0` … `--sc-heat-4` (sequential)                                                      |
-| Elevation       | `--sc-shadow-xs` … `--sc-shadow-xl` (raw scale); `--sc-elevation-{flat,surface,popover,modal}` (semantic roles, DS-6)                        |
-| Radius          | `--radius-sc-{sm,md,lg,xl}` (Tailwind v4 `@theme` scale); `--sc-radius-{control,panel,hero}` (semantic roles, DS-6)                          |
-| Motion          | `--sc-duration-fast` (150ms), `--sc-duration-normal` (280ms), `--sc-ease-standard`, `--sc-ease-emphasized`                                   |
-| Typography      | `--font-ui`, `--font-editor`, `--font-mono`, `--sc-prose-measure`                                                                            |
-| Z-index         | `--sc-z-docked` (10) → `--sc-z-sticky` (100) → `--sc-z-modal` (200) → `--sc-z-command` (205) → `--sc-z-popover` (250) → `--sc-z-toast` (300) |
-| Glass           | `--glass-bg`, `--glass-bg-hover`, `--glass-border`, `--glass-highlight`                                                                      |
-| Navigation      | `--nav-background-hover`, `--nav-background-active`, `--nav-text-active`, `--nav-border-active`                                              |
+| Category        | Tokens                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surface         | `--sc-surface-base`, `--sc-surface-raised`, `--sc-surface-overlay`, `--sc-surface-inverse`                                                                                   |
+| Text            | `--sc-text-primary`, `--sc-text-secondary`, `--sc-text-muted`, `--sc-text-on-accent`                                                                                         |
+| Accent          | `--sc-accent`, `--sc-accent-hover`, `--sc-accent-subtle`, `--sc-accent-glow`                                                                                                 |
+| Border / focus  | `--sc-border-subtle`, `--sc-border-strong`, `--sc-ring-focus`                                                                                                                |
+| Semantic status | `--sc-danger-{bg,fg,border}`, `--sc-success-{bg,fg}`, `--sc-warning-{bg,fg}`, `--sc-info-{bg,fg}`                                                                            |
+| Data-viz        | `--sc-data-1` … `--sc-data-8` (categorical), `--sc-heat-0` … `--sc-heat-4` (sequential)                                                                                      |
+| Elevation       | `--sc-shadow-xs` … `--sc-shadow-xl` (raw scale); `--sc-elevation-{flat,surface,popover,modal}` (semantic roles, DS-6)                                                        |
+| Radius          | `--radius-sc-{sm,md,lg,xl}` (Tailwind v4 `@theme` scale); `--sc-radius-{control,panel,hero}` (semantic roles, DS-6)                                                          |
+| Motion          | `--sc-duration-fast` (150ms), `--sc-duration-normal` (280ms), `--sc-ease-standard`, `--sc-ease-emphasized`                                                                   |
+| Typography      | `--font-ui`, `--font-editor`, `--font-mono`, `--sc-prose-measure`                                                                                                            |
+| Z-index         | `--sc-z-docked` (10) → `--sc-z-sticky` (100) → `--sc-z-modal` (200) → `--sc-z-command` (205) → `--sc-z-modal-elevated` (210) → `--sc-z-popover` (250) → `--sc-z-toast` (300) |
+| Glass           | `--glass-bg`, `--glass-bg-hover`, `--glass-border`, `--glass-highlight`                                                                                                      |
+| Navigation      | `--nav-background-hover`, `--nav-background-active`, `--nav-text-active`, `--nav-border-active`                                                                              |
 
 ### Contrast compliance (WCAG 2.2)
 

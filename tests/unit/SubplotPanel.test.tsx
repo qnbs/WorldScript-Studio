@@ -155,6 +155,7 @@ describe('SubplotPanel', () => {
     fireEvent.click(assignBtn);
 
     const dialog = screen.getByRole('dialog', { name: 'sceneboard.subplot.assignScenes' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(aside.contains(dialog)).toBe(false);
     expect(dialog.parentElement?.parentElement).toBe(document.body);
     expect(dialog.parentElement?.className).toContain('z-[var(--sc-z-popover)]');

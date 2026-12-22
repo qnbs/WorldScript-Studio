@@ -71,6 +71,7 @@ const AssignPanel: FC<Omit<AssignPopoverProps, 'triggerRef'>> = ({
       ref={panelRef}
       className="bg-[var(--sc-surface-raised)] p-2"
       role="dialog"
+      aria-modal="true"
       aria-label={t('sceneboard.subplot.assignScenes')}
     >
       <p className="text-xs font-medium text-[var(--sc-text-muted)] mb-2 px-1">

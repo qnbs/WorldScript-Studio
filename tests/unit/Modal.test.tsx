@@ -37,7 +37,7 @@ describe('Modal', () => {
       </Modal>,
     );
     expect(screen.getByRole('dialog').parentElement?.className).toContain(
-      'z-[calc(var(--sc-z-modal)+10)]',
+      'z-[var(--sc-z-modal-elevated)]',
     );
   });
 });

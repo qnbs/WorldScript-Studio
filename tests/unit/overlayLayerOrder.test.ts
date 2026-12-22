@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
-/** Extra layers the elevated Modal adds on top of --sc-z-modal, see components/ui/Modal.tsx. */
-const ELEVATED_MODAL_OFFSET = 10;
-
 it('keeps the overlay layers in the order users rely on (#1415)', () => {
   const css = readFileSync('index.css', 'utf8');
   const layer = (name: string) => {
@@ -17,7 +14,7 @@ it('keeps the overlay layers in the order users rely on (#1415)', () => {
     layer('sticky'),
     layer('modal'),
     layer('command'),
-    layer('modal') + ELEVATED_MODAL_OFFSET,
+    layer('modal-elevated'),
     layer('popover'),
     layer('toast'),
   ];
