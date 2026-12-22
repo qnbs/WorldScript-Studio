@@ -95,14 +95,24 @@ jobs:
           sudo apt-get install -y sqlite3 > /dev/null
           bash "$RUNNER_TEMP/idb_dump.sh" > "$RUNNER_TEMP/idb-after.txt"
           test "$(grep -c '^== ' "$RUNNER_TEMP/idb-before.txt" || true)" -ge 1 || echo "::warning::v1.29.10 wrote no IndexedDB database within 40 s, so only file survival is evidenced"
-          diff -u "$RUNNER_TEMP/idb-before.txt" "$RUNNER_TEMP/idb-after.txt" || { echo "::error::IndexedDB metadata changed across the upgrade and the first start of the new app"; exit 1; }
+          # 1.29.11 opens the failed-task log on every start to clean it (#1464), so exactly that database (version 1, one store) may be new. Any other difference fails.
+          LOG=18AF46D60161DE19EDB4AB82DEDFF9554BA078F6B16CB4E07BC23B5C66B189B3
+          if ! grep -q "/$LOG/" "$RUNNER_TEMP/idb-before.txt" && grep -q "/$LOG/" "$RUNNER_TEMP/idb-after.txt"; then
+            awk -v log_id="$LOG" '/^== /{hit=index($0,"/" log_id "/")} hit' "$RUNNER_TEMP/idb-after.txt" | tee "$RUNNER_TEMP/idb-new.txt"
+            grep -qx 'DatabaseVersion=1' "$RUNNER_TEMP/idb-new.txt"; grep -qx 'objectStores=1' "$RUNNER_TEMP/idb-new.txt"
+            awk -v log_id="$LOG" '/^== /{hit=index($0,"/" log_id "/")} !hit' "$RUNNER_TEMP/idb-after.txt" > "$RUNNER_TEMP/idb-rest.txt"
+            echo "new database: only the failed-task log" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            cp "$RUNNER_TEMP/idb-after.txt" "$RUNNER_TEMP/idb-rest.txt"
+          fi
+          diff -u "$RUNNER_TEMP/idb-before.txt" "$RUNNER_TEMP/idb-rest.txt" || { echo "::error::IndexedDB metadata changed across the upgrade and the first start of the new app"; exit 1; }
           echo "IndexedDB metadata (database names, versions, object store counts) identical before and after: $(grep -c '^== ' "$RUNNER_TEMP/idb-after.txt" || true) databases"
           {
             echo "### Linux deb upgrade 1.29.10 to 1.29.11"
             echo "- package version 1.29.11, single installed package, binary replaced"
             echo "- old app exit $old_rc, new app exit $rc (124 means still running after 40 s)"
             echo "- $(wc -l < "$RUNNER_TEMP/before-files.txt") user files recorded before the upgrade, all still present after the upgrade and after starting the new app"
-            echo "- $(grep -c '^== ' "$RUNNER_TEMP/idb-after.txt" || true) IndexedDB databases written by v1.29.10 have identical names, versions and object store counts after the upgrade and the first start of v1.29.11"
+            echo "- $(grep -c '^== ' "$RUNNER_TEMP/idb-after.txt" || true) IndexedDB databases exist after the upgrade; those written by v1.29.10 have identical names, versions and object store counts after the upgrade and the first start of v1.29.11"
           } >> "$GITHUB_STEP_SUMMARY"
 
   windows:
@@ -287,7 +297,17 @@ jobs:
           while IFS= read -r f; do test -e "$f" || { echo "::error::file lost after starting the upgraded app: $f"; exit 1; }; done < "$RUNNER_TEMP/before-files.txt"
           idb_dump > "$RUNNER_TEMP/idb-after.txt"
           test "$(grep -c '^== ' "$RUNNER_TEMP/idb-before.txt" || true)" -ge 1 || echo "::warning::v1.29.10 wrote no IndexedDB database within 20 s, so only file survival is evidenced"
-          diff -u "$RUNNER_TEMP/idb-before.txt" "$RUNNER_TEMP/idb-after.txt" || { echo "::error::IndexedDB metadata changed across the upgrade and the first start of the new app"; exit 1; }
+          # 1.29.11 opens the failed-task log on every start to clean it (#1464), so exactly that database (version 1, one store) may be new. Any other difference fails.
+          LOG=18AF46D60161DE19EDB4AB82DEDFF9554BA078F6B16CB4E07BC23B5C66B189B3
+          if ! grep -q "/$LOG/" "$RUNNER_TEMP/idb-before.txt" && grep -q "/$LOG/" "$RUNNER_TEMP/idb-after.txt"; then
+            awk -v log_id="$LOG" '/^== /{hit=index($0,"/" log_id "/")} hit' "$RUNNER_TEMP/idb-after.txt" | tee "$RUNNER_TEMP/idb-new.txt"
+            grep -qx 'DatabaseVersion=1' "$RUNNER_TEMP/idb-new.txt"; grep -qx 'objectStores=1' "$RUNNER_TEMP/idb-new.txt"
+            awk -v log_id="$LOG" '/^== /{hit=index($0,"/" log_id "/")} !hit' "$RUNNER_TEMP/idb-after.txt" > "$RUNNER_TEMP/idb-rest.txt"
+            echo "new database: only the failed-task log" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            cp "$RUNNER_TEMP/idb-after.txt" "$RUNNER_TEMP/idb-rest.txt"
+          fi
+          diff -u "$RUNNER_TEMP/idb-before.txt" "$RUNNER_TEMP/idb-rest.txt" || { echo "::error::IndexedDB metadata changed across the upgrade and the first start of the new app"; exit 1; }
           echo "IndexedDB metadata identical before and after: $(grep -c '^== ' "$RUNNER_TEMP/idb-after.txt" || true) databases"
           codesign -dv "$APP" 2>&1 | head -4 || true
           {
