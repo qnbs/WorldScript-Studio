@@ -17,7 +17,7 @@ export default function VoicePrivacyStatus() {
 
   if (isExternal) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sc-sm bg-[var(--sc-status-warning-bg)] px-2 py-0.5 text-xs font-medium text-[var(--sc-status-warning-text)]">
+      <span className="inline-flex items-center gap-1 rounded-sc-sm bg-[var(--sc-warning-bg)] px-2 py-0.5 text-xs font-medium text-[var(--sc-warning-fg)]">
         {/* QNBS-v3: aria-hidden on decorative indicator — text label carries the meaning. */}
         <span aria-hidden="true">⚠️</span>
         {t('settings.voice.privacy.statusExternal')}
@@ -26,7 +26,7 @@ export default function VoicePrivacyStatus() {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-sc-sm bg-[var(--sc-status-success-bg)] px-2 py-0.5 text-xs font-medium text-[var(--sc-status-success-text)]">
+    <span className="inline-flex items-center gap-1 rounded-sc-sm bg-[var(--sc-success-bg)] px-2 py-0.5 text-xs font-medium text-[var(--sc-success-fg)]">
       <span aria-hidden="true">🔒</span>
       {t('settings.voice.privacy.statusLocal')}
     </span>

@@ -54,6 +54,18 @@ The Cargo group (Dependabot #1326) already fails the `cargo +1.90` MSRV check fo
 versions. The Tauri line moves as one change, npm and Cargo together, after a decision to raise
 `rust-version`, and is qualified with a non-publishing Tauri build.
 
+**2026-12-21 OSV: `parse5` fixed, `GHSA-c6wh-w8c3-cv3g` waiver removed (#1163).**
+The enforced OSV scan failed on PR #1461 (run 50914976313), which changes no dependency.
+`GHSA-wp8c-jm64-5g84` (high, CVSS 8.7) affects `parse5` >=7.0.0 <8.1.1: two consecutive low
+surrogates throw a `RangeError` in the parser. The only copy was 8.0.1, reached through `jsdom`
+30.1.3, a development dependency used by Vitest. No production dependency path reaches it. The
+override `>=8.1.1 <9` stays inside the `^8.0.1` range that `jsdom` declares. 8.1.1 was published on
+2026-11-07, so it passes the 7-day `minimumReleaseAge` without an exception.
+The `GHSA-c6wh-w8c3-cv3g` (`glob`) ignore was reported as unused: on 2026-12-21 the advisory's range
+was narrowed from <14.0.6 to >=14.0.0 <14.0.6 (OSV and GitHub records). The locked copies 7.2.3,
+10.5.0, 11.1.0 and 13.0.6 are outside it, so the ignore and its test record are removed. This only
+tightens the gate: a later locked `glob` 14.0.0 to 14.0.5 would fail the scan.
+
 **2026-12-07 OSV gate restored: stale waiver removed, 12 advisories fixed, 4 waived (#1163).**
 The scheduled OSV scan had failed on `main` every day since 2026-11-18 (last checked: run
 47742114506), always on the same commit `495dc377`. The cause is new advisories, not the waiver file:

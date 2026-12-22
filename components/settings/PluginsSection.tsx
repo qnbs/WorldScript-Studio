@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader } from '../ui/Card';
 import { MaturityBadge } from './MaturityBadge';
 
 const TYPE_BADGE: Record<string, string> = {
-  command: 'bg-[var(--sc-interactive-bg)] text-[var(--sc-interactive-fg)]',
-  'ai-tool': 'bg-[var(--sc-accent-bg)] text-[var(--sc-accent-fg)]',
+  command: 'bg-[var(--sc-info-bg)] text-[var(--sc-info-fg)]',
+  'ai-tool': 'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)]',
   'local-ai-service': 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)]',
 };
 

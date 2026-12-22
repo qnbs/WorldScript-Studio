@@ -54,7 +54,7 @@ export const VoiceControlPanel = React.memo(function VoiceControlPanel() {
   // FAB plus a small gap while staying clear of the mobile bottom-nav.
   if (microphonePermission === 'denied') {
     return (
-      <div className="fixed bottom-[9.25rem] right-4 z-50 md:bottom-[5.25rem] p-3 rounded-[var(--radius-sc-lg)] bg-[var(--sc-surface-raised)] border border-[var(--sc-border)] shadow-lg">
+      <div className="fixed bottom-[9.25rem] right-4 z-50 md:bottom-[5.25rem] p-3 rounded-[var(--radius-sc-lg)] bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] shadow-lg">
         <p className="text-sm text-[var(--sc-text-primary)]">{t('voice.permissionDenied')}</p>
       </div>
     );
@@ -64,13 +64,13 @@ export const VoiceControlPanel = React.memo(function VoiceControlPanel() {
 
   return (
     <section
-      className="fixed bottom-[9.25rem] right-4 z-50 md:bottom-[5.25rem] flex flex-col gap-2 p-2 rounded-[var(--radius-sc-lg)] bg-[var(--sc-surface-raised)] border border-[var(--sc-border)] shadow-lg"
+      className="fixed bottom-[9.25rem] right-4 z-50 md:bottom-[5.25rem] flex flex-col gap-2 p-2 rounded-[var(--radius-sc-lg)] bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] shadow-lg"
       aria-label={t('voice.panelLabel')}
     >
       {/* QNBS-v3: visible mode chip — distinguishes command-listening from dictation, which were
           previously conveyed only by background colour (audit: voice modes not self-explanatory). */}
       {isActive && (
-        <span className="text-[10px] text-center px-2 py-0.5 rounded-full bg-[var(--sc-surface-subtle)] text-[var(--sc-text-secondary)]">
+        <span className="text-[10px] text-center px-2 py-0.5 rounded-full bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)]">
           {dictationActive ? t('voice.modeChip.dictation') : t('voice.modeChip.commands')}
         </span>
       )}
@@ -98,7 +98,7 @@ export const VoiceControlPanel = React.memo(function VoiceControlPanel() {
         className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
           isActive
             ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]'
-            : 'bg-[var(--sc-surface-subtle)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-hover)]'
+            : 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-accent-subtle)]'
         }`}
         aria-pressed={isActive}
         aria-label={isListening ? t('voice.stopListening') : t('voice.startListening')}
@@ -113,7 +113,7 @@ export const VoiceControlPanel = React.memo(function VoiceControlPanel() {
         className={`flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
           dictationActive
             ? 'bg-[var(--sc-success-fg)] text-[var(--sc-text-on-status)]'
-            : 'bg-[var(--sc-surface-subtle)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-hover)]'
+            : 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-accent-subtle)]'
         }`}
         aria-pressed={dictationActive}
         aria-label={dictationActive ? t('voice.stopDictation') : t('voice.startDictation')}
@@ -137,7 +137,7 @@ export const VoiceControlPanel = React.memo(function VoiceControlPanel() {
         <button
           type="button"
           onClick={cancelSpeech}
-          className="flex items-center justify-center w-10 h-10 rounded-full bg-[var(--sc-surface-subtle)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-hover)]"
+          className="flex items-center justify-center w-10 h-10 rounded-full bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)] hover:bg-[var(--sc-accent-subtle)]"
           aria-label={t('voice.cancelSpeech')}
           title={t('voice.cancelSpeech')}
         >
