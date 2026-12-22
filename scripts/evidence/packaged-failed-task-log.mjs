@@ -1,7 +1,9 @@
 // Evidence branch only (#1472, v1.29.11 qualification), never merged. Drives the installed .deb through tauri-driver.
 // old:   published 1.29.10. Types a marker into the manuscript and waits until the app itself stores it in the failed-task log.
 // new:   candidate started on that profile. The marker must be gone from the log and still be in the manuscript.
+// voice: opens the microphone through the local engine and turns voice off; the audio server is the witness.
 // probe: which speech engines and which microphone access the packaged app offers.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [application, outDir = '.', mode, BUS = 'on'] = process.argv.slice(2);
@@ -117,6 +119,10 @@ const navigate = async (text) =>
 const EDITOR = '[data-testid="manuscript-editor-textarea"]';
 const editorText = () =>
   run('return document.querySelector(arguments[0])?.value ?? null;', [EDITOR]);
+const focused = () =>
+  run(
+    'const e = document.activeElement; return e ? e.tagName + " " + (e.dataset?.testid ?? e.id) : null;',
+  );
 const flagSwitch = (label) =>
   waitFor(
     `switch "${label}"`,
@@ -152,17 +158,20 @@ async function runOld() {
   await byCss('#sidebar');
   await navigate('Manuscript');
   const editor = await byCss(EDITOR);
+  // The app moves focus to <main> after a view change; typing before that ends in the wrong element, so let it settle first.
+  await sleep(3000);
   await click('manuscript editor', editor);
+  step('focus before typing', await focused());
   const before = await readLog();
   step('log before typing', before.exists ? summary(before) : 'no database');
   await call('POST', `/session/${id}/element/${editor[ELEMENT]}/value`, {
     text: ` ${MARKER} the lighthouse keeper hides the letter.`,
   });
-  await waitFor(
-    'marker in the editor',
-    'return document.querySelector(arguments[0])?.value.includes(arguments[1]);',
-    [EDITOR, MARKER],
-  );
+  const typed = 'the lighthouse keeper hides the letter.';
+  for (let i = 0; i < 20 && !(await editorText())?.includes(typed); i++) await sleep(500);
+  step('focus after typing', await focused());
+  if (!(await editorText())?.includes(`${MARKER} ${typed}`))
+    throw new Error('the editor did not receive the whole sentence');
   await shot('02-typed');
   let log = await pollLog('after typing', (l) => l.records.some((r) => r.hasMarker), 120000);
   step('stored by typing alone', Boolean(log));
@@ -249,10 +258,100 @@ async function runProbe() {
   );
 }
 
+// Microphone state as the audio server sees it, independent of the page.
+const recorders = () =>
+  execFileSync('pactl', ['list', 'short', 'source-outputs'], { encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean).length;
+async function microphone(label, want, timeoutMs) {
+  const end = Date.now() + timeoutMs;
+  while (recorders() > 0 !== want && Date.now() < end) await sleep(250);
+  const open = recorders() > 0;
+  step(`microphone ${label}`, open ? 'open' : 'closed');
+  return open;
+}
+const openSettings = async (page) => {
+  await click('nav: settings', await byCss('#sidebar [data-tour="nav-settings"]'));
+  await click(`settings: ${page}`, await byCss(`[data-testid="settings-nav-${page}"]`));
+};
+const setSwitch = async (label, on) => {
+  const toggle = await flagSwitch(label);
+  if ((await isOn(toggle)) !== on) await click(`${label} -> ${on ? 'on' : 'off'}`, toggle);
+};
+const VOICE = 'Voice commands & dictation';
+const VOICE_WASM = 'Voice WASM engine (Whisper.cpp — offline)';
+const masterSwitch = () =>
+  waitFor(
+    'voice master switch',
+    `const p = [...document.querySelectorAll('p')].find((x) => x.textContent.trim() === 'Enable Voice Support');
+     return p?.closest('.rounded-lg')?.querySelector('[role="switch"]') ?? null;`,
+  );
+const panelButton = (name) => byCss(`[aria-label="Voice Control"] button[aria-label="${name}"]`);
+
+async function runVoice() {
+  await boot();
+  const en = await run(
+    "return [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'EN') ?? null;",
+  );
+  if (en) await click('portal language EN', en);
+  await click('load demo project', await byText('button', 'Load demo project'));
+  await byCss('#sidebar');
+  await sleep(3000);
+  await openSettings('experimental');
+  await setSwitch(VOICE, true);
+  await setSwitch(VOICE_WASM, true);
+  await openSettings('voice');
+  if (!(await isOn(await masterSwitch()))) await click('voice on', await masterSwitch());
+  await click('download Whisper', await byText('button', 'Download STT (Whisper)'));
+  const outcome = await waitFor(
+    'model download',
+    `const alert = document.querySelector('[role="dialog"] [role="alert"]'); if (alert) return alert.textContent;
+     return document.body.textContent.includes('Downloaded and ready for local voice processing') ? 'ready' : null;`,
+    [],
+    420000,
+  );
+  step('model download', outcome);
+  await shot('02-model');
+  if (outcome !== 'ready')
+    throw new Error(
+      'NOT TESTABLE: the offline speech model could not be loaded in the packaged app',
+    );
+  if (await microphone('before any dictation', false, 1000))
+    throw new Error('the microphone was already open');
+
+  await click('start dictation', await panelButton('Start dictation'));
+  if (!(await microphone('while dictating (positive control)', true, 120000))) {
+    await shot('03-no-microphone');
+    throw new Error('POSITIVE CONTROL MISSING: dictation never opened the microphone');
+  }
+  await sleep(2000);
+  await click('voice off while dictating', await masterSwitch());
+  report.openAfterOff = await microphone('10 s after turning voice off', false, 10000);
+  await shot('04-voice-off');
+
+  if (!report.openAfterOff) {
+    await click('voice on', await masterSwitch());
+    await panelButton('Start dictation');
+    const both = await masterSwitch();
+    await run(
+      'document.querySelector(arguments[0]).click(); setTimeout(() => arguments[1].click(), 30);',
+      ['[aria-label="Voice Control"] button[aria-label="Start dictation"]', both],
+    );
+    await sleep(20000);
+    report.openAfterStartRace = await microphone(
+      '20 s after start and off in quick succession',
+      false,
+      1000,
+    );
+  }
+  if (report.openAfterOff || report.openAfterStartRace)
+    throw new Error('the microphone stayed open after voice was turned off');
+}
+
 let failure = null;
 try {
   step('session', { mode, bus: BUS, browserVersion: session.capabilities?.browserVersion ?? null });
-  await { old: runOld, new: runNew, probe: runProbe }[mode]();
+  await { old: runOld, new: runNew, probe: runProbe, voice: runVoice }[mode]();
 } catch (error) {
   failure = error;
   step('FAILURE', String(error?.stack ?? error));
