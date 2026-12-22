@@ -38,6 +38,10 @@ const ENTRY_FIELDS: ReadonlySet<string> = new Set(['task', 'result', 'retryCount
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isErrorInfo = (value: unknown): boolean =>
+  value === undefined ||
+  (isRecord(value) && typeof value['code'] === 'string' && typeof value['message'] === 'string');
+
 /** Whether a stored record has exactly the shape this queue writes; any other field may be evidence of a newer version. */
 function isDeadLetterEntry(value: unknown): value is DeadLetterEntry {
   if (!isRecord(value) || !Object.keys(value).every((key) => ENTRY_FIELDS.has(key))) return false;
@@ -46,6 +50,7 @@ function isDeadLetterEntry(value: unknown): value is DeadLetterEntry {
     isRecord(task) &&
     typeof task['taskId'] === 'string' &&
     isRecord(result) &&
+    isErrorInfo(result['error']) &&
     typeof retryCount === 'number' &&
     typeof deadAt === 'number'
   );
@@ -64,7 +69,10 @@ export class DeadLetterQueue {
   private entries: DeadLetterEntry[] = [];
   private mutationVersion = 0;
   private persistDirty = false;
-  private persisting = false;
+  /** The running write loop; null when every change has been written or has failed. */
+  private flushing: Promise<void> | null = null;
+  private clearsRequested = 0;
+  private clearsStored = 0;
 
   constructor(private readonly capacity = DEAD_LETTER_CAPACITY) {}
 
@@ -88,44 +96,48 @@ export class DeadLetterQueue {
   clear(): void {
     this.entries = [];
     this.mutationVersion++;
+    this.clearsRequested++;
     // QNBS-v3 (#721): persist empty state so cleared dead-letter records cannot resurrect from IndexedDB on reload.
     this.schedulePersist();
   }
 
   private schedulePersist(): void {
     this.persistDirty = true;
-    if (this.persisting) return;
-    this.persisting = true;
     // QNBS-v3 (#721): coalesce burst mutations into one serialized flush loop so an older add() never overwrites a newer add() or clear().
-    queueMicrotask(() => {
-      void this.flushPersistLoop();
-    });
+    this.flushing ??= Promise.resolve().then(() => this.flushPersistLoop());
   }
 
   private async flushPersistLoop(): Promise<void> {
-    try {
-      while (this.persistDirty) {
-        this.persistDirty = false;
-        await this.persistSnapshot([...this.entries]);
-      }
-    } finally {
-      this.persisting = false;
-      if (this.persistDirty) this.schedulePersist();
+    while (this.persistDirty) {
+      this.persistDirty = false;
+      await this.persistSnapshot([...this.entries], this.clearsRequested);
     }
+    this.flushing = null;
   }
 
-  private async persistSnapshot(snapshot: readonly DeadLetterEntry[]): Promise<void> {
+  /** Replaces the stored entries. Records of an unknown shape survive an ordinary write; only clear() removes them. */
+  private async persistSnapshot(
+    snapshot: readonly DeadLetterEntry[],
+    clears: number,
+  ): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
     try {
       const db = await openDlqDb();
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       const done = waitForTransaction(tx);
-      await storeClear(store);
+      if (clears > this.clearsStored) {
+        await storeClear(store);
+      } else {
+        await forEachRecord(store, (cursor) => {
+          if (isDeadLetterEntry(cursor.value)) cursor.delete();
+        });
+      }
       for (const e of snapshot) {
         store.add(e);
       }
       await done;
+      this.clearsStored = clears;
     } catch (err) {
       log.warn('DLQ persist failed', err);
     }
@@ -133,6 +145,9 @@ export class DeadLetterQueue {
 
   async load(): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
+    // Own changes are stored first; otherwise this could read the records a clear() is about to remove.
+    await this.flushing;
+    if (this.clearsStored < this.clearsRequested) return;
     const versionAtStart = this.mutationVersion;
     try {
       const db = await openDlqDb();
@@ -141,7 +156,8 @@ export class DeadLetterQueue {
       const all = await storeGetAll(store);
       if (this.mutationVersion !== versionAtStart) return;
       // Sort by deadAt descending, keep newest up to capacity
-      const sorted = (all as DeadLetterEntry[])
+      const sorted = all
+        .filter(isDeadLetterEntry)
         .map(sanitizeDeadLetterEntry)
         .sort((a, b) => b.deadAt - a.deadAt);
       this.entries = sorted.slice(0, this.capacity);
@@ -163,15 +179,11 @@ export async function redactStoredDeadLetters(): Promise<void> {
     const tx = db.transaction(IDB_STORE, 'readwrite');
     const done = waitForTransaction(tx);
     let unknownRecords = 0;
-    const request = tx.objectStore(IDB_STORE).openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
+    await forEachRecord(tx.objectStore(IDB_STORE), (cursor) => {
       const stored: unknown = cursor.value;
       if (!isDeadLetterEntry(stored)) unknownRecords++;
       else if (holdsContent(stored)) cursor.update(sanitizeDeadLetterEntry(stored));
-      cursor.continue();
-    };
+    });
     await done;
     if (unknownRecords > 0)
       log.warn(`DLQ redaction left ${unknownRecords} unknown records unchanged`);
@@ -242,7 +254,6 @@ function openDlqDb(): Promise<IDBDatabase> {
 }
 
 function waitForTransaction(tx: IDBTransaction): Promise<void> {
-  if (!('oncomplete' in tx)) return Promise.resolve();
   const done = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
@@ -251,6 +262,22 @@ function waitForTransaction(tx: IDBTransaction): Promise<void> {
   // A request can fail first, and its caller then never awaits this promise; the caller reports that failure.
   done.catch(() => {});
   return done;
+}
+
+function forEachRecord(
+  store: IDBObjectStore,
+  visit: (cursor: IDBCursorWithValue) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = store.openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return resolve();
+      visit(cursor);
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
 }
 
 function storeClear(store: IDBObjectStore): Promise<void> {
