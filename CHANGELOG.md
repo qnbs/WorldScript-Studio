@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **DuckDB analytics (still switched off): three defects fixed:** the start cancelled itself, so analytics could never become ready. A failed first import now simply runs again and no longer tries to delete data, and turning analytics off during the import is respected up to its last step. Renamed chapters now keep their new title in analytics. Nothing changes in the app for now, because this version runs without DuckDB (PR #1465; issue #1438).
+
 - **Failed background tasks no longer leave manuscript text in browser storage:** the diagnostic log of failed tasks used to keep the task's input and result, which can contain manuscript text or prompts, unencrypted on your device. It now keeps only technical details such as the task type and error code, and entries stored by earlier versions are cleaned at the next start, except records in a format the app does not recognize, which stay unchanged. Cleared entries stay cleared after a reload. A cancelled task no longer counts as a failure or blocks later tasks of the same kind while the app is recovering from errors (PR #1464; part of #721).
 
 - **Voice: the microphone stops when you withdraw consent or turn voice off:** withdrawing consent for browser speech recognition now ends a running listening or dictation session at once; speech recognition that runs on your device is not affected. Turning voice off stops any recording and speech output, and muting speech output stops playback. Stopping dictation while the microphone is still starting now closes it once it is up, without ending a newer session (PR #1463; part of #1262).

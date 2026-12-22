@@ -506,8 +506,8 @@ listenerMiddleware.startListening({
       // QNBS-v3: SEC — pass a live gate thunk so the long-running migrations re-check the analytics
       // opt-out at each DuckDB write step and abort (without marking done) if it flips off mid-run.
       const gate = () => isAnalyticsPersistenceAllowed(listenerApi.getState() as RootState);
-      const { runMigrationWithRollback } = await loadDuckdbMigration();
-      const seedResult = await runMigrationWithRollback(project, gate);
+      const { runIfNeeded } = await loadDuckdbMigration();
+      const seedResult = await runIfNeeded(project, gate);
       const projectId = project.id || 'default';
       const { runRagVectorMigration } = await loadRagVectorMigration();
       // QNBS-v3 (#1350): the migration reads the manuscript when its rebuild starts, not this effect's snapshot, and only while the same project is open.
