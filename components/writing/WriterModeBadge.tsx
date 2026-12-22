@@ -16,7 +16,8 @@ export interface WriterModeBadgeProps {
 type Chip = { key: string; label: string; tone: 'accent' | 'warning' };
 
 const CHIP_TONE: Record<Chip['tone'], string> = {
-  accent: 'bg-[var(--sc-accent)]/15 text-[var(--sc-accent)] border border-[var(--sc-accent)]/30',
+  accent:
+    'bg-[var(--sc-accent-subtle)] text-[var(--sc-text-primary)] border border-[var(--sc-accent)]/35',
   warning: 'bg-[var(--sc-warning-bg)] text-[var(--sc-warning-fg)] border border-transparent',
 };
 
@@ -58,7 +59,7 @@ export const WriterModeBadge: FC<WriterModeBadgeProps> = ({
         type="button"
         onClick={onReset}
         title={t('writer.modeBadge.resetTitle')}
-        className="text-xs min-h-[44px] sm:min-h-0 px-2 py-1 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors"
+        className="text-xs min-h-touch px-2 py-1 rounded border border-[var(--sc-border-subtle)] text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-raised)] transition-colors touch-manipulation"
       >
         <span aria-hidden="true">↺ </span>
         {t('writer.modeBadge.reset')}
