@@ -229,6 +229,30 @@ describe('useSpeechRecognition (with mocked SpeechRecognition)', () => {
     }
   });
 
+  // #1475: macOS asks for permission after start(); the wait for speech used to run out behind that dialog.
+  it('waits for speech only from the real start of the recognition', async () => {
+    const started = installSpeechRecognition();
+    consentStore(true);
+    const { result } = renderHook(() => useSpeechRecognition());
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        await result.current.startListening();
+      });
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(result.current.isListening).toBe(true);
+
+      act(() => (started.instance['onstart'] as () => void)());
+      act(() => vi.advanceTimersByTime(7_999));
+      expect(result.current.isListening).toBe(true);
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current.isListening).toBe(false);
+      expect(started.stops).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('recognizes in the app language, read at every start', async () => {
     const started = installSpeechRecognition();
     consentStore(true);

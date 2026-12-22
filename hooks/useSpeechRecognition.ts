@@ -60,6 +60,18 @@ export const useSpeechRecognition = () => {
           recognitionRef.current.continuous = true;
           recognitionRef.current.interimResults = true;
 
+          // QNBS-v3 (#1475): counted from the real start; the system may still be asking for permission after start().
+          recognitionRef.current.onstart = () => {
+            clearMicTimeout();
+            timeoutRef.current = setTimeout(() => {
+              if (isListeningRef.current) {
+                recognitionRef.current?.stop();
+                setIsListening(false);
+                setMicError('No speech signal detected. Please speak clearly into the microphone.');
+              }
+            }, MIC_TIMEOUT_MS);
+          };
+
           recognitionRef.current.onresult = (event) => {
             clearMicTimeout();
             setMicError(null);
@@ -149,14 +161,6 @@ export const useSpeechRecognition = () => {
         // QNBS-v3 (#1261): set at once, not by the effect, so a stop (e.g. a local-only switch) right after the start sees it.
         isListeningRef.current = true;
         setIsListening(true);
-
-        timeoutRef.current = setTimeout(() => {
-          if (isListeningRef.current) {
-            recognitionRef.current?.stop();
-            setIsListening(false);
-            setMicError('No speech signal detected. Please speak clearly into the microphone.');
-          }
-        }, MIC_TIMEOUT_MS);
       } catch (e) {
         logger.error('Failed to start recognition', e);
         setMicError('Speech recognition could not be started.');
