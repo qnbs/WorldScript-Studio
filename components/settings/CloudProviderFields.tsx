@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 // QNBS-v3: use the shared Grok catalog so the selector matches supported provider IDs.
 import { GROK_MODEL_OPTIONS } from '../../services/ai/cloudModelCatalog';
@@ -26,14 +26,36 @@ export interface StoredApiKeyDraft {
  * switch (the card no longer remounts per provider).
  */
 export function useStoredApiKeyDraft(provider: string): StoredApiKeyDraft {
-  const [value, setValue] = useState('');
+  const [value, setValueState] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  // QNBS-v3 (#1452): dirty/mount guards prevent a slow getApiKey() lookup from overwriting user input or writing after provider switch/unmount.
+  const dirtyRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const setValue = useCallback((next: string) => {
+    dirtyRef.current = true;
+    setValueState(next);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    dirtyRef.current = false;
     storageService
       .getApiKey(provider)
-      .then((k) => setValue(k ?? ''))
+      .then((k) => {
+        if (!cancelled && !dirtyRef.current) setValueState(k ?? '');
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [provider]);
 
   // QNBS-v3: save/clear via storageService, matching every other provider's key persistence.
@@ -46,7 +68,7 @@ export function useStoredApiKeyDraft(provider: string): StoredApiKeyDraft {
         await storageService.clearApiKey(provider);
       }
     } finally {
-      setIsSaving(false);
+      if (isMountedRef.current) setIsSaving(false);
     }
   }, [provider, value]);
 
