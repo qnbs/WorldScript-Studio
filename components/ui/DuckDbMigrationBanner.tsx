@@ -48,7 +48,7 @@ export function DuckDbMigrationBanner() {
       aria-live="polite"
       aria-atomic="true"
       className="
-        fixed bottom-4 left-1/2 z-[9998]
+        fixed bottom-4 left-1/2 z-[var(--sc-z-toast)]
         -translate-x-1/2
         w-full max-w-sm
         rounded-[var(--radius-sc-lg)]

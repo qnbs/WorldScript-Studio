@@ -22,4 +22,22 @@ describe('Modal', () => {
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('uses the semantic modal z-index token for standard and elevated dialogs (#1415)', () => {
+    const { rerender } = render(
+      <Modal isOpen={true} onClose={vi.fn()} title="Standard dialog">
+        <p>Body</p>
+      </Modal>,
+    );
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('z-[var(--sc-z-modal)]');
+
+    rerender(
+      <Modal isOpen={true} onClose={vi.fn()} title="Elevated dialog" elevated>
+        <p>Body</p>
+      </Modal>,
+    );
+    expect(screen.getByRole('dialog').parentElement?.className).toContain(
+      'z-[var(--sc-z-modal-elevated)]',
+    );
+  });
 });

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.10 -->
 
+- **Dialogs and pop-ups stay in the right order:** the list for assigning scenes to a subplot is no longer cut off by the sidebar, works with the keyboard, and gives focus back when you close it. The subplot buttons now also appear on keyboard focus. The command palette, dialogs, messages and app notices share one fixed layer order, so the palette opens above a normal dialog and messages stay visible above both (PR #1467; issue #1415).
+
 - **AI provider settings keep the latest result:** when you load models or scan for local servers twice in a row, a slow first answer no longer replaces the newer one or ends its progress display. Leaving WebLLM during the graphics check no longer leaves the check running on screen, and a saved API key that loads slowly no longer overwrites what you are typing (PR #1466; issue #1452).
 
 - **DuckDB analytics (still switched off): three defects fixed:** the start cancelled itself, so analytics could never become ready. A failed first import now simply runs again and no longer tries to delete data, and turning analytics off during the import is respected up to its last step. Renamed chapters now keep their new title in analytics. Nothing changes in the app for now, because this version runs without DuckDB (PR #1465; issue #1438).

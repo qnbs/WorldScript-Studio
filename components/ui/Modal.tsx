@@ -76,7 +76,7 @@ export const Modal: React.FC<ModalProps> = ({
   // QNBS-v3: Dialog-Rolle nur auf dem Panel; Backdrop bleibt presentation-only (klarere SR-Hierarchie).
   return (
     <div
-      className={`fixed inset-0 ${elevated ? 'z-[110]' : 'z-50'} flex items-center sm:items-center justify-center p-0 sm:p-4 pointer-events-none animate-modal-backdrop`}
+      className={`fixed inset-0 ${elevated ? 'z-[var(--sc-z-modal-elevated)]' : 'z-[var(--sc-z-modal)]'} flex items-center sm:items-center justify-center p-0 sm:p-4 pointer-events-none animate-modal-backdrop`}
     >
       {/* QNBS-v3: non-dismissible modals hide backdrop from keyboard and AT — it announces
           as "Close" but does nothing, which is misleading for screen reader users. */}

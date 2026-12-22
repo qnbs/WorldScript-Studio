@@ -20,8 +20,10 @@
   --sc-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
   --sc-z-docked: 10;
   --sc-z-sticky: 100;
-  --sc-z-command: 150;
   --sc-z-modal: 200;
+  /* The palette opens by shortcut over a dialog, and below the elevated consent dialog it can open itself (#1415). */
+  --sc-z-command: 205;
+  --sc-z-modal-elevated: 210;
   /* QNBS-v3 (#1397): selection popovers portalled to <body> sit above modals they open from, below toasts. */
   --sc-z-popover: 250;
   --sc-z-toast: 300;

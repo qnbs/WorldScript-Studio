@@ -26,7 +26,7 @@ export const OfflineIndicator: FC = () => {
       role="status"
       aria-live="polite"
       className="
-        fixed bottom-4 right-4 z-[9999]
+        fixed bottom-4 right-4 z-[var(--sc-z-toast)]
         flex flex-col gap-1
         px-4 py-3
         rounded-xl
@@ -70,7 +70,7 @@ export const PWAInstallBanner: FC = () => {
         role="banner"
         aria-label={t('pwa.installBannerAriaLabel')}
         className="
-        fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998]
+        fixed bottom-4 left-1/2 -translate-x-1/2 z-[var(--sc-z-toast)]
         w-[calc(100%-2rem)] max-w-md
         flex items-center gap-3
         p-3 pl-4
@@ -147,7 +147,7 @@ export const PWAUpdateToast: FC = () => {
       role="alert"
       aria-live="assertive"
       className="
-        fixed top-4 right-4 z-[9999]
+        fixed top-4 right-4 z-[var(--sc-z-toast)]
         w-80
         flex items-start gap-3
         p-4

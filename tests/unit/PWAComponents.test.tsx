@@ -68,7 +68,10 @@ describe('OfflineIndicator', () => {
       dismissUpdate: mockDismissUpdate,
     });
     render(<OfflineIndicator />);
-    expect(screen.getByRole('status')).toBeTruthy();
+    const status = screen.getByRole('status');
+    expect(status).toBeTruthy();
+    expect(status.className).toContain('z-[var(--sc-z-toast)]');
+    expect(status.className).not.toContain('z-[9999]');
     expect(screen.getByText('pwa.offlineBadgeTitle')).toBeTruthy();
   });
 });
@@ -140,6 +143,8 @@ describe('PWAInstallBanner', () => {
     render(<PWAInstallBanner />);
     const className = screen.getByRole('banner').className;
     expect(className).toContain('bg-[var(--sc-surface-raised)]');
+    expect(className).toContain('z-[var(--sc-z-toast)]');
+    expect(className).not.toContain('z-[9998]');
     expect(className).not.toContain('backdrop-blur');
   });
 });
@@ -211,6 +216,8 @@ describe('PWAUpdateToast', () => {
     render(<PWAUpdateToast />);
     const className = screen.getByRole('alert').className;
     expect(className).toContain('bg-[var(--sc-surface-raised)]');
+    expect(className).toContain('z-[var(--sc-z-toast)]');
+    expect(className).not.toContain('z-[9999]');
     expect(className).not.toContain('backdrop-blur');
   });
 });
