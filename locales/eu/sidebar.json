@@ -22,5 +22,6 @@
   "sidebar.templates": "Txantiloiak",
   "sidebar.world": "Mundu-eraikuntza",
   "sidebar.writer": "AI idazketa-estudioa",
-  "sidebar.scenario": "Eszenatokia / Gidoia"
+  "sidebar.scenario": "Istorioaren ikuspegi orokorra",
+  "sidebar.scenarioHint": "Istorioa begirada batean, irakurtzeko soilik. Edizioa behean estekatutako ataletan egiten da."
 }

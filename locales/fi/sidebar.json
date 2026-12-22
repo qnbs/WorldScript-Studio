@@ -22,5 +22,6 @@
   "sidebar.templates": "Mallit",
   "sidebar.world": "Maailmanrakennus",
   "sidebar.writer": "AI-kirjoitusstudio",
-  "sidebar.scenario": "Skenaario / Käsikirjoitus"
+  "sidebar.scenario": "Tarinan yleiskatsaus",
+  "sidebar.scenarioHint": "Tarina yhdellä silmäyksellä, vain luettavissa. Muokkaus tehdään alla linkitetyissä osioissa."
 }

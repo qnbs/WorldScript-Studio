@@ -58,6 +58,7 @@ describe('ScenarioWorkspaceView', () => {
     render(<ScenarioWorkspaceView onNavigate={onNavigate} />);
 
     expect(screen.getByRole('heading', { name: 'sidebar.scenario' })).toBeInTheDocument();
+    expect(screen.getByText('sidebar.scenarioHint')).toBeInTheDocument();
     expect(screen.getByText('Pilot')).toBeInTheDocument();
     expect(screen.getByText('dashboard.noLogline')).toBeInTheDocument();
     expect(screen.queryByText('empty.manuscript.description')).not.toBeInTheDocument();

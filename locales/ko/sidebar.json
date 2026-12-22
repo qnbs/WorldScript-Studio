@@ -22,5 +22,6 @@
   "sidebar.templates": "템플릿",
   "sidebar.world": "월드 빌딩",
   "sidebar.writer": "AI 글쓰기 스튜디오",
-  "sidebar.scenario": "시나리오 / 각본"
+  "sidebar.scenario": "스토리 개요",
+  "sidebar.scenarioHint": "스토리를 한눈에 보여 주는 읽기 전용 화면입니다. 편집은 아래에 연결된 영역에서 할 수 있습니다."
 }

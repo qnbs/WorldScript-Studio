@@ -22,5 +22,6 @@
   "sidebar.templates": "Sniðmát",
   "sidebar.world": "Heimasmíði",
   "sidebar.writer": "AI-ritunarstofa",
-  "sidebar.scenario": "Sviðsmynd / handrit"
+  "sidebar.scenario": "Yfirlit sögu",
+  "sidebar.scenarioHint": "Sagan í hnotskurn, eingöngu til lestrar. Breytingar eru gerðar á svæðunum sem tengt er í hér að neðan."
 }

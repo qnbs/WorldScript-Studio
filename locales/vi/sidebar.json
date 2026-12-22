@@ -22,5 +22,6 @@
   "sidebar.mindmap": "Sơ đồ tư duy",
   "sidebar.characterInterviews": "Phỏng vấn nhân vật",
   "sidebar.lora": "Tinh chỉnh mô hình",
-  "sidebar.scenario": "Kịch bản / Kịch bản phim"
+  "sidebar.scenario": "Tổng quan câu chuyện",
+  "sidebar.scenarioHint": "Toàn cảnh câu chuyện, chỉ để đọc. Việc chỉnh sửa được thực hiện trong các mục được liên kết bên dưới."
 }

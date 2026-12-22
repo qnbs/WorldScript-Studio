@@ -23,11 +23,7 @@ const ProjectionCard: FC<{
     <CardContent className="flex h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold text-[var(--sc-text-primary)]">{label}</h2>
-        <span
-          className="text-2xl font-bold text-[var(--sc-accent)]"
-        >
-          {count}
-        </span>
+        <span className="text-2xl font-bold text-[var(--sc-accent)]">{count}</span>
       </div>
       <Button variant="outline" size="sm" onClick={() => onNavigate(view)} className="mt-auto">
         {label}
@@ -53,6 +49,7 @@ export const ScenarioWorkspaceView: FC<ScenarioWorkspaceViewProps> = ({ onNaviga
           <h1 className="text-3xl font-bold text-[var(--sc-text-primary)]">
             {t('sidebar.scenario')}
           </h1>
+          <p className="mt-1 text-sm text-[var(--sc-text-muted)]">{t('sidebar.scenarioHint')}</p>
         </div>
       </header>
 

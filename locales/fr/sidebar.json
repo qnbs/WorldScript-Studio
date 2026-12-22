@@ -22,5 +22,6 @@
   "sidebar.templates": "Modèles",
   "sidebar.world": "Univers",
   "sidebar.writer": "Studio d’écriture IA",
-  "sidebar.scenario": "Scénario / Scénarisation"
+  "sidebar.scenario": "Aperçu de l’histoire",
+  "sidebar.scenarioHint": "L’histoire en un coup d’œil, en lecture seule. Les modifications se font dans les sections accessibles ci-dessous."
 }

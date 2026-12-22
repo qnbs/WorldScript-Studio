@@ -22,5 +22,6 @@
   "sidebar.mindmap": "Mind Maps",
   "sidebar.characterInterviews": "Character Interviews",
   "sidebar.lora": "Fine-Tuning",
-  "sidebar.scenario": "Scenario / Screenplay"
+  "sidebar.scenario": "Story Overview",
+  "sidebar.scenarioHint": "Your story at a glance, read-only. Editing happens in the areas linked below."
 }
