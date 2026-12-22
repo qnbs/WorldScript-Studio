@@ -79,7 +79,7 @@ const workspace = parse(
 const lockfile = parse(readFileSync(resolve(projectRoot, 'pnpm-lock.yaml'), 'utf8')) as Lockfile;
 
 const fixedFloors = [
-  { name: 'undici', minimumVersion: '7.30.1', major: '7', override: '>=7.30.1 <8' },
+  { name: 'undici', minimumVersion: '7.30.4', major: '7', override: '>=7.30.4 <8' },
   { name: 'body-parser', minimumVersion: '1.20.9', major: '1', override: '>=1.20.9 <2' },
   { name: 'fast-uri', minimumVersion: '3.1.9', major: '3', override: '>=3.1.9 <4' },
   { name: 'follow-redirects', minimumVersion: '1.16.2', major: '1', override: '>=1.16.2 <2' },
@@ -94,6 +94,9 @@ const fixedFloors = [
   { name: 'dompurify', minimumVersion: '3.5.0', major: '3', override: '>=3.5.0 <4' },
   // 2026-12-21: GHSA-wp8c-jm64-5g84.
   { name: 'parse5', minimumVersion: '8.1.1', major: '8', override: '>=8.1.1 <9' },
+  // 2026-12-22, found by Snyk and unknown to OSV: CVE-2026-142183, and CVE-2026-139876 with its siblings (undici above: CVE-2026-139849 and others).
+  { name: 'fflate', minimumVersion: '0.8.4', major: '0', override: '>=0.8.4 <1' },
+  { name: 'axios', minimumVersion: '1.21.0', major: '1', override: '>=1.21.0 <2' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
