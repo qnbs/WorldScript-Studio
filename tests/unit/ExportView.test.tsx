@@ -71,6 +71,7 @@ vi.mock('../../app/hooks', () => ({
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: vi.fn(() => ({
+    isSupported: true,
     isListening: false,
     transcript: '',
     toggleListening: vi.fn(),

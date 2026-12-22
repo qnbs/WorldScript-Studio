@@ -110,6 +110,22 @@ describe('WebSpeechSttEngine', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  // #1475: a refused microphone restarted on every end, so the same error came back without pause.
+  it('a final error is reported with its code and never restarts', async () => {
+    const mockRecognition = createMockRecognition();
+    const MockCtor = vi.fn(function mockRecognitionConstructor() {
+      return mockRecognition;
+    });
+    vi.stubGlobal('window', { SpeechRecognition: MockCtor });
+    const onError = vi.fn();
+    await engine.start(vi.fn(), onError);
+    mockRecognition.start.mockClear();
+    mockRecognition.onerror?.({ error: 'not-allowed' });
+    mockRecognition.onend?.();
+    expect(onError.mock.calls[0]?.[0].cause).toBe('not-allowed');
+    expect(mockRecognition.start).not.toHaveBeenCalled();
+  });
+
   it('auto-restarts on unexpected end', async () => {
     const mockRecognition = createMockRecognition();
     // biome-ignore lint/suspicious/noExplicitAny: test mock constructor

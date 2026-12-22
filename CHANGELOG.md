@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+### Fixed
+
+- **Dictation says why it does not start (part of #1474 and #1475):** a refused or missing microphone, a missing network, an unsupported language or a system that cannot record now shows a translated message, both at the text fields and for voice control. Before, the button did nothing. A final error also ends the session instead of restarting without pause or staying shown as active.
+- **Dictation uses the app language (part of #1475):** text fields and the command palette recognized German for every system language except German and English. They now follow the language chosen in the app, in your regional variant where the browser names one.
+- **No microphone button without speech recognition:** text fields and the command palette hide it where the platform has no speech recognition, as in the Linux desktop app. Voice control and offline dictation are not affected.
+- **macOS asks for microphone and speech recognition (part of #1475):** the desktop app now declares why it needs both. The declarations were missing, so macOS refused without asking.
+
 ## [1.29.11] — 2026-12-22
 
 - **Release status:** 1.29.11 is a maintenance release after 1.29.10. It brings two privacy fixes to the desktop apps: failed background tasks no longer leave manuscript text unencrypted in local storage, and the microphone stops as soon as you turn voice off or withdraw consent for browser speech recognition. It also makes the AI Writing Studio usable on phones and corrects menus, dialogs, symbols and labels. Project data keeps its storage format, and no dependency of the shipped app changes.

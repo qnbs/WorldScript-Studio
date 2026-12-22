@@ -26,6 +26,7 @@ import type { VoiceFeedbackLevel } from '../../types';
 // QNBS-v3: B5 — eco-mode forces lightweight WebSpeech backend when battery is low
 import { ecoModeService } from '../ai/ecoModeService';
 import { logger } from '../logger';
+import { problemFromError, reportDictationProblem } from './dictationProblem';
 import { sttEngineUnderEco } from './engineChoice';
 import { FeedbackService } from './feedbackService';
 import { HybridIntentEngine } from './intentEngine';
@@ -421,6 +422,7 @@ export class VoiceCommandService {
       //          UI/Redux don't stay stuck in listening when capture never actually started.
       this.d(setVoiceMode('inactive'));
       this.d(setVoiceError(err instanceof Error ? err.message : 'Voice start failed'));
+      if (claim === this.listeningClaim) this.reportProblem(err);
       if (this.listeningTimer) {
         clearTimeout(this.listeningTimer);
         this.listeningTimer = null;
@@ -462,7 +464,10 @@ export class VoiceCommandService {
       this.emit({ type: 'dictation-started', timestamp: Date.now() });
       await this.startDictationEngine(engine, claim);
     } catch (err) {
-      if (claim === this.dictationClaim) this.isDictating = false;
+      if (claim === this.dictationClaim) {
+        this.isDictating = false;
+        this.reportProblem(err);
+      }
       throw err;
     }
   }
@@ -665,6 +670,16 @@ export class VoiceCommandService {
     }
   }
 
+  /** QNBS-v3 (#1474): tells the user why speech input did not start or ended; declining the consent dialog needs no message. */
+  private reportProblem(error: unknown): void {
+    if (error instanceof ConsentRequiredError) return;
+    const localOnly = error instanceof Error && error.message === WEB_SPEECH_LOCAL_ONLY_MESSAGE;
+    const unavailable = !this.sttEngine;
+    void reportDictationProblem(
+      localOnly ? 'localOnly' : unavailable ? 'unavailable' : problemFromError(error),
+    );
+  }
+
   private handleSttError(error: Error): void {
     // QNBS-v3 (#1265): capture goes on after a window problem, so the session must stay shown as active.
     if (error instanceof RecoverableSttError) {
@@ -675,6 +690,13 @@ export class VoiceCommandService {
     logger.error('STT error:', error);
     this.d(setVoiceError(error.message));
     this.emit({ type: 'error', payload: error.message, timestamp: Date.now() });
+    this.reportProblem(error);
+    // The engine has ended its session; dictation must not stay shown as active.
+    if (this.isDictating) {
+      this.stopDictation().catch((err: unknown) =>
+        logger.warn('Dictation did not stop cleanly', err),
+      );
+    }
     void this.feedbackService.error('Speech recognition error. Please try again.');
   }
 

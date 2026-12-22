@@ -23,6 +23,7 @@ vi.mock('../../../../services/voice/feedbackService', () => ({
     setMuted = vi.fn();
     setTtsEngine = vi.fn();
     cancel = vi.fn();
+    error = vi.fn();
   },
 }));
 
@@ -580,6 +581,23 @@ describe('VoiceCommandService dictation races (#1265)', () => {
     expect(setVoiceError).not.toHaveBeenCalledWith('A recording window was skipped');
     expect(setDictationActive).not.toHaveBeenCalled();
     expect(engine.stop).not.toHaveBeenCalled();
+  });
+
+  // #1474: the recorder failed two seconds into a dictation, and the app neither ended it nor said why.
+  it('a final engine error ends dictation and is shown to the user', async () => {
+    const { setDictationActive } = await import('../../../../features/voice/voiceSlice');
+    const problems = await import('../../../../services/voice/dictationProblem');
+    const report = vi.spyOn(problems, 'reportDictationProblem').mockResolvedValue();
+    await service.startDictation();
+    const engine = await sttEngine();
+    const onError = vi.mocked(engine.start).mock.calls.at(-1)?.[1] as (error: Error) => void;
+
+    onError(new DOMException('unsupported', 'NotSupportedError'));
+
+    await vi.waitFor(() => expect(setDictationActive).toHaveBeenLastCalledWith(false));
+    expect(engine.stop).toHaveBeenCalled();
+    expect(report.mock.calls).toEqual([['recording']]);
+    report.mockRestore();
   });
 
   it('a stop issued while a start waits for the previous drain wins', async () => {

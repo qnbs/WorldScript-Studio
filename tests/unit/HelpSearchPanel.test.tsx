@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../hooks/useSpeechRecognition', () => ({
   useSpeechRecognition: () => ({
+    isSupported: true,
     isListening: false,
     transcript: '',
     toggleListening: vi.fn(),
