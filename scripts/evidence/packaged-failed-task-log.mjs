@@ -31,8 +31,18 @@ const step = (name, value) => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// The driver connects through its own WebView2 arguments, so a second set in the environment would replace them.
+const fakeMicrophone =
+  process.platform === 'win32'
+    ? {
+        webviewOptions: {
+          additionalBrowserArguments:
+            '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream',
+        },
+      }
+    : {};
 const session = await call('POST', '/session', {
-  capabilities: { alwaysMatch: { 'tauri:options': { application } } },
+  capabilities: { alwaysMatch: { 'tauri:options': { application, ...fakeMicrophone } } },
 });
 const id = session.sessionId;
 const run = (script, args = []) => call('POST', `/session/${id}/execute/sync`, { script, args });

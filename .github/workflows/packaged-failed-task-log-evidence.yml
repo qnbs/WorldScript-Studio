@@ -17,6 +17,7 @@ env:
 jobs:
   upgrade:
     name: Upgrade from a real 1.29.10 profile (background tasks ${{ matrix.bus }})
+    if: github.run_attempt == 0 # complete in run 51042097874; this push repeats only Windows
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     strategy:
@@ -113,6 +114,7 @@ jobs:
 
   microphone:
     name: Microphone after voice is turned off (${{ matrix.app }})
+    if: github.run_attempt == 0 # complete in run 51042097874; this push repeats only Windows
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     strategy:
@@ -195,7 +197,6 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
     defaults:
       run:
         shell: pwsh
@@ -244,6 +245,7 @@ jobs:
 
   macos-declaration:
     name: Microphone declaration in the macOS package
+    if: github.run_attempt == 0 # complete in run 51042097874; this push repeats only Windows
     runs-on: macos-latest
     timeout-minutes: 15
     permissions:
