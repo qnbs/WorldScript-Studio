@@ -26,11 +26,18 @@ describe('visual test baselines', () => {
   it('names the changed images and the command, and copies them on request', () => {
     put('results/visual-regression-home/home-actual.png', 'new');
     put('results/visual-regression-home/home-diff.png', 'diff');
-    put('results/visual-regression-home-retry1/home-actual.png', 'new');
+    for (const attempt of ['home-retry1', 'home-retry2']) {
+      put(`results/visual-regression-${attempt}/home-actual.png`, 'new');
+      put(`results/visual-regression-${attempt}/home-diff.png`, 'diff');
+    }
+    put('results/visual-regression-nav/navigation-actual.png', 'first image');
     put('results/other-test/export-actual.png', 'other');
     put('snapshots/home-chromium.png', 'old');
     const changes = collectChanges(join(root, 'results'));
-    expect(changes.map((c) => [c.name, c.stable])).toEqual([['home', true]]);
+    expect(changes.map((c) => [c.name, c.stable])).toEqual([
+      ['home', true],
+      ['navigation', true],
+    ]);
     expect(reportText(changes, '42')).toContain('pnpm run vrt:review 42 --apply');
     applyChanges(changes, join(root, 'snapshots'));
     expect(readFileSync(join(root, 'snapshots/home-chromium.png'), 'utf8')).toBe('new');
@@ -46,6 +53,17 @@ describe('visual test baselines', () => {
     expect(reportText(changes, '42')).toContain('settings (differs between attempts)');
     expect(() => applyChanges(changes, join(root, 'snapshots'))).toThrow(/settings/);
     expect(readFileSync(join(root, 'snapshots/home-chromium.png'), 'utf8')).toBe('old');
+  });
+
+  it('refuses an image whose retry passed', () => {
+    put('results/visual-regression-home/home-actual.png', 'half loaded');
+    put('results/visual-regression-home/home-diff.png', 'diff');
+    const changes = collectChanges(join(root, 'results'));
+    expect(changes.map((c) => c.stable)).toEqual([false]);
+    // The rule counts attempts, so it must follow the configured CI retries.
+    expect(readFileSync('playwright.config.ts', 'utf8')).toContain(
+      "retries: process.env['CI'] ? 2 : 0",
+    );
   });
 
   it('does not blame the baselines when no image changed', () => {

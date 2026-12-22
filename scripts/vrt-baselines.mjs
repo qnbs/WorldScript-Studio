@@ -20,6 +20,8 @@ import { isMainModule } from './ci-prepush-range-resolver.mjs';
 
 const RESULTS = 'test-results';
 export const SNAPSHOTS = 'tests/e2e/visual-regression.spec.ts-snapshots';
+// QNBS-v3: one try plus the two CI retries of playwright.config.ts; a comparison that failed less often passed at least once.
+const ATTEMPTS = 3;
 const ACTUAL = /^([a-z0-9-]+)-actual\.png$/;
 
 const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -69,15 +71,18 @@ function failedPictures(root) {
 function describeChange(name, pictures) {
   const actual = pictures.at(-1);
   const diff = join(dirname(actual), `${name}-diff.png`);
+  // Without a baseline the first attempt writes one and has no diff, so the retries pass.
+  const isNew = !existsSync(diff);
+  const alwaysSame = new Set(pictures.map(digest)).size === 1;
   return {
     name,
     actual,
-    diff: existsSync(diff) ? diff : null,
-    stable: new Set(pictures.map(digest)).size === 1,
+    diff: isNew ? null : diff,
+    stable: alwaysSame && (isNew || pictures.length === ATTEMPTS),
   };
 }
 
-/** Changed images below a results folder. `stable` is false when repeated attempts produced different images. */
+/** Changed images below a results folder. `stable` is false when attempts differ or one of them passed. */
 export function collectChanges(root) {
   const byName = new Map();
   for (const picture of failedPictures(root)) {
