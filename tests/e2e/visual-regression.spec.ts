@@ -1,7 +1,7 @@
 /**
  * Visual regression — baseline PNGs live next to this spec (`*-snapshots/`).
- * Refresh: CI=true pnpm exec playwright test tests/e2e/visual-regression.spec.ts --update-snapshots --project=chromium
- * Local shortcut: pnpm run test:vrt
+ * The limits leave no room for another font or renderer, so a baseline must come from the CI runner: for an intended
+ * change, copy the `*-actual.png` of the failed run (artifact `vrt-screenshots`) over the baseline after looking at the diff.
  */
 import { expect, test } from '@playwright/test';
 import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
@@ -37,24 +37,26 @@ test.describe('Visual regression', () => {
 
   async function settle(page: import('@playwright/test').Page) {
     await page.waitForLoadState('load');
-    await page.evaluate(async () => {
-      try {
-        await document.fonts.ready;
-      } catch {
-        /* ignore */
-      }
-    });
     // The save status comes and goes with the autosave and moves the search field, so it would make the image depend on timing.
     await page.addStyleTag({
       content: '[data-testid="save-status"] { display: none !important; }',
     });
-    // Short rAF flush so CSS transitions settle before the screenshot.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+    // QNBS-v3 (#1416): a font subset is requested only once its characters are laid out, so fonts.ready alone can resolve before that request starts.
+    await page.evaluate(async () => {
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      do {
+        await frame();
+        await frame();
+        await document.fonts.ready;
+      } while (document.fonts.status !== 'loaded');
+      await frame();
+    });
   }
 
+  // QNBS-v3 (#1416): measured on six CI runners: identical builds differ by 0 pixels, one missing navigation symbol by 14 to 112 (antialiased pixels do not count). The former 12,000 hid such defects.
   const opts = {
-    maxDiffPixels: 12_000,
-    maxDiffPixelRatio: 0.06,
+    threshold: 0.1,
+    maxDiffPixels: 8,
     animations: 'disabled' as const,
     timeout: 30_000,
   };
@@ -104,5 +106,20 @@ test.describe('Visual regression', () => {
     ).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('settings.png', opts);
+  });
+
+  // At 720 px the navigation scrolls, so the views above never show its last symbols.
+  test('navigation shows every symbol', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await page.goto(APP_ENTRY, { waitUntil: 'domcontentloaded' });
+    await assertRealAppLoaded(page);
+    await selectEnglish(page);
+    await ensureBlankProject(page);
+    const sidebar = page.locator('#sidebar');
+    const items = sidebar.locator('button:has(svg)');
+    expect(await items.count()).toBeGreaterThan(8);
+    for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await settle(page);
+    await expect(sidebar).toHaveScreenshot('navigation.png', opts);
   });
 });
