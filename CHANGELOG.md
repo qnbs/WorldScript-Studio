@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **On-demand Claude review:** the maintainer can start a read-only review of a pull request with one command and pause it with a repository switch. It is advisory, holds no write permission, and never reports a missing review as a clean one (PR #1471).
 - **Docs: v1.29.11 release record:** the evidence record states what was verified before and after publication: the cleaned failed-task log on a real 1.29.10 profile, the microphone in the packaged Linux and Windows apps, upgrades from the published packages, updater signatures, container image, and the known limits of dictation on macOS and Linux (PR #1476).
 
 ### Fixed

@@ -59,23 +59,24 @@ later manifest-only PR.
 
 ## Provider roles and configuration ownership
 
-| Provider | Durable role | Repository surface | Current state source |
-| --- | --- | --- | --- |
-| CodeRabbit | broad semantic correctness and repository-policy review | `.coderabbit.yaml` | live checks, review bodies, threads, and comments |
-| Cubic | cross-file semantic and migration/persistence review | dashboard or vendor-exported `cubic.yaml` only after live schema/export verification | live checks, reviews, and dashboard |
-| CodeAnt AI | secondary semantic/security corroboration and status gates | dashboard or vendor-confirmed `.codeant/**` only | live status checks, reviews, and threads |
-| CodeScene | maintainability/code-health regression signal | dashboard or validator-confirmed `.codescene/**` only | live checks and review comments |
-| DeepSource | independent analysis-only static signal | `.deepsource.toml` | live analyzer checks and dashboard |
-| Sourcery | independent semantic review | dashboard only; no invented repository config | live reviews and dashboard |
-| Graphite | additional semantic review signal | dashboard/workspace only unless official repo config is verified | live reviews and checks |
-| chatgpt-codex-connector | optional semantic review channel | service configuration only | live connector output and quota state |
-| Qodo | optional semantic review channel | no config until activation is proven | live provider state |
-| Codecov | patch/full coverage evidence | `codecov.yml` plus CI artifacts | current check and CI-generated reports |
-| CodeQL | security-static-analysis | `.github/workflows/codeql.yml` | current checks and artifacts |
-| Semgrep | advisory external security-static-analysis signal | live Semgrep service; no repository config claimed | current checks and provider state |
-| GitGuardian | secret-detection | `.gitguardian.yaml` | current checks and artifacts |
-| Socket | supply-chain-security | dashboard/live service | current checks and provider state |
-| OSV | enforced supply-chain-security gate | `src-tauri/osv-scanner.toml` plus CI invocation | current CI check and artifacts |
+| Provider                | Durable role                                               | Repository surface                                                                   | Current state source                              |
+| ----------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| CodeRabbit              | broad semantic correctness and repository-policy review    | `.coderabbit.yaml`                                                                   | live checks, review bodies, threads, and comments |
+| Cubic                   | cross-file semantic and migration/persistence review       | dashboard or vendor-exported `cubic.yaml` only after live schema/export verification | live checks, reviews, and dashboard               |
+| CodeAnt AI              | secondary semantic/security corroboration and status gates | dashboard or vendor-confirmed `.codeant/**` only                                     | live status checks, reviews, and threads          |
+| CodeScene               | maintainability/code-health regression signal              | dashboard or validator-confirmed `.codescene/**` only                                | live checks and review comments                   |
+| DeepSource              | independent analysis-only static signal                    | `.deepsource.toml`                                                                   | live analyzer checks and dashboard                |
+| Sourcery                | independent semantic review                                | dashboard only; no invented repository config                                        | live reviews and dashboard                        |
+| Graphite                | additional semantic review signal                          | dashboard/workspace only unless official repo config is verified                     | live reviews and checks                           |
+| chatgpt-codex-connector | optional semantic review channel                           | service configuration only                                                           | live connector output and quota state             |
+| Claude review           | on-demand semantic review, posted by the maintainer        | `.github/workflows/claude-review.yml` ([guide](CLAUDE-REVIEW.md))                    | workflow run state and the posted review          |
+| Qodo                    | optional semantic review channel                           | no config until activation is proven                                                 | live provider state                               |
+| Codecov                 | patch/full coverage evidence                               | `codecov.yml` plus CI artifacts                                                      | current check and CI-generated reports            |
+| CodeQL                  | security-static-analysis                                   | `.github/workflows/codeql.yml`                                                       | current checks and artifacts                      |
+| Semgrep                 | advisory external security-static-analysis signal          | live Semgrep service; no repository config claimed                                   | current checks and provider state                 |
+| GitGuardian             | secret-detection                                           | `.gitguardian.yaml`                                                                  | current checks and artifacts                      |
+| Socket                  | supply-chain-security                                      | dashboard/live service                                                               | current checks and provider state                 |
+| OSV                     | enforced supply-chain-security gate                        | `src-tauri/osv-scanner.toml` plus CI invocation                                      | current CI check and artifacts                    |
 
 Provider silence is never equivalent to a clean review. Quota exhaustion, rate limiting, billing
 blocks, provider suspension, skipped execution, and transient failure are separate live states.
