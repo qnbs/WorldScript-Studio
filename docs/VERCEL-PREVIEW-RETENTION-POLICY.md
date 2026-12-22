@@ -622,8 +622,10 @@ branch exists. Its branch alias is removed with it. A Preview with no PR that bu
 other Preview with no PR is deleted by the next pass even if the work is still in progress; open
 a PR to keep the newest three. The runner still never deletes a
 Production-class deployment and never changes project settings. The bounded history of
-Production deployments is the provider's retention setting of the project (1 day, at least
-10 kept), which only the maintainer changes. Every other rule of this policy is unchanged:
+Production deployments is the provider's retention setting of the project (1 day), which only
+the maintainer changes. On the Hobby plan the provider exempts only the last three created and
+the last three Ready production deployments; the API value `deploymentsToKeep: 10` did not
+protect ten (corrected 2026-12-22, evidence of 2026-12-21 in GH #627). Every other rule of this policy is unchanged:
 the common protection gates, the per-ID revalidation, the one-writer lease and the
 post-cleanup proof.
 

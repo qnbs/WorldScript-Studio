@@ -22,5 +22,6 @@
   "sidebar.templates": "תבניות",
   "sidebar.world": "בניית עולם",
   "sidebar.writer": "סטודיו כתיבה עם AI",
-  "sidebar.scenario": "תרחיש / תסריט"
+  "sidebar.scenario": "סקירת הסיפור",
+  "sidebar.scenarioHint": "הסיפור במבט אחד, לקריאה בלבד. העריכה נעשית באזורים המקושרים למטה."
 }

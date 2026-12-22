@@ -22,5 +22,6 @@
   "sidebar.templates": "Mallar",
   "sidebar.world": "Världsbygge",
   "sidebar.writer": "AI-skrivstudio",
-  "sidebar.scenario": "Scenario / manus"
+  "sidebar.scenario": "Berättelseöversikt",
+  "sidebar.scenarioHint": "Berättelsen i korthet, skrivskyddad. Redigering görs i områdena som länkas nedan."
 }

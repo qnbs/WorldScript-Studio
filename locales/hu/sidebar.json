@@ -22,5 +22,6 @@
   "sidebar.templates": "Sablonok",
   "sidebar.world": "Világépítés",
   "sidebar.writer": "AI-íróstúdió",
-  "sidebar.scenario": "Forgatókönyv / filmforgatókönyv"
+  "sidebar.scenario": "Történet áttekintése",
+  "sidebar.scenarioHint": "A történet egy pillantással, csak olvasható. A szerkesztés az alább elérhető részekben történik."
 }
