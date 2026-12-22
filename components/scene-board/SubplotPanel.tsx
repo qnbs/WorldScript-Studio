@@ -1,7 +1,8 @@
 // QNBS-v3: Subplot sidebar — reads subplots from projectSlice (undo-able), subplot filter
 //          stays in plotBoardSlice (ephemeral viewport state).
-import type { FC } from 'react';
-import { useCallback, useRef, useState } from 'react';
+import type { FC, RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAppDispatch, useAppSelectorShallow } from '../../app/hooks';
 import {
   plotBoardActions,
@@ -9,7 +10,9 @@ import {
 } from '../../features/plotBoard/plotBoardSlice';
 import { selectPlotSubplots } from '../../features/project/projectSelectors';
 import { projectActions } from '../../features/project/projectSlice';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { StorySection, Subplot } from '../../types';
+import { AnchoredPopover } from '../ui/AnchoredPopover';
 import { Icon } from '../ui/Icon';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -31,15 +34,27 @@ const PRESET_COLORS = [
 
 // ── Section-assign popover ────────────────────────────────────────────────────
 
+const ASSIGN_POPOVER_WIDTH_PX = 224;
+
 interface AssignPopoverProps {
   subplot: Subplot;
   sections: StorySection[];
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   t: (key: string) => string;
 }
 
-const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, onClose, t }) => {
+/** The popover's content. Mounted only once the popover has its position, so the focus trap finds its controls. */
+const AssignPanel: FC<Omit<AssignPopoverProps, 'triggerRef'>> = ({
+  subplot,
+  sections,
+  onClose,
+  t,
+}) => {
   const dispatch = useAppDispatch();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // QNBS-v3 (#1415): the panel sits at the end of <body>, so Tab from the trigger would never reach it.
+  useFocusTrap(panelRef, { isActive: true, restoreFocus: false });
 
   const toggle = useCallback(
     (sectionId: string) => {
@@ -54,8 +69,10 @@ const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, onClose, t }
 
   return (
     <div
-      className="absolute left-full top-0 ml-1 z-50 w-56 bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] rounded-lg shadow-sc-lg p-2"
+      ref={panelRef}
+      className="bg-[var(--sc-surface-raised)] p-2"
       role="dialog"
+      aria-modal="true"
       aria-label={t('sceneboard.subplot.assignScenes')}
     >
       <p className="text-xs font-medium text-[var(--sc-text-muted)] mb-2 px-1">
@@ -97,6 +114,60 @@ const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, onClose, t }
   );
 };
 
+const AssignPopover: FC<AssignPopoverProps> = ({ subplot, sections, triggerRef, onClose, t }) => {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
+
+  const dismiss = useCallback(() => {
+    onClose();
+    triggerRef.current?.focus();
+  }, [onClose, triggerRef]);
+
+  useEffect(() => {
+    // Another overlay took the focus, such as the command palette: make way for it and leave the focus there.
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target as Node;
+      if (layerRef.current?.contains(target) || backdropRef.current === target) return;
+      onClose();
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      dismiss();
+    };
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose, dismiss]);
+
+  // QNBS-v3 (#1415): portal through AnchoredPopover so the scene-assign dialog escapes the sidebar's overflow-hidden/overflow-y-auto clipping.
+  return (
+    <>
+      {createPortal(
+        <button
+          ref={backdropRef}
+          type="button"
+          tabIndex={-1}
+          className="fixed inset-0 z-[var(--sc-z-popover)] cursor-default"
+          onClick={dismiss}
+          aria-label={t('common.close')}
+        />,
+        document.body,
+      )}
+      <AnchoredPopover
+        triggerRef={triggerRef}
+        layerRef={layerRef}
+        panelWidth={ASSIGN_POPOVER_WIDTH_PX}
+      >
+        <AssignPanel subplot={subplot} sections={sections} onClose={dismiss} t={t} />
+      </AnchoredPopover>
+    </>
+  );
+};
+
 // ── Single subplot row ────────────────────────────────────────────────────────
 
 interface SubplotRowProps {
@@ -117,6 +188,7 @@ const SubplotRow: FC<SubplotRowProps> = ({
   onDelete,
 }) => {
   const dispatch = useAppDispatch();
+  const assignTriggerRef = useRef<HTMLButtonElement>(null);
   const [showAssign, setShowAssign] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(subplot.name);
@@ -134,7 +206,7 @@ const SubplotRow: FC<SubplotRowProps> = ({
   return (
     <li className="relative group">
       <div
-        className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md transition-colors ${isFiltered ? 'bg-[var(--sc-accent)/10]' : 'hover:bg-[var(--sc-surface-overlay)]'}`}
+        className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md transition-colors ${isFiltered ? 'bg-[var(--sc-accent-subtle)]' : 'hover:bg-[var(--sc-surface-overlay)]'}`}
       >
         {/* Color swatch */}
         <button
@@ -182,9 +254,10 @@ const SubplotRow: FC<SubplotRowProps> = ({
 
         {/* Assign button */}
         <button
+          ref={assignTriggerRef}
           type="button"
           onClick={() => setShowAssign((v) => !v)}
-          className="opacity-0 group-hover:opacity-100 text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-xs px-0.5"
+          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-xs px-0.5"
           aria-label={t('sceneboard.subplot.assignScenes')}
           aria-expanded={showAssign}
         >
@@ -195,7 +268,7 @@ const SubplotRow: FC<SubplotRowProps> = ({
         <button
           type="button"
           onClick={onDelete}
-          className="opacity-0 group-hover:opacity-100 text-[var(--sc-text-muted)] hover:text-[var(--sc-danger-fg)] text-xs px-0.5"
+          className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 text-[var(--sc-text-muted)] hover:text-[var(--sc-danger-fg)] text-xs px-0.5"
           aria-label={`${t('sceneboard.subplot.delete')} ${subplot.name}`}
         >
           <Icon name="close" size="sm" aria-hidden="true" />
@@ -206,6 +279,7 @@ const SubplotRow: FC<SubplotRowProps> = ({
         <AssignPopover
           subplot={subplot}
           sections={sections}
+          triggerRef={assignTriggerRef}
           onClose={() => setShowAssign(false)}
           t={t}
         />

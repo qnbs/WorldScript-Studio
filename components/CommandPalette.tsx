@@ -99,7 +99,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   // QNBS-v3: pt-2 on mobile so the palette is visible with soft keyboard; pt-[12vh] on larger screens.
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-2 sm:pt-[12vh] px-2 sm:px-4">
+    <div className="fixed inset-0 z-[var(--sc-z-command)] flex items-start justify-center pt-2 sm:pt-[12vh] px-2 sm:px-4">
       <div
         className="fixed inset-0 bg-[var(--sc-backdrop-strong)] backdrop-blur-sm transition-opacity duration-200 motion-reduce:transition-none"
         onClick={onClose}

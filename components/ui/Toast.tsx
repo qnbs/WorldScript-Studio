@@ -173,7 +173,7 @@ export const ToastProvider: FC<{ children: React.ReactNode }> = ({ children }) =
         aria-live="polite"
         aria-atomic="false"
         aria-label={t('common.notifications')}
-        className="fixed inset-0 flex items-end px-4 py-6 pointer-events-none sm:p-6 sm:items-end z-50"
+        className="fixed inset-0 flex items-end px-4 py-6 pointer-events-none sm:p-6 sm:items-end z-[var(--sc-z-toast)]"
       >
         <div className="w-full flex flex-col items-center space-y-4 sm:items-end">
           {notifications.map((toast) => (

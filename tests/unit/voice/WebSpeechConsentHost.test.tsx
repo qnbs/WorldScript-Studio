@@ -53,8 +53,8 @@ describe('WebSpeechConsentHost', () => {
       void ensureWebSpeechConsent();
     });
     const title = await screen.findByText('settings.voice.privacy.consentTitle');
-    // components/CommandPalette.tsx renders its full-screen layer at z-[100].
-    expect(title.closest('.fixed')?.className).toContain('z-[110]');
+    // components/CommandPalette.tsx renders on --sc-z-command (205); elevated Modal sits at calc(--sc-z-modal + 10) (210).
+    expect(title.closest('.fixed')?.className).toContain('z-[var(--sc-z-modal-elevated)]');
   });
 
   it('declining refuses the start and keeps the stored engine choice', async () => {
