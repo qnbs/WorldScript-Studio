@@ -1,0 +1,94 @@
+# Throwaway evidence workflow for #1416. It lives only on an evidence branch and is never merged.
+name: VRT strict evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/vrt-noise-*'
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Create baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: &read
+      contents: read
+      actions: read
+    env: &env
+      GH_TOKEN: ${{ github.token }}
+      CI: true
+      SPEC: tests/e2e/visual-regression.spec.ts
+      SNAP: tests/e2e/visual-regression.spec.ts-snapshots
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup
+        uses: ./.github/actions/setup
+      - &app
+        name: Get the app built on main
+        run: |
+          gh run download 51167697249 --repo "$GITHUB_REPOSITORY" --name dist --dir serve_root/WorldScript-Studio
+          bash scripts/ci/playwright-install.sh chromium
+      - run: |
+          pnpm exec http-server serve_root -p 3000 -s &
+          pnpm exec wait-on http://127.0.0.1:3000 --timeout 30000
+          PLAYWRIGHT_REUSE_SERVER=true pnpm exec playwright test "$SPEC" --project=chromium --update-snapshots=all --retries=0
+          git status --short "$SNAP"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baselines
+          path: tests/e2e/visual-regression.spec.ts-snapshots/
+          retention-days: 7
+  check:
+    name: ${{ matrix.kind }} ${{ matrix.n }}
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: same, n: 1 }
+          - { kind: same, n: 2 }
+          - { kind: same, n: 3 }
+          - { kind: same, n: 4 }
+          - { kind: same, n: 5 }
+          - { kind: same, n: 6 }
+          - { kind: broken-visible, n: 1 }
+          - { kind: broken-below, n: 1 }
+    permissions: *read
+    env: *env
+    steps:
+      - *checkout
+      - *setup
+      - *app
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: baselines
+          path: tests/e2e/visual-regression.spec.ts-snapshots/
+      - name: Run the visual tests
+        env:
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" != same ]; then python3 scripts/evidence/break_icon.py serve_root "$KIND"; fi
+          pnpm exec http-server serve_root -p 3000 -s &
+          pnpm exec wait-on http://127.0.0.1:3000 --timeout 30000
+          repeat=8; [ "$KIND" = same ] || repeat=1
+          code=0; PLAYWRIGHT_REUSE_SERVER=true pnpm exec playwright test "$SPEC" --project=chromium --retries=0 --repeat-each=$repeat --reporter=list > out.txt 2>&1 || code=$?
+          sed 's/\x1b\[[0-9;]*m//g' out.txt | grep -E '^ +(✓|✘|ok|x) |pixels \(ratio|passed|failed' | sed 's/^/RESULT /' | sort | uniq -c
+          if [ "$code" != 0 ]; then node scripts/vrt-baselines.mjs report; fi
+          if [ "$KIND" = same ]; then exit "$code"; fi
+          test "$code" != 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.kind }}-${{ matrix.n }}
+          path: |
+            out.txt
+            test-results/
+          retention-days: 7
