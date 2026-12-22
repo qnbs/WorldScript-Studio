@@ -18,6 +18,7 @@ import {
 } from './ci-prepush-related-tests.mjs';
 import { ensureDependencyState, runLocalBinaryDetailed, runNodeScript } from './hooks/shared.mjs';
 import { PR_BUDGET_EXIT_CODES } from './pr-budget.mjs';
+import { SNAPSHOTS } from './vrt-baselines.mjs';
 
 function report(name, status, detail = '') {
   console.log(`[local-admission] ${name.padEnd(26)} ${status}${detail ? ` — ${detail}` : ''}`);
@@ -84,6 +85,19 @@ async function runRelatedTestsAdmission(classification) {
       }),
     );
   }
+}
+
+// QNBS-v3 (#1416): informational only, because the images can be compared only on the CI runner.
+function reportVisualSurface(files) {
+  if (!shouldRunAdmissionCheck('visualSurface', files)) return;
+  const updated = files.some((file) => file.startsWith(`${SNAPSHOTS}/`));
+  report(
+    'Visual baselines',
+    updated ? 'UPDATED' : 'MAY_CHANGE',
+    updated
+      ? 'this push replaces reference images; name the reason in the PR'
+      : 'home, writer, characters, settings or the navigation may look different; if so, Browser Quality fails and names the command (pnpm run vrt:review)',
+  );
 }
 
 async function main() {
@@ -201,6 +215,7 @@ async function main() {
   }
 
   await runRelatedTestsAdmission(classification);
+  reportVisualSurface(classification.files);
 
   if (typecheckRequired) {
     await runDetailedCheck('TypeScript (single checker)', () =>

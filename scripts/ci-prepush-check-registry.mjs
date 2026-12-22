@@ -92,6 +92,16 @@ const admissionCheckRegistry = Object.freeze([
     ]),
   },
   {
+    name: 'visualSurface',
+    // QNBS-v3: the visual tests run in English, so other locales cannot change their images.
+    matches: (file) =>
+      /^(components|constants|contexts|styles)\/.+\.(tsx?|css)$/.test(file) ||
+      /^(App\.tsx|index\.(css|html|tsx)|tailwind\.config\.\w+)$/.test(file) ||
+      file.startsWith('locales/en/') ||
+      file.startsWith('public/fonts/'),
+    implementationFiles: new Set(),
+  },
+  {
     name: 'reviewerConfig',
     matches: (file) => reviewerConfigPaths.has(file),
     implementationFiles: new Set([
