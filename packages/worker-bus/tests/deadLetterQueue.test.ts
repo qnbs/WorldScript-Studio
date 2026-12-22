@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginIdbReset, endIdbReset } from '../../../services/storage/idbResetGate';
 import { DeadLetterQueue, redactStoredDeadLetters } from '../src/deadLetterQueue';
@@ -314,6 +314,40 @@ describe('DeadLetterQueue', () => {
         expect(JSON.stringify(stored)).not.toContain(SECRET);
         expect(stored[0].result.error).toMatchObject({ code: 'FAILED', message: 'FAILED' });
       });
+    });
+
+    it('leaves a record of an unknown shape unchanged, next to one it redacts', async () => {
+      const newer = { ...makeSecretEntry('newer', 1), schemaVersion: 9, recovery: { step: 2 } };
+      await withRawStore((store) => store.add(newer));
+      await withRawStore((store) => store.add({ note: 'not an entry' }));
+      await withRawStore((store) => store.add(makeSecretEntry('old', 2)));
+
+      await redactStoredDeadLetters();
+
+      const stored = await withRawStore((store) => store.getAll());
+      expect(stored.slice(0, 2)).toEqual([newer, { note: 'not an entry' }]);
+      expect(JSON.stringify(stored[2])).not.toContain(SECRET);
+    });
+
+    it('reports no unhandled rejection when the transaction aborts while the store is cleared', async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      const clear = vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementation(function (
+        this: IDBObjectStore,
+      ) {
+        clear.mockRestore();
+        const request = this.clear();
+        this.transaction.abort();
+        return request;
+      });
+      try {
+        new DeadLetterQueue(4).add(makeSecretEntry('aborted', 1));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(await withRawStore((store) => store.count())).toBe(0);
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
     });
 
     it('redacts records an earlier version stored, and keeps their failure evidence', async () => {

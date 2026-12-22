@@ -46,8 +46,7 @@ interface PendingTask {
   retryTimer: ReturnType<typeof setTimeout> | undefined;
   active: ActiveAttempt | undefined;
   settled: boolean;
-  ownsHalfOpenProbe: boolean;
-  probeSettled: boolean;
+  readonly halfOpenProbe: number | null;
 }
 
 interface DispatchSelection {
@@ -114,19 +113,17 @@ export class WorkerBus {
     const admission = this.admitTask<TResult>(task);
     if (admission.rejectedHandle) return admission.rejectedHandle;
     if (!this.queue.enqueue(task)) {
-      if (admission.ownsHalfOpenProbe) {
-        this.getCircuitBreaker(task.taskType).releaseHalfOpenProbe();
-      }
+      this.releaseProbe(task.taskType, admission.halfOpenProbe);
       return this.rejectForBackpressure<TResult>(task);
     }
 
-    return this.createPendingHandle<TResult>(task, opts, admission.ownsHalfOpenProbe);
+    return this.createPendingHandle<TResult>(task, opts, admission.halfOpenProbe);
   }
 
   private createPendingHandle<TResult>(
     task: WorkerTask,
     opts: EnqueueOptions,
-    ownsHalfOpenProbe: boolean,
+    halfOpenProbe: number | null,
   ): TaskHandle<TResult> {
     const taskId = task.taskId;
 
@@ -149,8 +146,7 @@ export class WorkerBus {
       retryTimer: undefined,
       active: undefined,
       settled: false,
-      ownsHalfOpenProbe,
-      probeSettled: false,
+      halfOpenProbe,
     };
     this.pendingTasks.set(taskId, pending);
     this.armWatchdog(pending);
@@ -264,25 +260,23 @@ export class WorkerBus {
 
   private admitTask<TResult>(task: WorkerTask): {
     rejectedHandle: TaskHandle<TResult> | undefined;
-    ownsHalfOpenProbe: boolean;
+    halfOpenProbe: number | null;
   } {
     if (!this.running) {
       return {
         rejectedHandle: this.rejectHandle(task.taskId, 'SHUTDOWN', 'WorkerBus is shut down'),
-        ownsHalfOpenProbe: false,
+        halfOpenProbe: null,
       };
     }
     if (!this.options.enableCircuitBreaker) {
-      return { rejectedHandle: undefined, ownsHalfOpenProbe: false };
+      return { rejectedHandle: undefined, halfOpenProbe: null };
     }
-    const decision = this.getCircuitBreaker(task.taskType).tryAcquireExecution();
-    if (decision !== 'rejected') {
-      return { rejectedHandle: undefined, ownsHalfOpenProbe: decision === 'probe' };
-    }
+    const { allowed, probe } = this.getCircuitBreaker(task.taskType).tryAcquireExecution();
+    if (allowed) return { rejectedHandle: undefined, halfOpenProbe: probe };
     this.emit({ kind: 'circuit-breaker-open', taskType: task.taskType });
     return {
       rejectedHandle: this.rejectHandle(task.taskId, 'CIRCUIT_OPEN', 'Circuit breaker is open'),
-      ownsHalfOpenProbe: false,
+      halfOpenProbe: null,
     };
   }
 
@@ -583,7 +577,6 @@ export class WorkerBus {
 
   private handleAttemptResult(pending: PendingTask, result: TaskResult): void {
     if (result.success) {
-      pending.probeSettled = true;
       this.getCircuitBreaker(pending.task.taskType).recordSuccess();
       this.recordSuccess(result.latencyMs, result.queueTimeMs);
       this.settleSuccess(pending, result.result);
@@ -594,7 +587,6 @@ export class WorkerBus {
       this.settleFailure(pending, result.error);
       return;
     }
-    pending.probeSettled = true;
     this.getCircuitBreaker(pending.task.taskType).recordFailure();
     if (this.shouldRetryAttempt(pending, result)) {
       this.scheduleRetry(pending);
@@ -722,13 +714,15 @@ export class WorkerBus {
     pending.reject(this.toError(info, pending.retryCount));
   }
 
+  private releaseProbe(taskType: string, probe: number | null): void {
+    if (probe !== null) this.getCircuitBreaker(taskType).releaseHalfOpenProbe(probe);
+  }
+
   private finalize(pending: PendingTask): boolean {
     if (pending.settled) return false;
     pending.settled = true;
-    if (pending.ownsHalfOpenProbe && !pending.probeSettled) {
-      pending.probeSettled = true;
-      this.getCircuitBreaker(pending.task.taskType).releaseHalfOpenProbe();
-    }
+    // A probe that already reported its result no longer holds the slot, so this only frees one that never ran to an end.
+    this.releaseProbe(pending.task.taskType, pending.halfOpenProbe);
     this.queue.remove(pending.task.taskId);
     this.clearWatchdog(pending);
     if (pending.retryTimer) clearTimeout(pending.retryTimer);

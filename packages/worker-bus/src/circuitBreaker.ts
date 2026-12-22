@@ -11,11 +11,19 @@ interface FailureRecord {
   readonly ts: number;
 }
 
+export interface ExecutionAdmission {
+  readonly allowed: boolean;
+  /** Set when the request is the half-open test request. */
+  readonly probe: number | null;
+}
+
 export class CircuitBreaker {
   private state: CircuitBreakerState = 'closed';
   private failures: FailureRecord[] = [];
   private lastFailureAt = 0;
-  private halfOpenTestPending = false;
+  /** The one test request of the current recovery; null when its slot is free. */
+  private halfOpenProbe: number | null = null;
+  private probeCount = 0;
 
   constructor(
     private readonly threshold = CIRCUIT_BREAKER_THRESHOLD,
@@ -27,38 +35,36 @@ export class CircuitBreaker {
     if (this.state === 'open') {
       if (Date.now() - this.lastFailureAt >= this.recoveryMs) {
         this.state = 'half-open';
-        this.halfOpenTestPending = false;
+        this.halfOpenProbe = null;
       }
     }
     return this.state;
   }
 
   canExecute(): boolean {
-    return this.tryAcquireExecution() !== 'rejected';
+    return this.tryAcquireExecution().allowed;
   }
 
-  // QNBS-v3 (#721): distinguishes a half-open probe reservation from a closed-state admission so callers can release the slot if the probe is cancelled or backpressured before running.
-  tryAcquireExecution(): 'allowed' | 'probe' | 'rejected' {
+  // QNBS-v3 (#721): names the half-open probe it admits, so a caller can give exactly that slot back if the probe is cancelled or backpressured before it runs.
+  tryAcquireExecution(): ExecutionAdmission {
     const s = this.getState();
-    if (s === 'closed') return 'allowed';
-    if (s === 'open') return 'rejected';
+    if (s === 'closed') return { allowed: true, probe: null };
     // half-open: allow exactly one test request
-    if (this.halfOpenTestPending) return 'rejected';
-    this.halfOpenTestPending = true;
-    return 'probe';
+    if (s === 'open' || this.halfOpenProbe !== null) return { allowed: false, probe: null };
+    this.halfOpenProbe = ++this.probeCount;
+    return { allowed: true, probe: this.halfOpenProbe };
   }
 
-  releaseHalfOpenProbe(): void {
-    if (this.state === 'half-open') {
-      this.halfOpenTestPending = false;
-    }
+  /** Frees the slot only if this probe still holds it; after a new recovery it can belong to a later probe. */
+  releaseHalfOpenProbe(probe: number): void {
+    if (this.halfOpenProbe === probe) this.halfOpenProbe = null;
   }
 
   recordSuccess(): void {
     this.failures = [];
     if (this.state === 'half-open') {
       this.state = 'closed';
-      this.halfOpenTestPending = false;
+      this.halfOpenProbe = null;
     }
   }
 
@@ -72,11 +78,11 @@ export class CircuitBreaker {
 
     if (this.failures.length >= this.threshold) {
       this.state = 'open';
-      this.halfOpenTestPending = false;
+      this.halfOpenProbe = null;
     } else if (this.state === 'half-open') {
       // test request failed → back to open immediately
       this.state = 'open';
-      this.halfOpenTestPending = false;
+      this.halfOpenProbe = null;
     }
   }
 }

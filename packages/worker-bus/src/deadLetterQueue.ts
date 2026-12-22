@@ -33,6 +33,33 @@ function sanitizeDeadLetterEntry(entry: DeadLetterEntry): DeadLetterEntry {
   };
 }
 
+const ENTRY_FIELDS: ReadonlySet<string> = new Set(['task', 'result', 'retryCount', 'deadAt']);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether a stored record has exactly the shape this queue writes; any other field may be evidence of a newer version. */
+function isDeadLetterEntry(value: unknown): value is DeadLetterEntry {
+  if (!isRecord(value) || !Object.keys(value).every((key) => ENTRY_FIELDS.has(key))) return false;
+  const { task, result, retryCount, deadAt } = value;
+  return (
+    isRecord(task) &&
+    typeof task['taskId'] === 'string' &&
+    isRecord(result) &&
+    typeof retryCount === 'number' &&
+    typeof deadAt === 'number'
+  );
+}
+
+function holdsContent({ task, result }: DeadLetterEntry): boolean {
+  return (
+    task.payload !== undefined ||
+    task.transferables !== undefined ||
+    result.result !== undefined ||
+    (result.error !== undefined && result.error.message !== result.error.code)
+  );
+}
+
 export class DeadLetterQueue {
   private entries: DeadLetterEntry[] = [];
   private mutationVersion = 0;
@@ -127,7 +154,7 @@ export class DeadLetterQueue {
 /**
  * Rewrites the records an earlier version stored with their payloads. Runs in one transaction, so a concurrent write
  * of the queue comes either before or after it. Nothing else reads the stored records, so without this they would keep
- * their text until the next failed task.
+ * their text until the next failed task. A record of an unknown shape stays as it is.
  */
 export async function redactStoredDeadLetters(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
@@ -135,14 +162,19 @@ export async function redactStoredDeadLetters(): Promise<void> {
     const db = await openDlqDb();
     const tx = db.transaction(IDB_STORE, 'readwrite');
     const done = waitForTransaction(tx);
+    let unknownRecords = 0;
     const request = tx.objectStore(IDB_STORE).openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      cursor.update(sanitizeDeadLetterEntry(cursor.value as DeadLetterEntry));
+      const stored: unknown = cursor.value;
+      if (!isDeadLetterEntry(stored)) unknownRecords++;
+      else if (holdsContent(stored)) cursor.update(sanitizeDeadLetterEntry(stored));
       cursor.continue();
     };
     await done;
+    if (unknownRecords > 0)
+      log.warn(`DLQ redaction left ${unknownRecords} unknown records unchanged`);
   } catch (err) {
     log.warn('DLQ redaction failed', err);
   }
@@ -211,11 +243,14 @@ function openDlqDb(): Promise<IDBDatabase> {
 
 function waitForTransaction(tx: IDBTransaction): Promise<void> {
   if (!('oncomplete' in tx)) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  const done = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
   });
+  // A request can fail first, and its caller then never awaits this promise; the caller reports that failure.
+  done.catch(() => {});
+  return done;
 }
 
 function storeClear(store: IDBObjectStore): Promise<void> {
