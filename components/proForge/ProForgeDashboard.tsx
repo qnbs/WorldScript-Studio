@@ -27,14 +27,14 @@ const STAGE_LABEL_KEY: Record<PipelineStage, string> = {
 };
 
 const STAGE_COLORS: Record<string, string> = {
-  pending: 'var(--sc-text-tertiary)',
+  pending: 'var(--sc-text-muted)',
   running: 'var(--sc-accent)',
-  awaitingReview: 'var(--sc-warning)',
-  accepted: 'var(--sc-success)',
-  rejected: 'var(--sc-error)',
-  skipped: 'var(--sc-text-tertiary)',
-  failed: 'var(--sc-error)',
-  rolledBack: 'var(--sc-text-tertiary)',
+  awaitingReview: 'var(--sc-warning-fg)',
+  accepted: 'var(--sc-success-fg)',
+  rejected: 'var(--sc-danger-fg)',
+  skipped: 'var(--sc-text-muted)',
+  failed: 'var(--sc-danger-fg)',
+  rolledBack: 'var(--sc-text-muted)',
 };
 
 export const ProForgeDashboard: React.FC = () => {
@@ -96,7 +96,7 @@ export const ProForgeDashboard: React.FC = () => {
             <p className="text-[11px] text-[var(--sc-warning-fg)] font-medium">
               {t('proforge.pipeline.reviewRequired')}
             </p>
-            <p className="text-xs text-[var(--sc-text-tertiary)]">
+            <p className="text-xs text-[var(--sc-text-muted)]">
               {currentRun ? currentRun.label : t('proforge.pipeline.noneActive')}
             </p>
           </div>
@@ -106,7 +106,7 @@ export const ProForgeDashboard: React.FC = () => {
             <button
               type="button"
               onClick={handleAbort}
-              className="px-3 py-1.5 text-sm rounded-sc-md bg-[var(--sc-error)] text-[var(--sc-text-on-status)] hover:opacity-90 transition-opacity"
+              className="px-3 py-1.5 text-sm rounded-sc-md bg-[var(--sc-danger-fg)] text-[var(--sc-text-on-status)] hover:opacity-90 transition-opacity"
               aria-label={t('proforge.dashboard.abortAria')}
             >
               {t('common.abort')}
@@ -115,7 +115,7 @@ export const ProForgeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveView('trace')}
-            className="px-3 py-1.5 text-sm rounded-sc-md bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-hover)] transition-colors"
+            className="px-3 py-1.5 text-sm rounded-sc-md bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] hover:bg-[var(--sc-surface-overlay)] transition-colors"
             aria-label={t('proforge.dashboard.traceAria')}
           >
             {t('proforge.dashboard.trace')}
@@ -136,7 +136,7 @@ export const ProForgeDashboard: React.FC = () => {
             <div className="text-center max-w-md">
               <div
                 className="w-16 h-16 rounded-sc-xl mx-auto mb-4 flex items-center justify-center"
-                style={{ backgroundColor: 'var(--sc-accent-muted)' }}
+                style={{ backgroundColor: 'var(--sc-accent-subtle)' }}
               >
                 <span className="text-2xl">🔥</span>
               </div>
@@ -152,7 +152,7 @@ export const ProForgeDashboard: React.FC = () => {
                 value={pipelineLabel}
                 onChange={(e) => setPipelineLabel(e.target.value)}
                 placeholder={t('proforge.dashboard.labelPlaceholder')}
-                className="w-full px-3 py-2 rounded-sc-md bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
+                className="w-full px-3 py-2 rounded-sc-md bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
               />
               <button
                 type="button"
@@ -175,7 +175,7 @@ export const ProForgeDashboard: React.FC = () => {
             </div>
 
             {showConfig && (
-              <div className="w-full max-w-md p-4 rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] text-xs space-y-2">
+              <div className="w-full max-w-md p-4 rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] text-xs space-y-2">
                 <div className="flex justify-between">
                   <span className="text-[var(--sc-text-secondary)]">
                     {t('proforge.dashboard.config.genrePreset')}
@@ -213,7 +213,7 @@ export const ProForgeDashboard: React.FC = () => {
           /* Active Pipeline View */
           <div className="p-4 space-y-4">
             {/* Stage Pipeline */}
-            <div className="rounded-sc-lg bg-[var(--sc-surface-elevated)] border border-[var(--sc-border-subtle)] p-4">
+            <div className="rounded-sc-lg bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] p-4">
               <h3 className="text-sm font-medium mb-3">{t('proforge.dashboard.stagesHeading')}</h3>
               <div className="flex flex-wrap gap-2">
                 {PIPELINE_STAGES.filter((s) => s !== 'idle' && s !== 'archived').map((stage) => {

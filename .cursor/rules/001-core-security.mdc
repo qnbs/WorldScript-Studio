@@ -1,39 +1,49 @@
 ---
 description: Protect secrets, logging, CSP, and privacy boundaries on executable and security-sensitive paths
-globs: .mcp/proforge-mcp-server/**/*.ts,app/**/*.ts,app/**/*.tsx,api/**/*.ts,components/**/*.ts,components/**/*.tsx,config/**/*,features/**/*.ts,features/**/*.tsx,functions/**/*.ts,hooks/useLanguageToolCheck.ts,hooks/useWorldScriptAI.ts,hooks/useFactoryReset.ts,hooks/useIdbUnlockStartupGuard.ts,hooks/useSettingsView.ts,App.tsx,index.tsx,register-sw.ts,index.html,nginx.conf,package.json,packages/**/*.ts,packages/**/*.tsx,public/_headers,public/sw.js,scripts/**/*.mjs,scripts/**/*.ts,services/**/*.ts,services/**/*.tsx,vercel.json,vite.config.ts,workers/**/*,wrangler.toml,.github/**/*,src-tauri/**/*,crates/**/*
+globs: .mcp/proforge-mcp-server/**/*.ts,app/**/*.ts,api/**/*.ts,components/**/*.ts,components/**/*.tsx,config/**/*,features/**/*.ts,functions/**/*.ts,hooks/useLanguageToolCheck.ts,hooks/useWorldScriptAI.ts,hooks/useFactoryReset.ts,hooks/useIdbUnlockStartupGuard.ts,hooks/useSettingsView.ts,App.tsx,index.tsx,register-sw.ts,index.html,nginx.conf,package.json,packages/**/*.ts,public/_headers,public/sw.js,scripts/**/*.mjs,scripts/**/*.ts,services/**/*.ts,services/**/*.tsx,vercel.json,vite.config.ts,workers/**/*,wrangler.toml,.github/**/*,src-tauri/**/*,crates/**/*
 alwaysApply: false
 ---
 
 # Core security red lines
 
-## Secrets & Konfiguration
+## Secrets and configuration
 
-- API-Schlüssel (Gemini, OpenRouter, OpenAI-kompatibel u. a.), Tokens und Passwörter **niemals** committen oder hardcoden.
-- Client-Env nur `import.meta.env.VITE_*` für explizit freigegebene Variablen; `.env` / `.env.local` nicht versionieren.
-- Nutzer-Keys: **IndexedDB** + Verschlüsselung wie in `dbService.ts` — keine parallele Geheimablage ohne Abstimmung.
-- **Settings-Exchange / Export-JSON:** keine Klartext-Keys in geteilten Dateien; dokumentierte Felder redigieren.
+- Never commit or hard-code API keys (Gemini, OpenRouter, OpenAI-compatible and others), tokens
+  or passwords.
+- Client code reads only explicitly approved `import.meta.env.VITE_*` variables; `.env` and
+  `.env.local` stay unversioned.
+- User keys live in IndexedDB behind the encryption in `services/dbService.ts`; do not add a
+  second secret store without agreement.
+- Settings exchange and export JSON never carry plaintext keys; redact the documented fields.
+- Agents make no paid inference calls and enable no paid service, test requests included.
 
-## Tauri / CSP / Integrationen
+## CSP, Tauri and integrations
 
-- Neue externe Endpunkte (KI, LanguageTool, Signaling): `src-tauri` **CSP** `connect-src` prüfen/erweitern — nicht nur Web-`fetch`.
-- CSP-Surfaces werden durch `scripts/sync-csp.mjs` synchronisiert; Änderungen müssen alle von diesem Script definierten Deployment-Flächen konsistent halten.
-- LanguageTool und ähnliche Dienste: nur **nutzerkonfigurierte URL** + Privacy-Gating (`integrations.languageTool*`).
-- Community-Templates: Zod + `pnpm run content:guard` — keine eingebetteten Secrets oder `eval`-ähnliche Payloads.
+- A new external endpoint (AI, LanguageTool, signaling) is declared in the canonical
+  `config/csp-connect-src.json`; `scripts/sync-csp.mjs` propagates it to every deployment
+  surface, including the Tauri CSP. Adding a web `fetch` alone is not enough.
+- LanguageTool and similar services use only a user-configured URL behind their privacy gate
+  (`settings.integrations.languageTool*`).
+- Community templates are Zod-validated and pass `pnpm run content:guard`: no embedded secrets
+  and no `eval`-like payloads. AI, provider, user or community content is never executed as code.
 
-## Fehlerbehandlung
+## Error handling
 
-- Nutzerfehler: kurz, handlungsorientiert; Technik nur in `services/logger.ts` (`warn`/`error` per Biome).
-- Async: `try/catch` oder Result; keine stillen Swallows außer dokumentiert (Abort).
+- User-facing errors are short and actionable; technical detail goes to `services/logger.ts`.
+- Async code uses `try/catch` or a result type. Swallow an error silently only where documented
+  (aborts, for example).
 
 ## Logging
 
-- Kein `console.log` in Produktionspfaden (Biome `noConsole` außer Allowlist).
-- **Niemals** Keys, IVs, Entschlüsseltes oder vollständige Manuskript-Payloads loggen.
+- No `console.log` on production paths; Biome's `noConsole` enforces this outside the allowlist.
+- Never log keys, IVs, decrypted material, transcripts or full manuscript payloads.
 
 <example>
-OpenAI-kompatible Base-URL in Settings speichern → Redux `settings.advancedAi` + bestehende Validierung; Tauri-CSP um Host ergänzen.
+Storing an OpenAI-compatible base URL: Redux `settings.advancedAi` with the existing validation,
+the host declared in `config/csp-connect-src.json`, then `scripts/sync-csp.mjs`.
 </example>
 
 <example type="invalid">
-`const key = 'sk-…'` in TSX; `console.log({ apiKey, manuscript })`; Signaling-URL ohne Nutzereinstellung hardcoden.
+`const key = 'sk-…'` in a TSX file; `console.log({ apiKey, manuscript })`; a hard-coded
+signaling URL without a user setting; a live paid-API call in a test.
 </example>

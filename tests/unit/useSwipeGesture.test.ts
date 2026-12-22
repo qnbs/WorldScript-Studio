@@ -131,4 +131,29 @@ describe('useSwipeGesture', () => {
     expect(() => fireSwipe(container, 200, 100, 100, 100)).not.toThrow();
     expect(onSwipeRight).not.toHaveBeenCalled();
   });
+
+  it('does NOT hijack horizontal drags starting inside textareas or inputs (#1459)', () => {
+    const onSwipeLeft = vi.fn();
+    const textarea = document.createElement('textarea');
+    container.appendChild(textarea);
+    renderHook(() => {
+      const ref = useRef<HTMLDivElement>(container);
+      useSwipeGesture(ref, { onSwipeLeft, threshold: 50 });
+    });
+
+    fireSwipe(textarea, 220, 100, 100, 100);
+    expect(onSwipeLeft).not.toHaveBeenCalled();
+  });
+
+  it('does NOT trigger horizontal swipe on diagonal vertical scrolls (#1459)', () => {
+    const onSwipeLeft = vi.fn();
+    renderHook(() => {
+      const ref = useRef<HTMLDivElement>(container);
+      useSwipeGesture(ref, { onSwipeLeft, threshold: 50 });
+    });
+
+    // dx = -55, dy = 50 -> ratio 1.1x < 1.5x dominance requirement
+    fireSwipe(container, 200, 100, 145, 150);
+    expect(onSwipeLeft).not.toHaveBeenCalled();
+  });
 });

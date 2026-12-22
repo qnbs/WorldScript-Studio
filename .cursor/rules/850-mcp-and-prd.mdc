@@ -3,49 +3,58 @@ description: Consult roadmap and docs hub before cross-cutting product or integr
 alwaysApply: false
 ---
 
-# Product context, documentation, and MCP
+# Product context, documentation and MCP
 
-## Vor großen Änderungen lesen
+## Read before cross-cutting work
 
-| Dokument | Rolle |
-|----------|--------|
-| [`ROADMAP.md`](../../ROADMAP.md) | Geplante Features, Prioritäten |
-| [`AUDIT.md`](../../AUDIT.md) | Inventar, Follow-ups, Metriken |
-| [`docs/BEST-PRACTICES.md`](../../docs/BEST-PRACTICES.md) | Architektur, Content, CI-first |
-| [`docs/CI.md`](../../docs/CI.md) | Workflow, lokale vs. CI-Tiers |
-| [`CHANGELOG.md`](../../CHANGELOG.md) | Release-Notizen |
-| [`README.md`](../../README.md) | Documentation Hub |
+| Document | Role |
+|----------|------|
+| [`ROADMAP.md`](../../ROADMAP.md) | Planned features and priorities |
+| [`AUDIT.md`](../../AUDIT.md) | Inventory, follow-ups and metrics |
+| [`docs/BEST-PRACTICES.md`](../../docs/BEST-PRACTICES.md) | Architecture, content, CI first |
+| [`docs/CI.md`](../../docs/CI.md) | Workflows, local versus CI tiers |
+| [`CHANGELOG.md`](../../CHANGELOG.md) | Release notes |
+| [`README.md`](../../README.md) | Documentation hub |
 
-`PRD.md` / `instructions.md`: anlegen, sobald das Team sie nutzt — bis dahin ROADMAP + AUDIT als Quelle.
+ROADMAP and AUDIT are the product sources; GitHub issues track current work. There is no
+separate PRD.
 
-## Session-Gedächtnis
+## Graphify, CodeGraph and hooks
 
-- Beschlüsse kurz in **`.notes/meeting_notes.md`** (chronologisch/thematisch).
+- After larger structural changes, optionally run `pnpm run graphify:update`
+  ([`docs/graphify.md`](../../docs/graphify.md)); CodeGraph is described in
+  [`docs/codegraph.md`](../../docs/codegraph.md). Use both on demand.
+- Git hooks: `simple-git-hooks` plus lint-staged, installed with `pnpm run hooks:install`
+  (see `CONTRIBUTING.md`).
+- README metrics (test files, tests, i18n keys) are synchronised by
+  `scripts/sync-readme-metrics.mjs` in the same commit that changes them, and checked by
+  `pnpm run docs:check`.
 
-## Graphify & Hooks
+## MCP (local, in Cursor)
 
-- Optional nach größeren Strukturänderungen: `pnpm run graphify:update` / `graphify:bootstrap` ([`docs/graphify.md`](../../docs/graphify.md)).
-- Git-Hooks: `simple-git-hooks` + lint-staged (siehe `CONTRIBUTING.md`).
+| Area | Role |
+|------|------|
+| Repository | GitHub and Git for issues, pull requests and diffs |
+| Quality | CI artifacts and coverage reports |
+| Documentation | Notion or similar, through the plugins in [`.cursor/settings.json`](../settings.json) |
 
-## MCP (lokal in Cursor)
+Server names and tokens belong only in local Cursor configuration, never in the repository.
 
-| Bereich | Rolle |
-|---------|--------|
-| Repository | GitHub/Git für Issues, PRs, Diffs |
-| Qualität | CI-Artefakte, Coverage-Reports |
-| Doku | Notion o. ä. — siehe [`.cursor/settings.json`](../settings.json) Plugins |
+## Agent parity
 
-Server-Namen und Tokens **nur** in lokaler Cursor-Konfiguration — nie ins Repo.
-
-## Agent-Parität
-
-- `AGENTS.md` is the canonical root source; keep this scoped rule and tool adapters as pointers,
-  not duplicated architecture or workflow encyclopedias.
+- `AGENTS.md` is the canonical root source. Rules, nested `CLAUDE.md` files and tool adapters
+  (`.cursorrules`, `.github/copilot-instructions.md`) stay pointers, not copies of architecture
+  or workflow.
+- A change of policy updates `AGENTS.md` first, then every adapter that names it;
+  `pnpm run rules:check` catches broken paths and scripts, not stale meaning.
 
 <example>
-Neues Plot-Board-Feature: ROADMAP-Eintrag prüfen; BEST-PRACTICES Glossar; nach Merge CI-Metriken in README/AUDIT aktualisieren, sobald sich Testfall-/Testdatei-Anzahl ändert (unbedingt, nicht nur auf Maintainer-Anfrage).
+A new Plot Board feature: check its ROADMAP entry and the BEST-PRACTICES glossary; when the
+change adds tests, sync the README metrics in the same commit.
 </example>
 
 <example type="invalid">
-Großer Architektur-Pivot ohne ROADMAP/AUDIT; MCP-Token in `.cursor/settings.json` committen; nur Copilot-Instructions aktualisieren, `.mdc` vergessen.
+An architecture pivot without ROADMAP or AUDIT; an MCP token committed in
+`.cursor/settings.json`; only the Copilot adapter updated while `AGENTS.md` and the rules stay
+stale.
 </example>

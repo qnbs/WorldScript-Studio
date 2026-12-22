@@ -6,4 +6,4 @@
 
 **Plot Board AI:** `features/project/thunks/plotBoardAiThunks.ts` — `suggestNextBeatThunk` calls `assembleRAGPrompt` then dispatches to AI. Hook: `hooks/usePlotBoardAi.ts`.
 
-**PlotMinimap:** `components/scene-board/PlotMinimap.tsx` — viewport overview overlay. `plotLayoutUtils.ts` provides grid-snap helpers.
+**PlotMinimap:** `components/scene-board/PlotMinimap.tsx` — viewport overview overlay. `components/scene-board/plotLayoutUtils.ts` provides grid-snap helpers.

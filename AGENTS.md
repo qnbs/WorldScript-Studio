@@ -167,17 +167,22 @@ When a task enters commit/push/PR/CI/review/merge work, read and follow
   ordinary mode still requires
   the full reconciliation. As of 2026-10-13 that release-batched mode is
   superseded and ordinary per-merge reconciliation is active. As of 2026-11-06,
-  its operator eligibility, recorded in GH #627, permits one maintainer-designated
-  local Claude Code CLI or Codex CLI at a time. Cursor Cloud may write source and
-  PRs under ordinary repository rules, but destructive retention remains
-  `NOT_ADMITTED` until the separate maintainer-approved capability gate in GH
-  #1174 is complete. That gate requires Cursor-managed least-privilege Vercel
-  access and a clean, source-equal Node 22 runner; local Vercel tokens or state
-  must never be copied into Cursor. Until admission, hand off per-merge retention
-  to a qualified local operator and record the exclusive lease transfer. This
-  updates operator eligibility only: full reconciliation, SAFE-only deletion,
-  Production/rollback protection, all gates, and release restrictions remain in
-  force. See the policy's dated operator-eligibility section. During GH #1176
+  its operator eligibility, recorded in GH #627, permitted one maintainer-designated
+  local Claude Code CLI or Codex CLI at a time. As of 2026-12-20 (maintainer
+  authorization in GH #627), local operator eligibility on the maintainer's local
+  VS Code/Ubuntu workstation also includes one local Antigravity CLI (`agy`)
+  session under the same one-at-a-time exclusive lease, unchanged Node 22 runner,
+  local Vercel CLI authentication, and ED25519 SSH signing contract. Cursor Cloud
+  may write source and PRs under ordinary repository rules, but destructive
+  retention remains `NOT_ADMITTED` until the separate maintainer-approved
+  capability gate in GH #1174 is complete. That gate requires Cursor-managed
+  least-privilege Vercel access and a clean, source-equal Node 22 runner; local
+  Vercel tokens or state must never be copied into Cursor. Until admission, hand
+  off per-merge retention to a qualified local operator and record the exclusive
+  lease transfer. This updates operator eligibility only: full reconciliation,
+  SAFE-only deletion, Production/rollback protection, all gates, and release
+  restrictions remain in force. See the policy's dated operator-eligibility
+  section. During GH #1176
   incident mode, no Vercel deployment or alias deletion is permitted; expiry,
   any additional failed job, or a changed Pages failure signature stops the
   dependency lane until normal full reconciliation is available.

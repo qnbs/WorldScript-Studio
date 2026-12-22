@@ -108,9 +108,13 @@ destructive cleanup. Until that mode is on `main`, ordinary mode still
 requires the full reconciliation. As of 2026-10-13 that release-batched mode is
 superseded: the maintainer decision recorded in GH #627 makes ordinary
 per-merge reconciliation the active mode. As of 2026-11-06, its operator
-eligibility is defined in the dated section of
-`docs/VERCEL-PREVIEW-RETENTION-POLICY.md`: one maintainer-designated local Claude
-Code CLI or Codex CLI at a time. Cursor Cloud may write source and PRs, but
+eligibility was defined in the dated section of
+`docs/VERCEL-PREVIEW-RETENTION-POLICY.md` as one maintainer-designated local
+Claude Code CLI or Codex CLI at a time. As of 2026-12-20 (maintainer
+authorization in GH #627), local operator eligibility on the maintainer's local
+VS Code/Ubuntu workstation also includes one local Antigravity CLI (`agy`)
+session under the same one-at-a-time exclusive lease, unchanged Node 22 runner,
+and local Vercel CLI authentication. Cursor Cloud may write source and PRs, but
 destructive retention remains **NOT_ADMITTED** until the separate
 maintainer-approved capability gate in GH #1174 is complete. Until then,
 per-merge retention hands off to a qualified local operator; local Vercel

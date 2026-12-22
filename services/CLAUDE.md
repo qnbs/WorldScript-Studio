@@ -6,7 +6,7 @@
 
 **progressTrackerSlice:** `features/progressTracker/progressTrackerSlice.ts` — `startSession`, `endSession`, `setDailyGoal`, `setWeeklyGoal`, `syncStreak`. Exported: `computeStreak(history)`.
 
-**deepLinkService:** `services/deepLinkService.ts` — `parseHash(hash)`, `pushHash(view, sectionId?)`, `readCurrentView()`. Views: `'board' | 'preview' | 'progress' | 'project'`.
+**deepLinkService:** `services/deepLinkService.ts` — `parseHash(hash)`, `pushHash(view, sectionId?)`, `readCurrentView()`. `HASH_TO_VIEW` maps each hash segment to a `View`, including aliases (`board` and `plotboard` open `sceneboard`); extend that map rather than parsing hashes elsewhere.
 
 # LanguageTool Integration
 
@@ -16,7 +16,7 @@ Privacy-first, **self-hosted-first** grammar/spell checking is wired into the ma
 
 **crossProjectIndexService / crossProjectSearchService:** IDB `projects-index-store` (DB_VERSION 8); `searchAcrossProjects()` via fuzzyScore. Indexing triggered on save. UI: `CrossProjectSearchPanel`; Zustand key: `isCrossProjectSearchOpen`.
 
-**libraryBackupService:** one-click encrypted ZIP export (AES-GCM, `META.json` + `vault.bin`). Settings → Data.
+**libraryBackupService:** one-click encrypted ZIP export (AES-GCM; the archive holds a META.json manifest and an encrypted vault.bin). Settings → Data.
 
 # Local inference
 
@@ -28,4 +28,4 @@ Privacy-first, **self-hosted-first** grammar/spell checking is wired into the ma
 
 **Execution API:** `execute(id, fn, rawApi)` (sync) · `executeAsync` (async) · `loadPlugin(descriptor, rawApi)` (dynamic import + `run(api)`).
 
-Reference plugins: `wordCountOverlay.plugin.ts`, `sceneAppender.plugin.ts`. Gate: `enablePluginSystem`.
+Reference plugins: `services/plugins/wordCountOverlay.plugin.ts`, `services/plugins/sceneAppender.plugin.ts`. Gate: `enablePluginSystem`.
