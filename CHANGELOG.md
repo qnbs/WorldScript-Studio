@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Cancelled AI answers stop at once:** when several pieces of text arrive together, the OpenRouter and Ollama connections no longer pass on the rest after a cancellation. The editor already ignored such text (PR #1489).
 - **Dictation says why it does not start (part of #1474 and #1475):** a refused or missing microphone, a missing network, an unsupported language or a system that cannot record now shows a translated message, both at the text fields and for voice control. Before, the button did nothing. Dictation and listening for commands also no longer stay shown as active after recognition failed (PR #1479).
 - **Dictation uses the app language (part of #1475):** text fields and the command palette recognized German for every system language except German and English. They now follow the language chosen in the app, in your regional variant where the browser names one (PR #1477).
 - **No microphone button without speech recognition:** text fields and the command palette hide it where the platform has no speech recognition, as in the Linux desktop app. Voice control and offline dictation are not affected (PR #1477).
