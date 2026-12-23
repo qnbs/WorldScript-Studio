@@ -44,6 +44,45 @@ function buildWriterTools(t: (key: string) => string): WriterToolDescriptor[] {
   ];
 }
 
+const ToolButtons: FC<{
+  tools: WriterToolDescriptor[];
+  activeTool: WriterTool;
+  onSelect: (tool: WriterTool) => void;
+}> = ({ tools, activeTool, onSelect }) => {
+  const { t } = useTranslation();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical.
+    <div
+      className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 md:gap-1.5 flex-shrink-0"
+      role="group"
+      aria-label={t('writer.tools.selectLabel')}
+    >
+      {tools.map((tool) => (
+        <button
+          type="button"
+          key={tool.id}
+          title={tool.title}
+          onClick={() => onSelect(tool.id)}
+          className={`flex flex-col items-center justify-center p-2 md:px-1 md:py-1.5 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
+            activeTool === tool.id
+              ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
+              : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
+          }`}
+          aria-label={tool.title}
+          aria-pressed={activeTool === tool.id}
+        >
+          <CustomIcon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true">
+            {tool.icon}
+          </CustomIcon>
+          <span className="text-[11px] text-center leading-tight break-words hyphens-auto w-full">
+            {tool.title}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const ToolsPanel: FC = React.memo(() => {
   const { t } = useTranslation();
   const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
@@ -136,35 +175,11 @@ const ToolsPanel: FC = React.memo(() => {
         </CardHeader>
         {/* QNBS-v3 (#1459): the whole column scrolls on desktop; a scroller around the options alone was squeezed to about 37 px at 1280×720. */}
         <CardContent className="flex flex-col space-y-4 flex-grow min-h-0 md:overflow-y-auto md:scroll-pb-24 p-3 sm:p-4">
-          {/* biome-ignore lint/a11y/useSemanticElements: role="group" on a div is appropriate for a toolbar of tool-select buttons; fieldset requires a legend child and the grid layout makes that impractical. */}
-          <div
-            className="grid grid-cols-2 min-[400px]:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(4.75rem,1fr))] gap-2 md:gap-1.5 flex-shrink-0"
-            role="group"
-            aria-label={t('writer.tools.selectLabel')}
-          >
-            {tools.map((tool) => (
-              <button
-                type="button"
-                key={tool.id}
-                title={tool.title}
-                onClick={() => dispatch(writerActions.setActiveTool(tool.id as WriterTool))}
-                className={`flex flex-col items-center justify-center p-2 md:px-1 md:py-1.5 rounded-lg transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] touch-manipulation min-h-touch min-w-touch ${
-                  activeTool === tool.id
-                    ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] shadow-md'
-                    : 'bg-[var(--glass-bg)] text-[var(--sc-text-secondary)] hover:bg-[var(--glass-bg-hover)] border border-[var(--sc-border-subtle)]'
-                }`}
-                aria-label={tool.title}
-                aria-pressed={activeTool === tool.id}
-              >
-                <CustomIcon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true">
-                  {tool.icon}
-                </CustomIcon>
-                <span className="text-[11px] text-center leading-tight break-words hyphens-auto w-full">
-                  {tool.title}
-                </span>
-              </button>
-            ))}
-          </div>
+          <ToolButtons
+            tools={tools}
+            activeTool={activeTool}
+            onSelect={(tool) => dispatch(writerActions.setActiveTool(tool))}
+          />
 
           <div
             data-testid="writer-tool-options"

@@ -12,6 +12,37 @@ import {
 
 const isCI = process.env['CI'] === 'true';
 
+/** Tools whose visible name is shortened or runs out of its button. Runs in the page. */
+function namesOutsideButton(buttons: Element[]) {
+  const nameFits = (button: Element) => {
+    const label = button.querySelector('span') as HTMLElement;
+    const outer = button.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    const inside =
+      text.left >= outer.left && text.right <= outer.right && text.bottom <= outer.bottom;
+    return inside && label.textContent === button.getAttribute('aria-label');
+  };
+  return buttons.filter((b) => !nameFits(b)).map((b) => b.getAttribute('aria-label'));
+}
+
+/** Words that continue on the next line without a hyphen. Runs in the page. */
+function brokenWords(buttons: Element[]) {
+  const isBroken = (text: Text, start: number, end: number) => {
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return range.getClientRects().length > 1;
+  };
+  return buttons.flatMap((button) => {
+    const text = button.querySelector('span')?.firstChild as Text;
+    return [...text.data.matchAll(/[A-Za-z]+/g)]
+      .filter((word) => isBroken(text, word.index, word.index + word[0].length))
+      .map((word) => word[0]);
+  });
+}
+
 test.describe('AI Writer Flow (CI-only)', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!isCI, 'CI-only E2E suite');
@@ -121,7 +152,7 @@ test.describe('AI Writer Flow (CI-only)', () => {
       await selectEnglish(page);
       await ensureBlankProject(page);
       // The autosave must finish first, or the reload shows the welcome page again.
-      await page.waitForTimeout(3000);
+      await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 10_000 });
       await page.evaluate((lang) => localStorage.setItem('worldscript-language', lang), language);
       await page.reload();
       await waitForSpaReady(page);
@@ -137,34 +168,31 @@ test.describe('AI Writer Flow (CI-only)', () => {
         { width: 1024, height: 768 },
       ]) {
         await page.setViewportSize(size);
-        const cut = await tools.evaluateAll((buttons) =>
-          buttons
-            .filter((button) => {
-              const label = button.querySelector('span') as HTMLElement;
-              const outer = button.getBoundingClientRect();
-              const range = document.createRange();
-              range.selectNodeContents(label);
-              const text = range.getBoundingClientRect();
-              return (
-                label.textContent !== button.getAttribute('aria-label') ||
-                text.left < outer.left ||
-                text.right > outer.right ||
-                text.bottom > outer.bottom
-              );
-            })
-            .map((button) => button.getAttribute('aria-label')),
-        );
+        const cut = await tools.evaluateAll(namesOutsideButton);
         expect(cut, `labels outside their button at ${size.width}`).toEqual([]);
 
-        // The options may need scrolling, but nothing may clip them, and Generate stays in view.
+        if (language === 'en') {
+          const broken = await tools.evaluateAll(brokenWords);
+          expect(broken, `words broken in the middle at ${size.width}`).toEqual([]);
+        }
+
+        // Before any scrolling, Generate is completely in the window and closes the column.
+        const bar = panel.getByTestId('writer-generate-bar');
+        const gap = await bar.evaluate((el) => {
+          const scroller = el.parentElement as HTMLElement;
+          scroller.scrollTop = 0;
+          return scroller.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+        });
+        expect(gap, 'text shows below the Generate button').toBeLessThan(1);
+        await expect(bar.getByRole('button')).toBeInViewport({ ratio: 1 });
+
+        // The options may need scrolling, but nothing may clip them.
         const options = panel.getByTestId('writer-tool-options');
+        await expect(options).toBeInViewport();
         expect(await options.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
-        const style = options.getByRole('combobox').first();
+        const style = options.locator('#style');
         await style.scrollIntoViewIfNeeded();
         await style.click({ trial: true });
-        await expect(panel.getByTestId('writer-generate-bar').getByRole('button')).toBeInViewport({
-          ratio: 1,
-        });
       }
     });
   }
