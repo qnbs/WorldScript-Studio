@@ -215,7 +215,7 @@ function classifyProduction(deployment, context) {
     id: deployment.uid,
     verdict: verdictOf(protection, unknown),
     branch: deployment.meta?.githubCommitRef ?? null,
-    pr: null,
+    pr: deployment.meta?.githubPrId ?? null,
     sha: (deployment.meta?.githubCommitSha ?? '').slice(0, 8),
     ...evidenceOf(deployment),
     aliases,

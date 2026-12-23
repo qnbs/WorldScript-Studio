@@ -79,7 +79,7 @@ function fillCounts(summary, plan) {
       .length;
   summary.manifest = plan.rows;
   summary.safeProduction = count('SAFE', true);
-  summary.protectedProduction = plan.production.length - summary.safeProduction;
+  summary.protectedProduction = count('PROTECTED', true);
   summary.rollbackCandidates = plan.production.filter((d) => d.isRollbackCandidate === true).length;
   summary.protectedPreviews = count('PROTECTED', false);
   summary.safe = count('SAFE', false);
