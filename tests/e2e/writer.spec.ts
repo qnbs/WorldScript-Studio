@@ -152,7 +152,7 @@ test.describe('AI Writer Flow (CI-only)', () => {
       await selectEnglish(page);
       await ensureBlankProject(page);
       // The autosave must finish first, or the reload shows the welcome page again.
-      await page.waitForTimeout(3000);
+      await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 10_000 });
       await page.evaluate((lang) => localStorage.setItem('worldscript-language', lang), language);
       await page.reload();
       await waitForSpaReady(page);
@@ -176,20 +176,23 @@ test.describe('AI Writer Flow (CI-only)', () => {
           expect(broken, `words broken in the middle at ${size.width}`).toEqual([]);
         }
 
-        // The options may need scrolling, but nothing may clip them, and Generate stays in view.
+        // Before any scrolling, Generate is completely in the window and closes the column.
+        const bar = panel.getByTestId('writer-generate-bar');
+        const gap = await bar.evaluate((el) => {
+          const scroller = el.parentElement as HTMLElement;
+          scroller.scrollTop = 0;
+          return scroller.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+        });
+        expect(gap, 'text shows below the Generate button').toBeLessThan(1);
+        await expect(bar.getByRole('button')).toBeInViewport({ ratio: 1 });
+
+        // The options may need scrolling, but nothing may clip them.
         const options = panel.getByTestId('writer-tool-options');
+        await expect(options).toBeInViewport();
         expect(await options.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
         const style = options.locator('#style');
         await style.scrollIntoViewIfNeeded();
         await style.click({ trial: true });
-        await expect(panel.getByTestId('writer-generate-bar').getByRole('button')).toBeInViewport({
-          ratio: 1,
-        });
-        const gap = await panel.getByTestId('writer-generate-bar').evaluate((el) => {
-          const scroller = el.parentElement as HTMLElement;
-          return scroller.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
-        });
-        expect(gap, 'nothing may show below the Generate button').toBeLessThan(1);
       }
     });
   }

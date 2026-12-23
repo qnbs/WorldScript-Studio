@@ -295,10 +295,10 @@ const WriterViewUI: FC = () => {
         ))}
       </div>
 
-      {/* QNBS-v3 (#1459): single-mount responsive container eliminates duplicate DOM IDs (#writer-section-select/#style) and lets mobile panels grow naturally inside <main> scroll while preserving the desktop 3-column grid. */}
+      {/* QNBS-v3 (#1459): single-mount responsive container eliminates duplicate DOM IDs (#writer-section-select/#style) and lets mobile panels grow naturally inside <main> scroll while preserving the desktop 3-column grid. The grid takes the height left below the toolbar; full height pushed its last 50 px out of the window. */}
       <div
         ref={mobilePanelRef}
-        className={`max-md:flex-1 max-md:min-h-0 min-w-0 flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0 md:grid md:gap-6 md:h-full md:items-start transition-all duration-300 motion-reduce:transition-none ${getDesktopGridClass(focusMode, collapsedPanels)}`}
+        className={`max-md:flex-1 max-md:min-h-0 min-w-0 flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0 md:grid md:grid-rows-[minmax(0,1fr)] md:gap-6 md:flex-1 md:min-h-[28rem] md:items-start transition-all duration-300 motion-reduce:transition-none ${getDesktopGridClass(focusMode, collapsedPanels)}`}
       >
         <div
           id="writer-panel-context"
