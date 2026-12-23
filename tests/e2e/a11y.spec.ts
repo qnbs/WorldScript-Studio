@@ -60,6 +60,10 @@ test.describe('Accessibility (axe)', () => {
       await page.keyboard.press('Control+k');
     }
     await expect(page.locator('#command-palette-listbox')).toBeVisible({ timeout: 15000 });
+    // QNBS-v3: the view behind the palette loads on its own; scanning before it is there hides its violations at random.
+    await expect(page.getByTestId('manuscript-editor-textarea').first()).toBeAttached({
+      timeout: 20000,
+    });
     await assertNoSeriousViolations(page, 'command-palette');
     await page.keyboard.press('Escape');
   });
