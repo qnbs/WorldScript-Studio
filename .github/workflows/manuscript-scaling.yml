@@ -1,0 +1,46 @@
+# Evidence only (#1323, #332, manuscript audit). It lives on an evidence branch and is never merged.
+# Runs tests/e2e/perf/manuscript-scaling.spec.ts against the production web build on Chromium (with CPU
+# profiles), Firefox and WebKit, and uploads one JSON result per browser and chapter size.
+name: Manuscript scaling
+
+on:
+  push:
+    branches:
+      - 'evidence/manuscript-scaling*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manuscript-scaling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scale:
+    name: Paste chromium ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      BROWSER: chromium
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install the Playwright browser and its system packages
+        timeout-minutes: 20
+        run: pnpm exec playwright install --with-deps "$BROWSER"
+      - run: pnpm run build --minify false
+      - name: Insert the chapter into the app and into a bare text field
+        run: STARTUP_LABEL=paste pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project chromium --repeat-each 2
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paste-chromium-${{ matrix.shard }}
+          path: ${{ runner.temp }}/perf
+          if-no-files-found: warn
