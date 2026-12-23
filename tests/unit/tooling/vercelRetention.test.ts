@@ -9,6 +9,7 @@ it('passes the standalone Vercel retention authority, classification, mutation, 
     './vercelRetention.test.mjs',
     './vercelRetentionSafety.test.mjs',
     './vercelRetentionRuntime.test.mjs',
+    './vercelRetentionProduction.test.mjs',
   ].map((name) => fileURLToPath(new URL(name, import.meta.url)));
   const output = execFileSync(process.execPath, ['--test', '--test-reporter=tap', ...paths], {
     encoding: 'utf8',

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Vercel storage:** the cleanup after each merge now also deletes superseded production deployments. The newest three, the live one, rollback candidates and everything unclear stay. It also works again with the current Vercel command-line tool, which no longer accepts the old confirmation (part of #627) (PR #1496).
 - **On-demand Claude review:** the maintainer can start a read-only review of a pull request with one command and pause it with a repository switch. It is advisory, holds no write permission, and never reports a missing review as a clean one (PR #1471).
 - **Claude review, forged paths:** a file path with angle brackets is refused, so it cannot imitate the marker that prevents posting a review twice (PR #1481).
 - **AI Writing Studio on the desktop:** tool names are shown in full instead of only their first word, and the options of a tool are no longer cut off. Wrong or half-English tool names are corrected in twelve languages (PR #1483).

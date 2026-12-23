@@ -1,7 +1,7 @@
 import { CANONICAL_ALIASES, SCOPE, TERMINAL_STATES } from './scope.mjs';
 import { ALIAS_HOST, anyOf, FULL_SHA } from './util.mjs';
 
-// QNBS-v3: anything that is, is moving to, was promoted as, or can roll back to Production is Production-class and never enters the preview classification at all.
+// QNBS-v3: anything that is, is moving to, was promoted as, or can roll back to Production is Production-class and never enters the preview classification; it has its own, stricter one below.
 export const isProductionClass = (deployment) =>
   anyOf(
     deployment.target === 'production',
@@ -167,6 +167,63 @@ function classifyPreview(deployment, context) {
   };
 }
 
+// QNBS-v3: owner decision 2026-12-23 (#627): the newest three READY Production deployments stay; a record that is not plainly dated and identified is never deleted, so it must not take one of the three slots either.
+const KEPT_PRODUCTION = 3;
+const PRODUCTION_SUBSTATES = new Set([undefined, null, 'STAGED', 'PROMOTED']);
+
+const PRODUCTION_UNKNOWN_CHECKS = [
+  ['target-unrecognized', (deployment) => deployment.target !== 'production'],
+  ['environment-unrecognized', (deployment) => (deployment.customEnvironmentId ?? null) !== null],
+  ['substate-unrecognized', (deployment) => !PRODUCTION_SUBSTATES.has(deployment.readySubstate)],
+  ['identity-unconfirmed', (deployment) => !identityConfirmed(deployment)],
+  ['non-terminal-state', (deployment) => !TERMINAL_STATES.has(deployment.readyState)],
+  ['rollback-unknown', (deployment) => typeof deployment.isRollbackCandidate !== 'boolean'],
+  ['commit-unknown', (deployment) => !FULL_SHA.test(deployment.meta?.githubCommitSha ?? '')],
+  ['created-unknown', (deployment) => !validStamp(deployment.created)],
+];
+
+const productionUnknown = (deployment) =>
+  PRODUCTION_UNKNOWN_CHECKS.filter(([, raised]) => raised(deployment)).map(([reason]) => reason);
+
+function newestProduction(production) {
+  return new Set(
+    production
+      .filter((deployment) => deployment.readyState === 'READY')
+      .filter((deployment) => productionUnknown(deployment).length === 0)
+      .sort((a, b) => b.created - a.created)
+      .slice(0, KEPT_PRODUCTION)
+      .map((deployment) => deployment.uid),
+  );
+}
+
+// QNBS-v3: any alias at all protects a Production deployment; unlike a preview's branch alias, none is ever removed to make room for a deletion.
+const PRODUCTION_PROTECTIONS = [
+  ['aliased', (_deployment, aliases) => aliases.length > 0],
+  ['rollback-candidate', (deployment) => deployment.isRollbackCandidate === true],
+  ['newest-three-production', ({ uid }, _aliases, context) => context.newestProduction.has(uid)],
+  ['main-or-open-head', ({ meta }, _aliases, context) => context.heads.has(meta?.githubCommitSha)],
+  ['explicit-hold', ({ uid }, _aliases, context) => context.holds.has(uid)],
+];
+
+function classifyProduction(deployment, context) {
+  const aliases = context.aliasesOf.get(deployment.uid) ?? [];
+  const protection = PRODUCTION_PROTECTIONS.filter(([, holds]) =>
+    holds(deployment, aliases, context),
+  ).map(([reason]) => reason);
+  const unknown = productionUnknown(deployment);
+  return {
+    id: deployment.uid,
+    verdict: verdictOf(protection, unknown),
+    branch: deployment.meta?.githubCommitRef ?? null,
+    pr: null,
+    sha: (deployment.meta?.githubCommitSha ?? '').slice(0, 8),
+    ...evidenceOf(deployment),
+    aliases,
+    lifecycle: 'production',
+    reasons: [...protection, ...unknown],
+  };
+}
+
 export function classify(world) {
   const production = world.deployments.filter(isProductionClass);
   const previews = world.deployments.filter((deployment) => !isProductionClass(deployment));
@@ -178,11 +235,15 @@ export function classify(world) {
     openPrBranches: new Set(world.prs.map((pr) => pr.headRefName)),
     heads: new Set([world.main, ...world.prs.map((pr) => pr.headRefOid)]),
     newestThree: newestThreeOfOpenPrs(world.prs, previews),
+    newestProduction: newestProduction(production),
     holds: world.holds,
   };
   return {
     production,
     previews,
-    rows: previews.map((deployment) => classifyPreview(deployment, context)),
+    rows: [
+      ...previews.map((deployment) => classifyPreview(deployment, context)),
+      ...production.map((deployment) => classifyProduction(deployment, context)),
+    ],
   };
 }
