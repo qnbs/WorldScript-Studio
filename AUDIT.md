@@ -1,5 +1,22 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-23 Four `glob` and `minimatch` waivers retired through overrides (#1163).**
+`GHSA-3g3m-2fjr-6pw4`, `GHSA-qxr8-q827-836c` (`glob`), `GHSA-g3hv-75wg-m249` and `GHSA-c859-jr93-m5j4`
+(`minimatch`) are fixed in `glob` 14.0.6 and `minimatch` 11.0.8. No parent's range admits those majors
+yet, so `pnpm-workspace.yaml` forces them: `glob@>=9` to `>=14.0.6 <15` and `minimatch@>=7` to
+`>=11.0.8 <12`, resolved to 14.0.9 and 11.0.13. `glob` 7 and `minimatch` 3 / 5 are outside the affected
+ranges and keep their versions. All of it is development, test or build tooling.
+
+- **Compatibility:** the old and the new graph selected identical files in this repository for every
+  compared pattern, called through each parent's own dependency: Stryker (12 patterns, full and partial
+  match), `workbox-build` `getManifest` (2 configurations), `jest-config`, `jest-runtime` and
+  `@jest/reporters` (4 patterns each). This is a sample of patterns, not a proof for all of them.
+- **Existing defect removed:** `test-exclude` 7 `globSync()` threw `brace_expansion_1.default is not a
+  function` before, because `minimatch` 9 cannot load the overridden `brace-expansion` 5. It works now.
+- **Guard:** `osvNpmDependencyFloors.test.ts` pins both overrides and fails if an affected copy returns.
+- **Still waived until 2027-01-31:** `zod` 3 (Codecov plugin), three `zbus` notices and `chrono`.
+  `@codecov/bundler-plugin-core` 2.0.1 uses Zod 3 calls that Zod 4 changed, so it is not overridden.
+
 **2026-12-08 Tauri 2.13 line, npm and Cargo together, with desktop MSRV 1.94 (#573, #572).** The
 owner authorized raising the `src-tauri` floor from Rust 1.90 to at least 1.94, or the lowest version
 the synchronized Tauri set needs, as a deliberate toolchain modernization. That lifts the hold in the
