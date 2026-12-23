@@ -32,19 +32,19 @@ function referencesResolvedVersion(reference: string, versions: string[]): boole
   return versions.some((version) => reference === version || reference.startsWith(`${version}(`));
 }
 
-// The expiry every OSV waiver was requalified for on 2026-11-11 (#1163, #1164); the 2026-12-07 additions share it.
-const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
+// The expiry the owner approved for every remaining OSV waiver on 2026-12-23 (#1163, #1164).
+const WAIVER_EXPIRY = '2027-04-30T00:00:00Z';
 // The reviewed advisories; any other ID needs its own review before it may be waived.
 // Requalified 2026-11-11, except RUSTSEC-2026-0543, which was reviewed and added on 2026-12-07 (#1163).
 // GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
 // RUSTSEC-2024-0429 (glib) and RUSTSEC-2024-0370 (proc-macro-error) left it on 2026-12-08: the Tauri 2.13 line removed both crates' affected versions (#573).
 // GHSA-c6wh-w8c3-cv3g (glob) left it on 2026-12-21: the advisory's range was narrowed to >=14.0.0 <14.0.6, and no locked copy is in it.
+// GHSA-mrhx-c7xc-m3w5 (zod 3) left it on 2026-12-23 with the Codecov bundle plugin (#1163).
 // The four glob and minimatch advisories left it on 2026-12-23: overrides moved every affected copy to a fixed major (#1163).
 const REQUALIFIED_WAIVER_IDS = [
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
   'RUSTSEC-2026-0372',
-  'GHSA-mrhx-c7xc-m3w5',
   'RUSTSEC-2026-0543',
 ];
 
@@ -99,7 +99,7 @@ const fixedFloors = [
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
-// version or lockfile; these records are the fail-closed guard around that wider waiver.
+// version or lockfile; these records are the fail-closed guard around that wider waiver. None is active since 2026-12-23.
 const waivedAdvisories: Array<
   AffectedRule & {
     id: string;
@@ -108,20 +108,9 @@ const waivedAdvisories: Array<
     affectedSamples: string[];
     unaffectedSamples: string[];
   }
-> = [
-  {
-    id: 'GHSA-mrhx-c7xc-m3w5',
-    name: 'zod',
-    introduced: '0.0.0',
-    fixed: '4.6.6',
-    reviewedCopies: ['3.25.76'],
-    reviewedParents: { '3.25.76': ['@codecov/bundler-plugin-core'] },
-    affectedSamples: ['3.25.76', '4.6.5'],
-    unaffectedSamples: ['4.6.6', '4.6.7'],
-  },
-];
+> = [];
 
-// Waivers retired on 2026-12-23 (#1163). No parent's range admits the fixed major yet, so only the overrides keep these copies out.
+// Waivers retired on 2026-12-23 (#1163). For glob and minimatch no parent's range admits the fixed major yet, so only the overrides keep these copies out.
 const overriddenAdvisories: Array<
   AffectedRule & {
     id: string;
@@ -165,6 +154,15 @@ const overriddenAdvisories: Array<
     override: ['minimatch@>=7', '>=11.0.8 <12'],
     affectedSamples: ['7.4.0', '9.0.9', '10.2.6', '11.0.7'],
     unaffectedSamples: ['3.1.5', '5.1.9', '7.3.0', '11.0.8'],
+  },
+  {
+    id: 'GHSA-mrhx-c7xc-m3w5',
+    name: 'zod',
+    introduced: '0.0.0',
+    fixed: '4.6.6',
+    override: ['zod@^4', '>=4.6.6 <5'],
+    affectedSamples: ['3.25.76', '4.6.5'],
+    unaffectedSamples: ['4.6.6', '4.6.7'],
   },
 ];
 
@@ -214,16 +212,7 @@ describe('OSV npm dependency floors', () => {
     expect(providers.every(([, snapshot]) => listsOnlyResolvedUndici(snapshot))).toBe(true);
   });
 
-  it('patches the vulnerable Zod 4 line without overriding Zod 3 tooling peers', () => {
-    expect(workspace.overrides?.['zod@^4']).toBe('>=4.6.6 <5');
-    const resolved = resolvedVersions('zod');
-    const zod3Versions = resolved.filter((version) => version.startsWith('3.'));
-    const zod4Versions = resolved.filter((version) => version.startsWith('4.'));
-    expect(zod3Versions.length).toBeGreaterThan(0);
-    expect(zod4Versions.length).toBeGreaterThan(0);
-    expect(
-      zod4Versions.every((version) => compareNumericVersionTriples(version, '4.6.6') >= 0),
-    ).toBe(true);
+  it('does not patch Zod locally', () => {
     expect(workspace.patchedDependencies ?? {}).not.toHaveProperty('zod@4.4.3');
   });
 
@@ -323,6 +312,10 @@ describe('OSV npm dependency floors', () => {
       return active[0];
     });
     expect(ids.sort()).toEqual([...REQUALIFIED_WAIVER_IDS].sort());
+    // A waived npm advisory is only guarded through its record above, so one without a record fails here.
+    expect(ids.filter((id) => id?.startsWith('GHSA-'))).toEqual(
+      waivedAdvisories.map(({ id }) => id),
+    );
   });
 
   it('does not count a commented-out ignoreUntil as an active expiry', () => {
@@ -331,7 +324,7 @@ describe('OSV npm dependency floors', () => {
     expect(activeIgnoreUntil(`${commented}ignoreUntil = "${WAIVER_EXPIRY}" # reviewed\n`)).toEqual([
       WAIVER_EXPIRY,
     ]);
-    expect(activeIgnoreUntil(`${commented}ignoreUntil = 2027-01-31T00:00:00Z\n`)).toEqual([]);
+    expect(activeIgnoreUntil(`${commented}ignoreUntil = 2027-04-30T00:00:00Z\n`)).toEqual([]);
   });
 
   // #1233 review: a key-like line or an escaped delimiter inside a multi-line string must not pass; the guard refuses multi-line strings.

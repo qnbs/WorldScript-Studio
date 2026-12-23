@@ -30,8 +30,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "storybook-static/**"],
-      "env": ["CODECOV_BUNDLE_ANALYSIS", "CODECOV_BUNDLE_SHA", "CODECOV_TOKEN"]
+      "outputs": ["dist/**", "storybook-static/**"]
     },
     "dev": {
       "cache": false,

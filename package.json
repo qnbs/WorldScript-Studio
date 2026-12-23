@@ -188,7 +188,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.9",
-    "@codecov/vite-plugin": "2.0.1",
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.1",
     "@storybook/addon-a11y": "^10.6.9",

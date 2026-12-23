@@ -669,19 +669,12 @@ describe('Tauri release workflow policy', () => {
     expect((qualityBlock.match(/pnpm exec vitest run/g) ?? []).length).toBe(1);
   });
 
-  // QNBS-v3: an always-on flag would upload from local `pnpm run build` too, not just the intended CI analysis pass.
-  it('scopes Codecov Bundle Analysis to the analysis-build step only, never the plain build step', () => {
+  it('builds once plain and once for the bundle report, without a Codecov upload', () => {
     const buildBlock = extractJobBlock(workflowSource, 'build');
-    const plainBuildStep = extractStepBlock(buildBlock, 'Build application');
-    const analysisStep = extractStepBlock(
-      buildBlock,
-      'Bundle analysis (rollup visualizer + Codecov)',
+    expect(extractStepBlock(buildBlock, 'Bundle analysis (rollup visualizer)')).toContain(
+      'run: pnpm run analyze',
     );
-    expect(plainBuildStep).not.toContain('CODECOV_BUNDLE_ANALYSIS');
-    expect(plainBuildStep).not.toContain('CODECOV_TOKEN');
-    expect(analysisStep).toContain("CODECOV_BUNDLE_ANALYSIS: 'true'");
-    // QNBS-v3 (#607): the Vite build and its plugins never see the upload token; the bundle upload authenticates with GitHub OIDC.
-    expect(analysisStep).not.toContain('CODECOV_TOKEN');
+    expect(buildBlock).not.toMatch(/codecov/i);
     // QNBS-v3: exactly one analyze/build invocation in this job — a second `vite build` would defeat the point of reusing the existing ANALYZE pass.
     expect((buildBlock.match(/run: pnpm run (build|analyze)\n/g) ?? []).length).toBe(2);
   });

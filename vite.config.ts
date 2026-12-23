@@ -1,15 +1,12 @@
 import path from 'node:path';
-import { codecovVitePlugin } from '@codecov/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { codecovBundleAuthNotice, codecovBundleOptions } from './config/codecovBundleAnalysis';
 import { GITHUB_PAGES_BASE, isTauriBuild, resolveViteBase } from './config/resolveViteBase';
 
 const isAnalyze = process.env['ANALYZE'] === 'true';
-const codecovBundle = codecovBundleOptions();
 
 const deployBase = resolveViteBase();
 const isTauri = isTauriBuild();
@@ -93,9 +90,6 @@ export default defineConfig({
           }),
         ]
       : []),
-    // QNBS-v3: Codecov docs require this plugin to run last; only enabled for the CI analysis build, never local `pnpm run build`/`analyze`.
-    codecovBundleAuthNotice(codecovBundle),
-    codecovVitePlugin(codecovBundle),
   ],
 
   resolve: {
