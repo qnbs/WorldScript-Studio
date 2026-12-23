@@ -108,14 +108,15 @@ describe('createWorldScriptFetch', () => {
 
   it('propagates caller aborts through the composed timeout signal', async () => {
     // QNBS-v3 (#459): keep the request pending so caller abort is verified as an observable rejection.
-    const mockFetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener(
-          'abort',
-          () => reject(new DOMException('The operation was aborted.', 'AbortError')),
-          { once: true },
-        );
-      }),
+    const mockFetch = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('The operation was aborted.', 'AbortError')),
+            { once: true },
+          );
+        }),
     );
     vi.stubGlobal('fetch', mockFetch);
     const caller = new AbortController();
@@ -168,5 +169,118 @@ describe('createWorldScriptFetch', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const init = mockFetch.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(init?.signal).toBeUndefined();
+  });
+
+  /** Runs `use` with the static AbortSignal helpers missing, as in older WebViews. */
+  async function withoutHelpers(names: Array<'timeout' | 'any'>, use: () => Promise<void>) {
+    const saved = names.map((name) => Object.getOwnPropertyDescriptor(AbortSignal, name));
+    try {
+      for (const name of names) {
+        Object.defineProperty(AbortSignal, name, { configurable: true, value: undefined });
+      }
+      await use();
+    } finally {
+      names.forEach((name, index) => {
+        const descriptor = saved[index];
+        if (descriptor) Object.defineProperty(AbortSignal, name, descriptor);
+      });
+      vi.useRealTimers();
+    }
+  }
+
+  async function signalFor(timeoutMs: number, caller?: AbortSignal): Promise<AbortSignal> {
+    const mockFetch = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', mockFetch);
+    const { createWorldScriptFetch } = await import('../../../services/ai/fetchAdapter');
+    await createWorldScriptFetch({ timeoutMs })('https://api.example.com/tags', {
+      method: 'POST',
+      ...(caller ? { signal: caller } : {}),
+    });
+    const init = mockFetch.mock.calls[0]?.[1] as RequestInit;
+    expect(init.method).toBe('POST');
+    return init.signal as AbortSignal;
+  }
+
+  it('hands the configured time to the native timeout', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const signal = await signalFor(5000);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(5000);
+    expect(signal).toBe(timeout.mock.results[0]?.value);
+    timeout.mockRestore();
+  });
+
+  it('aborts after the configured time without the native timeout', async () => {
+    await withoutHelpers(['timeout'], async () => {
+      vi.useFakeTimers();
+      const signal = await signalFor(1000);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(signal.aborted).toBe(true);
+    });
+  });
+
+  it('starts aborted when the caller had already cancelled', async () => {
+    await withoutHelpers(['timeout', 'any'], async () => {
+      const signal = await signalFor(1000, AbortSignal.abort());
+      expect(signal.aborted).toBe(true);
+    });
+  });
+
+  it('stops the timer once the caller cancels', async () => {
+    await withoutHelpers(['timeout', 'any'], async () => {
+      vi.useFakeTimers();
+      const caller = new AbortController();
+      const signal = await signalFor(1000, caller.signal);
+      expect(vi.getTimerCount()).toBe(1);
+      caller.abort();
+      expect(signal.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+});
+
+describe('createWorldScriptFetch in the desktop app', () => {
+  const nativeFetch = vi.fn();
+  const browserFetch = vi.fn();
+
+  async function desktopFetch(plugin: () => { fetch: typeof nativeFetch }) {
+    vi.resetModules();
+    vi.doMock('../../../services/tauriRuntime', () => ({ isTauriRuntime: () => true }));
+    vi.doMock('@tauri-apps/plugin-http', plugin);
+    vi.stubGlobal('fetch', browserFetch);
+    const { createWorldScriptFetch } = await import('../../../services/ai/fetchAdapter');
+    return createWorldScriptFetch();
+  }
+
+  beforeEach(() => {
+    nativeFetch.mockReset().mockResolvedValue(new Response('native'));
+    browserFetch.mockReset().mockResolvedValue(new Response('browser'));
+  });
+
+  afterEach(() => {
+    vi.doUnmock('../../../services/tauriRuntime');
+    vi.doUnmock('@tauri-apps/plugin-http');
+    vi.unstubAllGlobals();
+  });
+
+  it('uses the native client for every request', async () => {
+    const fetchFn = await desktopFetch(() => ({ fetch: nativeFetch }));
+    await fetchFn('http://localhost:11434/api/tags');
+    await fetchFn('http://localhost:11434/api/chat', { method: 'POST' });
+    expect(nativeFetch.mock.calls).toEqual([
+      ['http://localhost:11434/api/tags', undefined],
+      ['http://localhost:11434/api/chat', { method: 'POST' }],
+    ]);
+    expect(browserFetch).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the browser when the native client cannot load', async () => {
+    const fetchFn = await desktopFetch(() => {
+      throw new Error('plugin missing');
+    });
+    await fetchFn('http://localhost:11434/api/tags');
+    await fetchFn('http://localhost:11434/api/tags');
+    expect(browserFetch).toHaveBeenCalledTimes(2);
   });
 });
