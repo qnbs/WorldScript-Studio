@@ -1,4 +1,4 @@
-import type { FC, ReactNode } from 'react';
+import type { FC } from 'react';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
@@ -12,6 +12,7 @@ import { DebouncedInput } from '../ui/DebouncedInput';
 import { DictationButton } from '../ui/DictationButton';
 import { Icon } from '../ui/Icon';
 import { Textarea } from '../ui/Textarea';
+import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
 
 // Mock Dictionary for simple spell check (English)
@@ -135,17 +136,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     return () => clearTimeout(handle);
   }, [deferredContent, activeSectionId, ltAvailable, ltCheck]);
 
-  // QNBS-v3: map single-word LanguageTool matches to their start offset so the word-token overlay can
-  // underline them precisely (multi-word grammar matches are covered by the on-demand panel, PR-C1).
-  const ltMatchByOffset = useMemo(() => {
-    const map = new Map<number, LanguageToolMatch>();
-    if (!ltAvailable) return map;
-    for (const match of lt.matches) {
-      if (/^[\wÀ-ſ']+$/.test(match.matchedText)) map.set(match.offset, match);
-    }
-    return map;
-  }, [ltAvailable, lt.matches]);
-
   const handleSpellErrorClick = useCallback(
     (e: React.MouseEvent, word: string, ltMatch?: LanguageToolMatch) => {
       e.stopPropagation();
@@ -215,93 +205,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     }
   };
 
-  const renderedContent = useMemo(() => {
-    if (!deferredContent) return '';
-
-    const text = deferredContent;
-    const characterMap = new Map(characters.map((c) => [c.name.toLowerCase(), c]));
-    const worldMap = new Map(worlds.map((w) => [w.name.toLowerCase(), w]));
-    // QNBS-v3 (#1348): only highlights become nodes; one node per word made React's insertion quadratic and froze large chapters.
-    const parts: ReactNode[] = [];
-    let lastIndex = 0;
-    let highlights = 0;
-    // QNBS-v3: keys count highlights, not offsets, so typing before a highlight does not remount every later one.
-    const emit = (offset: number, length: number, node: (key: number) => ReactNode) => {
-      if (offset > lastIndex) parts.push(text.substring(lastIndex, offset));
-      parts.push(node(highlights++));
-      lastIndex = offset + length;
-    };
-    const regex = /([@#][\w\s]+?)(?=[.,:;!?\s]|$)|(\b[\wÀ-ſ']+\b)/g;
-
-    text.replace(regex, (match, mention, word, offset) => {
-      if (mention) {
-        const symbol = mention[0];
-        const name = mention.substring(1).toLowerCase();
-        let found = false;
-        if (symbol === '@' && characterMap.has(name)) found = true;
-        else if (symbol === '#' && worldMap.has(name)) found = true;
-
-        if (found) {
-          const className =
-            symbol === '@'
-              ? 'mention-pill mention-pill-character'
-              : 'mention-pill mention-pill-world';
-          emit(offset, match.length, (key) => (
-            <span key={key} className={className}>
-              {mention}
-            </span>
-          ));
-        }
-      } else if (word) {
-        const lowerWord = word.toLowerCase();
-        // QNBS-v3: PR-C2 — prefer a real LanguageTool match at this exact offset; only fall back to the
-        // static TYPOS map when LanguageTool is not active (disabled or unsupported locale).
-        const ltMatch = ltMatchByOffset.get(offset);
-        const isLtFlagged = Boolean(ltMatch && ltMatch.matchedText === word);
-        const matchForClick = isLtFlagged ? ltMatch : undefined;
-        if (isLtFlagged || (!ltAvailable && Object.hasOwn(currentTypos, lowerWord))) {
-          emit(offset, match.length, (key) => (
-            // QNBS-v3: button replaces span[role=button] for native semantics; keyboard path derives position from bounding rect since no clientX/Y on KeyboardEvent.
-            <button
-              key={key}
-              type="button"
-              className="spell-error bg-transparent border-0 p-0 font-[inherit] text-[inherit]"
-              onClick={(e) => handleSpellErrorClick(e, word, matchForClick)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const synthetic = {
-                    clientX: rect.left,
-                    clientY: rect.bottom,
-                    stopPropagation: () => {},
-                  } as React.MouseEvent;
-                  handleSpellErrorClick(synthetic, word, matchForClick);
-                }
-              }}
-            >
-              {word}
-            </button>
-          ));
-        }
-      }
-
-      return match;
-    });
-
-    if (lastIndex < text.length) parts.push(text.substring(lastIndex));
-    // QNBS-v3: return the parts array directly — a single-child fragment is redundant (DeepSource
-    // JS-0424); rendered elements carry keys, bare string segments don't need them.
-    return parts;
-  }, [
-    deferredContent,
-    characters,
-    worlds,
-    currentTypos,
-    handleSpellErrorClick,
-    ltMatchByOffset,
-    ltAvailable,
-  ]);
+  const characterNames = useMemo(
+    () => new Set(characters.map((character) => character.name.toLowerCase())),
+    [characters],
+  );
+  const worldNames = useMemo(() => new Set(worlds.map((w) => w.name.toLowerCase())), [worlds]);
 
   // QNBS-v3 (#341): the real textarea and the visible highlight-overlay div below can scroll
   // independently (overlay is pointer-events-none, so this is one-directional: textarea → overlay
@@ -405,7 +313,17 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           style={editorStyles}
           aria-hidden="true"
         >
-          {renderedContent}
+          {deferredContent && (
+            <EditorHighlightMirror
+              content={deferredContent}
+              characterNames={characterNames}
+              worldNames={worldNames}
+              typos={currentTypos}
+              languageToolActive={ltAvailable}
+              matches={lt.matches}
+              onSpellError={handleSpellErrorClick}
+            />
+          )}
         </div>
         <DictationButton targetRef={editorRef} />
       </div>

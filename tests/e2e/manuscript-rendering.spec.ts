@@ -68,4 +68,52 @@ test.describe('Manuscript editor rendering (CI-only)', () => {
     ]);
     expect(Math.abs(textareaScroll - mirrorScroll)).toBeLessThanOrEqual(2);
   });
+
+  test('Visible text and text field keep the same height, line by line (#1348)', async ({
+    page,
+  }) => {
+    await selectEnglish(page);
+    await ensureBlankProject(page);
+    await clickNavItem(page, /Manuscript/i);
+    const editor = page.getByTestId('manuscript-editor-textarea').first();
+    await expect(editor).toBeVisible();
+    const mirror = page.getByTestId('manuscript-editor-mirror').first();
+
+    // The mirror is the only visible text, so any difference in height puts the caret beside the wrong line.
+    const long = 'The quick brown fox jumps over the lazy dog near the harbor. '.repeat(12).trim();
+    const tall = Array.from({ length: 40 }, (_, i) => `${i + 1}. ${long}`).join('\n\n');
+    const endings = {
+      plain: tall,
+      'blank lines': `${tall}\n\n\n${long}`,
+      'open line': `${tall}\n`,
+    };
+    const heights = async () => {
+      const [field, text] = await Promise.all(
+        [editor, mirror].map((layer) => layer.evaluate((el) => el.scrollHeight)),
+      );
+      return { field, text };
+    };
+    for (const [name, content] of Object.entries(endings)) {
+      await editor.fill(content);
+      await expect
+        .poll(() => mirror.evaluate((el) => el.textContent), { message: name })
+        .toBe(content);
+      const { field, text } = await heights();
+      expect(field, `${name}: the chapter scrolls`).toBeGreaterThan(2000);
+      expect(Math.abs((field ?? 0) - (text ?? 0)), name).toBeLessThanOrEqual(1);
+    }
+
+    // Splitting a paragraph in the middle moves everything below it in both layers.
+    await editor.evaluate((el) => {
+      const field = el as HTMLTextAreaElement;
+      const middle = field.value.indexOf('20. ') + 200;
+      field.setSelectionRange(middle, middle);
+    });
+    await editor.press('Enter');
+    const split = await editor.inputValue();
+    expect(split).toHaveLength(endings['open line'].length + 1);
+    await expect.poll(() => mirror.evaluate((el) => el.textContent)).toBe(split);
+    const { field, text } = await heights();
+    expect(Math.abs((field ?? 0) - (text ?? 0)), 'after Enter').toBeLessThanOrEqual(1);
+  });
 });

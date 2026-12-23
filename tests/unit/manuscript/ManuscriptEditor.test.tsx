@@ -345,7 +345,8 @@ describe('ManuscriptEditor', () => {
       mockActiveSection = { id: 'sec-1', title: 'Chapter One', content };
       render(<ManuscriptEditor isFocusMode={false} />);
       const mirror = screen.getByTestId('manuscript-editor-mirror');
-      expect(mirror.childNodes).toHaveLength(5);
+      expect(mirror.childNodes).toHaveLength(1);
+      expect(mirror.firstChild?.childNodes).toHaveLength(5);
       expect(mirror.textContent).toBe(content);
       expect(mirror.querySelector('.spell-error')?.textContent).toBe('teh');
       expect(mirror.querySelector('.mention-pill-character')?.textContent).toBe('@Alice');
