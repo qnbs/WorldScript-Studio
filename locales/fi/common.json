@@ -493,6 +493,7 @@
   "pwa.shareReceivedTitle": "Jaettu sisältö vastaanotettu",
   "pwa.updateAvailable": "Päivitys saatavilla",
   "pwa.updateDescription": "WorldScript Studion uusi versio on valmis.",
+  "pwa.updateOtherTab": "Toisessa välilehdessä on vielä tallentamattomia muutoksia. Tallenna ne siellä tai sulje välilehti ja yritä sitten uudelleen.",
   "pwa.updateNow": "Päivitä nyt",
   "pwa.wentOffline": "Olet offline-tilassa. Kirjoittaminen ja tallentaminen toimii edelleen.",
   "pwa.unstored.title": "Viimeisimpiä muutoksiasi ei ole vielä tallennettu",

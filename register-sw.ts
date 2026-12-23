@@ -1,4 +1,4 @@
-import { reloadForUpdate, watchTyping } from './app/updateReload';
+import { reloadForUpdate, updateWhenStored, watchTyping } from './app/updateReload';
 import { logger as appLogger } from './services/logger';
 
 // ============================================================
@@ -227,7 +227,12 @@ async function teardownServiceWorkerInTauri(): Promise<void> {
 // QNBS-v3 (#485): a new version waits until the user applies it here or every tab is closed. The pending update is kept on window.worldScriptPWA, because the message may mount after the event.
 function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistration): void {
   const announceUpdateAvailable = (worker: ServiceWorker) => {
-    const applyUpdate = () => worker.postMessage({ type: 'SKIP_WAITING' });
+    const start = () =>
+      new Promise<void>((resolve) => {
+        worker.addEventListener('statechange', () => resolve(), { once: true });
+        worker.postMessage({ type: 'SKIP_WAITING' });
+      });
+    const applyUpdate = () => void updateWhenStored(start);
     window.worldScriptPWA.pendingUpdate = applyUpdate;
     window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { applyUpdate } }));
   };

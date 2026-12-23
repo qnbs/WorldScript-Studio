@@ -995,6 +995,7 @@ describe('register-sw — a new version waits for the user (#485)', () => {
   }
 
   beforeEach(() => {
+    resetUpdateReloadForTests();
     window.worldScriptPWA.pendingUpdate = null;
   });
 
@@ -1009,7 +1010,9 @@ describe('register-sw — a new version waits for the user (#485)', () => {
 
     expect(waiting.postMessage).not.toHaveBeenCalled();
     window.worldScriptPWA.pendingUpdate?.();
-    expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+    await vi.waitFor(() =>
+      expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' }),
+    );
   });
 
   it('announces an update the browser was already installing before registration finished', async () => {

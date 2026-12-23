@@ -493,6 +493,7 @@
   "pwa.shareReceivedTitle": "Megosztott tartalom érkezett",
   "pwa.updateAvailable": "Frissítés elérhető",
   "pwa.updateDescription": "Elkészült a WorldScript Studio új verziója.",
+  "pwa.updateOtherTab": "Egy másik lapon még vannak nem mentett módosítások. Mentse el őket ott, vagy zárja be azt a lapot, majd próbálja újra.",
   "pwa.updateNow": "Frissítse most",
   "pwa.wentOffline": "Ön offline állapotban van. Az írás és a mentés továbbra is működik.",
   "pwa.unstored.title": "A legutóbbi módosításai még nincsenek mentve",

@@ -6,7 +6,8 @@
  * <OfflineIndicator>   — subtle pill badge shown when offline
  */
 
-import type { FC } from 'react';
+import { type FC, useSyncExternalStore } from 'react';
+import { getUpdateReloadStatus, subscribeUpdateReload } from '../../app/updateReload';
 import { usePWA } from '../../hooks/usePWA';
 import { useTranslation } from '../../hooks/useTranslation';
 import { Icon } from './Icon';
@@ -138,6 +139,8 @@ export const PWAInstallBanner: FC = () => {
 export const PWAUpdateToast: FC = () => {
   const { isUpdateAvailable, applyUpdate, dismissUpdate } = usePWA();
   const { t } = useTranslation();
+  const status = useSyncExternalStore(subscribeUpdateReload, getUpdateReloadStatus);
+  const updating = status === 'updating';
 
   if (!isUpdateAvailable) return null;
 
@@ -168,13 +171,16 @@ export const PWAUpdateToast: FC = () => {
           {t('pwa.updateAvailable')}
         </p>
         <p className="text-xs text-[var(--sc-text-muted)] mt-0.5 leading-snug">
-          {t('pwa.updateDescription')}
+          {t(status === 'otherTab' ? 'pwa.updateOtherTab' : 'pwa.updateDescription')}
         </p>
         <div className="flex items-center gap-2 mt-3">
           <button
             type="button"
             onClick={applyUpdate}
+            // Not `disabled`: that would drop the keyboard focus while saving.
+            aria-disabled={updating}
             className="
+              aria-disabled:opacity-50
               px-3 py-1.5
               rounded-lg
               bg-[var(--sc-accent)] hover:bg-[var(--sc-accent-hover)]
@@ -182,7 +188,7 @@ export const PWAUpdateToast: FC = () => {
               transition-all active:scale-95
             "
           >
-            {t('pwa.updateNow')}
+            {t(updating ? 'pwa.unstored.saving' : 'pwa.updateNow')}
           </button>
           <button
             type="button"

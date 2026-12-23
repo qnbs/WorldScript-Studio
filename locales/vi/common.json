@@ -378,6 +378,7 @@
   "pwa.install": "Cài đặt ứng dụng",
   "pwa.updateAvailable": "Có bản cập nhật",
   "pwa.updateDescription": "Phiên bản mới của WorldScript Studio đã sẵn sàng.",
+  "pwa.updateOtherTab": "Một tab khác vẫn còn thay đổi chưa lưu. Hãy lưu ở tab đó hoặc đóng tab, rồi thử lại.",
   "pwa.updateNow": "Cập nhật ngay",
   "pwa.later": "Để sau",
   "pwa.closeMessage": "Đóng tin nhắn",
