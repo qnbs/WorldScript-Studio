@@ -1,0 +1,37 @@
+# Evidence only (#518). It lives on an evidence branch and is never merged.
+name: Stale tab evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/stale-tab-480*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-reload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update during an unsaved edit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install the Playwright browser and its system packages
+        timeout-minutes: 15
+        run: pnpm exec playwright install --with-deps chromium-headless-shell
+      - name: Run the update tests without retries
+        run: pnpm exec playwright test tests/e2e/stale-tab-save.spec.ts --project chromium --retries 0 --reporter=list
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-reload
+          path: test-results
+          if-no-files-found: warn
