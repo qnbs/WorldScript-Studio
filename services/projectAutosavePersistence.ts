@@ -1,4 +1,5 @@
 import type { ProjectData } from '../features/project/projectSlice';
+import { noteSavedProject } from './browserProjectBaseline';
 import {
   type EditorReplacementEpoch,
   isReplacementPending,
@@ -39,7 +40,7 @@ export async function persistProjectAutosaveSnapshot(
     await storageService.saveProject(saveEnvelopeFromProjectData(snapshot), options);
   } else {
     const result = await saveAutosaveSnapshotCanonical(snapshot, undefined, options);
-    assertCanonicalAutosaveSucceeded(result);
+    noteSavedProject(assertCanonicalAutosaveSucceeded(result));
   }
   notePersistedEditorEpoch(snapshot, authority, editorEpoch);
 }

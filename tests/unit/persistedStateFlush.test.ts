@@ -39,7 +39,7 @@ import {
   noteProjectStored,
   resetStoredStateForTests,
 } from '../../app/storedStateTracker';
-import { noteLoadedProject } from '../../services/browserProjectBaseline';
+import { noteLoadedProject, noteSavedProject } from '../../services/browserProjectBaseline';
 import {
   _resetSafeSessionForTest,
   enterSafeSession,
@@ -133,6 +133,18 @@ describe('flushPersistedState', () => {
     const state = buildState();
     noteLoadedProject(baseline);
     noteHydratedState(state);
+    await flushPersistedState(state);
+    expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a new project once and then leaves it alone (#480)', async () => {
+    const state = buildState();
+    noteLoadedProject('ABSENT');
+    noteHydratedState(state);
+    h.persistProjectAutosaveSnapshot.mockImplementationOnce(async () =>
+      noteSavedProject('created'),
+    );
+    await flushPersistedState(state);
     await flushPersistedState(state);
     expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
   });

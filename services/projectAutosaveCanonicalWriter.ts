@@ -59,14 +59,17 @@ export type CanonicalAutosaveResult =
   | { status: 'MALFORMED_SOURCE'; reason: string };
 
 /**
- * Converts every non-committing authority result into a rejected persistence operation.
+ * Converts every non-committing authority result into a rejected persistence operation and returns
+ * the generation that is now stored.
  */
-export function assertCanonicalAutosaveSucceeded(result: CanonicalAutosaveResult): void {
+export function assertCanonicalAutosaveSucceeded(
+  result: CanonicalAutosaveResult,
+): ProjectSourceGeneration {
   switch (result.status) {
     case 'SAVED':
     case 'CREATED':
     case 'MIGRATED_AND_SAVED':
-      return;
+      return result.generation;
     default:
       // QNBS-v3: a refusal must reject the coordinator operation so indexing, analytics, and the UI success state cannot claim durability after canonical admission failed.
       throw new Error(`Canonical autosave did not commit (${result.status})`);

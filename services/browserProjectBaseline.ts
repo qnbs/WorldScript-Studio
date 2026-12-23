@@ -16,3 +16,7 @@ export const isStoredProjectKnown = (): boolean => baseline !== null && baseline
 export function noteLoadedProject(loaded: ProjectBaseline | null): void {
   baseline = loaded;
 }
+
+export function noteSavedProject(generation: ProjectSourceGeneration): void {
+  baseline = generation;
+}

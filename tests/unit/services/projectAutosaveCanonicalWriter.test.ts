@@ -613,6 +613,12 @@ describe('saveAutosaveSnapshotCanonical replacement (#553 a10)', () => {
 
 // The version noted at startup and the one the canonical authority reads are computed separately, so both must agree on the same record (#480).
 describe('baselineOfStoredProject', () => {
+  it('claims nothing about a record that cannot be written as text', () => {
+    const data: Record<string, unknown> = {};
+    data['self'] = data;
+    expect(baselineOfStoredProject({ data })).toBeNull();
+  });
+
   it.each([
     ['a current project', 'SAVED', JSON.parse(buildInitialCanonicalRaw(snapshot())) as unknown],
     ['an older project format', 'MIGRATED_AND_SAVED', legacyRecordPayload()],
