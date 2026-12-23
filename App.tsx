@@ -37,9 +37,10 @@ import { Button } from './components/ui/Button';
 import { DuckDbMigrationBanner } from './components/ui/DuckDbMigrationBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { Modal } from './components/ui/Modal';
-import { OfflineIndicator, PWAInstallBanner, PWAUpdateToast } from './components/ui/PWAComponents';
+import { OfflineIndicator, PWAInstallBanner } from './components/ui/PWAComponents';
 import { Spinner } from './components/ui/Spinner';
 import { ToastProvider } from './components/ui/Toast';
+import { UpdateNotices } from './components/ui/UpdateNotices';
 import { ViewErrorBoundary } from './components/ui/ViewErrorBoundary';
 import { VersionControlPanel } from './components/VersionControlPanel';
 import { VoiceControlPanel } from './components/voice/VoiceControlPanel';
@@ -766,7 +767,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                 </ErrorBoundary>
               )}
               <ErrorBoundary onReset={() => {}}>
-                <PWAUpdateToast />
+                <UpdateNotices />
               </ErrorBoundary>
               <ErrorBoundary onReset={() => {}}>
                 <PWAInstallBanner />

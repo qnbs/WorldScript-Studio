@@ -10,6 +10,7 @@ import {
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
 import type { RootState } from './store';
+import { noteProjectStored, noteSettingsStored } from './storedStateTracker';
 
 /**
  * QNBS-v3 (#332/D3): shared, awaitable flush of pending project+settings state. Used by both the
@@ -28,7 +29,10 @@ export async function flushPersistedState(state: RootState): Promise<void> {
   const presentData = state.project.present?.data;
   // QNBS-v3 (#332): make visibility and quit flushes wait behind both active and queued saves.
   const saves: Promise<unknown>[] = [
-    settingsPersistenceCoordinator.enqueue(() => storageService.saveSettings(state.settings)),
+    settingsPersistenceCoordinator.enqueue(async () => {
+      await storageService.saveSettings(state.settings);
+      noteSettingsStored(state.settings);
+    }),
   ];
   // QNBS-v3: a fenced safe-session project is skipped, never rejected — quitApp aborts on any flush rejection, so a fence must not make the window unquittable.
   if (presentData && isProjectPersistenceAdmitted(presentData.id)) {
@@ -42,9 +46,10 @@ export async function flushPersistedState(state: RootState): Promise<void> {
       },
     };
     saves.push(
-      projectPersistenceCoordinator.enqueue(() =>
-        persistProjectAutosaveSnapshot(enriched, editorEpoch),
-      ),
+      projectPersistenceCoordinator.enqueue(async () => {
+        await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+        noteProjectStored(state);
+      }),
     );
   }
   // QNBS-v3: allSettled, not Promise.all — its fail-fast let a caller reload before the other save finished; both must settle first, still failing closed if either rejected.

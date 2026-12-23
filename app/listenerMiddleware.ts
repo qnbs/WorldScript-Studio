@@ -48,6 +48,7 @@ import {
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
 import type { AppDispatch, RootState } from './store';
+import { noteProjectStored, noteSettingsStored } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
 import { useTransientUiStore } from './transientUiStore';
 
@@ -307,9 +308,10 @@ addDebouncedListener(
       }
       // QNBS-v3 (#332): skip stale indexing after a newer project snapshot supersedes this save.
       const editorEpoch = editorEpochOf(state);
-      const projectSaveResult = await projectPersistenceCoordinator.enqueue(() =>
-        persistProjectAutosaveSnapshot(enriched, editorEpoch),
-      );
+      const projectSaveResult = await projectPersistenceCoordinator.enqueue(async () => {
+        await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+        noteProjectStored(state);
+      });
       if (projectSaveResult.superseded) return;
       // QNBS-v3 (#1349): newer edits are indexed by their own save; "idle" claims nothing and cannot stick.
       if (!persistedProjectChanged(api.getState(), state)) {
@@ -350,9 +352,10 @@ addDebouncedListener(
 
     try {
       // QNBS-v3 (#332): serialize settings autosaves with visibility and quit flushes.
-      await settingsPersistenceCoordinator.enqueue(() =>
-        storageService.saveSettings(state.settings),
-      );
+      await settingsPersistenceCoordinator.enqueue(async () => {
+        await storageService.saveSettings(state.settings);
+        noteSettingsStored(state.settings);
+      });
     } catch (error) {
       logger.error('Auto-save (settings) failed:', error);
       // QNBS-v3: Mirror the project auto-save toast so the user knows settings weren't persisted.

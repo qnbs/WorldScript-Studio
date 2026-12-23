@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import App from './App';
 import { flushPersistedState } from './app/persistedStateFlush';
 import { type AppDispatch, appStoreRef, type RootState, setupStore } from './app/store';
+import { noteHydratedState } from './app/storedStateTracker';
 import { IdbUnlockModal } from './components/settings/IdbUnlockModal';
 import { trackInputModality } from './components/ui/inputModality';
 import { I18nProvider } from './contexts/I18nContext';
@@ -195,6 +196,9 @@ async function mountApp(safeOpenRefusedProjectId?: string): Promise<void> {
     if (pdata?.persistedVersionControl?.branches?.length) {
       store.dispatch(versionControlActions.hydrateFromPersisted(pdata.persistedVersionControl));
     }
+
+    // QNBS-v3 (#518): the page starts from stored data, so an app update may reload it until something changes.
+    noteHydratedState(store.getState() as RootState);
 
     // QNBS-v3: visibilitychange-Flush reduziert Datenverlust, wenn Tabs abrupt in den Hintergrund wechseln.
     const flushOnHidden = () => {

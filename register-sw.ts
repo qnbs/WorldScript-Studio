@@ -1,6 +1,4 @@
-import { flushPersistedState } from './app/persistedStateFlush';
-import type { RootState } from './app/store';
-import { appStoreRef } from './app/storeRef';
+import { reloadForUpdate, watchTyping } from './app/updateReload';
 import { logger as appLogger } from './services/logger';
 
 // ============================================================
@@ -168,7 +166,7 @@ function setupControllerChangeReloadHandler(swUrl: string): {
       return;
     }
     refreshing = true;
-    void flushLatestStateThenReload();
+    void reloadForUpdate('save');
   };
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -183,8 +181,8 @@ function setupControllerChangeReloadHandler(swUrl: string): {
   document.addEventListener('visibilitychange', () => {
     if (reloadPendingWhileHidden && document.visibilityState === 'visible' && !refreshing) {
       refreshing = true;
-      // QNBS-v3: no flush here — index.tsx's best-effort hide-time flush may have failed, but re-flushing risks clobbering a fresher write from another tab, the worse failure mode of the two (#518).
-      window.location.reload();
+      // QNBS-v3 (#518): no save here — writing this tab's copy unasked could overwrite a newer one from another tab; if the hide-time save failed, the tab stays and says so.
+      void reloadForUpdate('confirm');
     }
   });
 
@@ -223,7 +221,7 @@ async function teardownServiceWorkerInTauri(): Promise<void> {
   }
 }
 
-// QNBS-v3: extracted from registerServiceWorker to keep that function's own nesting flat — userInitiatedUpdate removed since skipWaiting is now automatic (install event), so controllerchange always reloads; the banner's applyUpdate still works for explicit UX.
+// QNBS-v3: extracted from registerServiceWorker to keep that function's own nesting flat — userInitiatedUpdate removed since skipWaiting is now automatic (install event), so controllerchange leads to a reload once every edit is stored; the banner's applyUpdate still works for explicit UX.
 function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistration): void {
   const announceUpdateAvailable = (worker: ServiceWorker) => {
     window.dispatchEvent(
@@ -346,72 +344,8 @@ const registerServiceWorker = async (): Promise<void> => {
   }
 };
 
-// QNBS-v3: loops until a flush completes against state that provably hasn't changed since — a single snapshot could miss edits made while the async write was still in flight.
-const MAX_FLUSH_ATTEMPTS = 5;
-
-// QNBS-v3: mirrors exactly what flushPersistedState reads/persists, field by field — versionControl also carries isPanelOpen (UI-only), so comparing the whole slice would retry on that too.
-function persistedSlices(state: RootState) {
-  return {
-    project: state.project.present,
-    branches: state.versionControl.branches,
-    snapshots: state.versionControl.snapshots,
-    currentBranchId: state.versionControl.currentBranchId,
-    settings: state.settings,
-  };
-}
-
-function persistedSlicesUnchanged(
-  a: ReturnType<typeof persistedSlices>,
-  b: ReturnType<typeof persistedSlices>,
-): boolean {
-  return (
-    a.project === b.project &&
-    a.branches === b.branches &&
-    a.snapshots === b.snapshots &&
-    a.currentBranchId === b.currentBranchId &&
-    a.settings === b.settings
-  );
-}
-
-async function flushLatestState(): Promise<void> {
-  const store = appStoreRef.current;
-  if (!store) return;
-  let snapshot = store.getState() as RootState;
-  let snapshotSlices = persistedSlices(snapshot);
-  for (let attempt = 0; attempt < MAX_FLUSH_ATTEMPTS; attempt++) {
-    await flushPersistedState(snapshot);
-    const latest = store.getState() as RootState;
-    const latestSlices = persistedSlices(latest);
-    if (persistedSlicesUnchanged(snapshotSlices, latestSlices)) return;
-    snapshot = latest;
-    snapshotSlices = latestSlices;
-  }
-  // QNBS-v3: narrows but doesn't eliminate the race — a keystroke during this final await is still possible to lose (#518).
-  await flushPersistedState(store.getState() as RootState);
-}
-
-// QNBS-v3: bounds the flush — an unbounded wait (e.g. queued behind another tab's exclusive Web Lock) would hang forever on an already-cache-pruned bundle, defeating the always-reload policy below.
-const FLUSH_TIMEOUT_MS = 8000;
-
-// QNBS-v3: the reload always proceeds — activation already pruned old-version caches by the time controllerchange fires, so staying on the old bundle risks missing-chunk failures too.
-async function flushLatestStateThenReload(): Promise<void> {
-  try {
-    await Promise.race([
-      flushLatestState(),
-      new Promise<never>((_, reject) =>
-        setTimeout(
-          () => reject(new Error(`Pre-reload flush timed out after ${FLUSH_TIMEOUT_MS}ms`)),
-          FLUSH_TIMEOUT_MS,
-        ),
-      ),
-    ]);
-  } catch (error) {
-    appLogger.error('[SW] Pre-reload state flush failed (reloading anyway):', error);
-  }
-  window.location.reload();
-}
-
 if (typeof window !== 'undefined') {
+  watchTyping();
   window.addEventListener('load', registerServiceWorker);
 }
 

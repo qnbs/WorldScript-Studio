@@ -9,7 +9,9 @@ vi.mock('../../services/logger', async (importOriginal) => {
 const { mockFlushPersistedState } = vi.hoisted(() => ({ mockFlushPersistedState: vi.fn() }));
 vi.mock('../../app/persistedStateFlush', () => ({ flushPersistedState: mockFlushPersistedState }));
 
+import { resetStoredStateForTests } from '../../app/storedStateTracker';
 import { appStoreRef } from '../../app/storeRef';
+import { getUpdateReloadStatus, resetUpdateReloadForTests } from '../../app/updateReload';
 import { registerServiceWorker } from '../../register-sw';
 
 async function flushMicrotasks(): Promise<void> {
@@ -49,6 +51,8 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
     vi.clearAllMocks();
     localStorage.clear();
     controllerChangeHandler = undefined;
+    resetUpdateReloadForTests();
+    resetStoredStateForTests();
     setVisibility('visible');
 
     for (const key of ['__TAURI_INTERNALS__', '__TAURI__', '__TAURI_METADATA__']) {
@@ -117,7 +121,7 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
     expect(flushOrder).toBeLessThan(reloadOrder);
   });
 
-  it('reloads even when the flush fails, rather than staying on a bundle whose old cache is already pruned', async () => {
+  it('stays open and reports it when the save fails, instead of discarding the edit (#518)', async () => {
     mockFlushPersistedState.mockRejectedValue(new Error('IDB write failed'));
     await registerServiceWorker();
 
@@ -125,7 +129,8 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
     await flushMicrotasks();
 
     expect(mockFlushPersistedState).toHaveBeenCalledTimes(1);
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
   });
 
   it('ignores a second controllerchange event (single-flight)', async () => {
@@ -198,26 +203,23 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
     expect(lastFlushOrder).toBeLessThan(reloadOrder);
   });
 
-  // QNBS-v3: the retry loop can exhaust its budget while state keeps changing — one guaranteed final flush must still capture whatever's freshest, not silently drop it.
-  it('performs one final guaranteed flush of the freshest state after exhausting the retry budget', async () => {
-    const states = Array.from({ length: 7 }, (_, i) => ({
-      project: { present: { v: i } },
-      versionControl: {},
-      settings: {},
-    }));
-    const getStateMock = vi.fn();
-    for (const s of states) getStateMock.mockReturnValueOnce(s);
-    appStoreRef.current = { getState: getStateMock, dispatch: vi.fn() as never };
+  // QNBS-v3 (#518): when edits keep arriving, no finished save covers the current text, so the page must not reload.
+  it('stays open when the state is still changing after the retry budget', async () => {
+    let version = 0;
+    appStoreRef.current = {
+      getState: () =>
+        ({ project: { present: { v: version++ } }, versionControl: {}, settings: {} }) as never,
+      dispatch: vi.fn() as never,
+    };
     mockFlushPersistedState.mockResolvedValue(undefined);
 
     await registerServiceWorker();
     fireControllerChange();
     await flushMicrotasks();
 
-    // 5 in-loop attempts (states[0..4]) + 1 guaranteed final flush of the freshest state (states[6]).
-    expect(mockFlushPersistedState).toHaveBeenCalledTimes(6);
-    expect(mockFlushPersistedState).toHaveBeenNthCalledWith(6, states[6]);
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(mockFlushPersistedState).toHaveBeenCalledTimes(5);
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
   });
 
   // QNBS-v3: comparing the whole root state retried on unrelated non-persisted churn (e.g. status.saving), wasting the retry budget on noise instead of real edits.
@@ -940,7 +942,7 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
   });
 
   // QNBS-v3: an unbounded wait (e.g. queued behind another tab's exclusive Web Lock) must not hang the reload forever on an already-cache-pruned bundle.
-  it('reloads once the flush timeout elapses if the flush never settles', async () => {
+  it('stays open once the save times out without settling (#518)', async () => {
     vi.useFakeTimers();
     try {
       mockFlushPersistedState.mockImplementation(() => new Promise(() => {}));
@@ -951,7 +953,8 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
       expect(reloadSpy).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(8000);
-      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(getUpdateReloadStatus()).toBe('blocked');
     } finally {
       vi.useRealTimers();
     }
