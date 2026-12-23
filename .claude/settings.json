@@ -14,7 +14,7 @@
       "Bash(git * push * +*)",
       "Bash(git * --no-verify*)",
       "Bash(git commit -n*)",
-      "Bash(git commit * -n *)"
+      "Bash(git commit * -n*)"
     ],
     "ask": [
       "Bash(gh release create*)",

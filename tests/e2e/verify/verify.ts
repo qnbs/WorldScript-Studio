@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
-import { clickNavItem, waitForMainChrome, waitForSpaReady } from '../helpers';
+import { clickNavItem, ensureWelcomePortalEntry, waitForMainChrome } from '../helpers';
 
 export { expect } from '@playwright/test';
 
@@ -62,7 +62,7 @@ export const test = base.extend<{ walk: Walk }>({
       open: (page, key) => clickNavItem(page, label(key)),
       startBlankProject: async (page) => {
         await page.goto('/');
-        await waitForSpaReady(page);
+        await ensureWelcomePortalEntry(page);
         await page.getByRole('button', { name: label('portal.welcome.newProject') }).click();
         await page
           .getByRole('button', { name: label('portal.new.blank.title') })
