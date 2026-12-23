@@ -20,12 +20,15 @@ vi.mock('../../services/unsavedCopy', () => ({
   downloadManuscriptText: h.text,
   downloadProjectCopy: h.project,
 }));
-vi.mock('../../components/ui/PWAComponents', () => ({ PWAUpdateToast: () => <p>update toast</p> }));
+vi.mock('../../components/ui/PWAComponents', () => ({
+  PWAUpdateToast: () => <button type="button">update toast</button>,
+}));
 vi.mock('../../hooks/useTranslation', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 import { appStoreRef } from '../../app/storeRef';
 import { UnstoredEditsNotice } from '../../components/ui/UnstoredEditsNotice';
 import { UpdateNotices } from '../../components/ui/UpdateNotices';
+import { noteLoadedProject, noteOutdatedProject } from '../../services/browserProjectBaseline';
 
 const setStatus = (status: string) =>
   act(() => {
@@ -39,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.status = 'idle';
   h.listeners.clear();
+  noteLoadedProject(null);
   h.text.mockReset();
   appStoreRef.current = { getState: () => state as never, dispatch: vi.fn() as never };
 });
@@ -80,7 +84,7 @@ describe('UnstoredEditsNotice', () => {
     expect(h.project).toHaveBeenCalledWith(state);
   });
 
-  it('reports a copy that could not be created', () => {
+  it('reports a copy that could not be created', async () => {
     h.status = 'blocked';
     h.text.mockImplementation(() => {
       throw new Error('refused');
@@ -88,6 +92,11 @@ describe('UnstoredEditsNotice', () => {
     render(<UnstoredEditsNotice />);
     fireEvent.click(button('downloadText'));
     expect(screen.getByRole('status').textContent).toBe('pwa.unstored.copyFailed');
+    // The answer to a later attempt replaces it, and a copy that works clears it.
+    await act(async () => fireEvent.click(button('saveAgain')));
+    expect(screen.getByRole('status').textContent).toBe('pwa.unstored.stillFailing');
+    fireEvent.click(button('downloadProject'));
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 });
 
@@ -98,5 +107,41 @@ describe('UpdateNotices', () => {
     setStatus('blocked');
     expect(screen.queryByText('update toast')).toBeNull();
     expect(screen.getByTestId('unstored-edits-notice')).toBeTruthy();
+  });
+
+  it('puts a newer project from another tab first and still offers the copies (#480)', () => {
+    h.status = 'blocked';
+    render(<UpdateNotices />);
+    act(() => noteOutdatedProject());
+    expect(screen.queryByTestId('unstored-edits-notice')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('desktop.staleWriter.title');
+    // The reload gives up the edits, so it comes after the copies.
+    expect(screen.getAllByRole('button').map((element) => element.textContent)).toEqual([
+      'pwa.unstored.downloadText',
+      'pwa.unstored.downloadProject',
+      'error.startup.reload',
+    ]);
+    fireEvent.click(button('downloadText'));
+    expect(h.text).toHaveBeenCalledWith(state);
+  });
+
+  it.each([true, false])(
+    'moves the keyboard focus along only if the replaced notice had it: %s',
+    (inside) => {
+      h.status = 'blocked';
+      render(<UpdateNotices />);
+      if (inside) button('saveAgain').focus();
+      act(() => noteOutdatedProject());
+      expect(document.activeElement).toBe(
+        inside ? screen.getByTestId('outdated-project-notice') : document.body,
+      );
+    },
+  );
+
+  it('moves the keyboard focus from the normal update message as well', () => {
+    render(<UpdateNotices />);
+    screen.getByText('update toast').focus();
+    act(() => noteOutdatedProject());
+    expect(document.activeElement).toBe(screen.getByTestId('outdated-project-notice'));
   });
 });

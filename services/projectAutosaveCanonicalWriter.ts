@@ -1,6 +1,7 @@
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../features/project/projectSchemaVersion';
 import type { ProjectData } from '../features/project/projectState';
 import type { StoryProject } from '../types';
+import type { ProjectBaseline } from './browserProjectBaseline';
 import { buildAutosaveOwnedProjectEdit } from './projectAutosaveEditBridge';
 import {
   type CanonicalProjectRawText,
@@ -9,6 +10,7 @@ import {
   type ProjectSourceGeneration,
 } from './projectDocumentWriteback';
 import {
+  type CanonicalProjectAdmission,
   type IdbProjectCanonicalAuthority,
   idbProjectCanonicalAuthority,
 } from './storage/idbProjectCanonicalAuthority';
@@ -55,6 +57,8 @@ export type CanonicalAutosaveResult =
   | { status: 'MIGRATED_AND_SAVED'; generation: ProjectSourceGeneration }
   | { status: 'REFUSED'; reason: CanonicalAutosaveRefusal }
   | { status: 'CONFLICT' }
+  /** Another tab stored a different project since this one loaded or saved it (#480). */
+  | { status: 'OUTDATED' }
   | { status: 'VERIFICATION_FAILED'; reason: string }
   | { status: 'MALFORMED_SOURCE'; reason: string };
 
@@ -78,11 +82,14 @@ export function assertCanonicalAutosaveSucceeded(
 
 type Evaluation =
   | { outcome: 'FINAL'; result: CanonicalAutosaveResult }
-  | { outcome: 'REEVALUATE'; afterMigration?: true };
+  | { outcome: 'REEVALUATE'; migratedTo?: ProjectSourceGeneration };
 
 const final = (result: CanonicalAutosaveResult): Evaluation => ({ outcome: 'FINAL', result });
-const reevaluate = (afterMigration?: true): Evaluation =>
-  afterMigration ? { outcome: 'REEVALUATE', afterMigration: true } : { outcome: 'REEVALUATE' };
+const reevaluate = (migratedTo?: ProjectSourceGeneration): Evaluation =>
+  migratedTo === undefined ? { outcome: 'REEVALUATE' } : { outcome: 'REEVALUATE', migratedTo };
+
+const isOutdated = (options: CanonicalAutosaveOptions, stored: ProjectBaseline): boolean =>
+  options.baseline !== undefined && options.baseline !== stored;
 
 function refusalForClassification(classification: string): CanonicalAutosaveRefusal | null {
   switch (classification) {
@@ -142,6 +149,8 @@ export interface CanonicalAutosaveOptions {
   replacement?: boolean;
   /** A restored project's admitted text: the replacement overlays the editor's edits onto it (#553 a5). */
   replacementRaw?: string;
+  /** The stored project this tab knows; anything else in storage is newer and stays untouched (#480). */
+  baseline?: ProjectBaseline;
 }
 
 // QNBS-v3 (#553 a5): a restored project keeps the snapshot's own text — its opaque fields and exact tokens — with only the editor's owned changes applied; a carrier that cannot take the edit fails closed instead of silently falling back to a fresh document.
@@ -195,11 +204,19 @@ async function commitSnapshot(
   return result;
 }
 
+/** What is stored now, or null when it is not comparable here: the migration compares an older format itself, anything else is refused anyway. */
+function storedVersion(admission: CanonicalProjectAdmission): ProjectBaseline | null {
+  // QNBS-v3: an absent project may have been deleted by another tab; writing it back would undo that.
+  if (admission.status === 'ABSENT') return 'ABSENT';
+  return admission.status === 'CURRENT' ? admission.generation : null;
+}
+
 async function handleLegacyUnversioned(
   authority: IdbProjectCanonicalAuthority,
+  options: CanonicalAutosaveOptions,
 ): Promise<Evaluation> {
-  const migrated = await authority.commitLegacyToV1Migration();
-  if (migrated.status === 'COMMITTED') return reevaluate(true);
+  const migrated = await authority.commitLegacyToV1Migration(options.baseline);
+  if (migrated.status === 'COMMITTED') return reevaluate(migrated.generation);
   if (migrated.status === 'CONFLICT') return final({ status: 'CONFLICT' });
   if (migrated.status === 'NOT_ELIGIBLE') {
     // QNBS-v3: NOT_ELIGIBLE:CURRENT is benign concurrent progression (another actor advanced the source between our admission and the migration attempt) -- the single budgeted re-evaluation reconciles it, rather than misclassifying it as a permanent refusal.
@@ -223,6 +240,7 @@ async function finishAfterMigration(
     }
     return resultForNonAdmittedClassification(admission.classification);
   }
+  if (isOutdated(options, admission.generation)) return { status: 'OUTDATED' };
 
   const saved = await commitSnapshot(
     snapshot,
@@ -236,23 +254,31 @@ async function finishAfterMigration(
     : saved;
 }
 
+async function createInitial(
+  snapshot: ProjectData,
+  authority: IdbProjectCanonicalAuthority,
+): Promise<Evaluation> {
+  const created = await authority.createCanonicalProjectIfAbsent({
+    currentRaw: buildInitialCanonicalRaw(snapshot),
+  });
+  if (created.status === 'CREATED') {
+    return final({ status: 'CREATED', generation: created.generation });
+  }
+  if (created.status === 'CONFLICT') return reevaluate();
+  return final(created);
+}
+
 async function evaluateOnce(
   snapshot: ProjectData,
   authority: IdbProjectCanonicalAuthority,
   options: CanonicalAutosaveOptions,
 ): Promise<Evaluation> {
   const admission = await authority.loadCanonicalProjectAdmission();
+  const stored = storedVersion(admission);
+  if (stored !== null && isOutdated(options, stored)) return final({ status: 'OUTDATED' });
   switch (admission.status) {
-    case 'ABSENT': {
-      const created = await authority.createCanonicalProjectIfAbsent({
-        currentRaw: buildInitialCanonicalRaw(snapshot),
-      });
-      if (created.status === 'CREATED') {
-        return final({ status: 'CREATED', generation: created.generation });
-      }
-      if (created.status === 'CONFLICT') return reevaluate();
-      return final(created);
-    }
+    case 'ABSENT':
+      return await createInitial(snapshot, authority);
     case 'CURRENT':
       return final(
         await commitSnapshot(
@@ -265,7 +291,7 @@ async function evaluateOnce(
       );
     case 'NOT_ADMITTED':
       if (admission.classification === 'LEGACY_UNVERSIONED') {
-        return await handleLegacyUnversioned(authority);
+        return await handleLegacyUnversioned(authority, options);
       }
       return final(resultForNonAdmittedClassification(admission.classification));
     case 'GENERATION_CONTRADICTION':
@@ -277,12 +303,23 @@ export async function saveAutosaveSnapshotCanonical(
   snapshot: ProjectData,
   authority: IdbProjectCanonicalAuthority = idbProjectCanonicalAuthority,
   options: CanonicalAutosaveOptions = {},
+  /** Told as soon as this call converted an older format, even if saving the edit fails afterwards. */
+  onMigrated: (generation: ProjectSourceGeneration) => void = () => undefined,
 ): Promise<CanonicalAutosaveResult> {
-  const first = await evaluateOnce(snapshot, authority, options);
+  const evaluate = async (): Promise<Evaluation> => {
+    const evaluation = await evaluateOnce(snapshot, authority, options);
+    if (evaluation.outcome === 'REEVALUATE' && evaluation.migratedTo !== undefined)
+      onMigrated(evaluation.migratedTo);
+    return evaluation;
+  };
+  const first = await evaluate();
   if (first.outcome === 'FINAL') return first.result;
-  if (first.afterMigration === true) return finishAfterMigration(snapshot, authority, options);
+  if (first.migratedTo !== undefined) {
+    // This tab's own migration changed the stored text, so its baseline moves along.
+    return finishAfterMigration(snapshot, authority, { ...options, baseline: first.migratedTo });
+  }
   // QNBS-v3: exactly one re-evaluation per invocation -- a second-pass state that would need yet another reload stops as CONFLICT; the next ordinary debounce cycle retries naturally.
-  const second = await evaluateOnce(snapshot, authority, options);
+  const second = await evaluate();
   if (second.outcome !== 'FINAL') return { status: 'CONFLICT' };
   return second.result;
 }

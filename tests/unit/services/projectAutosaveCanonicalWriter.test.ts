@@ -358,6 +358,23 @@ describe('saveAutosaveSnapshotCanonical', () => {
     expect(authority.commitCanonicalProjectEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a conversion that only the re-evaluation made (#480)', async () => {
+    const authority = makeScriptedAuthority({
+      admissions: [
+        { status: 'ABSENT' },
+        { status: 'NOT_ADMITTED', classification: 'LEGACY_UNVERSIONED' },
+      ],
+      creates: [{ status: 'CONFLICT' }],
+      migrations: [{ status: 'COMMITTED', generation: 'migrated-generation' }],
+    });
+    const onMigrated = vi.fn();
+
+    const result = await saveAutosaveSnapshotCanonical(snapshot(), authority, {}, onMigrated);
+
+    expect(result).toEqual({ status: 'CONFLICT' });
+    expect(onMigrated.mock.calls).toEqual([['migrated-generation']]);
+  });
+
   it('requires CURRENT after a successful migration and refuses a second state transition', async () => {
     const authority = makeScriptedAuthority({
       admissions: [
@@ -608,6 +625,112 @@ describe('saveAutosaveSnapshotCanonical replacement (#553 a10)', () => {
 
     expect(result.status).toBe('MALFORMED_SOURCE');
     expect(await readProjectRecord(authority)).toEqual(before);
+  });
+});
+
+// QNBS-v3 (#480): `baseline` is the stored project a tab knows; two calls with their own baselines are two tabs.
+describe('saveAutosaveSnapshotCanonical with a baseline', () => {
+  const save = (authority: IdbProjectCanonicalAuthority, title: string, baseline: string) =>
+    saveAutosaveSnapshotCanonical(snapshot({ title }), authority, { baseline });
+  const storedTitle = async (authority: IdbProjectCanonicalAuthority) => {
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    return decodedRaw === null ? null : (JSON.parse(decodedRaw) as { title: string }).title;
+  };
+  const generationOf = (result: CanonicalAutosaveResult): string => {
+    if (!('generation' in result)) throw new Error(`not saved: ${result.status}`);
+    return result.generation;
+  };
+
+  it('lets one tab save again and again', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    let baseline = generationOf(await save(authority, 'One', 'ABSENT'));
+    baseline = generationOf(await save(authority, 'Two', baseline));
+    generationOf(await save(authority, 'Three', baseline));
+    expect(await storedTitle(authority)).toBe('Three');
+  });
+
+  it('refuses a tab that loaded an older project and leaves the newer one untouched', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    const loadedByBoth = generationOf(await save(authority, 'Old', 'ABSENT'));
+    await save(authority, 'Newer', loadedByBoth);
+    expect(await save(authority, 'Outdated', loadedByBoth)).toEqual({ status: 'OUTDATED' });
+    const replacement = await saveAutosaveSnapshotCanonical(
+      snapshot({ title: 'Imported' }),
+      authority,
+      { baseline: loadedByBoth, replacement: true },
+    );
+    expect(replacement).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('Newer');
+  });
+
+  it('refuses a second new tab after the first one created the project', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await save(authority, 'First', 'ABSENT');
+    expect(await save(authority, 'Second', 'ABSENT')).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('First');
+  });
+
+  it('does not bring back a project that another tab deleted', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    expect(await save(authority, 'Deleted', 'known-before')).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBeNull();
+  });
+
+  it('migrates and saves an older project format, but not over another tab', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    expect(await save(authority, 'Outdated', 'another-version')).toEqual({ status: 'OUTDATED' });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    const loaded = computeProjectSourceGeneration(decodedRaw ?? '');
+    const migrated = await save(authority, 'Migrated', loaded);
+    expect(migrated.status).toBe('MIGRATED_AND_SAVED');
+    expect((await save(authority, 'Next', generationOf(migrated))).status).toBe('SAVED');
+  });
+
+  it('does not convert an older format that another tab saved after the first look', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    const loaded = computeProjectSourceGeneration(decodedRaw ?? '');
+    const readAdmission = authority.loadCanonicalProjectAdmission.bind(authority);
+    vi.spyOn(authority, 'loadCanonicalProjectAdmission').mockImplementationOnce(async () => {
+      const admission = await readAdmission();
+      await seedProjectRecord(authority, { data: { ...legacyRecordPayload(), title: 'Newer' } });
+      return admission;
+    });
+    expect(await save(authority, 'Outdated', loaded)).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('Newer');
+  });
+
+  it('reports its own conversion even when saving the edit fails afterwards', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    let baseline = computeProjectSourceGeneration(decodedRaw ?? '');
+    vi.spyOn(authority, 'commitCanonicalProjectEdit').mockRejectedValueOnce(new Error('disk full'));
+    const failing = saveAutosaveSnapshotCanonical(
+      snapshot({ title: 'Edited' }),
+      authority,
+      { baseline },
+      (generation) => {
+        baseline = generation;
+      },
+    );
+    await expect(failing).rejects.toThrow('disk full');
+    expect((await save(authority, 'Edited', baseline)).status).toBe('SAVED');
+  });
+
+  it('keeps saving after a restore whose text is formatted differently', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    const baseline = generationOf(await save(authority, 'Before', 'ABSENT'));
+    const restored = snapshot({ title: 'Restored' });
+    const replacementRaw = JSON.stringify(JSON.parse(buildInitialCanonicalRaw(restored)), null, 2);
+    const result = await saveAutosaveSnapshotCanonical(restored, authority, {
+      baseline,
+      replacement: true,
+      replacementRaw,
+    });
+    expect((await save(authority, 'After', generationOf(result))).status).toBe('SAVED');
   });
 });
 
