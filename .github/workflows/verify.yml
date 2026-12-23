@@ -1,0 +1,42 @@
+name: 🧭 Verify a change in the browser
+
+# QNBS-v3: runs the flow of the pushed branch in German/English, light/dark and phone/desktop. A tool for the author, not a merge gate. See .agents/skills/verify/SKILL.md.
+on:
+  push:
+    branches: ['verify/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 🧭 Walk the flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Install Playwright browser
+        timeout-minutes: 15
+        run: bash scripts/ci/playwright-install.sh chromium
+
+      - name: Walk the flow in eight presentations
+        run: pnpm exec playwright test --config playwright.verify.config.ts
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-report
+          path: |
+            test-results/verify/
+            tests/e2e/html-report/
+          if-no-files-found: warn
+          retention-days: 7

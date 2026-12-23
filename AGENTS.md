@@ -212,6 +212,7 @@ session snapshot: `pnpm run cursor:cloud-doctor`.
 - Agent Skills: canonical workflows in `.agents/skills/` (Claude Code reads them through
   generated `.claude/skills/` adapters). Layout, discovery, Windows and maintenance rules are in
   `docs/AGENT-SKILLS.md`; skills complement this file and never override it.
+- Purpose and limits of the product: `docs/PRODUCT.md`; design rules: `docs/DESIGN.md`. Use the `verify` skill before calling a user-visible change done.
 - Specialist path knowledge lives in `.cursor/rules/*.mdc` and nested `CLAUDE.md` files; for
   cross-directory callers, follow the explicit guide mappings in the root `CLAUDE.md`; do not
   duplicate specialist content here.
