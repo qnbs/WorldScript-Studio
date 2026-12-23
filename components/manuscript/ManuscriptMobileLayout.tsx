@@ -48,8 +48,8 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
                 size="sm"
                 className="px-2 min-w-[2.5rem]"
                 aria-pressed={leftNavTab === 'chapters'}
-                // The visible short form is the accessible name (WCAG 2.5.3); the full word describes it.
-                title={t('manuscript.navigator.title')}
+                // Starts with the visible short form, so voice control finds it (WCAG 2.5.3).
+                aria-label={`${t('manuscript.leftPanel.mobileChapters')}: ${t('manuscript.navigator.title')}`}
               >
                 {t('manuscript.leftPanel.mobileChapters')}
               </Button>
@@ -60,7 +60,7 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
                 size="sm"
                 className="px-2 min-w-[2.5rem]"
                 aria-pressed={leftNavTab === 'binder'}
-                title={t('manuscript.binder.tab')}
+                aria-label={`${t('manuscript.leftPanel.mobileBinder')}: ${t('manuscript.binder.tab')}`}
               >
                 {t('manuscript.leftPanel.mobileBinder')}
               </Button>
