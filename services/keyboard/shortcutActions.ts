@@ -1,5 +1,6 @@
 import { projectPersistenceCoordinator } from '../../app/persistenceCoordinator';
 import type { AppDispatch, RootState } from '../../app/store';
+import { noteProjectStored } from '../../app/storedStateTracker';
 import type { ProjectData } from '../../features/project/projectSlice';
 import { projectActions } from '../../features/project/projectSlice';
 import { settingsActions } from '../../features/settings/settingsSlice';
@@ -131,9 +132,10 @@ async function flushProjectSave(
       },
     };
     // QNBS-v3 (#553): manual saves share the same generation-fenced authority as autosave, so a delayed shortcut cannot bypass canonical admission or race a newer snapshot; superseded flushes still clear their transient UI state.
-    const result = await projectPersistenceCoordinator.enqueue(() =>
-      persistProjectAutosaveSnapshot(enriched, editorEpoch),
-    );
+    const result = await projectPersistenceCoordinator.enqueue(async () => {
+      await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+      noteProjectStored(state);
+    });
     if (result.superseded) {
       dispatch(statusActions.setSavingStatus('idle'));
       return;

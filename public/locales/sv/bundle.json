@@ -612,7 +612,7 @@
   "pwa.updateNow": "Uppdatera nu",
   "pwa.wentOffline": "Du är offline. Att skriva och spara fungerar fortfarande.",
   "pwa.unstored.title": "Dina senaste ändringar har inte sparats än",
-  "pwa.unstored.description": "En appuppdatering är redo, men sparandet misslyckades, så detta fönster förblir öppet. Spara igen eller behåll en kopia innan du laddar om eller stänger den.",
+  "pwa.unstored.description": "En appuppdatering är redo, men det gick inte att spara, så det här fönstret förblir öppet. Spara igen eller behåll en kopia innan du laddar om eller stänger det.",
   "pwa.unstored.saveAgain": "Spara igen och uppdatera",
   "pwa.unstored.saving": "Sparar…",
   "pwa.unstored.stillFailing": "Sparandet misslyckades igen. Spara en kopia av ditt arbete innan du stänger detta fönster.",

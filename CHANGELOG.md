@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **App updates no longer discard unsaved changes:** an update used to reload the page even when saving had failed. The page now stays open, says so, and offers to save again or to download the text or the whole project. It reloads only once everything is stored (part of #518) (PR #1499).
 - **App updates, preparation:** texts in all languages and a copy function that works without storage, for the coming notice that an update waits while changes are not saved. Nothing visible changes yet (part of #518) (PR #1498).
 - **Tests for project data:** empty projects, undo state and lookups in the project selectors are now covered. The Vercel cleanup report no longer counts an unclear production deployment twice (part of #764 and #627) (PR #1497).
 - **Vercel storage:** the cleanup after each merge now also deletes superseded production deployments. The newest three, the live one, rollback candidates and everything unclear stay. It also works again with the current Vercel command-line tool, which no longer accepts the old confirmation (part of #627) (PR #1496).

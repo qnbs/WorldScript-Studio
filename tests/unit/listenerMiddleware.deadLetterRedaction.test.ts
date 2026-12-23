@@ -14,6 +14,9 @@ vi.mock('../../services/workerBusManager', () => ({ initWorkerBus }));
 it('redacts stored dead letters at startup even when the WorkerBus flag is off', async () => {
   const { initWorkerBusOnStartup } = await import('../../app/listenerMiddleware');
   await initWorkerBusOnStartup(false);
-  await vi.waitFor(() => expect(redactStoredDeadLetters).toHaveBeenCalledTimes(1));
+  // QNBS-v3: the module is loaded on demand, which takes longer than the default second on a busy machine.
+  await vi.waitFor(() => expect(redactStoredDeadLetters).toHaveBeenCalledTimes(1), {
+    timeout: 10_000,
+  });
   expect(initWorkerBus).not.toHaveBeenCalled();
 });

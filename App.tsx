@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { ComponentProps, FC } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector } from './app/hooks';
@@ -37,9 +37,11 @@ import { Button } from './components/ui/Button';
 import { DuckDbMigrationBanner } from './components/ui/DuckDbMigrationBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { Modal } from './components/ui/Modal';
-import { OfflineIndicator, PWAInstallBanner, PWAUpdateToast } from './components/ui/PWAComponents';
+import { OfflineIndicator, PWAInstallBanner } from './components/ui/PWAComponents';
 import { Spinner } from './components/ui/Spinner';
 import { ToastProvider } from './components/ui/Toast';
+import { UnstoredEditsNotice } from './components/ui/UnstoredEditsNotice';
+import { UpdateNotices } from './components/ui/UpdateNotices';
 import { ViewErrorBoundary } from './components/ui/ViewErrorBoundary';
 import { VersionControlPanel } from './components/VersionControlPanel';
 import { VoiceControlPanel } from './components/voice/VoiceControlPanel';
@@ -249,6 +251,35 @@ interface AppProps {
   isNewUser: boolean;
   allowInitialMetadataSeed: boolean;
 }
+
+interface WelcomeScreenProps {
+  onExit: ComponentProps<typeof WelcomePortal>['onExit'];
+  loadingLabel: string;
+}
+
+// QNBS-v3 (#518): the portal can open over a project with unstored edits, so the notice has to be here as well.
+const WelcomeScreen: FC<WelcomeScreenProps> = ({ onExit, loadingLabel }) => (
+  <>
+    <ErrorBoundary onReset={() => window.location.reload()}>
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-label={loadingLabel}
+            className="flex h-[100dvh] w-screen items-center justify-center bg-[var(--sc-surface-base)]"
+          >
+            <Spinner className="w-16 h-16" label={loadingLabel} />
+          </div>
+        }
+      >
+        <WelcomePortal onExit={onExit} />
+      </Suspense>
+    </ErrorBoundary>
+    <ErrorBoundary onReset={() => {}}>
+      <UnstoredEditsNotice />
+    </ErrorBoundary>
+  </>
+);
 
 // QNBS-v3: keep boot project hydration authority separate from first-run portal semantics.
 const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority }) => {
@@ -673,21 +704,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
 
   if (isPortalActive) {
     return (
-      <ErrorBoundary onReset={() => window.location.reload()}>
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-label={t('common.appLoading')}
-              className="flex h-[100dvh] w-screen items-center justify-center bg-[var(--sc-surface-base)]"
-            >
-              <Spinner className="w-16 h-16" label={t('common.appLoading')} />
-            </div>
-          }
-        >
-          <WelcomePortal onExit={appState.handlePortalExit} />
-        </Suspense>
-      </ErrorBoundary>
+      <WelcomeScreen onExit={appState.handlePortalExit} loadingLabel={t('common.appLoading')} />
     );
   }
 
@@ -766,7 +783,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                 </ErrorBoundary>
               )}
               <ErrorBoundary onReset={() => {}}>
-                <PWAUpdateToast />
+                <UpdateNotices />
               </ErrorBoundary>
               <ErrorBoundary onReset={() => {}}>
                 <PWAInstallBanner />

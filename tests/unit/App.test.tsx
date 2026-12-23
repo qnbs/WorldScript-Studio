@@ -50,6 +50,9 @@ const {
   project: { id: 'test-project', title: 'Test project' },
 }));
 
+vi.mock('../../components/ui/UnstoredEditsNotice', () => ({
+  UnstoredEditsNotice: () => <p>unstored edits notice</p>,
+}));
 vi.mock('react-redux', () => ({
   Provider: ({ children }: { children: ReactNode }) => children,
   useStore: () => mockStore,
@@ -216,6 +219,16 @@ describe('portal-active body class (Aurora/noise scope)', () => {
     });
     render(<App isNewUser={true} allowInitialMetadataSeed={true} />);
     expect(document.body.classList.contains('portal-active')).toBe(true);
+  });
+
+  it('shows the notice about unstored edits over the welcome portal as well (#518)', () => {
+    mockUseApp.mockReturnValue({
+      ...mockUseApp(),
+      isPortalActive: true,
+      isInitialLoad: false,
+    });
+    render(<App isNewUser={false} allowInitialMetadataSeed={true} />);
+    expect(document.body.textContent).toContain('unstored edits notice');
   });
 
   it('never sets portal-active for an ordinary (non-portal) boot', () => {
