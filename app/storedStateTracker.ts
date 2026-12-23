@@ -1,3 +1,4 @@
+import { isStoredProjectKnown } from '../services/browserProjectBaseline';
 import type { RootState } from './store';
 
 // QNBS-v3 (#518): remembers exactly which state reached storage, so a caller can tell "nothing to lose" from "not stored yet" instead of assuming either.
@@ -59,6 +60,14 @@ export function storedVerdict(state: RootState): StoredVerdict {
     storedSettings === state.settings && sameProject(storedProject, projectSlices(state));
   return stored ? 'stored' : 'unstored';
 }
+
+/**
+ * QNBS-v3 (#480): writing an unedited project back can still change its text (older format, new default) and would make every other tab outdated. Ask inside the queued save, when earlier saves have finished.
+ */
+export const needsNoProjectWrite = (state: RootState): boolean =>
+  isStoredProjectKnown() &&
+  storedProject !== null &&
+  sameProject(storedProject, projectSlices(state));
 
 export function subscribeStoredState(listener: () => void): () => void {
   listeners.add(listener);

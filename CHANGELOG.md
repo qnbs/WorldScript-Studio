@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An unedited browser tab no longer saves:** a second tab with an older version could overwrite newer text just by going into the background, although nothing was typed in it. The browser version now writes the project only after a change. A tab in which you do edit an older version is not covered yet (part of #480) (PR #1500).
 - **Accessibility settings survive one unreadable value:** if a single stored value could not be read, all accessibility settings went back to their defaults and were saved that way. Now only that value is reset; high contrast, large text and the others stay (PR #1493).
 - **Browser tests start reliably:** the shared start step now waits for the welcome screen or the main view instead of checking once, which left about 3 in 100 WebKit starts stuck on the welcome screen. Tests only; the app is unchanged (PR #1492).
 - **Typing in very long chapters:** the layer that shows the text with marked names and typos is now divided into paragraphs, so a typed character no longer makes the browser lay out the whole chapter again. Saved projects are not affected (part of #1348) (PR #1490).

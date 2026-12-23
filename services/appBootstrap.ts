@@ -2,8 +2,10 @@ import type { EntityAdapter, EntityState } from '@reduxjs/toolkit';
 import { charactersAdapter, worldsAdapter } from '../features/project/adapters';
 import type { ProjectData } from '../features/project/projectSlice';
 import type { PersistedRootState } from '../types';
+import { noteLoadedProject } from './browserProjectBaseline';
 import { dbService } from './dbService';
 import { PersistedProjectNotLoadableError } from './persistedProjectErrors';
+import { baselineOfStoredProject } from './storage/idbProjectCanonicalAuthority';
 import { storageService } from './storageService';
 import { isTauriRuntime } from './tauriRuntime';
 
@@ -19,7 +21,10 @@ import { isTauriRuntime } from './tauriRuntime';
  */
 export async function loadPersistedRootState(): Promise<PersistedRootState | undefined> {
   if (!isTauriRuntime()) {
-    const loadedState = await dbService.loadState();
+    // QNBS-v3 (#480): taken from the very read that fills the editor, so no other tab can save in between.
+    const loadedState = await dbService.loadState((record) =>
+      noteLoadedProject(baselineOfStoredProject(record)),
+    );
     return loadedState as PersistedRootState | undefined;
   }
   const [settings, projectIds, activeProjectId] = await Promise.all([

@@ -34,13 +34,15 @@ vi.mock('../../../services/storageService', () => ({
 vi.mock('../../../services/projectAutosaveCanonicalWriter', () => ({
   saveAutosaveSnapshotCanonical: (snapshot: unknown, _authority: unknown, options?: unknown) =>
     h.saveAutosaveSnapshotCanonical(snapshot, options),
-  assertCanonicalAutosaveSucceeded: (result: { status: string }) => {
+  assertCanonicalAutosaveSucceeded: (result: { status: string; generation?: string }) => {
     if (!['SAVED', 'CREATED', 'MIGRATED_AND_SAVED'].includes(result.status)) {
       throw new Error(`Canonical autosave did not commit (${result.status})`);
     }
+    return result.generation;
   },
 }));
 
+import { noteLoadedProject, projectBaseline } from '../../../services/browserProjectBaseline';
 import {
   _resetEditorProjectGenerationForTest,
   bindReplacementCarrier,
@@ -274,5 +276,29 @@ describe('persistProjectAutosaveSnapshot replacement baseline (#553 a10)', () =>
       { data: snapshot },
       { replacement: true, replacementRaw: '{"carrier":true}' },
     );
+  });
+});
+
+describe('persistProjectAutosaveSnapshot and the stored project a browser tab knows (#480)', () => {
+  beforeEach(() => {
+    _resetEditorProjectGenerationForTest();
+    h.saveAutosaveSnapshotCanonical.mockReset();
+    noteLoadedProject('ABSENT');
+  });
+
+  it('knows the project it created', async () => {
+    h.isTauriRuntime.mockReturnValue(false);
+    h.saveAutosaveSnapshotCanonical.mockResolvedValue({ status: 'CREATED', generation: 'created' });
+    await persistProjectAutosaveSnapshot(snapshot);
+    expect(projectBaseline()).toBe('created');
+  });
+
+  it('claims nothing new after a refused save or a desktop save', async () => {
+    h.isTauriRuntime.mockReturnValue(false);
+    h.saveAutosaveSnapshotCanonical.mockResolvedValue({ status: 'CONFLICT' });
+    await expect(persistProjectAutosaveSnapshot(snapshot)).rejects.toThrow('CONFLICT');
+    h.isTauriRuntime.mockReturnValue(true);
+    await persistProjectAutosaveSnapshot(snapshot);
+    expect(projectBaseline()).toBe('ABSENT');
   });
 });

@@ -66,6 +66,8 @@ import {
   normalizePersistedProjectForStore,
   shouldAllowInitialMetadataSeed,
 } from '../../../services/appBootstrap';
+import { projectBaseline } from '../../../services/browserProjectBaseline';
+import { computeProjectSourceGeneration } from '../../../services/projectDocumentWriteback';
 
 describe('loadPersistedRootState', () => {
   beforeEach(() => {
@@ -88,6 +90,25 @@ describe('loadPersistedRootState', () => {
     expect(h.listProjects).not.toHaveBeenCalled();
     expect(h.loadProject).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'its version',
+      { data: { title: 'Stored' } },
+      computeProjectSourceGeneration('{"title":"Stored"}'),
+    ],
+    ['that nothing is stored', undefined, 'ABSENT'],
+    ['nothing about an unreadable record', 'not a project', null],
+  ])(
+    'on web, remembers %s from the read that loads the project (#480)',
+    async (_case, record, expected) => {
+      h.dbLoadState.mockImplementation(async (onProjectRead: (record: unknown) => void) => {
+        onProjectRead(record);
+      });
+      await loadPersistedRootState();
+      expect(projectBaseline()).toBe(expected);
+    },
+  );
 
   it('on desktop, reads via storageService and never touches dbService.loadState()', async () => {
     h.isTauri.value = true;
