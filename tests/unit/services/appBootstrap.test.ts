@@ -39,6 +39,7 @@ const h = vi.hoisted(() => ({
   loadProject: vi.fn(),
   loadProjectForEditing: vi.fn(),
   getActiveProjectId: vi.fn(),
+  egress: vi.fn(),
 }));
 
 vi.mock('../../../services/tauriRuntime', () => ({
@@ -47,6 +48,10 @@ vi.mock('../../../services/tauriRuntime', () => ({
 
 vi.mock('../../../services/dbService', () => ({
   dbService: { loadState: h.dbLoadState },
+}));
+
+vi.mock('../../../services/storage/idbProjectCanonicalAuthority', () => ({
+  idbProjectCanonicalAuthority: { loadCanonicalProjectEgress: h.egress },
 }));
 
 vi.mock('../../../services/storageService', () => ({
@@ -66,12 +71,15 @@ import {
   normalizePersistedProjectForStore,
   shouldAllowInitialMetadataSeed,
 } from '../../../services/appBootstrap';
+import { projectBaseline } from '../../../services/browserProjectBaseline';
+import { computeProjectSourceGeneration } from '../../../services/projectDocumentWriteback';
 
 describe('loadPersistedRootState', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.isTauri.value = false;
     h.dbLoadState.mockResolvedValue(undefined);
+    h.egress.mockResolvedValue({ admission: { status: 'ABSENT' }, decodedRaw: null });
     h.loadSettings.mockResolvedValue(null);
     h.listProjects.mockResolvedValue([]);
     h.loadProject.mockResolvedValue(null);
@@ -87,6 +95,26 @@ describe('loadPersistedRootState', () => {
     expect(h.loadSettings).not.toHaveBeenCalled();
     expect(h.listProjects).not.toHaveBeenCalled();
     expect(h.loadProject).not.toHaveBeenCalled();
+  });
+
+  it('on web, remembers the stored project before it loads it (#480)', async () => {
+    const raw = JSON.stringify({ title: 'Stored' });
+    h.egress.mockResolvedValue({ admission: { status: 'CURRENT' }, decodedRaw: raw });
+    await loadPersistedRootState();
+    expect(projectBaseline()).toBe(computeProjectSourceGeneration(raw));
+    expect(h.egress.mock.invocationCallOrder[0]).toBeLessThan(
+      h.dbLoadState.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it.each([
+    ['ABSENT', async () => ({ admission: { status: 'ABSENT' }, decodedRaw: null })],
+    [null, async () => ({ admission: { status: 'NOT_ADMITTED' }, decodedRaw: null })],
+    [null, async () => Promise.reject(new Error('locked'))],
+  ])('on web, knows %s when no project text can be read', async (expected, egress) => {
+    h.egress.mockImplementation(egress);
+    await loadPersistedRootState();
+    expect(projectBaseline()).toBe(expected);
   });
 
   it('on desktop, reads via storageService and never touches dbService.loadState()', async () => {

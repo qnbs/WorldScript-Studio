@@ -1,4 +1,5 @@
 import type { ProjectData } from '../features/project/projectSlice';
+import { noteOutdatedProject, noteSavedProject, projectBaseline } from './browserProjectBaseline';
 import {
   type EditorReplacementEpoch,
   isReplacementPending,
@@ -6,6 +7,7 @@ import {
   replacementCarrierFor,
   toEditorReplacementEpoch,
 } from './editorProjectGeneration';
+import { StaleProjectWriterError } from './fs/fsCore';
 import {
   assertCanonicalAutosaveSucceeded,
   saveAutosaveSnapshotCanonical,
@@ -38,8 +40,17 @@ export async function persistProjectAutosaveSnapshot(
   if (authority === 'fs') {
     await storageService.saveProject(saveEnvelopeFromProjectData(snapshot), options);
   } else {
-    const result = await saveAutosaveSnapshotCanonical(snapshot, undefined, options);
-    assertCanonicalAutosaveSucceeded(result);
+    const baseline = projectBaseline();
+    const result = await saveAutosaveSnapshotCanonical(
+      snapshot,
+      undefined,
+      baseline === null ? options : { ...options, baseline },
+    );
+    if (result.status === 'OUTDATED') {
+      noteOutdatedProject();
+      throw new StaleProjectWriterError(snapshot.id ?? 'browser-project');
+    }
+    noteSavedProject(assertCanonicalAutosaveSucceeded(result));
   }
   notePersistedEditorEpoch(snapshot, authority, editorEpoch);
 }

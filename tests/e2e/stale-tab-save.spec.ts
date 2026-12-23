@@ -39,11 +39,23 @@ test('a tab with an outdated project does not overwrite the newer text', async (
 
   await writeAndSave(first, NEWER);
   await editor(second).fill(OUTDATED);
-  // Longer than the one-second autosave delay plus the save itself.
-  await second.waitForTimeout(6_000);
+  const notice = second.getByTestId('outdated-project-notice');
+  await expect(notice).toBeVisible({ timeout: 15_000 });
+  const download = second.waitForEvent('download');
+  await notice.getByRole('button', { name: 'Download text' }).click();
+  let copy = '';
+  for await (const chunk of await (await download).createReadStream()) copy += chunk;
+  expect(copy).toContain(OUTDATED);
 
   const later = await context.newPage();
   await later.goto('/');
   await openManuscript(later);
   await expect(editor(later)).toHaveValue(NEWER);
+
+  // After loading the newer version, the second tab can save again.
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  await openManuscript(second);
+  await expect(editor(second)).toHaveValue(NEWER);
+  await writeAndSave(second, `${NEWER} Now the second tab may write.`);
+  await expect(notice).toHaveCount(0);
 });

@@ -34,13 +34,19 @@ vi.mock('../../../services/storageService', () => ({
 vi.mock('../../../services/projectAutosaveCanonicalWriter', () => ({
   saveAutosaveSnapshotCanonical: (snapshot: unknown, _authority: unknown, options?: unknown) =>
     h.saveAutosaveSnapshotCanonical(snapshot, options),
-  assertCanonicalAutosaveSucceeded: (result: { status: string }) => {
+  assertCanonicalAutosaveSucceeded: (result: { status: string; generation?: string }) => {
     if (!['SAVED', 'CREATED', 'MIGRATED_AND_SAVED'].includes(result.status)) {
       throw new Error(`Canonical autosave did not commit (${result.status})`);
     }
+    return result.generation;
   },
 }));
 
+import {
+  isProjectOutdated,
+  noteLoadedProject,
+  projectBaseline,
+} from '../../../services/browserProjectBaseline';
 import {
   _resetEditorProjectGenerationForTest,
   bindReplacementCarrier,
@@ -61,6 +67,7 @@ describe('persistProjectAutosaveSnapshot', () => {
     h.saveProject.mockClear();
     h.saveAutosaveSnapshotCanonical.mockClear();
     _resetEditorProjectGenerationForTest();
+    noteLoadedProject(null);
   });
 
   it('routes web autosave through the canonical writer', async () => {
@@ -105,6 +112,7 @@ describe('persistProjectAutosaveSnapshot replacement baseline (#553 a10)', () =>
     h.saveAutosaveSnapshotCanonical.mockReset();
     h.saveAutosaveSnapshotCanonical.mockResolvedValue({ status: 'SAVED', generation: 'g' });
     _resetEditorProjectGenerationForTest();
+    noteLoadedProject(null);
   });
 
   it('keeps an ordinary edit at the loaded epoch an owned edit', async () => {
@@ -224,6 +232,7 @@ describe('persistProjectAutosaveSnapshot replacement baseline (#553 a10)', () =>
     expect(h.saveAutosaveSnapshotCanonical).toHaveBeenLastCalledWith(snapshot, {
       replacement: true,
       replacementRaw: EXACT_CARRIER,
+      baseline: 'g0',
     });
     expect(replacementCarrierFor(snapshot, epoch(1))).toBeNull();
   });
@@ -274,5 +283,39 @@ describe('persistProjectAutosaveSnapshot replacement baseline (#553 a10)', () =>
       { data: snapshot },
       { replacement: true, replacementRaw: '{"carrier":true}' },
     );
+  });
+});
+
+describe('persistProjectAutosaveSnapshot in several browser tabs (#480)', () => {
+  beforeEach(() => {
+    h.isTauriRuntime.mockReturnValue(false);
+    h.saveAutosaveSnapshotCanonical.mockReset();
+    _resetEditorProjectGenerationForTest();
+    noteLoadedProject('loaded');
+  });
+
+  it('saves against the loaded project first and against its own save afterwards', async () => {
+    h.saveAutosaveSnapshotCanonical.mockResolvedValue({ status: 'SAVED', generation: 'own-save' });
+    await persistProjectAutosaveSnapshot(snapshot);
+    await persistProjectAutosaveSnapshot(snapshot);
+    expect(h.saveAutosaveSnapshotCanonical.mock.calls.map((call) => call[1])).toEqual([
+      { replacement: false, baseline: 'loaded' },
+      { replacement: false, baseline: 'own-save' },
+    ]);
+  });
+
+  it('rejects an outdated save, keeps the baseline and reports the tab as outdated', async () => {
+    h.saveAutosaveSnapshotCanonical.mockResolvedValue({ status: 'OUTDATED' });
+    await expect(persistProjectAutosaveSnapshot(snapshot)).rejects.toThrow(StaleProjectWriterError);
+    expect(projectBaseline()).toBe('loaded');
+    expect(isProjectOutdated()).toBe(true);
+  });
+
+  it('is no longer outdated once a save succeeds again', async () => {
+    h.saveAutosaveSnapshotCanonical.mockResolvedValueOnce({ status: 'OUTDATED' });
+    await expect(persistProjectAutosaveSnapshot(snapshot)).rejects.toThrow();
+    h.saveAutosaveSnapshotCanonical.mockResolvedValueOnce({ status: 'SAVED', generation: 'g' });
+    await persistProjectAutosaveSnapshot(snapshot);
+    expect(isProjectOutdated()).toBe(false);
   });
 });

@@ -126,6 +126,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// QNBS-v3 (#480): the generation the next read will compute; the committed text can be formatted differently from the stored value (an imported file, for example).
+const storedGenerationOf = (payload: Record<string, unknown>): ProjectSourceGeneration =>
+  computeProjectSourceGeneration(JSON.stringify(payload));
+
 function unwrapProjectEnvelope(
   raw: unknown,
 ): { payload: Record<string, unknown>; envelope: ProjectEnvelopeShape } | null {
@@ -489,7 +493,7 @@ export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
       if (encoded.status === 'VERIFICATION_FAILED') return encoded;
       return this.commitGenerationFencedWrite(
         rawRecordSnapshot,
-        applied.generation,
+        storedGenerationOf(parsedPayload),
         encoded.encodedPayload,
       );
     });
@@ -572,7 +576,7 @@ export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
       };
     }
     const newPayload = rewrapProjectEnvelope(parsedPayload, decoded.envelope);
-    const newGeneration = computeProjectSourceGeneration(migratedRaw);
+    const newGeneration = storedGenerationOf(parsedPayload);
 
     return withProtectedWriteAdmission(async () => {
       const encoded = await this.encodeVerifiedPayload(newPayload);
@@ -775,7 +779,7 @@ function prepareFreshCanonicalPayload(
   return {
     status: 'OK',
     newPayload: rewrapProjectEnvelope(parsedPayload, { kind: 'data', originalEnvelope: {} }),
-    newGeneration: computeProjectSourceGeneration(JSON.stringify(parsedPayload)),
+    newGeneration: storedGenerationOf(parsedPayload),
   };
 }
 

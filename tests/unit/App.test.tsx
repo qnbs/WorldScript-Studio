@@ -50,8 +50,8 @@ const {
   project: { id: 'test-project', title: 'Test project' },
 }));
 
-vi.mock('../../components/ui/UnstoredEditsNotice', () => ({
-  UnstoredEditsNotice: () => <p>unstored edits notice</p>,
+vi.mock('../../components/ui/RecoveryNotice', () => ({
+  RecoveryNotice: () => <p>unstored edits notice</p>,
 }));
 vi.mock('react-redux', () => ({
   Provider: ({ children }: { children: ReactNode }) => children,
