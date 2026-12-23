@@ -128,6 +128,11 @@ async function offlineFallback(request) {
 // ════════════════════════════════════════════════════════════
 // INSTALL — Precache shell
 // ════════════════════════════════════════════════════════════
+// QNBS-v3 (#485): only a first install starts at once. An update waits, so open tabs keep their version and its cached files until the user applies it (SKIP_WAITING).
+function startUnlessUpdate() {
+  if (!self.registration.active) self.skipWaiting();
+}
+
 self.addEventListener('install', (event) => {
   // QNBS-v3: Never precache inside Tauri — the desktop app serves its shell from the bundle.
   if (IS_TAURI) {
@@ -137,10 +142,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_STATIC)
       .then((cache) => cache.addAll(PRECACHE_URLS).then(() => cache.put(PRECACHE_ADMISSION_URL, new Response('ok'))))
-      .then(() => {
-        // QNBS-v3: only claim the update once precache fully succeeded; register-sw.ts owns the pre-reload flush mitigation for the resulting reload.
-        self.skipWaiting();
-      })
+      .then(startUnlessUpdate)
       .catch((err) => {
         // QNBS-v3: rethrow so install() itself fails — a worker that never reaches "installed" can never be waited-on, activated, or SKIP_WAITING'd.
         swLogger.warn('Precache failed — this installation will not complete:', err);

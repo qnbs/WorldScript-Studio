@@ -960,3 +960,76 @@ describe('register-sw — controllerchange flush-then-reload (DA-02)', () => {
     }
   });
 });
+
+describe('register-sw — a new version waits for the user (#485)', () => {
+  class FakeWorker extends EventTarget {
+    postMessage = vi.fn();
+    constructor(public state: string) {
+      super();
+    }
+    moveTo(state: string): void {
+      this.state = state;
+      this.dispatchEvent(new Event('statechange'));
+    }
+  }
+
+  async function registerWith(workers: { installing?: FakeWorker; waiting?: FakeWorker }) {
+    const registration = Object.assign(new EventTarget(), {
+      scope: '/',
+      installing: workers.installing ?? null,
+      waiting: workers.waiting ?? null,
+      active: { state: 'activated', scriptURL: OWN_SW_URL },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        register: vi.fn().mockResolvedValue(registration),
+        getRegistration: vi.fn().mockResolvedValue(registration),
+        controller: { scriptURL: OWN_SW_URL },
+        addEventListener: vi.fn(),
+      },
+      writable: true,
+      configurable: true,
+    });
+    await registerServiceWorker();
+    return registration;
+  }
+
+  beforeEach(() => {
+    window.worldScriptPWA.pendingUpdate = null;
+  });
+
+  afterEach(() => {
+    window.worldScriptPWA.pendingUpdate = null;
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  it('keeps an update from an earlier visit available and activates it only on request', async () => {
+    const waiting = new FakeWorker('installed');
+    await registerWith({ waiting });
+
+    expect(waiting.postMessage).not.toHaveBeenCalled();
+    window.worldScriptPWA.pendingUpdate?.();
+    expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+  });
+
+  it('announces an update the browser was already installing before registration finished', async () => {
+    const installing = new FakeWorker('installing');
+    const announced = vi.fn();
+    window.addEventListener('sw-update-available', announced);
+    const registration = await registerWith({ installing });
+    registration.dispatchEvent(new Event('updatefound'));
+    expect(window.worldScriptPWA.pendingUpdate).toBeNull();
+
+    installing.moveTo('installed');
+    window.removeEventListener('sw-update-available', announced);
+    expect(announced).toHaveBeenCalledTimes(1);
+    expect(window.worldScriptPWA.pendingUpdate).toBeTypeOf('function');
+  });
+
+  it('withdraws the update when another tab applies it', async () => {
+    const waiting = new FakeWorker('installed');
+    await registerWith({ waiting });
+    waiting.moveTo('activating');
+    expect(window.worldScriptPWA.pendingUpdate).toBeNull();
+  });
+});

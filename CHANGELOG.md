@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Web app updates wait for you:** a new version no longer takes over open tabs by itself. It starts when you choose "Update now" or after all tabs were closed (PR #1505).
 - **Phone manuscript tabs reachable by their visible name:** screen readers and voice control announced the short tabs above the chapter under a different name than the one shown (PR #1503).
 - **Faster pull request checks:** unit tests use four workers in CI, the browser tests run in two halves, and build and browser tests start together with the unit tests instead of after them. Every check still has to pass (PR #1502).
 - **App updates no longer discard unsaved changes:** an update used to reload the page even when saving had failed. The page now stays open, says so, and offers to save again or to download the text or the whole project. It reloads only once everything is stored (part of #518) (PR #1499).

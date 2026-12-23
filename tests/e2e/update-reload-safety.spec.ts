@@ -126,9 +126,27 @@ async function setVisibility(page: Page, state: 'visible' | 'hidden'): Promise<v
   }, state);
 }
 
-/** Delivers a newer worker and waits until it has pruned the old caches and taken over the page. */
-async function deployUpdate(page: Page): Promise<void> {
+/** Delivers a newer worker and waits until it is installed. It must not take over by itself. */
+async function deliverUpdate(page: Page): Promise<void> {
   deployment.release();
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration())?.update();
+  });
+  await page.waitForFunction(
+    async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting),
+    undefined,
+    { timeout: 15_000 },
+  );
+}
+
+const staticCaches = (page: Page) =>
+  page.evaluate(async () =>
+    (await window.caches.keys()).filter((name) => name.startsWith('worldscript-static-')),
+  );
+
+/** Applies a delivered worker the way another tab would, and waits until it has taken over this page. */
+async function deployUpdate(page: Page): Promise<void> {
+  await deliverUpdate(page);
   const outcome = await page.evaluate(async () => {
     const taken = new Promise<string>((resolve) => {
       navigator.serviceWorker.addEventListener('controllerchange', () => resolve('taken over'), {
@@ -137,7 +155,7 @@ async function deployUpdate(page: Page): Promise<void> {
       setTimeout(() => resolve('no new worker took over'), 15_000);
     });
     const registration = await navigator.serviceWorker.getRegistration();
-    await registration?.update();
+    registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
     return taken;
   });
   expect(outcome).toBe('taken over');
@@ -162,10 +180,7 @@ const notice = (page: Page) => page.getByTestId('unstored-edits-notice');
 
 /** The old version's caches are already gone here, so the way out must work without them. */
 async function expectWayOut(page: Page): Promise<void> {
-  const caches = await page.evaluate(() => window.caches.keys());
-  expect(caches.filter((name) => name.startsWith('worldscript-static-'))).toEqual([
-    'worldscript-static-v99.0.0',
-  ]);
+  expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
   await expect(notice(page)).toBeVisible();
 
   const download = page.waitForEvent('download');
@@ -190,6 +205,39 @@ async function expectWayOut(page: Page): Promise<void> {
   await expect(editor(page)).toHaveValue(STORED + UNSAVED);
   await expect(notice(page)).toHaveCount(0);
 }
+
+test.describe('App update that nobody has applied yet', () => {
+  test.setTimeout(90_000);
+
+  test('waits next to the running version, survives a reload and starts on request', async ({
+    page,
+  }) => {
+    await startWithStoredText(page);
+    const before = await staticCaches(page);
+    expect(before).toHaveLength(1);
+    await deliverUpdate(page);
+    await editor(page).fill(STORED + UNSAVED);
+    await expectNoReload(page);
+    expect((await staticCaches(page)).sort()).toEqual(
+      [...before, 'worldscript-static-v99.0.0'].sort(),
+    );
+
+    await page.reload();
+    await waitForSpaReady(page);
+    const updateNow = page.getByRole('button', { name: 'Update now' });
+    await expect(updateNow).toBeVisible({ timeout: 15_000 });
+    expect(await staticCaches(page)).toEqual(expect.arrayContaining(before));
+
+    const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
+    await updateNow.click();
+    await reloaded;
+    await waitForSpaReady(page);
+    expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
+    await expect(updateNow).toHaveCount(0);
+    await openManuscript(page);
+    await expect(editor(page)).toHaveValue(STORED + UNSAVED);
+  });
+});
 
 test.describe('App update while an edit is not stored', () => {
   test.setTimeout(90_000);

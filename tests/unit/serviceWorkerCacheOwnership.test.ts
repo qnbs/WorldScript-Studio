@@ -118,6 +118,7 @@ function loadServiceWorker(opts: {
   failAddAllFor?: string;
   failAddAllTimes?: number;
   manifest?: Array<string | { url: string; revision: string }>;
+  hasActiveWorker?: boolean;
 }) {
   const handlers: Record<string, SwHandler> = {};
   // QNBS-v3: real service-worker scripts resolve bare manifest URLs relative to their own script location — the fake needs the same href to detect duplicate-request rejections realistically.
@@ -146,7 +147,7 @@ function loadServiceWorker(opts: {
         clientsClaimCallCount++;
       },
     },
-    registration: { unregister: async () => {} },
+    registration: { active: opts.hasActiveWorker ? {} : null, unregister: async () => {} },
     skipWaiting: () => {
       skipWaitingCallCount++;
     },
@@ -367,6 +368,23 @@ describe('service worker — precache admission gate (#525)', () => {
     await runWaitUntil(getHandler('install'));
     const staticCache = await fakeCaches.open(CURRENT_STATIC);
     expect(await staticCache.match(ADMISSION_MARKER_URL)).toBeTruthy();
+    expect(skipWaitingCalls()).toBe(1);
+  });
+
+  it('an update installs completely and then waits, with the old caches untouched (#485)', async () => {
+    const { getHandler, fakeCaches, skipWaitingCalls } = loadServiceWorker({
+      protocol: 'https:',
+      hostname: 'qnbs.github.io',
+      initialCacheNames: [STALE_STATIC],
+      hasActiveWorker: true,
+    });
+    await runWaitUntil(getHandler('install'));
+    const staticCache = await fakeCaches.open(CURRENT_STATIC);
+    expect(await staticCache.match(ADMISSION_MARKER_URL)).toBeTruthy();
+    expect(skipWaitingCalls()).toBe(0);
+    expect(fakeCaches.names()).toContain(STALE_STATIC);
+
+    await getHandler('message')({ data: { type: 'SKIP_WAITING' } });
     expect(skipWaitingCalls()).toBe(1);
   });
 

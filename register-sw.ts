@@ -22,6 +22,8 @@ declare global {
       deferredInstallPrompt: PWAInstallEvent | null;
       isInstalled: boolean;
       swRegistration: ServiceWorkerRegistration | null;
+      /** Applies the version that is installed and waiting; null when none is. */
+      pendingUpdate: (() => void) | null;
       installApp: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
       checkForUpdate: () => Promise<void>;
       clearCache: () => Promise<void>;
@@ -35,6 +37,7 @@ window.worldScriptPWA = {
   deferredInstallPrompt: null,
   isInstalled: false,
   swRegistration: null,
+  pendingUpdate: null,
 
   async installApp() {
     const prompt = window.worldScriptPWA.deferredInstallPrompt;
@@ -221,38 +224,38 @@ async function teardownServiceWorkerInTauri(): Promise<void> {
   }
 }
 
-// QNBS-v3: extracted from registerServiceWorker to keep that function's own nesting flat — userInitiatedUpdate removed since skipWaiting is now automatic (install event), so controllerchange leads to a reload once every edit is stored; the banner's applyUpdate still works for explicit UX.
+// QNBS-v3 (#485): a new version waits until the user applies it here or every tab is closed. The pending update is kept on window.worldScriptPWA, because the message may mount after the event.
 function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistration): void {
   const announceUpdateAvailable = (worker: ServiceWorker) => {
-    window.dispatchEvent(
-      new CustomEvent('sw-update-available', {
-        detail: {
-          applyUpdate: () => {
-            worker.postMessage({ type: 'SKIP_WAITING' });
-          },
-        },
-      }),
-    );
+    const applyUpdate = () => worker.postMessage({ type: 'SKIP_WAITING' });
+    window.worldScriptPWA.pendingUpdate = applyUpdate;
+    window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { applyUpdate } }));
   };
 
-  const onNewWorkerReady = (worker: ServiceWorker) => {
-    worker.addEventListener('statechange', () => {
+  // Any tab can apply the update, so every tab withdraws its message when that happens.
+  const withdrawUpdate = () => {
+    window.worldScriptPWA.pendingUpdate = null;
+    window.dispatchEvent(new CustomEvent('sw-update-activating'));
+  };
+
+  const followedWorkers = new WeakSet<ServiceWorker>();
+  const followWorker = (worker: ServiceWorker | null) => {
+    if (!worker || followedWorkers.has(worker)) return;
+    followedWorkers.add(worker);
+    const report = () => {
       if (worker.state === 'installed' && navigator.serviceWorker.controller) {
         announceUpdateAvailable(worker);
       }
-    });
+      if (worker.state === 'activating') withdrawUpdate();
+    };
+    worker.addEventListener('statechange', report);
+    report();
   };
 
-  registration.addEventListener('updatefound', () => {
-    const newWorker = registration.installing;
-    if (newWorker) onNewWorkerReady(newWorker);
-  });
-
-  // If a worker is already waiting (e.g. user clicked "Later" earlier),
-  // surface the same toast again on next app start.
-  if (registration.waiting && navigator.serviceWorker.controller) {
-    announceUpdateAvailable(registration.waiting);
-  }
+  registration.addEventListener('updatefound', () => followWorker(registration.installing));
+  // The browser may have found the update before this listener existed, or in an earlier visit.
+  followWorker(registration.installing);
+  followWorker(registration.waiting);
 }
 
 // QNBS-v3: extracted from registerServiceWorker to keep that function's own nesting flat — self-contained, best-effort, non-critical on any failure.
