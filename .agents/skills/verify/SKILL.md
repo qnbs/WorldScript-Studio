@@ -16,7 +16,7 @@ Copy `tests/e2e/verify/main-views.spec.ts` to `tests/e2e/verify/change.spec.ts` 
 - `walk.t('some.key')` gives the visible text in the language of the run. Never hard-code English labels.
 - `walk.open(page, 'sidebar.manuscript')` navigates on phone and desktop.
 - `walk.look(page, '2-name')` takes a screenshot and checks language, theme and sideways overflow.
-- Any console error or uncaught error fails the run. Fix its cause. Do not filter it.
+- Any console error or uncaught error fails the run. Fix its cause. Only an error the flow provokes on purpose may be named with `walk.expectError(/…/)`.
 
 ## 2. Run it on GitHub
 
@@ -26,10 +26,11 @@ Commit the walk on a branch `verify/<topic>` that starts at the change's head, a
 
 ## 3. Look at the pictures
 
-Download the `verify-report` artifact (`gh run download <run> -n verify-report`) and open the screenshots of all eight presentations. Check for:
+Download the `verify-report` artifact (`gh run download <run> -n verify-report`) and open the screenshots under `test-results/verify/`, one folder per presentation. Look at all eight. Check for:
 
 - cut-off or overlapping text, mostly German on the phone
 - unreadable contrast in dark mode, untranslated text
+- messages that cover the text or name a step the screen does not offer
 - the state the user should see, and what they can do next
 
 A green run without looked-at pictures is not a verification.

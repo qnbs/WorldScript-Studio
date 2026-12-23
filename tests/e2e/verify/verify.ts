@@ -23,13 +23,20 @@ function translator(locale: string): Translate {
   };
 }
 
+// A browser remark on the CSP meta tag, not an app error; scripts/smoke-prod-build.mjs treats it the same way.
+const BROWSER_NOTICE = /'frame-ancestors' is ignored when delivered via a <meta> element/;
+
+const LOADING = '.animate-spin:visible';
+
 interface Walk {
   /** The visible text for a locale key in the language of this run. */
   t: Translate;
   /** Opens a view from the sidebar or the phone menu, for example `sidebar.manuscript`. */
   open: (page: Page, key: string) => Promise<void>;
   startBlankProject: (page: Page) => Promise<void>;
-  /** Attaches a screenshot and checks language, theme and that nothing overflows sideways. */
+  /** Names an error the walked flow causes on purpose, such as a refused save. Every other one still fails the run. */
+  expectError: (pattern: RegExp) => void;
+  /** Waits for the view, takes a screenshot and checks language, theme and that nothing overflows sideways. */
   look: (page: Page, name: string) => Promise<void>;
 }
 
@@ -38,10 +45,11 @@ export const test = base.extend<{ walk: Walk }>({
     const language = locale ?? 'en';
     const t = translator(language);
     const problems: string[] = [];
-    await context.addInitScript(
-      (value) => localStorage.setItem('worldscript-language', value),
-      language,
-    );
+    const expected: RegExp[] = [BROWSER_NOTICE];
+    await context.addInitScript((value) => {
+      // A new tab starts as an empty document without storage.
+      if (location.origin !== 'null') localStorage.setItem('worldscript-language', value);
+    }, language);
     context.on('console', (message) => {
       if (message.type() === 'error') problems.push(`console: ${message.text()}`);
     });
@@ -50,6 +58,7 @@ export const test = base.extend<{ walk: Walk }>({
     const label = (key: string) => new RegExp(t(key).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     await use({
       t,
+      expectError: (pattern) => expected.push(pattern),
       open: (page, key) => clickNavItem(page, label(key)),
       startBlankProject: async (page) => {
         await page.goto('/');
@@ -64,13 +73,21 @@ export const test = base.extend<{ walk: Walk }>({
       look: async (page, name) => {
         await expect(page.locator('html')).toHaveAttribute('lang', language);
         await expect(page.locator('body')).toHaveClass(new RegExp(`\\b${colorScheme}-theme\\b`));
-        await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+        // A click needs a moment before the loading sign of the next view appears.
+        await page.waitForTimeout(300);
+        await expect(page.locator(LOADING)).toHaveCount(0);
+        // Menus and views slide in; the picture should show the settled state.
+        await page.waitForTimeout(500);
+        const file = testInfo.outputPath(`${name}.png`);
+        await page.screenshot({ path: file });
+        await testInfo.attach(name, { path: file, contentType: 'image/png' });
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
         expect(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
       },
     });
-    expect(problems, 'errors in the browser console').toEqual([]);
+    const unexpected = problems.filter((text) => !expected.some((pattern) => pattern.test(text)));
+    expect(unexpected, 'errors in the browser console').toEqual([]);
   },
 });
