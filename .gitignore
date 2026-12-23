@@ -95,6 +95,8 @@ public/licenses/
 # .claude/skills/<name> links to the canonical .agents/skills/<name> (docs/AGENT-SKILLS.md).
 .claude/*
 !.claude/skills/
+# Shared guard rails; personal settings stay in settings.local.json.
+!.claude/settings.json
 .lighthouseci/
 
 # Continue IDE config (local dev only)

@@ -19,7 +19,7 @@ If a skill and those sources disagree, the sources win and the skill is fixed.
 | `scripts/check-agent-skills.mjs`     | Validator and adapter generator (`--write`), guarded by `tests/unit/checkAgentSkills.test.ts`                      |
 | `.github/workflows/agent-skills.yml` | Qualifies the layout on Linux and on a default Windows checkout                                                    |
 
-`.claude/` is otherwise ignored. Only `.claude/skills/` is tracked, so personal `settings.local.json` files stay local.
+`.claude/` is otherwise ignored. Only `.claude/skills/` and `.claude/settings.json` are tracked, so personal `settings.local.json` files stay local. `settings.json` holds the shared guard rails for Claude Code: it blocks force pushes and `--no-verify`, and asks before a GitHub release is created, edited or deleted. It matches command text, so it catches mistakes, not deliberate evasion; the tag rules and branch protection on GitHub remain the real barrier.
 
 **Why generated files, not symlinks:** the required _Reviewer Governance Trust Boundary_ check unpacks each PR's tree as untrusted input and refuses any symlink in it, on purpose. Adapters are therefore plain files. The adapter carries the canonical frontmatter, so Claude Code routes on exactly the canonical `name` and `description`; its body tells the agent to read the canonical `SKILL.md`. Body-only edits to a canonical skill need no regeneration; frontmatter edits do, and the check fails until they are regenerated.
 
@@ -43,7 +43,7 @@ Nothing to set up. Adapters are ordinary files, so a default checkout works with
 
 1. **Search first.** Check existing repository skills, personal skills, and official sources ([anthropics/skills](https://github.com/anthropics/skills), the `claude-plugins-official` marketplace). Adopt or adapt before writing a new skill. A skill must add operational value beyond `AGENTS.md` and `docs/`, such as decision rules, environment traps or verification recipes. Do not restate policy.
 2. **Write** `.agents/skills/<name>/SKILL.md`:
-   - The name is lowercase with hyphens, prefixed `worldscript-`, and equal to the folder name. Only a vendored skill pinned in `skills-lock.json` keeps its upstream name; the checker enforces both.
+   - The name is lowercase with hyphens, prefixed `worldscript-`, and equal to the folder name. Exceptions: `verify` (short on purpose, so `/verify` works) and vendored skills pinned in `skills-lock.json`, which keep their upstream name. The checker enforces this.
    - The description says what the skill does, when to use it, and when not to (at most 1,024 characters, no angle brackets).
    - Quote the description (`"…"`) when it contains `: `, ` #` or starts with a YAML indicator such as `-`. Unquoted, ` #` starts a YAML comment and silently cuts the description off for every agent, so the checker rejects it instead of guessing.
    - Keep the body under about 100 lines. Move long references to `references/` one level deep.

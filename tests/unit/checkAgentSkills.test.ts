@@ -196,6 +196,8 @@ describe('repository skill names', () => {
       /demo: repository skills are named worldscript-<topic>/,
     );
     expect(checkAgentSkills(root).join()).not.toMatch(/worldscript-demo:/);
+    // QNBS-v3: the one short name the maintainer chose, so /verify works.
+    expect(checkAgentSkills(fixture({ verify: skill('verify') }, []))).toEqual([]);
     const pinned = fixture({ demo: skill('demo') }, ['demo']);
     expect(checkAgentSkills(pinned)).toEqual([]);
     fs.writeFileSync(path.join(pinned, 'skills-lock.json'), '{ not json');

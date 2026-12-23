@@ -107,7 +107,7 @@ describe('Playwright installs in the workflows', () => {
     // At least the known call sites must be found, so the scan cannot pass vacuously.
     expect(playwrightSteps.length).toBeGreaterThanOrEqual(7);
     expect(new Set(playwrightSteps.map(({ file }) => file))).toEqual(
-      new Set(['ci.yml', 'storybook-debug.yml', 'voice-nightly.yml']),
+      new Set(['ci.yml', 'storybook-debug.yml', 'verify.yml', 'voice-nightly.yml']),
     );
     for (const { file, step } of playwrightSteps) {
       const label = `${file}: ${step.name}`;

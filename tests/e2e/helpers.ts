@@ -23,7 +23,7 @@ export async function clickNavItem(page: Page, name: RegExp): Promise<void> {
   // QNBS-v3: assert the More button is actually clickable before clicking. A floating overlay
   // (e.g. the Copilot FAB) sitting on top would make .click() time out with an opaque
   // "intercepts pointer events" trace; toBeVisible gives a clear failure and absorbs small races.
-  const moreBtn = page.locator('[data-tour="nav-mobile"]').getByRole('button', { name: /More/i });
+  const moreBtn = page.locator('[data-tour="nav-more"]');
   await expect(moreBtn).toBeVisible({ timeout: 8000 });
   await moreBtn.click();
   await page.locator('#sidebar-mobile').waitFor({ state: 'visible' });
