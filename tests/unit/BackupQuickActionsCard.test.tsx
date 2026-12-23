@@ -67,7 +67,10 @@ vi.mock('../../hooks/useTranslation', () => ({
 // Import after mocks
 // ---------------------------------------------------------------------------
 
-import { BackupQuickActionsCard } from '../../components/dashboard/BackupQuickActionsCard';
+import {
+  BackupQuickActionsCard,
+  SETTINGS_CATEGORY_STORAGE_KEY,
+} from '../../components/dashboard/BackupQuickActionsCard';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
 
 // ---------------------------------------------------------------------------
@@ -108,12 +111,13 @@ describe('BackupQuickActionsCard', () => {
 
   it('navigates to settings with backup category when settings button clicked', async () => {
     const user = userEvent.setup();
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    sessionStorage.removeItem(SETTINGS_CATEGORY_STORAGE_KEY);
     render(<BackupQuickActionsCard onNavigate={onNavigate} />);
     await waitFor(() => expect(mockListSnapshots).toHaveBeenCalled());
     await user.click(screen.getByText('dashboard.backup.openSettings'));
     expect(onNavigate).toHaveBeenCalledWith('settings');
-    setItemSpy.mockRestore();
+    expect(sessionStorage.getItem(SETTINGS_CATEGORY_STORAGE_KEY)).toBe('backup');
+    sessionStorage.removeItem(SETTINGS_CATEGORY_STORAGE_KEY);
   });
 
   it('shows an error and starts no download when the export is refused (#553 §2.8)', async () => {
