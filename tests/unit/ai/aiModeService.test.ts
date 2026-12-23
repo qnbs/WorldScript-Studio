@@ -4,7 +4,7 @@
  * notifyLocalModelsReady() behavior, OpenRouter helpers, and getLocalFallbackModel().
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getActiveAiMode,
   getLocalFallbackModel,
@@ -18,6 +18,7 @@ import {
   setOpenRouterConfig,
   shouldRouteLocally,
   shouldUseOpenRouter,
+  subscribeAiMode,
 } from '../../../services/ai/aiModeService';
 import { DEFAULT_OPENROUTER_MODEL_ID } from '../../../services/ai/cloudModelCatalog';
 
@@ -192,5 +193,32 @@ describe('OpenRouter helpers', () => {
   it('getOpenRouterFallbackProvider() returns gemini for hybrid', () => {
     setActiveAiMode('hybrid');
     expect(getOpenRouterFallbackProvider()).toBe('gemini');
+  });
+});
+
+describe('subscribeAiMode', () => {
+  it('reports each real change once and stops after unsubscribing', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeAiMode(listener);
+    setActiveAiMode('hybrid');
+    expect(listener).not.toHaveBeenCalled();
+    setActiveAiMode('local');
+    setActiveAiMode('local');
+    expect(listener.mock.calls).toEqual([['local']]);
+    unsubscribe();
+    setActiveAiMode('cloud');
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches the mode and informs the others when one subscriber fails', () => {
+    const failing = subscribeAiMode(() => {
+      throw new Error('subscriber failed');
+    });
+    const listener = vi.fn(() => getActiveAiMode());
+    const unsubscribe = subscribeAiMode(listener);
+    expect(() => setActiveAiMode('local')).not.toThrow();
+    expect(listener).toHaveReturnedWith('local');
+    failing();
+    unsubscribe();
   });
 });

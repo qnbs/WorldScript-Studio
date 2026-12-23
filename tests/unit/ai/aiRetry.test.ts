@@ -225,3 +225,111 @@ describe('withTransientRetry', () => {
     await expect(promise).resolves.toBe('ok');
   });
 });
+
+describe('retry timing', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    mockClassify.mockReturnValue({ retryable: true, category: 'transient' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Starts a call that always fails; returns the call counter and the settled error. */
+  function failing(error: unknown, options?: Parameters<typeof withTransientRetry>[1]) {
+    const fn = vi.fn().mockRejectedValue(error);
+    const settled = withTransientRetry(fn, options).catch((reason: unknown) => reason);
+    return { fn, settled };
+  }
+
+  it('waits exactly as long as the server asks, not the computed delay', async () => {
+    const { fn, settled } = failing({ retryAfterMs: 5000 }, { baseDelayMs: 1, jitter: false });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fn).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fn).toHaveBeenCalledTimes(2);
+    await settled;
+  });
+
+  it('retries at once when the server asks for no wait', async () => {
+    const { fn } = failing({ retryAfterMs: 0 }, { baseDelayMs: 9000, jitter: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries twice by default and does not wait after the last failure', async () => {
+    const { fn, settled } = failing(new Error('busy'), { baseDelayMs: 100, jitter: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(settled).resolves.toMatchObject({ message: 'busy' });
+  });
+
+  it('spreads the default delay at random', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const { fn } = failing(new Error('busy'));
+    await vi.advanceTimersByTimeAsync(AI_RETRY_BASE_DELAY_MS / 2 - 1);
+    expect(fn).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs each wait under the id of the request', async () => {
+    const { settled } = failing(new Error('busy'), {
+      attempts: 3,
+      baseDelayMs: 100,
+      jitter: false,
+      correlationId: 'req-1',
+    });
+    await vi.runAllTimersAsync();
+    await settled;
+    const shared = { correlationId: 'req-1', of: 3, category: 'transient' };
+    expect(mockLogger.withContext.mock.calls).toEqual([
+      [{ ...shared, attempt: 1, waitMs: 100 }],
+      [{ ...shared, attempt: 2, waitMs: 200 }],
+    ]);
+  });
+
+  it('gives requests without an id different ones', async () => {
+    const first = failing(new Error('busy'));
+    const second = failing(new Error('busy'));
+    await vi.runAllTimersAsync();
+    await Promise.all([first.settled, second.settled]);
+    const calls = mockLogger.withContext.mock.calls as unknown as [{ correlationId: string }][];
+    const ids = calls.map(([context]) => context.correlationId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(2);
+  });
+});
+
+describe('Retry-After values', () => {
+  it.each([
+    ['surrounding spaces', ' 7 ', 7000],
+    ['more than one digit', '12', 12_000],
+    ['digits followed by text', '12 parsecs or so', null],
+    ['text followed by digits', 'soon-ish 12x', null],
+  ])('reads %s', (_name, value, expected) => {
+    expect(parseRetryAfterMs({ retryAfter: value })).toBe(expected);
+  });
+
+  it.each([
+    [
+      'numbers that are not finite',
+      { retryAfterMs: Number.NaN, retryAfter: Number.POSITIVE_INFINITY },
+    ],
+    ['headers without a reader', { headers: {}, response: { headers: {} } }],
+    ['a response without headers', { response: {} }],
+    ['nothing', undefined],
+  ])('finds no hint in %s', (_name, error) => {
+    expect(parseRetryAfterMs(error)).toBeNull();
+  });
+
+  it('asks both places for the retry-after header', () => {
+    const get = vi.fn((name: string) => (name === 'retry-after' ? '3' : null));
+    expect(parseRetryAfterMs({ headers: { get } })).toBe(3000);
+    expect(parseRetryAfterMs({ response: { headers: { get } } })).toBe(3000);
+  });
+});
