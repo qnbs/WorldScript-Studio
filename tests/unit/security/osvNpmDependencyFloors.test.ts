@@ -35,20 +35,17 @@ function referencesResolvedVersion(reference: string, versions: string[]): boole
 // The expiry every OSV waiver was requalified for on 2026-11-11 (#1163, #1164); the 2026-12-07 additions share it.
 const WAIVER_EXPIRY = '2027-01-31T00:00:00Z';
 // The reviewed advisories; any other ID needs its own review before it may be waived.
-// Requalified 2026-11-11, except the last three, which were reviewed and added on 2026-12-07 (#1163).
+// Requalified 2026-11-11, except RUSTSEC-2026-0543, which was reviewed and added on 2026-12-07 (#1163).
 // GHSA-gcqx-w48m-w2h4 (deepmerge) left the set on 2026-12-07: the advisory was withdrawn on 2026-11-16.
 // RUSTSEC-2024-0429 (glib) and RUSTSEC-2024-0370 (proc-macro-error) left it on 2026-12-08: the Tauri 2.13 line removed both crates' affected versions (#573).
 // GHSA-c6wh-w8c3-cv3g (glob) left it on 2026-12-21: the advisory's range was narrowed to >=14.0.0 <14.0.6, and no locked copy is in it.
+// The four glob and minimatch advisories left it on 2026-12-23: overrides moved every affected copy to a fixed major (#1163).
 const REQUALIFIED_WAIVER_IDS = [
   'RUSTSEC-2026-0370',
   'RUSTSEC-2026-0371',
   'RUSTSEC-2026-0372',
   'GHSA-mrhx-c7xc-m3w5',
-  'GHSA-3g3m-2fjr-6pw4',
-  'GHSA-g3hv-75wg-m249',
   'RUSTSEC-2026-0543',
-  'GHSA-qxr8-q827-836c',
-  'GHSA-c859-jr93-m5j4',
 ];
 
 // Active `ignoreUntil` values of one [[IgnoredVulns]] block. OSV reads only uncommented keys, so a commented-out line must not satisfy the expiry check.
@@ -122,66 +119,50 @@ const waivedAdvisories: Array<
     affectedSamples: ['3.25.76', '4.6.5'],
     unaffectedSamples: ['4.6.6', '4.6.7'],
   },
+];
+
+// Waivers retired on 2026-12-23 (#1163). No parent's range admits the fixed major yet, so only the overrides keep these copies out.
+const overriddenAdvisories: Array<
+  AffectedRule & {
+    id: string;
+    override: [selector: string, range: string];
+    affectedSamples: string[];
+    unaffectedSamples: string[];
+  }
+> = [
   {
     id: 'GHSA-3g3m-2fjr-6pw4',
     name: 'glob',
     introduced: '9.0.0',
     fixed: '14.0.2',
-    reviewedCopies: ['10.5.0', '11.1.0', '13.0.6'],
-    reviewedParents: {
-      '10.5.0': ['test-exclude'],
-      '11.1.0': ['workbox-build'],
-      '13.0.6': [
-        '@jest/reporters',
-        '@joshwooding/vite-plugin-react-docgen-typescript',
-        'jest-config',
-        'jest-runtime',
-      ],
-    },
+    override: ['glob@>=9', '>=14.0.6 <15'],
     affectedSamples: ['9.0.0', '10.5.0', '13.0.6', '14.0.1'],
-    unaffectedSamples: ['7.2.3', '8.1.0', '14.0.2', '14.0.3'],
+    unaffectedSamples: ['7.2.3', '8.1.0', '14.0.2', '14.0.6'],
+  },
+  {
+    id: 'GHSA-qxr8-q827-836c',
+    name: 'glob',
+    introduced: '13.0.5',
+    fixed: '14.0.6',
+    override: ['glob@>=9', '>=14.0.6 <15'],
+    affectedSamples: ['13.0.5', '13.0.6', '14.0.5'],
+    unaffectedSamples: ['7.2.3', '11.1.0', '13.0.4', '14.0.6'],
   },
   {
     id: 'GHSA-g3hv-75wg-m249',
     name: 'minimatch',
     introduced: '7.0.0',
     fixed: '11.0.1',
-    reviewedCopies: ['10.2.6', '9.0.9'],
-    reviewedParents: {
-      '10.2.6': ['@stryker-mutator/core', 'glob', 'test-exclude'],
-      '9.0.9': ['glob'],
-    },
+    override: ['minimatch@>=7', '>=11.0.8 <12'],
     affectedSamples: ['7.0.0', '9.0.9', '10.2.6', '11.0.0'],
-    unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1', '11.0.4'],
-  },
-  // Reviewed 2026-12-07 (#1163): fixed only in a new major that no parent's range admits.
-  {
-    id: 'GHSA-qxr8-q827-836c',
-    name: 'glob',
-    introduced: '13.0.5',
-    fixed: '14.0.6',
-    reviewedCopies: ['13.0.6'],
-    reviewedParents: {
-      '13.0.6': [
-        '@jest/reporters',
-        '@joshwooding/vite-plugin-react-docgen-typescript',
-        'jest-config',
-        'jest-runtime',
-      ],
-    },
-    affectedSamples: ['13.0.5', '13.0.6', '14.0.5'],
-    unaffectedSamples: ['7.2.3', '11.1.0', '13.0.4', '14.0.6'],
+    unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1'],
   },
   {
     id: 'GHSA-c859-jr93-m5j4',
     name: 'minimatch',
     introduced: '7.4.0',
     fixed: '11.0.8',
-    reviewedCopies: ['10.2.6', '9.0.9'],
-    reviewedParents: {
-      '10.2.6': ['@stryker-mutator/core', 'glob', 'test-exclude'],
-      '9.0.9': ['glob'],
-    },
+    override: ['minimatch@>=7', '>=11.0.8 <12'],
     affectedSamples: ['7.4.0', '9.0.9', '10.2.6', '11.0.7'],
     unaffectedSamples: ['3.1.5', '5.1.9', '7.3.0', '11.0.8'],
   },
@@ -285,8 +266,8 @@ describe('OSV npm dependency floors', () => {
     ).toBe(true);
   });
 
-  it('classifies versions against the exact affected range of each waived advisory', () => {
-    for (const rule of waivedAdvisories) {
+  it('classifies versions against the exact affected range of each advisory', () => {
+    for (const rule of [...waivedAdvisories, ...overriddenAdvisories]) {
       for (const version of rule.affectedSamples) {
         expect(isAffected(version, rule), `${rule.name}@${version} must be affected`).toBe(true);
       }
@@ -294,6 +275,14 @@ describe('OSV npm dependency floors', () => {
         expect(isAffected(version, rule), `${rule.name}@${version} must be unaffected`).toBe(false);
       }
     }
+  });
+
+  it.each(overriddenAdvisories)('keeps every copy affected by $id out of the lockfile', (rule) => {
+    const [selector, range] = rule.override;
+    expect(workspace.overrides?.[selector]).toBe(range);
+    const resolved = resolvedVersions(rule.name);
+    expect(resolved.length).toBeGreaterThan(0);
+    expect(resolved.filter((version) => isAffected(version, rule))).toEqual([]);
   });
 
   it('keeps every waived advisory tied to its affected copies and parent packages', () => {

@@ -113,6 +113,11 @@ overrides:
   undici: ">=7.30.4 <8" # CVE-2026-139849, CVE-2026-133890, CVE-2026-141996 and others (fixed 7.30.4); dev-only
   puppeteer-core: ">=25.16.0 <26"
   zod@^4: ">=4.6.6 <5"
+  # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4: fixed only in new majors that
+  # no parent's range admits yet. Jest, workbox-build, test-exclude and Stryker call only functions that stayed the same.
+  # The selectors leave glob 7 and minimatch 3 / 5 alone, which are outside the affected ranges. Dev and build tooling only.
+  glob@>=9: ">=14.0.6 <15"
+  minimatch@>=7: ">=11.0.8 <12"
   # GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing, published 2026-12-15): fixed 6.3.2 / 7.8.6; transitive dev and build tooling.
   semver@^6: ">=6.3.2 <7"
   semver@^7: ">=7.8.6 <8"
