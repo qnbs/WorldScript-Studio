@@ -20,7 +20,9 @@ vi.mock('../../services/unsavedCopy', () => ({
   downloadManuscriptText: h.text,
   downloadProjectCopy: h.project,
 }));
-vi.mock('../../components/ui/PWAComponents', () => ({ PWAUpdateToast: () => <p>update toast</p> }));
+vi.mock('../../components/ui/PWAComponents', () => ({
+  PWAUpdateToast: () => <button type="button">update toast</button>,
+}));
 vi.mock('../../hooks/useTranslation', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 import { appStoreRef } from '../../app/storeRef';
@@ -135,4 +137,11 @@ describe('UpdateNotices', () => {
       );
     },
   );
+
+  it('moves the keyboard focus from the normal update message as well', () => {
+    render(<UpdateNotices />);
+    screen.getByText('update toast').focus();
+    act(() => noteOutdatedProject());
+    expect(document.activeElement).toBe(screen.getByTestId('outdated-project-notice'));
+  });
 });

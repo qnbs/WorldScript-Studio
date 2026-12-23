@@ -358,6 +358,23 @@ describe('saveAutosaveSnapshotCanonical', () => {
     expect(authority.commitCanonicalProjectEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a conversion that only the re-evaluation made (#480)', async () => {
+    const authority = makeScriptedAuthority({
+      admissions: [
+        { status: 'ABSENT' },
+        { status: 'NOT_ADMITTED', classification: 'LEGACY_UNVERSIONED' },
+      ],
+      creates: [{ status: 'CONFLICT' }],
+      migrations: [{ status: 'COMMITTED', generation: 'migrated-generation' }],
+    });
+    const onMigrated = vi.fn();
+
+    const result = await saveAutosaveSnapshotCanonical(snapshot(), authority, {}, onMigrated);
+
+    expect(result).toEqual({ status: 'CONFLICT' });
+    expect(onMigrated.mock.calls).toEqual([['migrated-generation']]);
+  });
+
   it('requires CURRENT after a successful migration and refuses a second state transition', async () => {
     const authority = makeScriptedAuthority({
       admissions: [

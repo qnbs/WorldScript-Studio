@@ -306,15 +306,20 @@ export async function saveAutosaveSnapshotCanonical(
   /** Told as soon as this call converted an older format, even if saving the edit fails afterwards. */
   onMigrated: (generation: ProjectSourceGeneration) => void = () => undefined,
 ): Promise<CanonicalAutosaveResult> {
-  const first = await evaluateOnce(snapshot, authority, options);
+  const evaluate = async (): Promise<Evaluation> => {
+    const evaluation = await evaluateOnce(snapshot, authority, options);
+    if (evaluation.outcome === 'REEVALUATE' && evaluation.migratedTo !== undefined)
+      onMigrated(evaluation.migratedTo);
+    return evaluation;
+  };
+  const first = await evaluate();
   if (first.outcome === 'FINAL') return first.result;
   if (first.migratedTo !== undefined) {
-    onMigrated(first.migratedTo);
     // This tab's own migration changed the stored text, so its baseline moves along.
     return finishAfterMigration(snapshot, authority, { ...options, baseline: first.migratedTo });
   }
   // QNBS-v3: exactly one re-evaluation per invocation -- a second-pass state that would need yet another reload stops as CONFLICT; the next ordinary debounce cycle retries naturally.
-  const second = await evaluateOnce(snapshot, authority, options);
+  const second = await evaluate();
   if (second.outcome !== 'FINAL') return { status: 'CONFLICT' };
   return second.result;
 }

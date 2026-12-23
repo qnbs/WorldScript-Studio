@@ -1,4 +1,4 @@
-import { type FC, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type FC, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { isProjectOutdated, subscribeProjectOutdated } from '../../services/browserProjectBaseline';
 import { Button } from './Button';
@@ -30,7 +30,9 @@ const OutdatedProjectNotice: FC<{ takeFocus: boolean }> = ({ takeFocus }) => {
 };
 
 /** QNBS-v3 (#480): another tab saved a newer project, so saving again cannot help here; that notice comes first. */
-export const RecoveryNotice: FC = () => {
+export const RecoveryNotice: FC<{ otherwise?: ReactNode }> = ({
+  otherwise = <UnstoredEditsNotice />,
+}) => {
   const outdated = useSyncExternalStore(subscribeProjectOutdated, isProjectOutdated);
   const holder = useRef<HTMLDivElement>(null);
   const [hadFocus, setHadFocus] = useState(false);
@@ -44,7 +46,7 @@ export const RecoveryNotice: FC = () => {
   );
   return (
     <div ref={holder} className="contents">
-      {outdated ? <OutdatedProjectNotice takeFocus={hadFocus} /> : <UnstoredEditsNotice />}
+      {outdated ? <OutdatedProjectNotice takeFocus={hadFocus} /> : otherwise}
     </div>
   );
 };
