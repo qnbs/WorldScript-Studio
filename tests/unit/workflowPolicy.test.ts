@@ -669,6 +669,21 @@ describe('Tauri release workflow policy', () => {
     expect((qualityBlock.match(/pnpm exec vitest run/g) ?? []).length).toBe(1);
   });
 
+  // QNBS-v3: the shard list and the --shard total must agree, or part of the suite silently never runs.
+  it('runs every E2E shard and requires the job in the aggregator', () => {
+    const e2eBlock = extractJobBlock(workflowSource, 'e2e');
+    const shards =
+      e2eBlock
+        .match(/^ {8}shard: \[([\d, ]+)\]$/m)?.[1]
+        ?.split(',')
+        .map(Number) ?? [];
+    const total = Number(e2eBlock.match(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)\n/)?.[1]);
+    expect(total).toBeGreaterThan(1);
+    expect(shards).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+    expect(e2eBlock).toMatch(/fail-fast: false/);
+    expect(extractJobBlock(workflowSource, 'ci-success')).toMatch(/needs\.e2e\.result/);
+  });
+
   it('builds once plain and once for the bundle report, without a Codecov upload', () => {
     const buildBlock = extractJobBlock(workflowSource, 'build');
     expect(extractStepBlock(buildBlock, 'Bundle analysis (rollup visualizer)')).toContain(

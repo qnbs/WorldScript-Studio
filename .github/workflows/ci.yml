@@ -1,7 +1,7 @@
 # ============================================================
 # WorldScript Studio – CI/CD Pipeline
-# security → quality (lint, i18n, tsgo, vitest+coverage) → build (+chunk budget, rollup analyze)
-#   ├→ e2e | storybook (parallel) ; lighthouse after build
+# security → in parallel: quality (lint, i18n, tsgo, vitest+coverage) | build (+chunk budget, rollup analyze)
+#   | e2e (2 shards) | storybook ; VRT + lighthouse after build ; ci-success requires all gating jobs
 # deploy (main): needs ci-success → GitHub Pages
 # ============================================================
 
@@ -412,8 +412,9 @@ jobs:
       # QNBS-v3: no retry — a first-attempt failure remains visible instead of being masked as a pass.
       # --no-experimental-webstorage disables Node 24's native Web Storage API for deterministic setup.
       # QNBS-v3: both outputFile paths explicit in this one invocation — never relying on vitest.config.ts's own reporter-tuple default, which could silently drift independently of this exact command.
+      # QNBS-v3: hosted runners have 4 cores; vitest.config.ts stays at one worker for the low-memory development machine.
       - name: Unit tests (Vitest, no retry)
-        run: pnpm exec vitest run --coverage --reporter=json --reporter=junit --outputFile.json=test-results.json --outputFile.junit=reports/junit.xml
+        run: pnpm exec vitest run --coverage --maxWorkers=4 --reporter=json --reporter=junit --outputFile.json=test-results.json --outputFile.junit=reports/junit.xml
         env:
           NODE_OPTIONS: "--no-experimental-webstorage --max-old-space-size=4096"
           CI: "true"
@@ -648,7 +649,7 @@ jobs:
     name: 🏗️ Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [quality]
+    needs: [security]
     # QNBS-v3: attestations + id-token for SLSA build provenance on main.
     permissions:
       contents: read
@@ -840,14 +841,18 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # ----------------------------------------------------------
-  # 5. E2E: Playwright (after quality gate, parallel with build)
+  # 5. E2E: Playwright (two shards, parallel with quality and build)
   # ----------------------------------------------------------
   e2e:
-    name: 🎭 E2E Tests (Playwright)
+    name: 🎭 E2E Tests (Playwright ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     # QNBS-v3: 29 tests × 2 browser-projects × retries:2 sequential → can exceed 30 min; raised to 50.
     timeout-minutes: 50
-    needs: [quality]
+    needs: [security]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -879,7 +884,7 @@ jobs:
         run: bash scripts/ci/playwright-install.sh chromium
 
       - name: Run E2E tests
-        run: pnpm run test:e2e
+        run: pnpm run test:e2e --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
           # QNBS-v3: Skip VRT in E2E job — visual regression is handled by the dedicated
@@ -890,7 +895,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: tests/e2e/html-report/
           if-no-files-found: warn
           retention-days: 7
@@ -900,7 +905,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-junit
+          name: e2e-junit-${{ matrix.shard }}
           path: tests/e2e/results/junit.xml
           if-no-files-found: warn
           retention-days: 7
@@ -914,7 +919,7 @@ jobs:
           files: tests/e2e/results/junit.xml
           disable_search: true
           flags: e2e
-          name: playwright-e2e
+          name: playwright-e2e-${{ matrix.shard }}
           fail_ci_if_error: false
 
   # ----------------------------------------------------------
@@ -927,7 +932,7 @@ jobs:
     name: 🔬 E2E Deep Coverage (feature-flag matrix)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [quality]
+    needs: [security]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1123,7 +1128,7 @@ jobs:
     timeout-minutes: 25
     # QNBS-v3: Storybook remains advisory until ten genuine first-attempt runs establish stability.
     continue-on-error: true
-    needs: [quality]
+    needs: [security]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

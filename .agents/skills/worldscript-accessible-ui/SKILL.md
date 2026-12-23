@@ -53,7 +53,7 @@ Automated accessibility checks are necessary but not sufficient.
    - Mobile Chrome and chromium projects. Run `axe` through `@axe-core/playwright` on the open surface: no serious or critical findings.
    - Scope locators to the component. Settings has its own search box.
    - Touch scrolling in headless Chromium: `Input.synthesizeScrollGesture` does not scroll. Use CDP `Input.dispatchTouchEvent` (touchStart, about 10 touchMove, touchEnd).
-   - Check the `e2e-junit` artifact to confirm which tests ran and which were skipped.
+   - Check the `e2e-junit-1` and `e2e-junit-2` artifacts to confirm which tests ran and which were skipped.
 4. **Manual checks:** one keyboard-only pass on desktop, and a TalkBack or NVDA spot check when roles or names change.
 5. **Real device:** maintainer check in the installed PWA. Report it as `REAL_DEVICE_PENDING` until done; never imply it.
 
