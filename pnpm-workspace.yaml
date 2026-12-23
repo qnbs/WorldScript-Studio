@@ -110,6 +110,7 @@ overrides:
   "jest-serializer-html>diffable-html": "-"
   dompurify: ">=3.5.0 <4"
   "@babel/core": ">=7.29.6 <8"
+  "@stryker-mutator/instrumenter>@babel/core": ">=8.0.1 <9" # Stryker 10 needs Babel 8 (#764); everything else stays on 7, see above
   undici: ">=7.30.4 <8" # CVE-2026-139849, CVE-2026-133890, CVE-2026-141996 and others (fixed 7.30.4); dev-only
   puppeteer-core: ">=25.16.0 <26"
   zod@^4: ">=4.6.6 <5"
