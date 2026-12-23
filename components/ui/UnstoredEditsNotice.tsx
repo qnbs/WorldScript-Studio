@@ -23,6 +23,7 @@ export const UnstoredEditsNotice: FC = () => {
   const saving = status === 'saving';
 
   const saveAgain = async () => {
+    if (saving) return;
     setMessage('');
     await retryUpdateReload();
     // Reached only when the page did not reload.
@@ -56,7 +57,12 @@ export const UnstoredEditsNotice: FC = () => {
         </p>
       </div>
       <div className="flex flex-wrap gap-2 mt-3">
-        <Button onClick={() => void saveAgain()} disabled={saving}>
+        {/* Not `disabled`: that would drop the keyboard focus while saving. */}
+        <Button
+          onClick={() => void saveAgain()}
+          aria-disabled={saving}
+          className="aria-disabled:opacity-50"
+        >
           {t(saving ? 'pwa.unstored.saving' : 'pwa.unstored.saveAgain')}
         </Button>
         <Button variant="secondary" onClick={() => keepCopy(downloadManuscriptText)}>

@@ -20,12 +20,18 @@ interface Deployment {
 
 async function startDeployment(target: string): Promise<Deployment> {
   let released = false;
+  const { hostname, port } = new URL(target);
   const server = http.createServer((request, response) => {
     const upstream = http.request(
-      new URL(request.url ?? '/', target),
-      { method: request.method, headers: { ...request.headers, 'accept-encoding': 'identity' } },
+      {
+        hostname,
+        port,
+        path: request.url,
+        method: request.method,
+        headers: { ...request.headers, 'accept-encoding': 'identity' },
+      },
       (reply) => {
-        const isWorker = new URL(request.url ?? '/', target).pathname.endsWith('/sw.js');
+        const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
         if (!released || !isWorker) {
           response.writeHead(reply.statusCode ?? 502, reply.headers);
           reply.pipe(response);

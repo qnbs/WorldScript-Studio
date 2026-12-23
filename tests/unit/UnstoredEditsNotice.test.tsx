@@ -59,10 +59,15 @@ describe('UnstoredEditsNotice', () => {
     expect(screen.getByRole('status').textContent).toBe('pwa.unstored.stillFailing');
   });
 
-  it('cannot start a second save while one is running', () => {
+  it('keeps the focus but starts no second save while one is running', () => {
     h.status = 'saving';
     render(<UnstoredEditsNotice />);
-    expect((button('saving') as HTMLButtonElement).disabled).toBe(true);
+    const saving = button('saving');
+    expect(saving.getAttribute('aria-disabled')).toBe('true');
+    saving.focus();
+    expect(document.activeElement).toBe(saving);
+    fireEvent.click(saving);
+    expect(h.retry).not.toHaveBeenCalled();
   });
 
   it('offers the text and the whole project from the current state', () => {
