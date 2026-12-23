@@ -297,6 +297,7 @@ describe('updateWhenStored (#485)', () => {
       start.mock.invocationCallOrder[0] as number,
     );
     expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('updating');
 
     await reloadForUpdate('save');
     expect(reload).toHaveBeenCalledTimes(1);
@@ -351,6 +352,13 @@ describe('updateWhenStored (#485)', () => {
     await updateWhenStored(start);
     expect(flush).toHaveBeenCalledWith(state);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start the new version during a factory reset', async () => {
+    resetting.mockReturnValue(true);
+    await updateWhenStored(start);
+    expect(start).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('offers the update again when the new version does not start', async () => {

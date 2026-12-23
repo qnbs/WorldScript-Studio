@@ -142,7 +142,7 @@ export const PWAUpdateToast: FC = () => {
   const status = useSyncExternalStore(subscribeUpdateReload, getUpdateReloadStatus);
   const updating = status === 'updating';
 
-  if (!isUpdateAvailable) return null;
+  if (!isUpdateAvailable && !updating) return null;
 
   return (
     // QNBS-v3 (Visual Maturity #E, DS-6): a solid surface replaces a translucent one, matching Toast's (PR C) and PWAInstallBanner's now-solid treatment above — same floating-notification pattern, missed here because this file wasn't in PR C's scope.

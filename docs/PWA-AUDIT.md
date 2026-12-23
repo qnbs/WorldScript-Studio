@@ -375,7 +375,7 @@ Update hardening must refactor this path **in place** or explicitly retire repla
 
 A new version installs and then waits: only a first install activates at once. Open tabs keep their version and its cached files until the user chooses **Update now** in one of them, or until all tabs are closed. Each tab then stores its edits before it reloads, and stays open if that fails.
 
-Still open: applying the update in one tab does not yet ask the other tabs first.
+**Update now** first stores this tab's edits. It then needs a lock that every tab shares while it holds unstored edits (`app/unstoredEditsLock.ts`), so the new version cannot start while another tab still has something to lose; the message says so instead. Browsers without Web Locks skip that question, and each tab still protects its own edits before it reloads.
 
 Target update state model:
 

@@ -164,27 +164,33 @@ function attempt(mode: 'save' | 'confirm'): Promise<void> {
 
 /** True when the new version has already taken over, so this page may go on to reload. */
 async function newVersionTookOver(start: () => Promise<void>): Promise<boolean> {
-  const started = await whenNoTabHasUnstoredEdits(() => startWithin(start), OTHER_TABS_MS);
+  let started = false;
+  const allTabsStored = await whenNoTabHasUnstoredEdits(async () => {
+    started = await startsInTime(start);
+  }, OTHER_TABS_MS);
   // The takeover may have been reported while this attempt was still active.
   if (!startNewVersion) return true;
-  setStatus(started ? 'idle' : 'otherTab');
+  if (!allTabsStored) setStatus('otherTab');
+  // Otherwise the message stays until the page reloads.
+  else if (!started) setStatus('idle');
   return false;
 }
 
-/** Ends when the new version starts, or after a limit, so no tab waits for it for ever. */
-async function startWithin(start: () => Promise<void>): Promise<void> {
+/** False when the new version has not started after a while, so no tab waits for it for ever. */
+async function startsInTime(start: () => Promise<void>): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, START_MS);
+  const limit = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), START_MS);
   });
-  await Promise.race([start(), limit]);
+  const started = await Promise.race([start().then(() => true), limit]);
   clearTimeout(timer);
+  return started;
 }
 
 async function attemptReload(mode: 'save' | 'confirm'): Promise<void> {
   try {
     let stored = await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving());
-    if (stored && startNewVersion) {
+    if (stored && startNewVersion && !isFactoryResetInProgress()) {
       stopWaitingForStoredEdits();
       if (!(await newVersionTookOver(startNewVersion))) return;
       // The user may have typed while the new version started.

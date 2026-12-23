@@ -609,6 +609,7 @@
   "pwa.shareReceivedTitle": "התקבל תוכן משותף",
   "pwa.updateAvailable": "עדכון זמין",
   "pwa.updateDescription": "גרסה חדשה של WorldScript Studio מוכנה.",
+  "pwa.updateOtherTab": "בכרטיסייה אחרת יש עדיין שינויים שלא נשמרו. יש לשמור אותם שם או לסגור את הכרטיסייה, ואז לנסות שוב.",
   "pwa.updateNow": "עדכון עכשיו",
   "pwa.wentOffline": "אתם לא מקוונים. כתיבה ושמירה עדיין עובדות.",
   "pwa.unstored.title": "השינויים האחרונים שלך עדיין לא נשמרו",

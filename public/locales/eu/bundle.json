@@ -609,6 +609,7 @@
   "pwa.shareReceivedTitle": "Jasotako eduki partekatua",
   "pwa.updateAvailable": "Eguneratzea eskuragarri",
   "pwa.updateDescription": "WorldScript Studio-ren bertsio berri bat prest dago.",
+  "pwa.updateOtherTab": "Beste fitxa batek gorde gabeko aldaketak ditu oraindik. Gorde itzazu han edo itxi fitxa hori, eta saiatu berriro.",
   "pwa.updateNow": "Eguneratu orain",
   "pwa.wentOffline": "Lineaz kanpo zaude. Idatzi eta gordetzeak funtzionatzen du oraindik.",
   "pwa.unstored.title": "Zure azken aldaketak oraindik ez dira gorde",
