@@ -38,14 +38,23 @@ export const DEFAULT_NORMALIZED_ACCESSIBILITY: NormalizedAccessibilitySettings =
   comfortableTargets: false,
 };
 
-/** Merge unknown/partial persisted accessibility with defaults and enforce schema (hydration-safe). */
+/**
+ * Merge unknown/partial persisted accessibility with defaults and enforce schema (hydration-safe).
+ * A value the schema rejects falls back to its own default; the user's other choices stay.
+ */
 export function normalizeAccessibilitySettings(input: unknown): NormalizedAccessibilitySettings {
   const merged: Record<string, unknown> = {
     ...DEFAULT_NORMALIZED_ACCESSIBILITY,
     ...(typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}),
   };
   const parsed = accessibilitySettingsSchema.safeParse(merged);
-  return parsed.success ? parsed.data : DEFAULT_NORMALIZED_ACCESSIBILITY;
+  if (parsed.success) return parsed.data;
+  const rejected = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+  const accepted = Object.entries(merged).filter(([key]) => !rejected.has(key));
+  return accessibilitySettingsSchema.parse({
+    ...DEFAULT_NORMALIZED_ACCESSIBILITY,
+    ...Object.fromEntries(accepted),
+  });
 }
 
 export function accessibilityPresetDefaults(
