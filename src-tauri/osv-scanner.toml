@@ -1,6 +1,6 @@
 # osv-scanner ignore list for src-tauri/Cargo.lock + crates/Cargo.lock + pnpm-lock.yaml
 # All entries have been evaluated and accepted by the maintainer.
-# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163) / 2026-12-08 (glib and proc-macro-error retired with the Tauri 2.13 line, #573 / 2026-12-23 (glob and minimatch retired through overrides, #1163)
+# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163) / 2026-12-08 (glib and proc-macro-error retired with the Tauri 2.13 line, #573 / 2026-12-23 (glob and minimatch retired through overrides, zod 3 retired with the Codecov bundle plugin, zbus family and chrono extended to 2027-04-30 by the owner, #1163)
 
 # ─── GTK3 Rust bindings (Linux WebKit stack) ────────────────────────────────
 ## RUSTSEC-2024-0411..0420 were removed on 2026-09-20 after the exact CI
@@ -34,17 +34,17 @@
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0370"
-ignoreUntil = "2027-01-31T00:00:00Z"
+ignoreUntil = "2027-04-30T00:00:00Z"
 reason = "zvariant 5.12.0 / 4.2.0: unmaintained (merged into zbus 6.0); no CVE or fix. Linux-only via Tauri notification/single-instance (zbus ^5 on every plugin line) and a never-compiled keyring weak edge in crates/Cargo.lock"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0371"
-ignoreUntil = "2027-01-31T00:00:00Z"
+ignoreUntil = "2027-04-30T00:00:00Z"
 reason = "zbus_names 4.3.2 / 3.0.0: unmaintained (merged into zbus 6.0); no CVE or fix. Same Linux-only Tauri plugin path and never-compiled keyring weak edge as RUSTSEC-2026-0370"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0372"
-ignoreUntil = "2027-01-31T00:00:00Z"
+ignoreUntil = "2027-04-30T00:00:00Z"
 reason = "zvariant_derive 5.12.0 / 4.2.0: unmaintained (macros provided by zbus 6.0); no CVE or fix. Same Linux-only Tauri plugin path and never-compiled keyring weak edge as RUSTSEC-2026-0370"
 
 # ─── chrono (lockfile-only optional edge) ────────────────────────────────────
@@ -57,7 +57,7 @@ reason = "zvariant_derive 5.12.0 / 4.2.0: unmaintained (macros provided by zbus 
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
-ignoreUntil = "2027-01-31T00:00:00Z"
+ignoreUntil = "2027-04-30T00:00:00Z"
 reason = "chrono 0.4.44: unmaintained notice, no CVE or fix. Lockfile-only optional edge of serde_with 3.21.0 (via tauri-utils, default features only); cargo tree finds no path to chrono on any target, so no build compiles it"
 
 # ─── unic-* Unicode data crates (retired) ────────────────────────────────────
@@ -88,26 +88,19 @@ reason = "chrono 0.4.44: unmaintained notice, no CVE or fix. Lockfile-only optio
 # metadata dates 0.6.1 to 2026-09-11; a direct 0.6.0/0.6.1 tarball comparison confirmed the
 # extraction fix's `assertPathSafe`/`lstat` rejection of pre-existing symlink components.
 
-# ─── npm development tooling without a compatible fix (2026-11-05, #1146 / #1163) ───
-# ACCEPTED TIME-BOUNDED VULNERABILITIES, NOT FIXES. OSV filters an IgnoredVulns entry for the
-# whole advisory, not for one version, lockfile or call site. The guard around the wider waiver is
-# tests/unit/security/osvNpmDependencyFloors.test.ts: it fails when an affected copy, an affected
-# copy's parent package, or a production path appears, or when no affected copy is left (stale
-# waiver). Full per-advisory record, alternatives and re-check trigger: AUDIT.md (2026-11-05), which
-# records the original 2026-11-30 expiry; the 2026-11-11 requalification is recorded in #1163 / #1164.
-# Every entry expires on 2027-01-31 at the latest: the earlier entries were requalified on 2026-11-11
-# with unchanged copies and parents, and the chrono, glob and minimatch entries were added on
-# 2026-12-07 (#1163). Next requalification by 2027-01-15; remove an entry as soon as a parent ships a fix.
+# ─── npm waivers (none active) ───────────────────────────────────────────────
+# The last npm waiver was retired on 2026-12-23. tests/unit/security/osvNpmDependencyFloors.test.ts pins the
+# exact waiver set, and a new npm waiver also needs a record there with its reviewed copies and parents.
+# The remaining Rust waivers expire on 2027-04-30. Next requalification by 2027-04-15; remove an entry as
+# soon as a parent ships a fix.
 
 ## GHSA-gcqx-w48m-w2h4 (deepmerge 4.3.1) was removed on 2026-12-07: the advisory was withdrawn
 ## on 2026-11-16 (OSV and GitHub advisory records), and from then on every scan listed it as an
 ## unused ignore (a warning; the scanner still exits 0 on it). deepmerge 4.3.1 remains in
 ## pnpm-lock.yaml; if the advisory is ever re-published, the scan flags it again.
 
-[[IgnoredVulns]]
-id = "GHSA-mrhx-c7xc-m3w5"
-ignoreUntil = "2027-01-31T00:00:00Z"
-reason = "zod <4.6.6 (high, memory exhaustion validating oversized constrained collections), fixed only in 4.6.6. Resolved affected copy: 3.25.76 via @codecov/bundler-plugin-core 2.0.1 (^3.22.4) <- @codecov/vite-plugin, which validates its own build-time options. All Zod 4 consumers are overridden to >=4.6.6 <5 and are the only Zod reachable from production roots."
+## GHSA-mrhx-c7xc-m3w5 (zod <4.6.6) was removed on 2026-12-23: the only affected copy, 3.25.76, came through
+## @codecov/vite-plugin, which was removed (#1163). The override keeps Zod 4 at >=4.6.6 <5.
 
 ## GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c (glob), GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (minimatch) were
 ## removed on 2026-12-23 (#1163): the overrides in pnpm-workspace.yaml move every affected copy to glob 14 and

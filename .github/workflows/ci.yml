@@ -649,7 +649,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [quality]
-    # QNBS-v3: attestations + id-token for SLSA build provenance on main; id-token also authenticates the Codecov bundle upload (#607).
+    # QNBS-v3: attestations + id-token for SLSA build provenance on main.
     permissions:
       contents: read
       attestations: write
@@ -695,14 +695,10 @@ jobs:
       - name: Bundle chunk size budget
         run: pnpm run bundle:budget
 
-      # QNBS-v3 (#607): no CODECOV_TOKEN here; the plugin authenticates with the job's GitHub OIDC token, or uploads tokenless where the job has none.
-      - name: Bundle analysis (rollup visualizer + Codecov)
+      - name: Bundle analysis (rollup visualizer)
         run: pnpm run analyze
         env:
           NODE_ENV: production
-          CODECOV_BUNDLE_ANALYSIS: 'true'
-          # QNBS-v3: PR head SHA (not GitHub's synthetic merge commit) so Bundle Analysis attributes to the same commit reviewers see; falls back to github.sha on main pushes.
-          CODECOV_BUNDLE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Upload bundle analysis HTML
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

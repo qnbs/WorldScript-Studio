@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Build tooling without Zod 3:** the Codecov plugin for bundle statistics was removed because it still required a Zod version with a known flaw. It was only used while building; the app was not affected. Four notices about unmaintained Rust packages without a known flaw stay accepted until 2027-04-30 (part of #1163 and #1164) (PR #1495).
 - **Four security exceptions fewer:** development tools now use the fixed `glob` 14 and `minimatch` 11, so the accepted exceptions for four medium advisories are gone. Neither library is part of the app (PR #1485).
 - **`es-toolkit` 1.54.0 (GHSA-mc5p-3gj7-h877) and no more `domutils`:** neither is part of the app. `es-toolkit` belongs to the chart library `recharts`, which the app does not import. `domutils` came with an unused snapshot helper of the Storybook test tool, which is now left out (PR #1480).
 - **`fflate` 0.8.4 (CVE-2026-142183):** a crafted ZIP archive could block the program for a long time while unpacking. The library comes with the DOCX and PDF export, which only create files and never unpack them, so the app was not affected (PR #1478).

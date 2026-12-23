@@ -1,5 +1,16 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-23 owner decision on the last five OSV waivers (#1163, #1164).** The owner chose to remove
+`@codecov/vite-plugin` and to extend the other four waivers to 2027-04-30.
+
+- **`zod` 3 (GHSA-mrhx-c7xc-m3w5) retired:** the only affected copy, 3.25.76, came through the plugin. No
+  npm waiver is left, and the guard test fails if an affected copy returns. Codecov no longer receives
+  bundle statistics; `pnpm run bundle:budget` stays the blocking size gate.
+- **Extended, not fixed:** `RUSTSEC-2026-0370`, `-0371`, `-0372` (zbus family) and `RUSTSEC-2026-0543`
+  (`chrono`). All four are "unmaintained" notices without a CVE. The newest stable Tauri notification and
+  single-instance plugins still require zbus 5, and no build compiles `chrono`.
+- **Next requalification by 2027-04-15.**
+
 **2026-12-23 Mutation tests run again: Stryker 10.1.1 with Vitest 5 (#764).** Stryker 9.6.1 does not
 support Vitest 5: it rated mutants as survived without running a test, and every score was an invalid
 0.00. Stryker supports Vitest 5 since 10.1.0. 10.2.0 was younger than the seven-day release age.
