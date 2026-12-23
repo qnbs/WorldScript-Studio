@@ -6,6 +6,7 @@ import { expect, test } from './verify';
 const editor = (page: Page) => page.getByTestId('manuscript-editor-textarea').first();
 
 test('an outdated tab warns and offers the writer a copy', async ({ context, walk }) => {
+  walk.expectError(/StaleProjectWriterError/);
   const first = await context.newPage();
   await walk.startBlankProject(first);
   await walk.open(first, 'sidebar.manuscript');
