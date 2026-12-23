@@ -1,3 +1,4 @@
+import { abortableLines } from './ai/abortableLines';
 import {
   isAbortError,
   LocalServerError,
@@ -330,7 +331,7 @@ export async function streamOllama(
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? '';
 
-    for (const line of lines) {
+    for (const line of abortableLines(lines, opts.signal)) {
       const trimmed = line.trim();
       if (!trimmed) continue;
       const event = trimmed.startsWith('data: ') ? trimmed.slice(6) : trimmed;

@@ -244,6 +244,22 @@ describe('streamOllama', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it('delivers nothing more from the same read once it is cancelled (#1488)', async () => {
+    const oneRead = [{ response: 'one' }, { response: 'two' }, { done: true }]
+      .map((event) => JSON.stringify(event))
+      .join('\n');
+    vi.mocked(fetch).mockResolvedValueOnce(makeStreamResponse([oneRead]));
+    const controller = new AbortController();
+    const onChunk = vi.fn(() => controller.abort());
+    const onDone = vi.fn();
+
+    await expect(
+      streamOllama('prompt', { model: 'llama3', signal: controller.signal }, { onChunk, onDone }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onChunk.mock.calls).toEqual([['one']]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it('ignores malformed JSON lines without crashing', async () => {
     const lines = ['not-json', JSON.stringify({ response: 'ok' }), JSON.stringify({ done: true })];
     vi.mocked(fetch).mockResolvedValueOnce(makeStreamResponse(lines));
