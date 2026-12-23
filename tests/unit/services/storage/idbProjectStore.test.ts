@@ -100,6 +100,17 @@ describe('idbProjectStore', () => {
       expect(result.accessibility.focusIndicators).toBe(true);
     });
 
+    it('keeps the stored accessibility choices when one of them is unreadable', () => {
+      const result = normalizePersistedSettings({
+        accessibility: { highContrast: true, largeText: true, colorBlindMode: 'achromatopsia' },
+      });
+      expect(result.accessibility).toMatchObject({
+        highContrast: true,
+        largeText: true,
+        colorBlindMode: 'none',
+      });
+    });
+
     it('normalizes privacy settings with defaults', () => {
       const result = normalizePersistedSettings({
         privacy: {
