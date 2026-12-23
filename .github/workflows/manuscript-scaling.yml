@@ -17,47 +17,50 @@ concurrency:
 
 jobs:
   scale:
-    name: ${{ matrix.browser }} mirror=${{ matrix.mirror }}
+    name: A/B ${{ matrix.browser }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { browser: chromium, mirror: 'on', words: '1000,5000,25000,50000,100000' }
-          - { browser: chromium, mirror: 'off', words: '1000,5000,25000,50000,100000' }
-          - { browser: firefox, mirror: 'on', words: '1000,25000,100000' }
-          - { browser: firefox, mirror: 'off', words: '1000,25000,100000' }
-          - { browser: webkit, mirror: 'on', words: '1000,25000,100000' }
-          - { browser: webkit, mirror: 'off', words: '1000,25000,100000' }
+        browser: [firefox, chromium, webkit]
     env:
       BROWSER: ${{ matrix.browser }}
+      OLD_EDITOR: 78f936fe0f0af695d4f4daddeab8ef9f984fe119
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # The apt mirror has stalled installs for 40+ minutes on these runners; a stalled install fails here
-      # instead of eating the job.
       - name: Install the Playwright browser and its system packages
         timeout-minutes: 20
         run: pnpm exec playwright install --with-deps "$BROWSER"
-      # Unminified so the CPU profile names functions; still a production React build.
-      - name: Build the production web app without minification
+      # Both builds differ only in the editor component; the runs alternate on one machine.
+      - name: Build the new and the old editor
         run: |
           pnpm run build --minify false
-          # Fail closed if minification stayed on: the CPU profile would then name nothing useful.
-          test "$(wc -l < "$(ls -S dist/assets/index-*.js | head -1)")" -gt 1000
-      - name: Run the scaling scenario
+          mv dist dist-new
+          git fetch --depth 1 origin "$OLD_EDITOR"
+          git checkout "$OLD_EDITOR" -- components/manuscript/ManuscriptEditor.tsx
+          grep -q renderedContent components/manuscript/ManuscriptEditor.tsx
+          pnpm run build --minify false
+          mv dist dist-old
+      - name: Alternate the scaling scenario
         env:
-          PERF_WORDS: ${{ matrix.words }}
-          PERF_MIRROR: ${{ matrix.mirror }}
-          PERF_OUT: ${{ runner.temp }}/perf
-        run: pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project "$BROWSER"
+          PERF_WORDS: '100000'
+        run: |
+          for round in 1 2 3; do
+            for version in old new; do
+              rm -rf dist
+              cp -r "dist-$version" dist
+              echo "ROUND $round $version"
+              PERF_OUT="$RUNNER_TEMP/perf/$version-$round" pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project "$BROWSER"
+            done
+          done
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: manuscript-scaling-${{ matrix.browser }}-mirror-${{ matrix.mirror }}
+          name: manuscript-ab-${{ matrix.browser }}
           path: ${{ runner.temp }}/perf
           if-no-files-found: warn
