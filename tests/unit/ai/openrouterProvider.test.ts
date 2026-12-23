@@ -215,6 +215,20 @@ describe('streamOpenRouter()', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it('delivers nothing more from the same read once it is cancelled (#1488)', async () => {
+    const oneRead = [sseLine('one'), sseLine('two')].join('\n');
+    global.fetch = vi.fn().mockResolvedValue(makeStreamResponse([oneRead]));
+    const controller = new AbortController();
+    const onChunk = vi.fn(() => controller.abort());
+    const onDone = vi.fn();
+
+    await expect(
+      streamOpenRouter('x', { ...baseOpts, signal: controller.signal }, { onChunk, onDone }, 'key'),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onChunk.mock.calls).toEqual([['one']]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
   it('skips malformed SSE chunks', async () => {
     const chunks: string[] = [];
     const callbacks: AIStreamCallbacks = { onChunk: (text) => chunks.push(text) };

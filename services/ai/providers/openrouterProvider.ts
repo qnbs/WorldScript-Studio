@@ -21,6 +21,7 @@
 import type { AIRequestOptions, AIStreamCallbacks } from '../../aiProviderService';
 import { sanitizePromptValue } from '../../aiUtils';
 import { createLogger } from '../../logger';
+import { abortableLines } from '../abortableLines';
 import type { OPENROUTER_FREE_MODEL_FALLBACK } from '../cloudModelCatalog';
 import { isOpenRouterFreeModel } from '../openrouterModels';
 
@@ -345,7 +346,7 @@ export async function streamOpenRouter(
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
 
-        for (const line of lines) {
+        for (const line of abortableLines(lines, opts.signal)) {
           if (!line.startsWith('data: ') || line === 'data: [DONE]') continue;
           try {
             const json = JSON.parse(line.slice(6)) as {
