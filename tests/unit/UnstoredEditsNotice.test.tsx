@@ -26,6 +26,7 @@ vi.mock('../../hooks/useTranslation', () => ({ useTranslation: () => ({ t: (k: s
 import { appStoreRef } from '../../app/storeRef';
 import { UnstoredEditsNotice } from '../../components/ui/UnstoredEditsNotice';
 import { UpdateNotices } from '../../components/ui/UpdateNotices';
+import { noteLoadedProject, noteOutdatedProject } from '../../services/browserProjectBaseline';
 
 const setStatus = (status: string) =>
   act(() => {
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.status = 'idle';
   h.listeners.clear();
+  noteLoadedProject(null);
   h.text.mockReset();
   appStoreRef.current = { getState: () => state as never, dispatch: vi.fn() as never };
 });
@@ -98,5 +100,16 @@ describe('UpdateNotices', () => {
     setStatus('blocked');
     expect(screen.queryByText('update toast')).toBeNull();
     expect(screen.getByTestId('unstored-edits-notice')).toBeTruthy();
+  });
+
+  it('puts a newer project from another tab first and still offers the copies (#480)', () => {
+    h.status = 'blocked';
+    render(<UpdateNotices />);
+    act(() => noteOutdatedProject());
+    expect(screen.queryByTestId('unstored-edits-notice')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('desktop.staleWriter.title');
+    expect(screen.getByRole('button', { name: 'error.startup.reload' })).toBeTruthy();
+    fireEvent.click(button('downloadText'));
+    expect(h.text).toHaveBeenCalledWith(state);
   });
 });

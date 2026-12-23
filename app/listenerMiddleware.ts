@@ -18,6 +18,7 @@ import { statusActions } from '../features/status/statusSlice';
 import { writerActions } from '../features/writer/writerSlice';
 import { DEFAULT_OPENROUTER_MODEL_ID } from '../services/ai/cloudModelCatalog';
 import { ecoModeService } from '../services/ai/ecoModeService';
+import { isProjectOutdated } from '../services/browserProjectBaseline';
 import { extractStoryCodex, saveStoryCodex } from '../services/codexService';
 import { checkStorageHealth } from '../services/dbInitialization';
 import {
@@ -202,6 +203,8 @@ async function notifyAutosaveProjectFailure(
   dispatch: NotifyDispatch,
 ): Promise<void> {
   if (error instanceof StaleProjectWriterError) {
+    // The browser shows its own notice for this, with a way to keep the edits (#480).
+    if (isProjectOutdated()) return;
     await notifyStaleWriterOnce(error, dispatch);
     return;
   }

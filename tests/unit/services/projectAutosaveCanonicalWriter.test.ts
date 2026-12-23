@@ -611,6 +611,79 @@ describe('saveAutosaveSnapshotCanonical replacement (#553 a10)', () => {
   });
 });
 
+// QNBS-v3 (#480): `baseline` is the stored project a tab knows; two calls with their own baselines are two tabs.
+describe('saveAutosaveSnapshotCanonical with a baseline', () => {
+  const save = (authority: IdbProjectCanonicalAuthority, title: string, baseline: string) =>
+    saveAutosaveSnapshotCanonical(snapshot({ title }), authority, { baseline });
+  const storedTitle = async (authority: IdbProjectCanonicalAuthority) => {
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    return decodedRaw === null ? null : (JSON.parse(decodedRaw) as { title: string }).title;
+  };
+  const generationOf = (result: CanonicalAutosaveResult): string => {
+    if (!('generation' in result)) throw new Error(`not saved: ${result.status}`);
+    return result.generation;
+  };
+
+  it('lets one tab save again and again', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    let baseline = generationOf(await save(authority, 'One', 'ABSENT'));
+    baseline = generationOf(await save(authority, 'Two', baseline));
+    generationOf(await save(authority, 'Three', baseline));
+    expect(await storedTitle(authority)).toBe('Three');
+  });
+
+  it('refuses a tab that loaded an older project and leaves the newer one untouched', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    const loadedByBoth = generationOf(await save(authority, 'Old', 'ABSENT'));
+    await save(authority, 'Newer', loadedByBoth);
+    expect(await save(authority, 'Outdated', loadedByBoth)).toEqual({ status: 'OUTDATED' });
+    const replacement = await saveAutosaveSnapshotCanonical(
+      snapshot({ title: 'Imported' }),
+      authority,
+      { baseline: loadedByBoth, replacement: true },
+    );
+    expect(replacement).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('Newer');
+  });
+
+  it('refuses a second new tab after the first one created the project', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await save(authority, 'First', 'ABSENT');
+    expect(await save(authority, 'Second', 'ABSENT')).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('First');
+  });
+
+  it('does not bring back a project that another tab deleted', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    expect(await save(authority, 'Deleted', 'known-before')).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBeNull();
+  });
+
+  it('migrates and saves an older project format, but not over another tab', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    expect(await save(authority, 'Outdated', 'another-version')).toEqual({ status: 'OUTDATED' });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    const loaded = computeProjectSourceGeneration(decodedRaw ?? '');
+    const migrated = await save(authority, 'Migrated', loaded);
+    expect(migrated.status).toBe('MIGRATED_AND_SAVED');
+    expect((await save(authority, 'Next', generationOf(migrated))).status).toBe('SAVED');
+  });
+
+  it('keeps saving after a restore whose text is formatted differently', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    const baseline = generationOf(await save(authority, 'Before', 'ABSENT'));
+    const restored = snapshot({ title: 'Restored' });
+    const replacementRaw = JSON.stringify(JSON.parse(buildInitialCanonicalRaw(restored)), null, 2);
+    const result = await saveAutosaveSnapshotCanonical(restored, authority, {
+      baseline,
+      replacement: true,
+      replacementRaw,
+    });
+    expect((await save(authority, 'After', generationOf(result))).status).toBe('SAVED');
+  });
+});
+
 // The version noted at startup and the one the canonical authority reads are computed separately, so both must agree on the same record (#480).
 describe('baselineOfStoredProject', () => {
   it('claims nothing about a record that cannot be written as text', () => {

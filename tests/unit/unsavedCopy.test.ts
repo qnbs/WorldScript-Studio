@@ -39,6 +39,8 @@ describe('copies of unstored edits (#518)', () => {
     'services/projectCanonicalEgress.ts',
     'components/ui/UnstoredEditsNotice.tsx',
     'components/ui/UpdateNotices.tsx',
+    'components/ui/RecoveryNotice.tsx',
+    'components/ui/RecoveryNoticeFrame.tsx',
   ])('%s loads nothing on demand', (file) => {
     expect(readFileSync(file, 'utf8')).not.toMatch(/\bimport\(/);
   });

@@ -34,7 +34,7 @@ import versionControlReducer, {
   versionControlActions,
 } from '../../features/versionControl/versionControlSlice';
 import writerReducer, { writerActions } from '../../features/writer/writerSlice';
-import { noteLoadedProject } from '../../services/browserProjectBaseline';
+import { noteLoadedProject, noteOutdatedProject } from '../../services/browserProjectBaseline';
 import {
   _editorEpochForTest,
   _resetEditorProjectGenerationForTest,
@@ -570,6 +570,18 @@ describe('auto-save project listener', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]?.title).toBe('desktop.staleWriter.title');
     expect(errors[0]?.description).toBe('desktop.staleWriter.description');
+  });
+
+  it('leaves the message to the outdated-project notice in the browser (#480)', async () => {
+    noteOutdatedProject();
+    mockPersistProjectAutosaveSnapshot.mockRejectedValueOnce(
+      new StaleProjectWriterError('p-stale-browser'),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('Outdated edit'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(store.getState().status.notifications.filter((n) => n.type === 'error')).toEqual([]);
+    expect(store.getState().status.saving).toBe('idle');
   });
 
   it('does not write a project that startup only loaded (#480)', async () => {

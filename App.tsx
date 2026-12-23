@@ -38,9 +38,9 @@ import { DuckDbMigrationBanner } from './components/ui/DuckDbMigrationBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { Modal } from './components/ui/Modal';
 import { OfflineIndicator, PWAInstallBanner } from './components/ui/PWAComponents';
+import { RecoveryNotice } from './components/ui/RecoveryNotice';
 import { Spinner } from './components/ui/Spinner';
 import { ToastProvider } from './components/ui/Toast';
-import { UnstoredEditsNotice } from './components/ui/UnstoredEditsNotice';
 import { UpdateNotices } from './components/ui/UpdateNotices';
 import { ViewErrorBoundary } from './components/ui/ViewErrorBoundary';
 import { VersionControlPanel } from './components/VersionControlPanel';
@@ -276,7 +276,7 @@ const WelcomeScreen: FC<WelcomeScreenProps> = ({ onExit, loadingLabel }) => (
       </Suspense>
     </ErrorBoundary>
     <ErrorBoundary onReset={() => {}}>
-      <UnstoredEditsNotice />
+      <RecoveryNotice />
     </ErrorBoundary>
   </>
 );
