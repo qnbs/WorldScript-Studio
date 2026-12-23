@@ -28,6 +28,8 @@ const NON_STRING_PLAIN =
   /^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
 const STRING_KEYS = new Set(['name', 'description']);
 export const SKILL_PREFIX = 'worldscript-';
+// QNBS-v3: the maintainer chose this short name so that /verify works; every other repository skill keeps the prefix.
+const UNPREFIXED_SKILLS = new Set(['verify']);
 const SKILLS_LOCK = 'skills-lock.json';
 const LOCK_VERSION = 2;
 // Excluded from computedHash by the skills CLI (vercel-labs/skills README, "Lock File Content Hash").
@@ -384,7 +386,9 @@ function lockProblems(root, name, entry) {
 }
 
 function prefixProblem(name, vendored) {
-  if (name.startsWith(SKILL_PREFIX) || vendored.has(name)) return [];
+  const allowed =
+    name.startsWith(SKILL_PREFIX) || UNPREFIXED_SKILLS.has(name) || vendored.has(name);
+  if (allowed) return [];
   return [
     `${name}: repository skills are named ${SKILL_PREFIX}<topic>; only skills pinned in ${SKILLS_LOCK} keep an upstream name`,
   ];
