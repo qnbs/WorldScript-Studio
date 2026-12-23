@@ -33,6 +33,7 @@ export const UnstoredEditsNotice: FC = () => {
       title={t('pwa.unstored.title')}
       description={t('pwa.unstored.description')}
       message={message}
+      onMessage={setMessage}
       busy={saving}
       action={
         // Not `disabled`: that would drop the keyboard focus while saving.

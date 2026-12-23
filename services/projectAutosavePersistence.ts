@@ -45,6 +45,7 @@ export async function persistProjectAutosaveSnapshot(
       snapshot,
       undefined,
       baseline === null ? options : { ...options, baseline },
+      noteSavedProject,
     );
     if (result.status === 'OUTDATED') {
       noteOutdatedProject();

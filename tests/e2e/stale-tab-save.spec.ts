@@ -18,6 +18,8 @@ async function openManuscript(page: Page): Promise<void> {
 }
 
 async function writeAndSave(page: Page, text: string): Promise<void> {
+  // The label of an earlier save stays for two seconds.
+  await expect(saved(page)).toHaveCount(0, { timeout: 15_000 });
   await editor(page).fill(text);
   await expect(saved(page)).toBeVisible({ timeout: 15_000 });
 }

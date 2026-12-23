@@ -204,26 +204,18 @@ async function commitSnapshot(
   return result;
 }
 
-/** What is stored now, or null when nothing needs comparing: the record is refused anyway or no baseline is known. */
-async function storedVersion(
-  admission: CanonicalProjectAdmission,
-  authority: IdbProjectCanonicalAuthority,
-  options: CanonicalAutosaveOptions,
-): Promise<ProjectBaseline | null> {
+/** What is stored now, or null when it is not comparable here: the migration compares an older format itself, anything else is refused anyway. */
+function storedVersion(admission: CanonicalProjectAdmission): ProjectBaseline | null {
   // QNBS-v3: an absent project may have been deleted by another tab; writing it back would undo that.
   if (admission.status === 'ABSENT') return 'ABSENT';
-  if (admission.status === 'CURRENT') return admission.generation;
-  if (options.baseline === undefined || admission.classification !== 'LEGACY_UNVERSIONED')
-    return null;
-  // QNBS-v3: a record that turns CURRENT after this read is no longer eligible for migration and is compared again then.
-  const { decodedRaw } = await authority.loadCanonicalProjectEgress();
-  return decodedRaw === null ? null : computeProjectSourceGeneration(decodedRaw);
+  return admission.status === 'CURRENT' ? admission.generation : null;
 }
 
 async function handleLegacyUnversioned(
   authority: IdbProjectCanonicalAuthority,
+  options: CanonicalAutosaveOptions,
 ): Promise<Evaluation> {
-  const migrated = await authority.commitLegacyToV1Migration();
+  const migrated = await authority.commitLegacyToV1Migration(options.baseline);
   if (migrated.status === 'COMMITTED') return reevaluate(migrated.generation);
   if (migrated.status === 'CONFLICT') return final({ status: 'CONFLICT' });
   if (migrated.status === 'NOT_ELIGIBLE') {
@@ -282,7 +274,7 @@ async function evaluateOnce(
   options: CanonicalAutosaveOptions,
 ): Promise<Evaluation> {
   const admission = await authority.loadCanonicalProjectAdmission();
-  const stored = await storedVersion(admission, authority, options);
+  const stored = storedVersion(admission);
   if (stored !== null && isOutdated(options, stored)) return final({ status: 'OUTDATED' });
   switch (admission.status) {
     case 'ABSENT':
@@ -299,7 +291,7 @@ async function evaluateOnce(
       );
     case 'NOT_ADMITTED':
       if (admission.classification === 'LEGACY_UNVERSIONED') {
-        return await handleLegacyUnversioned(authority);
+        return await handleLegacyUnversioned(authority, options);
       }
       return final(resultForNonAdmittedClassification(admission.classification));
     case 'GENERATION_CONTRADICTION':
@@ -311,10 +303,13 @@ export async function saveAutosaveSnapshotCanonical(
   snapshot: ProjectData,
   authority: IdbProjectCanonicalAuthority = idbProjectCanonicalAuthority,
   options: CanonicalAutosaveOptions = {},
+  /** Told as soon as this call converted an older format, even if saving the edit fails afterwards. */
+  onMigrated: (generation: ProjectSourceGeneration) => void = () => undefined,
 ): Promise<CanonicalAutosaveResult> {
   const first = await evaluateOnce(snapshot, authority, options);
   if (first.outcome === 'FINAL') return first.result;
   if (first.migratedTo !== undefined) {
+    onMigrated(first.migratedTo);
     // This tab's own migration changed the stored text, so its baseline moves along.
     return finishAfterMigration(snapshot, authority, { ...options, baseline: first.migratedTo });
   }

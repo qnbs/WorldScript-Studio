@@ -670,6 +670,39 @@ describe('saveAutosaveSnapshotCanonical with a baseline', () => {
     expect((await save(authority, 'Next', generationOf(migrated))).status).toBe('SAVED');
   });
 
+  it('does not convert an older format that another tab saved after the first look', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    const loaded = computeProjectSourceGeneration(decodedRaw ?? '');
+    const readAdmission = authority.loadCanonicalProjectAdmission.bind(authority);
+    vi.spyOn(authority, 'loadCanonicalProjectAdmission').mockImplementationOnce(async () => {
+      const admission = await readAdmission();
+      await seedProjectRecord(authority, { data: { ...legacyRecordPayload(), title: 'Newer' } });
+      return admission;
+    });
+    expect(await save(authority, 'Outdated', loaded)).toEqual({ status: 'OUTDATED' });
+    expect(await storedTitle(authority)).toBe('Newer');
+  });
+
+  it('reports its own conversion even when saving the edit fails afterwards', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data: legacyRecordPayload() });
+    const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+    let baseline = computeProjectSourceGeneration(decodedRaw ?? '');
+    vi.spyOn(authority, 'commitCanonicalProjectEdit').mockRejectedValueOnce(new Error('disk full'));
+    const failing = saveAutosaveSnapshotCanonical(
+      snapshot({ title: 'Edited' }),
+      authority,
+      { baseline },
+      (generation) => {
+        baseline = generation;
+      },
+    );
+    await expect(failing).rejects.toThrow('disk full');
+    expect((await save(authority, 'Edited', baseline)).status).toBe('SAVED');
+  });
+
   it('keeps saving after a restore whose text is formatted differently', async () => {
     const authority = new IdbProjectCanonicalAuthority();
     const baseline = generationOf(await save(authority, 'Before', 'ABSENT'));

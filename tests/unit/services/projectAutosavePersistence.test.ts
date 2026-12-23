@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectData } from '../../../features/project/projectSlice';
 
 const h = vi.hoisted(() => ({
+  onMigrated: (_generation: string) => {},
   isTauriRuntime: vi.fn(() => false),
   projectAuthority: vi.fn((): 'fs' | 'idb' | undefined => undefined),
   saveProject: vi.fn(async (_project: unknown, _options?: unknown) => {}),
@@ -32,8 +33,15 @@ vi.mock('../../../services/storageService', () => ({
 }));
 
 vi.mock('../../../services/projectAutosaveCanonicalWriter', () => ({
-  saveAutosaveSnapshotCanonical: (snapshot: unknown, _authority: unknown, options?: unknown) =>
-    h.saveAutosaveSnapshotCanonical(snapshot, options),
+  saveAutosaveSnapshotCanonical: (
+    snapshot: unknown,
+    _authority: unknown,
+    options?: unknown,
+    onMigrated?: (generation: string) => void,
+  ) => {
+    if (onMigrated) h.onMigrated = onMigrated;
+    return h.saveAutosaveSnapshotCanonical(snapshot, options);
+  },
   assertCanonicalAutosaveSucceeded: (result: { status: string; generation?: string }) => {
     if (!['SAVED', 'CREATED', 'MIGRATED_AND_SAVED'].includes(result.status)) {
       throw new Error(`Canonical autosave did not commit (${result.status})`);
@@ -309,6 +317,15 @@ describe('persistProjectAutosaveSnapshot in several browser tabs (#480)', () => 
     await expect(persistProjectAutosaveSnapshot(snapshot)).rejects.toThrow(StaleProjectWriterError);
     expect(projectBaseline()).toBe('loaded');
     expect(isProjectOutdated()).toBe(true);
+  });
+
+  it('knows its own format conversion even when the save fails afterwards', async () => {
+    h.saveAutosaveSnapshotCanonical.mockImplementation(async () => {
+      h.onMigrated('converted');
+      return { status: 'VERIFICATION_FAILED', reason: 'edit' };
+    });
+    await expect(persistProjectAutosaveSnapshot(snapshot)).rejects.toThrow('VERIFICATION_FAILED');
+    expect(projectBaseline()).toBe('converted');
   });
 
   it('is no longer outdated once a save succeeds again', async () => {

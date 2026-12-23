@@ -110,7 +110,9 @@ export type CommitCanonicalProjectEditResult =
 export type CommitLegacyToV1MigrationResult =
   | Exclude<CommitCanonicalProjectEditResult, { status: 'NOT_ADMITTED_FOR_WRITE' }>
   // QNBS-v3: distinct from NOT_ADMITTED_FOR_WRITE -- this path exists specifically for LEGACY_UNVERSIONED sources, so an already-CURRENT (or FUTURE/MALFORMED) document is "not eligible for migration", not "refused write authority".
-  | { status: 'NOT_ELIGIBLE'; classification: string };
+  | { status: 'NOT_ELIGIBLE'; classification: string }
+  /** The record is not the one the caller knows, so its edit must not follow the migration (#480). */
+  | { status: 'OUTDATED' };
 
 export type CreateCanonicalProjectResult =
   | { status: 'CREATED'; generation: ProjectSourceGeneration }
@@ -359,6 +361,30 @@ interface DecodedProjectSnapshot {
   } | null;
 }
 
+/** Why this record must not be converted by the caller, or null when it may be. */
+function refuseMigration(
+  decoded: NonNullable<DecodedProjectSnapshot['decoded']>,
+  parsedGeneration: ProjectGenerationRecord | null,
+  baseline: ProjectBaseline | undefined,
+): CommitLegacyToV1MigrationResult | null {
+  const classification = classifyRawProjectVersionFromParsed(decoded.currentRaw, decoded.payload);
+  if (classification !== 'LEGACY_UNVERSIONED') {
+    return { status: 'NOT_ELIGIBLE', classification };
+  }
+  if (parsedGeneration?.migrated) {
+    return {
+      status: 'NOT_ELIGIBLE',
+      classification: `GENERATION_CONTRADICTION:${classification}`,
+    };
+  }
+
+  // QNBS-v3 (#480): compared on the very record that is converted; the raw-bytes fence of the commit then covers every later write.
+  if (baseline !== undefined && baseline !== computeProjectSourceGeneration(decoded.currentRaw)) {
+    return { status: 'OUTDATED' };
+  }
+  return null;
+}
+
 export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
   /** Reads, decrypts/decompresses, and classifies the current canonical project record. Never writes anything. */
   async loadCanonicalProjectAdmission(): Promise<CanonicalProjectAdmission> {
@@ -555,22 +581,16 @@ export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
    * migrating and durably committing it would let a stale pre-contract-shaped write silently
    * supersede the already-migrated canonical generation.
    */
-  async commitLegacyToV1Migration(): Promise<CommitLegacyToV1MigrationResult> {
+  async commitLegacyToV1Migration(
+    baseline?: ProjectBaseline,
+  ): Promise<CommitLegacyToV1MigrationResult> {
     const { rawRecordSnapshot, projectRecordPresent, parsedGeneration, decoded } =
       await this.readDecodedProjectSnapshot();
     if (!projectRecordPresent) return { status: 'NOT_ELIGIBLE', classification: 'ABSENT' };
     if (!decoded) return { status: 'NOT_ELIGIBLE', classification: 'MALFORMED' };
 
-    const classification = classifyRawProjectVersionFromParsed(decoded.currentRaw, decoded.payload);
-    if (classification !== 'LEGACY_UNVERSIONED') {
-      return { status: 'NOT_ELIGIBLE', classification };
-    }
-    if (parsedGeneration?.migrated) {
-      return {
-        status: 'NOT_ELIGIBLE',
-        classification: `GENERATION_CONTRADICTION:${classification}`,
-      };
-    }
+    const refusal = refuseMigration(decoded, parsedGeneration, baseline);
+    if (refusal) return refusal;
 
     // QNBS-v3: recognize + verify against PROJECT_SCHEMA_V1 + stamp + revalidate (contract §2.4, steps 1-4) -- a pure byte-splice overlay, so no-loss is structural, not a separate check.
     const admission = admitCanonicalProjectDocument(decoded.currentRaw, importedProjectJsonSchema);

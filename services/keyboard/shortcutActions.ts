@@ -100,6 +100,19 @@ export async function performShortcutAction(
   }
 }
 
+function notifyManualSaveFailed(dispatch: AppDispatch, translate: I18nTranslate): void {
+  // QNBS-v3 (#480): this message asks for a reload, which would lose the edits; the outdated-project notice offers a copy first.
+  if (isProjectOutdated()) return;
+  dispatch(
+    statusActions.addNotification({
+      type: 'error',
+      title: translate('palette.shortcut.saveFailedTitle'),
+      // QNBS-v3 (#553): technical persistence details stay in the sanitized log; the UI exposes only localized recovery guidance.
+      description: translate('error.db.invalidState'),
+    }),
+  );
+}
+
 async function flushProjectSave(
   dispatch: AppDispatch,
   getState: () => RootState,
@@ -157,15 +170,6 @@ async function flushProjectSave(
   } catch (error) {
     logger.error('Manual save shortcut failed:', error);
     dispatch(statusActions.setSavingStatus('idle'));
-    // QNBS-v3 (#480): this message asks for a reload, which would lose the edits; the outdated-project notice offers a copy first.
-    if (isProjectOutdated()) return;
-    dispatch(
-      statusActions.addNotification({
-        type: 'error',
-        title: translate('palette.shortcut.saveFailedTitle'),
-        // QNBS-v3 (#553): technical persistence details stay in the sanitized log; the UI exposes only localized recovery guidance.
-        description: translate('error.db.invalidState'),
-      }),
-    );
+    notifyManualSaveFailed(dispatch, translate);
   }
 }

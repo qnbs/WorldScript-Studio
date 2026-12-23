@@ -82,7 +82,7 @@ describe('UnstoredEditsNotice', () => {
     expect(h.project).toHaveBeenCalledWith(state);
   });
 
-  it('reports a copy that could not be created', () => {
+  it('reports a copy that could not be created', async () => {
     h.status = 'blocked';
     h.text.mockImplementation(() => {
       throw new Error('refused');
@@ -90,6 +90,11 @@ describe('UnstoredEditsNotice', () => {
     render(<UnstoredEditsNotice />);
     fireEvent.click(button('downloadText'));
     expect(screen.getByRole('status').textContent).toBe('pwa.unstored.copyFailed');
+    // The answer to a later attempt replaces it, and a copy that works clears it.
+    await act(async () => fireEvent.click(button('saveAgain')));
+    expect(screen.getByRole('status').textContent).toBe('pwa.unstored.stillFailing');
+    fireEvent.click(button('downloadProject'));
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 });
 
@@ -108,8 +113,26 @@ describe('UpdateNotices', () => {
     act(() => noteOutdatedProject());
     expect(screen.queryByTestId('unstored-edits-notice')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('desktop.staleWriter.title');
-    expect(screen.getByRole('button', { name: 'error.startup.reload' })).toBeTruthy();
+    // The reload gives up the edits, so it comes after the copies.
+    expect(screen.getAllByRole('button').map((element) => element.textContent)).toEqual([
+      'pwa.unstored.downloadText',
+      'pwa.unstored.downloadProject',
+      'error.startup.reload',
+    ]);
     fireEvent.click(button('downloadText'));
     expect(h.text).toHaveBeenCalledWith(state);
   });
+
+  it.each([true, false])(
+    'moves the keyboard focus along only if the replaced notice had it: %s',
+    (inside) => {
+      h.status = 'blocked';
+      render(<UpdateNotices />);
+      if (inside) button('saveAgain').focus();
+      act(() => noteOutdatedProject());
+      expect(document.activeElement).toBe(
+        inside ? screen.getByTestId('outdated-project-notice') : document.body,
+      );
+    },
+  );
 });

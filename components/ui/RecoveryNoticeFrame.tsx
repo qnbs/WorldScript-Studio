@@ -1,4 +1,4 @@
-import { type FC, type ReactNode, useState } from 'react';
+import type { FC, ReactNode, Ref } from 'react';
 import type { RootState } from '../../app/store';
 import { appStoreRef } from '../../app/storeRef';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -10,10 +10,14 @@ interface RecoveryNoticeFrameProps {
   testId: string;
   title: string;
   description: string;
-  message?: string;
+  message: string;
+  onMessage: (message: string) => void;
   busy?: boolean;
-  /** What to do about it, next to the copies that are always offered. */
-  action: ReactNode;
+  /** Shown before the copies that are always offered. */
+  action?: ReactNode;
+  /** Shown after the copies: an action that gives up what is only in this tab. */
+  lastAction?: ReactNode;
+  ref?: Ref<HTMLElement>;
 }
 
 /** A notice for edits that are only in this tab: says why and always offers a copy of them. */
@@ -21,27 +25,31 @@ export const RecoveryNoticeFrame: FC<RecoveryNoticeFrameProps> = ({
   testId,
   title,
   description,
-  message = '',
+  message,
+  onMessage,
   busy = false,
   action,
+  lastAction,
+  ref,
 }) => {
   const { t } = useTranslation();
-  const [copyFailed, setCopyFailed] = useState(false);
 
   const keepCopy = (write: (state: RootState) => void) => {
     const state = appStoreRef.current?.getState();
     if (!state) return;
     try {
       write(state);
-      setCopyFailed(false);
+      onMessage('');
     } catch (error) {
       logger.error('Copy of the unstored edits failed:', error);
-      setCopyFailed(true);
+      onMessage(t('pwa.unstored.copyFailed'));
     }
   };
 
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       aria-label={title}
       aria-busy={busy}
       data-testid={testId}
@@ -59,9 +67,10 @@ export const RecoveryNoticeFrame: FC<RecoveryNoticeFrameProps> = ({
         <Button variant="secondary" onClick={() => keepCopy(downloadProjectCopy)}>
           {t('pwa.unstored.downloadProject')}
         </Button>
+        {lastAction}
       </div>
       <p role="status" className="text-sm text-[var(--sc-text-primary)] mt-2 empty:hidden">
-        {copyFailed ? t('pwa.unstored.copyFailed') : message}
+        {message}
       </p>
     </section>
   );
