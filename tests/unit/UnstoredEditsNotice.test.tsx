@@ -64,6 +64,7 @@ describe('UnstoredEditsNotice', () => {
     render(<UnstoredEditsNotice />);
     const saving = button('saving');
     expect(saving.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('unstored-edits-notice').getAttribute('aria-busy')).toBe('true');
     saving.focus();
     expect(document.activeElement).toBe(saving);
     fireEvent.click(saving);

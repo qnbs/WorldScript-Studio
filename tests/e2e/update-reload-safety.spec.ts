@@ -89,8 +89,8 @@ async function startWithStoredText(page: Page): Promise<void> {
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
   await openManuscript(page);
   await editor(page).fill(STORED);
-  // The autosave waits one second after the last edit; the reload then proves the sentence is stored.
-  await page.waitForTimeout(3_000);
+  // The reload then proves that the sentence is stored.
+  await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await waitForSpaReady(page);
   await openManuscript(page);

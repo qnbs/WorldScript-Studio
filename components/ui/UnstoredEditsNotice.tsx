@@ -45,8 +45,9 @@ export const UnstoredEditsNotice: FC = () => {
   return (
     <section
       aria-label={t('pwa.unstored.title')}
+      aria-busy={saving}
       data-testid="unstored-edits-notice"
-      className="fixed top-4 right-4 z-[var(--sc-z-toast)] w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 rounded-2xl bg-[var(--sc-surface-raised)] border border-[var(--sc-warning-border)] shadow-2xl"
+      className="fixed top-4 end-4 z-[var(--sc-z-toast)] w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 rounded-2xl bg-[var(--sc-surface-raised)] border border-[var(--sc-warning-border)] shadow-2xl"
     >
       <div role="alert">
         <p className="text-sm font-semibold text-[var(--sc-text-primary)]">

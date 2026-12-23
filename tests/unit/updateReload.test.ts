@@ -137,6 +137,28 @@ describe('reloadForUpdate', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for a running save, so an undo during that save is stored as well', async () => {
+    const original = state;
+    edit('newer');
+    const newer = state;
+    let finish: () => void = () => {};
+    void projectPersistenceCoordinator.enqueue(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      noteProjectStored(newer);
+    });
+    state = original;
+    flush.mockImplementation(saves);
+    const done = reloadForUpdate('save');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reload).not.toHaveBeenCalled();
+    finish();
+    await done;
+    expect(flush).toHaveBeenCalledWith(original);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for a pause in typing before it trusts the store', async () => {
     watchTyping();
     document.body.dispatchEvent(new Event('input', { bubbles: true }));
@@ -220,6 +242,21 @@ describe('after a blocked reload', () => {
     expect(getUpdateReloadStatus()).toBe('blocked');
     flush.mockImplementation(saves);
     await retryUpdateReload();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('still saves when the request arrives during an automatic check', async () => {
+    watchTyping();
+    document.body.dispatchEvent(new Event('input', { bubbles: true }));
+    noteSettingsStored(state.settings);
+    noteProjectStored(state);
+    edit('typed after the autosave');
+    flush.mockImplementation(saves);
+    const done = retryUpdateReload();
+    expect(getUpdateReloadStatus()).toBe('saving');
+    await vi.advanceTimersByTimeAsync(3000);
+    await done;
+    expect(flush).toHaveBeenLastCalledWith(state);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
