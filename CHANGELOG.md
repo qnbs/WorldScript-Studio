@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Checks before a change counts as done:** a browser walk in German and English, light and dark, phone and desktop, plus one page each on what the app is for and how it should look (PR #1504).
+- **Faster pull request checks:** unit tests use four workers in CI, the browser tests run in two halves, and build and browser tests start together with the unit tests instead of after them. Every check still has to pass (PR #1502).
 - **App updates no longer discard unsaved changes:** an update used to reload the page even when saving had failed. The page now stays open, says so, and offers to save again or to download the text or the whole project. It reloads only once everything is stored (part of #518) (PR #1499).
 - **App updates, preparation:** texts in all languages and a copy function that works without storage, for the coming notice that an update waits while changes are not saved. Nothing visible changes yet (part of #518) (PR #1498).
 - **Tests for project data:** empty projects, undo state and lookups in the project selectors are now covered. The Vercel cleanup report no longer counts an unclear production deployment twice (part of #764 and #627) (PR #1497).
