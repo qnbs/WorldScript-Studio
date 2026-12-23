@@ -554,7 +554,7 @@ test('reconcile prints the whole manifest before its first write, then one summa
   await withRetentionRuntime(() =>
     main(['reconcile'], makeDeps(world), { log: (line) => lines.push(line) }),
   );
-  assert.equal(seenAtFirstWrite.length, 8);
+  assert.equal(seenAtFirstWrite.length, 10);
   assert.ok(seenAtFirstWrite.every((line) => line.startsWith('RETENTION_MANIFEST ')));
   assert.equal(lines.filter((line) => line.startsWith('RETENTION_SUMMARY')).length, 1);
   assert.ok(lines.at(-1).startsWith('RETENTION_SUMMARY'));

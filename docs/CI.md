@@ -194,7 +194,7 @@ registry gzip-decoding failure mode, while OSV failures remain blocking.
 
 ### Codecov integration
 
-Three independent, additive analysis planes — none replaces an existing repository-native gate
+Two independent, additive analysis planes — none replaces an existing repository-native gate
 (`bundle:budget`, coverage thresholds, the coverage ratchet, first-attempt-failure policy, or any
 artifact upload already listed above).
 
