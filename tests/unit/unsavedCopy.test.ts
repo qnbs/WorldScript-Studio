@@ -31,10 +31,19 @@ describe('copies of unstored edits (#518)', () => {
   });
 
   // QNBS-v3: after an update the old version's on-demand files can be gone, so the way out may not depend on any.
-  it.each(['services/unsavedCopy.ts', 'services/projectCanonicalEgress.ts'])(
-    '%s loads nothing on demand',
-    (file) => {
-      expect(readFileSync(file, 'utf8')).not.toMatch(/\bimport\(/);
-    },
-  );
+  it.each([
+    'app/updateReload.ts',
+    'app/storedStateTracker.ts',
+    'app/persistedStateFlush.ts',
+    'services/unsavedCopy.ts',
+    'services/projectCanonicalEgress.ts',
+    'components/ui/UnstoredEditsNotice.tsx',
+    'components/ui/UpdateNotices.tsx',
+  ])('%s loads nothing on demand', (file) => {
+    expect(readFileSync(file, 'utf8')).not.toMatch(/\bimport\(/);
+  });
+
+  it('keeps the notice in the main bundle', () => {
+    expect(readFileSync('App.tsx', 'utf8')).toMatch(/^import \{ UpdateNotices \} from/m);
+  });
 });
