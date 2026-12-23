@@ -180,8 +180,8 @@ describe('OpenRouter helpers', () => {
     expect(getOpenRouterModel()).toBe(DEFAULT_OPENROUTER_MODEL_ID);
   });
 
-  it('getOpenRouterFallbackProvider() returns webllm for eco', () => {
-    setActiveAiMode('eco');
+  it.each(['eco', 'local'] as const)('falls back to the local engine in %s mode', (mode) => {
+    setActiveAiMode(mode);
     expect(getOpenRouterFallbackProvider()).toBe('webllm');
   });
 

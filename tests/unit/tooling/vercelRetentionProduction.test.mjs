@@ -76,6 +76,18 @@ for (const [name, change] of Object.entries(keeps))
     assert.ok(ids(world).includes('dpl_p5'));
   });
 
+test('an unclear production deployment counts as unknown, not as protected, and keeps its PR number', async () => {
+  const world = productionWorld();
+  patch(world, 'dpl_p5', {
+    readyState: 'BUILDING',
+    meta: { ...world.deployments[5].meta, githubPrId: '7' },
+  });
+  const summary = await run(world, 'dry-run');
+  assert.equal(summary.protectedProduction, 3);
+  assert.equal(summary.unknown, 1);
+  assert.equal(summary.manifest.find((row) => row.id === 'dpl_p5').pr, '7');
+});
+
 test('a failed or unidentified newer deployment does not take a kept slot', async () => {
   const world = productionWorld();
   patch(world, 'dpl_p1', { readyState: 'ERROR' });

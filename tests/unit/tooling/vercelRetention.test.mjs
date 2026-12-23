@@ -251,7 +251,8 @@ test('promoted and rollback-capable deployments are never touched', async () => 
     }),
   );
   const summary = await reconcile(world);
-  assert.equal(summary.protectedProduction, 4);
+  assert.equal(summary.protectedProduction, 3);
+  assert.equal(summary.unknown, 1);
   assert.ok(ids(world).includes('dpl_promoted') && ids(world).includes('dpl_prev31'));
 });
 
@@ -641,7 +642,8 @@ test('a deployment rolling to Production is Production-class and never touched',
     target.readySubstate = 'ROLLING';
   });
   const summary = await reconcile(world);
-  assert.equal(summary.protectedProduction, 3);
+  assert.equal(summary.protectedProduction, 2);
+  assert.equal(summary.unknown, 1);
   assert.ok(ids(world).includes('dpl_prev11'));
 });
 
