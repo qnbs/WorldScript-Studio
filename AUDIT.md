@@ -11,6 +11,10 @@ ranges and keep their versions. All of it is development, test or build tooling.
   compared pattern, called through each parent's own dependency: Stryker (12 patterns, full and partial
   match), `workbox-build` `getManifest` (2 configurations), `jest-config`, `jest-runtime` and
   `@jest/reporters` (4 patterns each). This is a sample of patterns, not a proof for all of them.
+- **Stryker end to end:** a run on this change (51222452699) and one on unchanged `main` (51223205337)
+  instrumented the same file and gave the same status to all 276 mutants. Both are red with a score of
+  0.00, because Stryker 9.6.1 does not support Vitest 5 and rated 224 mutants without running a test
+  (#764). They show equal file selection and instrumentation, not mutation quality.
 - **Existing defect removed:** `test-exclude` 7 `globSync()` threw `brace_expansion_1.default is not a
   function` before, because `minimatch` 9 cannot load the overridden `brace-expansion` 5. It works now.
 - **Guard:** `osvNpmDependencyFloors.test.ts` pins both overrides and fails if an affected copy returns.
