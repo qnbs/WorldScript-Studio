@@ -78,9 +78,7 @@ export const test = base.extend<{ walk: Walk }>({
         await expect(page.locator(LOADING)).toHaveCount(0);
         // Menus and views slide in; the picture should show the settled state.
         await page.waitForTimeout(500);
-        const file = testInfo.outputPath(`${name}.png`);
-        await page.screenshot({ path: file });
-        await testInfo.attach(name, { path: file, contentType: 'image/png' });
+        await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
