@@ -191,15 +191,19 @@ export async function selectEnglish(page: Page): Promise<void> {
 export async function ensureBlankProject(page: Page): Promise<void> {
   await waitForSpaReady(page);
   const startBtn = page.getByRole('button', { name: /Start a New Project/i });
-  if (await startBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await startBtn.click();
-    await page
-      .getByRole('button', { name: /Blank Manuscript/i })
-      .first()
-      .click();
-    await waitForMainChrome(page);
-    return;
-  }
+  // QNBS-v3: wait for whichever appears first; isVisible() never waits, so a button that rendered a moment later was skipped and the portal stayed open.
+  const state: StartupState = await Promise.race([
+    startBtn
+      .waitFor({ state: 'visible', timeout: 25000 })
+      .then((): StartupState => 'WELCOME_PORTAL'),
+    waitForMainChrome(page).then((): StartupState => 'MAIN_CHROME'),
+  ]);
+  if (state === 'MAIN_CHROME') return;
+  await startBtn.click();
+  await page
+    .getByRole('button', { name: /Blank Manuscript/i })
+    .first()
+    .click();
   await waitForMainChrome(page);
 }
 
