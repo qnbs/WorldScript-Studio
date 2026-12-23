@@ -375,7 +375,8 @@ export class IdbProjectStore extends IdbAssetStore {
     return retryDb(() => this.saveSlice('settings', data));
   }
 
-  async loadState(): Promise<PersistedState | undefined> {
+  /** `onProjectRead` gets the stored project record before defaults are added to it. */
+  async loadState(onProjectRead?: (record: unknown) => void): Promise<PersistedState | undefined> {
     return retryDb(async () => {
       await assertSecureStorageReadable();
       const store = await this.getObjectStore(APP_DATA_STORE, 'readonly');
@@ -404,6 +405,7 @@ export class IdbProjectStore extends IdbAssetStore {
           //          idbReadSecure throws a clear error if encrypted data is found without a key.
           idbReadSecure(raw)
             .then((value) => {
+              onProjectRead?.(value);
               project = value;
               onComplete();
             })

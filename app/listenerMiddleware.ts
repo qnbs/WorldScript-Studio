@@ -49,7 +49,7 @@ import {
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
 import type { AppDispatch, RootState } from './store';
-import { noteProjectStored, noteSettingsStored } from './storedStateTracker';
+import { needsNoProjectWrite, noteProjectStored, noteSettingsStored } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
 import { useTransientUiStore } from './transientUiStore';
 
@@ -312,6 +312,7 @@ addDebouncedListener(
       // QNBS-v3 (#332): skip stale indexing after a newer project snapshot supersedes this save.
       const editorEpoch = editorEpochOf(state);
       const projectSaveResult = await projectPersistenceCoordinator.enqueue(async () => {
+        if (needsNoProjectWrite(state)) return;
         await persistProjectAutosaveSnapshot(enriched, editorEpoch);
         noteProjectStored(state);
       });

@@ -19,7 +19,10 @@ import type {
   CommitLegacyToV1MigrationResult,
   CreateCanonicalProjectResult,
 } from '../../../services/storage/idbProjectCanonicalAuthority';
-import { IdbProjectCanonicalAuthority } from '../../../services/storage/idbProjectCanonicalAuthority';
+import {
+  baselineOfStoredProject,
+  IdbProjectCanonicalAuthority,
+} from '../../../services/storage/idbProjectCanonicalAuthority';
 import { IdbProjectStore } from '../../../services/storage/idbProjectStore';
 import { clearIdbEncryptionKey } from '../../../services/storage/storageEncryptionService';
 
@@ -665,6 +668,32 @@ describe('saveAutosaveSnapshotCanonical with a baseline', () => {
     const migrated = await save(authority, 'Migrated', loaded);
     expect(migrated.status).toBe('MIGRATED_AND_SAVED');
     expect((await save(authority, 'Next', generationOf(migrated))).status).toBe('SAVED');
+  });
+
+  // The startup baseline and the save check compute the version separately, so both must agree on the same record.
+  it.each([
+    [
+      'a current project',
+      async (authority: IdbProjectCanonicalAuthority) => {
+        await save(authority, 'Current', 'ABSENT');
+      },
+    ],
+    [
+      'an older project format',
+      async (authority: IdbProjectCanonicalAuthority) => {
+        await seedProjectRecord(authority, { data: legacyRecordPayload() });
+      },
+    ],
+  ])('saves against the version that startup read for %s', async (_case, seed) => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seed(authority);
+    let loaded: string | null = null;
+    await new IdbProjectStore().loadState((record) => {
+      loaded = baselineOfStoredProject(record);
+    });
+    expect(loaded).not.toBeNull();
+    generationOf(await save(authority, 'Edited', loaded ?? ''));
+    expect(await storedTitle(authority)).toBe('Edited');
   });
 
   it('keeps saving after a restore whose text is formatted differently', async () => {

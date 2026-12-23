@@ -18,6 +18,9 @@ function setOutdated(next: boolean): void {
 /** `null` when the stored project could not be read, so nothing can be claimed about it. */
 export const projectBaseline = (): ProjectBaseline | null => baseline;
 
+/** True in the browser once a stored project is known; the desktop build never sets a baseline. */
+export const isStoredProjectKnown = (): boolean => baseline !== null && baseline !== 'ABSENT';
+
 export function noteLoadedProject(loaded: ProjectBaseline | null): void {
   baseline = loaded;
   setOutdated(false);

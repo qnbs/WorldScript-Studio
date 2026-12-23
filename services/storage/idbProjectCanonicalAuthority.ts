@@ -42,6 +42,7 @@ import {
   classifyRawProjectVersionFromParsed,
   type ProjectVersionClassification,
 } from '../../features/project/projectSchemaVersion';
+import type { ProjectBaseline } from '../browserProjectBaseline';
 import { APP_DATA_STORE } from '../dbConstants';
 import { admitCanonicalProjectDocument } from '../projectDocument';
 import {
@@ -129,6 +130,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // QNBS-v3 (#480): the generation the next read will compute; the committed text can be formatted differently from the stored value (an imported file, for example).
 const storedGenerationOf = (payload: Record<string, unknown>): ProjectSourceGeneration =>
   computeProjectSourceGeneration(JSON.stringify(payload));
+
+/** The baseline for an already decoded project record, so startup need not read and unpack it twice (#480). */
+export function baselineOfStoredProject(record: unknown): ProjectBaseline | null {
+  if (record === undefined) return 'ABSENT';
+  const unwrapped = unwrapProjectEnvelope(record);
+  if (!unwrapped) return null;
+  try {
+    return storedGenerationOf(unwrapped.payload);
+  } catch {
+    // Not representable as text: the canonical writer refuses such a record by itself.
+    return null;
+  }
+}
 
 function unwrapProjectEnvelope(
   raw: unknown,

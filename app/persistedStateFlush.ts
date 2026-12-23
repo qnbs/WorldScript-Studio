@@ -10,7 +10,7 @@ import {
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
 import type { RootState } from './store';
-import { noteProjectStored, noteSettingsStored } from './storedStateTracker';
+import { needsNoProjectWrite, noteProjectStored, noteSettingsStored } from './storedStateTracker';
 
 /**
  * QNBS-v3 (#332/D3): shared, awaitable flush of pending project+settings state. Used by both the
@@ -47,6 +47,7 @@ export async function flushPersistedState(state: RootState): Promise<void> {
     };
     saves.push(
       projectPersistenceCoordinator.enqueue(async () => {
+        if (needsNoProjectWrite(state)) return;
         await persistProjectAutosaveSnapshot(enriched, editorEpoch);
         noteProjectStored(state);
       }),

@@ -11,6 +11,7 @@ vi.mock('../../services/duckdb/duckdbAvailability', () => ({
 import { listenerMiddleware, openManuscriptReader } from '../../app/listenerMiddleware';
 import { semanticSearchModelReady } from '../../app/localAiActions';
 import type { RootState } from '../../app/store';
+import { noteHydratedState, resetStoredStateForTests } from '../../app/storedStateTracker';
 import { useTransientUiStore } from '../../app/transientUiStore';
 import analyticsReducer, { analyticsActions } from '../../features/analytics/analyticsSlice';
 import copilotReducer, { copilotActions } from '../../features/copilot/copilotSlice';
@@ -33,6 +34,7 @@ import versionControlReducer, {
   versionControlActions,
 } from '../../features/versionControl/versionControlSlice';
 import writerReducer, { writerActions } from '../../features/writer/writerSlice';
+import { noteLoadedProject, noteOutdatedProject } from '../../services/browserProjectBaseline';
 import {
   _editorEpochForTest,
   _resetEditorProjectGenerationForTest,
@@ -244,6 +246,8 @@ function getNotifications(store: MinimalStore) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetStoredStateForTests();
+  noteLoadedProject(null);
   mockPersistProjectAutosaveSnapshot.mockResolvedValue(undefined);
   // QNBS-v3: clearAllMocks resets call history, not a mockReturnValue override -- an assertion failure mid-test must not leave this true for every later test in the file.
   mockIsFactoryResetInProgress.mockReturnValue(false);
@@ -566,6 +570,31 @@ describe('auto-save project listener', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]?.title).toBe('desktop.staleWriter.title');
     expect(errors[0]?.description).toBe('desktop.staleWriter.description');
+  });
+
+  it('leaves the message to the outdated-project notice in the browser (#480)', async () => {
+    noteOutdatedProject();
+    mockPersistProjectAutosaveSnapshot.mockRejectedValueOnce(
+      new StaleProjectWriterError('p-stale-browser'),
+    );
+    const store = makeFullStore();
+    store.dispatch(projectActions.updateTitle('Outdated edit'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(store.getState().status.notifications.filter((n) => n.type === 'error')).toEqual([]);
+    expect(store.getState().status.saving).toBe('idle');
+  });
+
+  it('does not write a project that startup only loaded (#480)', async () => {
+    noteLoadedProject('loaded');
+    const store = makeFullStore();
+    store.dispatch(versionControlActions.createBranch({ name: 'Loaded branch' }));
+    noteHydratedState(store.getState() as unknown as RootState);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(mockPersistProjectAutosaveSnapshot).not.toHaveBeenCalled();
+
+    store.dispatch(projectActions.updateTitle('First edit'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
   });
 
   // QNBS-v3: a debounce armed just before a factory reset began must not fire after it and repopulate the database the reset just deleted.

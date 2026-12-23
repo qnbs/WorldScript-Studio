@@ -39,7 +39,6 @@ const h = vi.hoisted(() => ({
   loadProject: vi.fn(),
   loadProjectForEditing: vi.fn(),
   getActiveProjectId: vi.fn(),
-  egress: vi.fn(),
 }));
 
 vi.mock('../../../services/tauriRuntime', () => ({
@@ -48,10 +47,6 @@ vi.mock('../../../services/tauriRuntime', () => ({
 
 vi.mock('../../../services/dbService', () => ({
   dbService: { loadState: h.dbLoadState },
-}));
-
-vi.mock('../../../services/storage/idbProjectCanonicalAuthority', () => ({
-  idbProjectCanonicalAuthority: { loadCanonicalProjectEgress: h.egress },
 }));
 
 vi.mock('../../../services/storageService', () => ({
@@ -79,7 +74,6 @@ describe('loadPersistedRootState', () => {
     vi.clearAllMocks();
     h.isTauri.value = false;
     h.dbLoadState.mockResolvedValue(undefined);
-    h.egress.mockResolvedValue({ admission: { status: 'ABSENT' }, decodedRaw: null });
     h.loadSettings.mockResolvedValue(null);
     h.listProjects.mockResolvedValue([]);
     h.loadProject.mockResolvedValue(null);
@@ -97,25 +91,24 @@ describe('loadPersistedRootState', () => {
     expect(h.loadProject).not.toHaveBeenCalled();
   });
 
-  it('on web, remembers the stored project before it loads it (#480)', async () => {
-    const raw = JSON.stringify({ title: 'Stored' });
-    h.egress.mockResolvedValue({ admission: { status: 'CURRENT' }, decodedRaw: raw });
-    await loadPersistedRootState();
-    expect(projectBaseline()).toBe(computeProjectSourceGeneration(raw));
-    expect(h.egress.mock.invocationCallOrder[0]).toBeLessThan(
-      h.dbLoadState.mock.invocationCallOrder[0] as number,
-    );
-  });
-
   it.each([
-    ['ABSENT', async () => ({ admission: { status: 'ABSENT' }, decodedRaw: null })],
-    [null, async () => ({ admission: { status: 'NOT_ADMITTED' }, decodedRaw: null })],
-    [null, async () => Promise.reject(new Error('locked'))],
-  ])('on web, knows %s when no project text can be read', async (expected, egress) => {
-    h.egress.mockImplementation(egress);
-    await loadPersistedRootState();
-    expect(projectBaseline()).toBe(expected);
-  });
+    [
+      'its version',
+      { data: { title: 'Stored' } },
+      computeProjectSourceGeneration('{"title":"Stored"}'),
+    ],
+    ['that nothing is stored', undefined, 'ABSENT'],
+    ['nothing about an unreadable record', 'not a project', null],
+  ])(
+    'on web, remembers %s from the read that loads the project (#480)',
+    async (_case, record, expected) => {
+      h.dbLoadState.mockImplementation(async (onProjectRead: (record: unknown) => void) => {
+        onProjectRead(record);
+      });
+      await loadPersistedRootState();
+      expect(projectBaseline()).toBe(expected);
+    },
+  );
 
   it('on desktop, reads via storageService and never touches dbService.loadState()', async () => {
     h.isTauri.value = true;

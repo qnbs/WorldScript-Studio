@@ -22,6 +22,20 @@ async function writeAndSave(page: Page, text: string): Promise<void> {
   await expect(saved(page)).toBeVisible({ timeout: 15_000 });
 }
 
+/** Hiding a tab makes the app store pending edits; Playwright keeps every page visible, so it is simulated. */
+async function hideAndShow(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const report = (state: string) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    report('hidden');
+    report('visible');
+  });
+  // Long enough for the save that hiding would start.
+  await page.waitForTimeout(1500);
+}
+
 test('a tab with an outdated project does not overwrite the newer text', async ({ context }) => {
   test.setTimeout(120_000);
   const first = await context.newPage();
@@ -37,9 +51,14 @@ test('a tab with an outdated project does not overwrite the newer text', async (
   await openManuscript(second);
   await expect(editor(second)).toHaveValue(FIRST);
 
-  await writeAndSave(first, NEWER);
-  await editor(second).fill(OUTDATED);
+  // Nothing was edited in the second tab, so hiding it neither blocks the first tab nor warns.
   const notice = second.getByTestId('outdated-project-notice');
+  await hideAndShow(second);
+  await writeAndSave(first, NEWER);
+  await hideAndShow(second);
+  await expect(notice).toHaveCount(0);
+
+  await editor(second).fill(OUTDATED);
   await expect(notice).toBeVisible({ timeout: 15_000 });
   const download = second.waitForEvent('download');
   await notice.getByRole('button', { name: 'Download text' }).click();

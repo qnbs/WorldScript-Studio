@@ -2,11 +2,10 @@ import type { EntityAdapter, EntityState } from '@reduxjs/toolkit';
 import { charactersAdapter, worldsAdapter } from '../features/project/adapters';
 import type { ProjectData } from '../features/project/projectSlice';
 import type { PersistedRootState } from '../types';
-import { noteLoadedProject, type ProjectBaseline } from './browserProjectBaseline';
+import { noteLoadedProject } from './browserProjectBaseline';
 import { dbService } from './dbService';
 import { PersistedProjectNotLoadableError } from './persistedProjectErrors';
-import { computeProjectSourceGeneration } from './projectDocumentWriteback';
-import { idbProjectCanonicalAuthority } from './storage/idbProjectCanonicalAuthority';
+import { baselineOfStoredProject } from './storage/idbProjectCanonicalAuthority';
 import { storageService } from './storageService';
 import { isTauriRuntime } from './tauriRuntime';
 
@@ -20,23 +19,12 @@ import { isTauriRuntime } from './tauriRuntime';
  * out of `index.tsx` (a side-effect-heavy entry module that boots the whole app on import) so this
  * branch is directly unit-testable.
  */
-async function readStoredProjectBaseline(): Promise<ProjectBaseline | null> {
-  try {
-    const { admission, decodedRaw } =
-      await idbProjectCanonicalAuthority.loadCanonicalProjectEgress();
-    if (admission.status === 'ABSENT') return 'ABSENT';
-    return decodedRaw === null ? null : computeProjectSourceGeneration(decodedRaw);
-  } catch {
-    // Loading the project right after this reports the same problem to the user.
-    return null;
-  }
-}
-
 export async function loadPersistedRootState(): Promise<PersistedRootState | undefined> {
   if (!isTauriRuntime()) {
-    // QNBS-v3 (#480): read before the project itself; if another tab saves in between, this tab refuses to save instead of overwriting that.
-    noteLoadedProject(await readStoredProjectBaseline());
-    const loadedState = await dbService.loadState();
+    // QNBS-v3 (#480): taken from the very read that fills the editor, so no other tab can save in between.
+    const loadedState = await dbService.loadState((record) =>
+      noteLoadedProject(baselineOfStoredProject(record)),
+    );
     return loadedState as PersistedRootState | undefined;
   }
   const [settings, projectIds, activeProjectId] = await Promise.all([
