@@ -1,5 +1,19 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2026-12-23 Mutation tests run again: Stryker 10.1.1 with Vitest 5 (#764).** Stryker 9.6.1 does not
+support Vitest 5: it rated mutants as survived without running a test, and every score was an invalid
+0.00. Stryker supports Vitest 5 since 10.1.0. 10.2.0 was younger than the seven-day release age.
+
+- **Evidence:** the same module (`services-ai-providers`, force mode) on unchanged `main`
+  (51223205337) had 224 survivors, all without a completed test. With 10.1.1 (51231543405) it has 102
+  killed, 8 timed out, 131 survived, 45 without coverage and none survived without a test: 38.46 %.
+- **The run is still red, now for a valid reason:** 38.46 % is below the unchanged limit of 75. The
+  missing tests are tracked in #764. The other modules have not been measured with 10.1.1.
+- **Babel:** Stryker 10 needs Babel 8. `@stryker-mutator/instrumenter>@babel/core` grants it to that
+  package only; `react-docgen` for Storybook still resolves 7.29.7.
+- **Limit of the evidence:** open Stryker reports (6335, 6370) describe killed mutants listed as
+  survived, so a survivor needs a look at the code before it counts as a missing test.
+
 **2026-12-23 Four `glob` and `minimatch` waivers retired through overrides (#1163).**
 `GHSA-3g3m-2fjr-6pw4`, `GHSA-qxr8-q827-836c` (`glob`), `GHSA-g3hv-75wg-m249` and `GHSA-c859-jr93-m5j4`
 (`minimatch`) are fixed in `glob` 14.0.6 and `minimatch` 11.0.8. No parent's range admits those majors
