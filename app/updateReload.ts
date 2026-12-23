@@ -95,12 +95,16 @@ async function saveCurrentState(): Promise<boolean> {
 
 // QNBS-v3: a returning tab only waits for the save that hiding it started; writing its own copy unasked could overwrite a newer one from another tab.
 async function confirmStoredWithoutSaving(): Promise<boolean> {
-  await waitForTypingPause();
-  await withTimeout(
-    Promise.all([settingsPersistenceCoordinator.idle(), projectPersistenceCoordinator.idle()]).then(
-      () => undefined,
-    ),
-  );
+  // Typing during the wait may not have reached the store yet, so the pause has to hold afterwards too.
+  do {
+    await waitForTypingPause();
+    await withTimeout(
+      Promise.all([
+        settingsPersistenceCoordinator.idle(),
+        projectPersistenceCoordinator.idle(),
+      ]).then(() => undefined),
+    );
+  } while (remainingQuietMs() > 0);
   const state = currentState();
   return !state || storedVerdict(state) !== 'unstored';
 }

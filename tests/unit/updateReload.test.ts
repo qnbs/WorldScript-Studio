@@ -178,6 +178,28 @@ describe('reloadForUpdate', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('stays open in confirm mode when typing starts while a save is still running', async () => {
+    watchTyping();
+    let finish: () => void = () => {};
+    void projectPersistenceCoordinator.enqueue(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const done = reloadForUpdate('confirm');
+    await vi.advanceTimersByTimeAsync(100);
+    document.body.dispatchEvent(new Event('input', { bubbles: true }));
+    finish();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(reload).not.toHaveBeenCalled();
+    edit('typed during the wait');
+    await vi.advanceTimersByTimeAsync(1500);
+    await done;
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
+  });
+
   it('leaves the page to a running factory reset', async () => {
     resetting.mockReturnValue(true);
     await reloadForUpdate('save');
