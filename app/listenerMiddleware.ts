@@ -37,11 +37,11 @@ import {
 import { isFactoryResetInProgress } from '../services/factoryResetService';
 import { ProjectFileLockedError, StaleProjectWriterError } from '../services/fs/fsCore';
 import { logger } from '../services/logger';
-import { persistProjectAutosaveSnapshot } from '../services/projectAutosavePersistence';
 import { storageService } from '../services/storageService';
 import type { Character, StorySection, World } from '../types';
 import { isAnalyticsPersistenceAllowed } from './analyticsGate';
 import { semanticSearchModelReady } from './localAiActions';
+import { persistUnlessUnedited } from './persistedStateFlush';
 import {
   crossProjectIndexCoordinator,
   duckDbWriteCoordinator,
@@ -49,7 +49,7 @@ import {
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
 import type { AppDispatch, RootState } from './store';
-import { needsNoProjectWrite, noteProjectStored, noteSettingsStored } from './storedStateTracker';
+import { noteSettingsStored } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
 import { useTransientUiStore } from './transientUiStore';
 
@@ -312,9 +312,7 @@ addDebouncedListener(
       // QNBS-v3 (#332): skip stale indexing after a newer project snapshot supersedes this save.
       const editorEpoch = editorEpochOf(state);
       const projectSaveResult = await projectPersistenceCoordinator.enqueue(async () => {
-        if (needsNoProjectWrite(state)) return;
-        await persistProjectAutosaveSnapshot(enriched, editorEpoch);
-        noteProjectStored(state);
+        await persistUnlessUnedited(state, enriched, editorEpoch);
       });
       if (projectSaveResult.superseded) return;
       // QNBS-v3 (#1349): newer edits are indexed by their own save; "idle" claims nothing and cannot stick.

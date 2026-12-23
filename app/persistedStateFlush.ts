@@ -1,5 +1,8 @@
 import type { ProjectData } from '../features/project/projectSlice';
-import { toEditorReplacementEpoch } from '../services/editorProjectGeneration';
+import {
+  type EditorReplacementEpoch,
+  toEditorReplacementEpoch,
+} from '../services/editorProjectGeneration';
 import { isFactoryResetInProgress } from '../services/factoryResetService';
 import { persistProjectAutosaveSnapshot } from '../services/projectAutosavePersistence';
 import { isProjectPersistenceAdmitted } from '../services/startupSafeSession';
@@ -11,6 +14,17 @@ import {
 } from './persistenceCoordinator';
 import type { RootState } from './store';
 import { needsNoProjectWrite, noteProjectStored, noteSettingsStored } from './storedStateTracker';
+
+/** One queued project save of autosave and flush; `state` is what `enriched` was built from. */
+export async function persistUnlessUnedited(
+  state: RootState,
+  enriched: ProjectData,
+  editorEpoch: EditorReplacementEpoch,
+): Promise<void> {
+  if (needsNoProjectWrite(state)) return;
+  await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+  noteProjectStored(state);
+}
 
 /**
  * QNBS-v3 (#332/D3): shared, awaitable flush of pending project+settings state. Used by both the
@@ -47,9 +61,7 @@ export async function flushPersistedState(state: RootState): Promise<void> {
     };
     saves.push(
       projectPersistenceCoordinator.enqueue(async () => {
-        if (needsNoProjectWrite(state)) return;
-        await persistProjectAutosaveSnapshot(enriched, editorEpoch);
-        noteProjectStored(state);
+        await persistUnlessUnedited(state, enriched, editorEpoch);
       }),
     );
   }
