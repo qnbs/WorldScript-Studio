@@ -16,7 +16,7 @@ Copy `tests/e2e/verify/main-views.spec.ts` to `tests/e2e/verify/change.spec.ts` 
 - `walk.t('some.key')` gives the visible text in the language of the run. Never hard-code English labels.
 - `walk.open(page, 'sidebar.manuscript')` navigates on phone and desktop.
 - `walk.look(page, '2-name')` takes a screenshot and checks language, theme and sideways overflow.
-- Any console error or uncaught error fails the run. Fix its cause. Only an error the flow provokes on purpose may be named with `walk.expectError(/…/)`.
+- Any console error or uncaught error fails the run. Fix its cause. Only an error the flow provokes on purpose may be named with `walk.expectError(/…/)`. One browser remark about the CSP meta tag is already excluded in `verify.ts`; it is not an app error.
 
 ## 2. Run it on GitHub
 
