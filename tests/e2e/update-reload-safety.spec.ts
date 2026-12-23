@@ -132,11 +132,16 @@ async function deliverUpdate(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await (await navigator.serviceWorker.getRegistration())?.update();
   });
-  await page.waitForFunction(
-    async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting),
-    undefined,
-    { timeout: 15_000 },
-  );
+  // Not waitForFunction: it takes the promise of an async check for a yes.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () =>
+          Boolean((await navigator.serviceWorker.getRegistration())?.waiting),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
 }
 
 const staticCaches = (page: Page) =>
