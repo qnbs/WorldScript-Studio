@@ -109,13 +109,13 @@ export async function readProject(deps) {
   return project;
 }
 
-// QNBS-v3: both mutations validate their single argument and always pass --safe or an explicit host, so a project name or pattern can never reach the project-wide form of remove.
+// QNBS-v3: both mutations validate their single argument and always pass --safe or an explicit host, so a project name or pattern can never reach the project-wide form of remove. The CLI (65) no longer accepts --yes as approval and wants the target named again; the maintainer's standing approval is the retention policy (#627).
 export function removeAlias(deps, host) {
   if (!ALIAS_HOST.test(host)) refuse('invalid-alias-host');
-  deps.vercel(['alias', 'remove', host, '--yes', '--scope', SCOPE.team]);
+  deps.vercel(['alias', 'remove', host, '--confirm-name', host, '--scope', SCOPE.team]);
 }
 
 export function removeDeployment(deps, id) {
   if (!DEPLOYMENT_ID.test(id)) refuse('invalid-deployment-id');
-  deps.vercel(['remove', id, '--safe', '--yes', '--scope', SCOPE.team]);
+  deps.vercel(['remove', id, '--safe', '--confirm-name', id, '--scope', SCOPE.team]);
 }

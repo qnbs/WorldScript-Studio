@@ -24,7 +24,7 @@ pnpm run vercel:retention:dry-run     # read-only: gates, inventory, SAFE/PROTEC
 pnpm run vercel:retention:reconcile   # the full pass: dry-run, then bounded deletion, then post-proof
 ```
 
-Both print one `RETENTION_MANIFEST …` line per preview, **before the first write**, and one
+Both print one `RETENTION_MANIFEST …` line per deployment, **before the first write**, and one
 `RETENTION_SUMMARY {…}` line (anchor SHA, Production ID, counts, deleted IDs, `writeAttempts`,
 post-proof) after the pass, and exit non-zero with `RETENTION_STOP: <reason>` on any stop. They
 print no tokens, e-mail addresses or provider error text.
@@ -76,7 +76,11 @@ replace it.
    inventory moved while it was read (`provider-inventory-inconsistent`), and a page that adds
    nothing new stops as `provider-pagination-stalled` instead of passing as complete.
 3. **Classification** (pure, in `classify.mjs`). Anything that is, is moving to (`ROLLING`), was
-   promoted as, or can roll back to Production never enters the preview classification. A preview
+   promoted as, or can roll back to Production never enters the preview classification. Such a
+   Production-class deployment is `PROTECTED` when it has any alias, is a rollback candidate, is among
+   the newest three `READY` ones, builds `main` or an open PR head, or is held; `UNKNOWN` when its
+   target, environment, substate, state, identity, rollback flag, commit or creation time is not
+   plainly what a superseded Production deployment carries; and `SAFE` otherwise (#627). A preview
    is `PROTECTED` when it carries a canonical alias, an alias while its PR is open, is among the newest `min(3, available)`
    dated plain previews of an open PR (custom environments and unrecognized substates are ranked
    out, so they cannot take a retained slot), builds `main` or an open PR head, is named in
@@ -96,7 +100,9 @@ replace it.
    that ID. A branch alias of the deployment is removed first, after it is shown to bind to that
    deployment and not to be canonical (an alias removal that fails is settled by re-reading the
    binding: gone means it landed and the pass goes on without a retry, still bound stops the pass);
-   then `vercel remove <dpl_id> --safe --yes`. Each call names
+   then `vercel remove <dpl_id> --safe --confirm-name <dpl_id>`. A Production deployment with an alias
+   is never `SAFE`, so none of its aliases is ever removed. Vercel CLI 65 no longer accepts `--yes` and
+   asks for a person's approval; the maintainer's standing decision in the policy is that approval. Each call names
    one validated deployment ID or alias host, so a project name can never reach the project-wide
    form of `remove`. A write is never retried: a failed or unconfirmed one stops the pass, and a
    write of unclear outcome is settled by re-reading the inventory.
@@ -105,7 +111,7 @@ replace it.
    and every ID that was deferred after its verdict changed still present, every deleted ID absent,
    the canonical aliases still bound to Production, every branch alias of a kept preview still bound
    to the same deployment, every kept preview that had settled (`READY`, `ERROR`, `CANCELED`) still in
-   that state, the Production-class set exactly as planned (no promotion or rollback started during
+   that state, the Production-class set exactly as planned minus the deleted IDs (no promotion or rollback started during
    the wave, no rollback flag lost), the Production deployment still passing the full predicate that
    authorized the pass (target, `READY`, anchored commit, project and repository identity), every deleted record classified again against the final PR and
    branch snapshot and still `SAFE` (a PR that reopened after its preview was deleted fails the
@@ -189,8 +195,8 @@ authentication stop, not something an allow rule fixes.
 ## Not covered
 
 Orphan aliases whose deployment no longer exists are reported by the provider but not removed:
-their removal needs its own provenance check. Production, rollback and promoted deployments,
-environment variables, domains and GitHub Pages records are never touched. The Vercel API offers no
+their removal needs its own provenance check. The live deployment, rollback candidates, environment
+variables, domains and GitHub Pages records are never touched. The Vercel API offers no
 atomic compare-and-delete, so the per-ID re-read narrows the race window but cannot close it. The
 last guard is `vercel remove --safe`: for every deployment ID it is given, the CLI (checked in the
 bundled source of 59.23.2) reads that deployment's aliases at removal time and drops an aliased

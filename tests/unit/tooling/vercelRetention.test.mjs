@@ -239,7 +239,7 @@ for (const [name, change] of Object.entries(badProjects))
     assert.deepEqual(world.writes, []);
   });
 
-test('Production-class deployments are never classified or touched', async () => {
+test('promoted and rollback-capable deployments are never touched', async () => {
   const world = standardWorld();
   world.deployments.push(
     production('dpl_promoted', 'e'.repeat(40), { created: 3000, target: null }),
@@ -601,7 +601,8 @@ test('mutations accept only an exact deployment ID or alias host and always pass
     'remove',
     'dpl_abc123',
     '--safe',
-    '--yes',
+    '--confirm-name',
+    'dpl_abc123',
     '--scope',
     'qnbs-projects',
   ]);
@@ -679,13 +680,13 @@ test('a provider page without pagination metadata is malformed, not the final pa
   assert.equal(error.reason, 'invalid-provider-response');
 });
 
-test('the dry-run reports one manifest line per preview with its verdict and reasons', async () => {
+test('the dry-run reports one manifest line per deployment with its verdict and reasons', async () => {
   const lines = [];
   await withRetentionRuntime(() =>
     main(['dry-run'], makeDeps(standardWorld()), { log: (line) => lines.push(line) }),
   );
   const manifest = lines.filter((line) => line.startsWith('RETENTION_MANIFEST'));
-  assert.equal(manifest.length, 8);
+  assert.equal(manifest.length, 10);
   assert.ok(manifest.some((line) => line.includes('dpl_prev1 | SAFE')));
   assert.ok(
     manifest.some(

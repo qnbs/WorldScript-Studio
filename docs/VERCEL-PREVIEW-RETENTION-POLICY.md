@@ -611,7 +611,7 @@ PREVIEW_PROTECTION = canonical alias | newest three Previews of an open PR | hea
                      | alias of a Preview built from an open PR head branch
                      | failed or canceled Preview of an open PR
 BRANCH_EXISTENCE = neither a protection nor a blocker
-PRODUCTION_HISTORY = provider-side deployment retention; the runner never deletes Production-class deployments
+PRODUCTION_HISTORY = newest three READY Production deployments, plus every protected one (owner decision 2026-12-23)
 ONE_OFF_SWEEP = 2026-11-10, maintainer-directed, recorded in GH #627
 ```
 
@@ -620,25 +620,44 @@ applies, whether its PR is closed or merged or it never had one, and regardless 
 branch exists. Its branch alias is removed with it. A Preview with no PR that builds the current
 `main` commit, or that holds the branch alias of an open PR's head branch, stays protected. Any
 other Preview with no PR is deleted by the next pass even if the work is still in progress; open
-a PR to keep the newest three. The runner still never deletes a
-Production-class deployment and never changes project settings. The bounded history of
-Production deployments is the provider's retention setting of the project (1 day), which only
-the maintainer changes. On the Hobby plan the provider exempts only the last three created and
+a PR to keep the newest three. The runner never changes project settings. In addition to the rule below, the provider
+applies its own retention setting to Production deployments (1 day), which only the maintainer
+changes. On the Hobby plan the provider exempts only the last three created and
 the last three Ready production deployments; the API value `deploymentsToKeep: 10` did not
 protect ten (corrected 2026-12-22, evidence of 2026-12-21 in GH #627). Every other rule of this policy is unchanged:
 the common protection gates, the per-ID revalidation, the one-writer lease and the
 post-cleanup proof.
 
+## Superseded Production deployments (owner decision 2026-12-23)
+
+Vercel reported 75 % of the Hobby plan's Deployment Storage in use while no Preview was left: every
+merge adds a Production deployment, and the provider's 1-day retention lagged behind. The owner
+approved a one-off cleanup and this standing rule for later passes (GH #627):
+
+```text
+KEPT = newest three READY Production deployments
+     | live deployment and any deployment with an alias
+     | rollback candidate | explicit hold | build of main or of an open PR head
+     | anything whose target, state, identity, rollback flag, commit or date is unclear
+DELETED = every other Production deployment, by exact ID, within the same bounds, per-ID
+          re-validation and post-proof as Previews
+```
+
+This replaces every older sentence of this document that forbids deleting Production deployments
+in general. A deleted state can no longer be restored by an instant rollback, only rebuilt from Git.
+Project settings, promotion and rollback remain untouched.
+
 ## Protected state
 
 The cleanup must never delete or modify:
 
-- a deployment with `target=production`;
+- a deployment with `target=production`, except a superseded one under the rule of 2026-12-23 above;
 - a deployment carrying a Production, `main`, or open-PR branch alias;
-- every deployment in the pre-cleanup protected Production/rollback snapshot;
+- every deployment in the pre-cleanup protected Production/rollback snapshot (superseded ones are not part of it);
 - a deployment that the provider identifies as previously promoted to
   Production or eligible for rollback, including `readySubstate=PROMOTED` or
-  an equivalent provider-supported promotion/rollback-history signal;
+  an equivalent provider-supported promotion/rollback-history signal, except a superseded
+  Production deployment that is no rollback candidate (rule of 2026-12-23 above);
 - Production domains, environment-variable values, project settings, rollback
   history, or promotion state; or
 - a deployment that is not in a recognized terminal state. The currently

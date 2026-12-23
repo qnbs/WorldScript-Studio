@@ -59,6 +59,7 @@ function newSummary(mode) {
     rollbackCandidates: 0,
     protectedPreviews: 0,
     safe: 0,
+    safeProduction: 0,
     unknown: 0,
     deleted: [],
     reclassified: [],
@@ -70,14 +71,19 @@ function newSummary(mode) {
   };
 }
 
+const isProductionRow = (row) => row.lifecycle === 'production';
+
 function fillCounts(summary, plan) {
-  const count = (verdict) => plan.rows.filter((row) => row.verdict === verdict).length;
+  const count = (verdict, production) =>
+    plan.rows.filter((row) => row.verdict === verdict && isProductionRow(row) === production)
+      .length;
   summary.manifest = plan.rows;
-  summary.protectedProduction = plan.production.length;
+  summary.safeProduction = count('SAFE', true);
+  summary.protectedProduction = plan.production.length - summary.safeProduction;
   summary.rollbackCandidates = plan.production.filter((d) => d.isRollbackCandidate === true).length;
-  summary.protectedPreviews = count('PROTECTED');
-  summary.safe = count('SAFE');
-  summary.unknown = count('UNKNOWN');
+  summary.protectedPreviews = count('PROTECTED', false);
+  summary.safe = count('SAFE', false);
+  summary.unknown = count('UNKNOWN', false) + count('UNKNOWN', true);
 }
 
 // QNBS-v3: raw tool errors can echo credentials, so a failed write is reduced to a boolean; validation refusals keep their fixed reason.
@@ -153,7 +159,7 @@ const isReadyProduction = (after, session) => {
   return production !== undefined && isProductionOn(session.anchor)(production);
 };
 
-// QNBS-v3: previews the pass keeps (planned or deferred) are the rows whose aliases and settled states the post-proof compares; a state that was still moving at plan time is not compared.
+// QNBS-v3: deployments the pass keeps (planned or deferred) are the rows whose aliases and settled states the post-proof compares; a state that was still moving at plan time is not compared.
 function keptRows(session, plan) {
   return [...plan.rows.filter((row) => row.verdict !== 'SAFE'), ...session.deferred];
 }
@@ -162,19 +168,22 @@ const bindingsOf = (rows) =>
   rows.flatMap((row) => row.aliases.map((host) => ({ host, id: row.id })));
 
 function requiredPresent(session, plan) {
-  const ids = plan.production.map((deployment) => deployment.uid);
   const kept = keptRows(session, plan).map((row) => row.id);
-  return new Set([...ids, ...kept, ...session.keep]);
+  return new Set([...kept, ...session.keep]);
 }
 
-// QNBS-v3: the Production-class set must be exactly the planned one: a promotion or rollback that started during the wave adds to it, and a rollback flag that was lost removes from it; neither is something this pass may declare complete over.
-function productionSetStable(after, plan) {
+// QNBS-v3: the Production-class set must be exactly the planned one minus what this pass deleted: a promotion or rollback that started during the wave adds to it, and a rollback flag that was lost removes from it; neither is something this pass may declare complete over.
+function productionSetStable(after, session, plan) {
+  const deleted = new Set(session.summary.deleted);
   const ids = (deployments) =>
     deployments
       .map((deployment) => deployment.uid)
       .sort()
       .join();
-  return ids(classify(after).production) === ids(plan.production);
+  return (
+    ids(classify(after).production) ===
+    ids(plan.production.filter((deployment) => !deleted.has(deployment.uid)))
+  );
 }
 
 // QNBS-v3: a PR can reopen or a branch reappear after a preview's turn; the deleted records are classified again against the final snapshot, and any that would now be protected or unclear fail the proof, because the pass can no longer undo that deletion but must not report it as clean.
@@ -220,7 +229,7 @@ async function postProof(session, plan) {
       .filter((row) => TERMINAL_STATES.has(row.state))
       .every(holdsState(after)),
     deletionsStillSafe: deletionsStillSafe(after, session),
-    productionSetStable: productionSetStable(after, plan),
+    productionSetStable: productionSetStable(after, session, plan),
     productionReady: isReadyProduction(after, session),
     httpProduction: deps.http(CANONICAL_URL, SCOPE.team, SCOPE.project, SCOPE.projectId),
   };
