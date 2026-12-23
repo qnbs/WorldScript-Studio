@@ -3,6 +3,7 @@ import { expect, test } from './verify';
 // QNBS-v3: the standing walk and the template for a change-specific one.
 test('start a project, write a sentence and open the main views', async ({ page, walk }) => {
   await walk.startBlankProject(page);
+  await walk.open(page, 'sidebar.dashboard');
   await walk.look(page, '1-dashboard');
 
   await walk.open(page, 'sidebar.manuscript');
