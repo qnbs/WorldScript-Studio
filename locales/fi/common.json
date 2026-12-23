@@ -132,7 +132,7 @@
   "consistencyChecker.title": "Johdonmukaisuustarkistus",
   "critic.analyzeButton": "Analysoi tekstiä",
   "critic.description": "Hanki ammattimaista palautetta kirjoituksistasi ja löydä juonen reikiä tarinassasi.",
-  "critic.detectPlotHoles": "Tunnista Tontin reikiä",
+  "critic.detectPlotHoles": "Tunnista juoniaukot",
   "critic.noResults": "Ei vielä analyysituloksia.",
   "critic.plotAnalysis": "Tontin analyysi",
   "critic.results": "Analyysitulokset",
