@@ -42,6 +42,7 @@ import {
   classifyRawProjectVersionFromParsed,
   type ProjectVersionClassification,
 } from '../../features/project/projectSchemaVersion';
+import type { ProjectBaseline } from '../browserProjectBaseline';
 import { APP_DATA_STORE } from '../dbConstants';
 import { admitCanonicalProjectDocument } from '../projectDocument';
 import {
@@ -124,6 +125,23 @@ interface StoredProjectEnvelope {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// QNBS-v3 (#480): the generation the next read will compute; the committed text can be formatted differently from the stored value (an imported file, for example).
+const storedGenerationOf = (payload: Record<string, unknown>): ProjectSourceGeneration =>
+  computeProjectSourceGeneration(JSON.stringify(payload));
+
+/** The baseline for an already decoded project record, so startup need not read and unpack it twice (#480). */
+export function baselineOfStoredProject(record: unknown): ProjectBaseline | null {
+  if (record === undefined) return 'ABSENT';
+  const unwrapped = unwrapProjectEnvelope(record);
+  if (!unwrapped) return null;
+  try {
+    return storedGenerationOf(unwrapped.payload);
+  } catch {
+    // Not representable as text: the canonical writer refuses such a record by itself.
+    return null;
+  }
 }
 
 function unwrapProjectEnvelope(
@@ -489,7 +507,7 @@ export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
       if (encoded.status === 'VERIFICATION_FAILED') return encoded;
       return this.commitGenerationFencedWrite(
         rawRecordSnapshot,
-        applied.generation,
+        storedGenerationOf(parsedPayload),
         encoded.encodedPayload,
       );
     });
@@ -572,7 +590,7 @@ export class IdbProjectCanonicalAuthority extends IdbConnectionManager {
       };
     }
     const newPayload = rewrapProjectEnvelope(parsedPayload, decoded.envelope);
-    const newGeneration = computeProjectSourceGeneration(migratedRaw);
+    const newGeneration = storedGenerationOf(parsedPayload);
 
     return withProtectedWriteAdmission(async () => {
       const encoded = await this.encodeVerifiedPayload(newPayload);
@@ -775,7 +793,7 @@ function prepareFreshCanonicalPayload(
   return {
     status: 'OK',
     newPayload: rewrapProjectEnvelope(parsedPayload, { kind: 'data', originalEnvelope: {} }),
-    newGeneration: computeProjectSourceGeneration(JSON.stringify(parsedPayload)),
+    newGeneration: storedGenerationOf(parsedPayload),
   };
 }
 

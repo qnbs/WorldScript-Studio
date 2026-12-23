@@ -11,6 +11,7 @@ import {
   buildInitialCanonicalRaw,
   saveAutosaveSnapshotCanonical,
 } from '../../../services/projectAutosaveCanonicalWriter';
+import { computeProjectSourceGeneration } from '../../../services/projectDocumentWriteback';
 import { _resetDbForTest } from '../../../services/storage';
 import type {
   CanonicalProjectAdmission,
@@ -18,7 +19,10 @@ import type {
   CommitLegacyToV1MigrationResult,
   CreateCanonicalProjectResult,
 } from '../../../services/storage/idbProjectCanonicalAuthority';
-import { IdbProjectCanonicalAuthority } from '../../../services/storage/idbProjectCanonicalAuthority';
+import {
+  baselineOfStoredProject,
+  IdbProjectCanonicalAuthority,
+} from '../../../services/storage/idbProjectCanonicalAuthority';
 import { IdbProjectStore } from '../../../services/storage/idbProjectStore';
 import { clearIdbEncryptionKey } from '../../../services/storage/storageEncryptionService';
 
@@ -604,5 +608,28 @@ describe('saveAutosaveSnapshotCanonical replacement (#553 a10)', () => {
 
     expect(result.status).toBe('MALFORMED_SOURCE');
     expect(await readProjectRecord(authority)).toEqual(before);
+  });
+});
+
+// The version noted at startup and the one the canonical authority reads are computed separately, so both must agree on the same record (#480).
+describe('baselineOfStoredProject', () => {
+  it.each([
+    ['a current project', 'SAVED', JSON.parse(buildInitialCanonicalRaw(snapshot())) as unknown],
+    ['an older project format', 'MIGRATED_AND_SAVED', legacyRecordPayload()],
+  ])('matches the canonical read for %s, before and after a save', async (_case, status, data) => {
+    const authority = new IdbProjectCanonicalAuthority();
+    await seedProjectRecord(authority, { data });
+    const expectAgreement = async () => {
+      let loaded: string | null = null;
+      await new IdbProjectStore().loadState((record) => {
+        loaded = baselineOfStoredProject(record);
+      });
+      const { decodedRaw } = await authority.loadCanonicalProjectEgress();
+      expect(loaded).toBe(computeProjectSourceGeneration(decodedRaw ?? ''));
+      return loaded;
+    };
+    await expectAgreement();
+    const saved = await saveAutosaveSnapshotCanonical(snapshot({ title: 'Edited' }), authority);
+    expect(saved).toEqual({ status, generation: await expectAgreement() });
   });
 });

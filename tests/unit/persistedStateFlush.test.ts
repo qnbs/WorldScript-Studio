@@ -35,6 +35,12 @@ import {
   settingsPersistenceCoordinator,
 } from '../../app/persistenceCoordinator';
 import {
+  noteHydratedState,
+  noteProjectStored,
+  resetStoredStateForTests,
+} from '../../app/storedStateTracker';
+import { noteLoadedProject } from '../../services/browserProjectBaseline';
+import {
   _resetSafeSessionForTest,
   enterSafeSession,
   establishSafeSessionProject,
@@ -66,6 +72,8 @@ describe('flushPersistedState', () => {
     h.saveSettings.mockClear();
     h.isFactoryResetInProgress.mockReturnValue(false);
     _resetSafeSessionForTest();
+    resetStoredStateForTests();
+    noteLoadedProject(null);
   });
 
   // QNBS-v3: quitApp aborts on any flush rejection, so a safe-session fence must skip the project (settings still flush) rather than reject and strand the window.
@@ -98,6 +106,54 @@ describe('flushPersistedState', () => {
         } as unknown as RootState['project'],
       }),
     );
+    expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not write an unedited project back when a browser tab is hidden (#480)', async () => {
+    const state = buildState();
+    noteLoadedProject('loaded');
+    noteHydratedState(state);
+    await flushPersistedState(state);
+    expect(h.persistProjectAutosaveSnapshot).not.toHaveBeenCalled();
+    expect(h.saveSettings).toHaveBeenCalledWith(state.settings);
+
+    const edited = buildState({
+      project: {
+        present: { data: { id: 'proj-1', title: 'Edited' } },
+      } as unknown as RootState['project'],
+    });
+    await flushPersistedState(edited);
+    expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['nothing is stored yet', 'ABSENT'],
+    ['the stored project is not known (desktop)', null],
+  ])('still writes an unedited project when %s (#480)', async (_case, baseline) => {
+    const state = buildState();
+    noteLoadedProject(baseline);
+    noteHydratedState(state);
+    await flushPersistedState(state);
+    expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the older state again when a running save stored a newer one (#480)', async () => {
+    const state = buildState();
+    noteLoadedProject('loaded');
+    noteHydratedState(state);
+    let finish = () => {};
+    const newerSave = projectPersistenceCoordinator.enqueue(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      noteProjectStored(
+        buildState({ project: { present: {} } as unknown as RootState['project'] }),
+      );
+    });
+    const flushed = flushPersistedState(state);
+    await vi.waitFor(() => expect(h.saveSettings).toHaveBeenCalled());
+    finish();
+    await Promise.all([newerSave, flushed]);
     expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
   });
 
