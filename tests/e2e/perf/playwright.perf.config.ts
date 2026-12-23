@@ -7,7 +7,7 @@ const viewport = { width: 1600, height: 1000 };
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'manuscript-scaling.spec.ts',
+  testMatch: process.env['STARTUP_LABEL'] ? 'webkit-startup.spec.ts' : 'manuscript-scaling.spec.ts',
   timeout: 60 * 60_000,
   workers: 1,
   retries: 0,

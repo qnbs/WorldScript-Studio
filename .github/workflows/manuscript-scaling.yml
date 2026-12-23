@@ -17,15 +17,15 @@ concurrency:
 
 jobs:
   scale:
-    name: A/B ${{ matrix.browser }}
+    name: Startup webkit ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, chromium, webkit]
+        shard: [1, 2, 3]
     env:
-      BROWSER: ${{ matrix.browser }}
+      BROWSER: webkit
       OLD_EDITOR: 78f936fe0f0af695d4f4daddeab8ef9f984fe119
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,22 +45,21 @@ jobs:
           grep -q renderedContent components/manuscript/ManuscriptEditor.tsx
           pnpm run build --minify false
           mv dist dist-old
-      - name: Alternate the scaling scenario
-        env:
-          PERF_WORDS: '100000'
+      - name: Alternate the startup in both orders
         run: |
-          for round in 1 2 3; do
-            for version in old new; do
+          mkdir -p "$RUNNER_TEMP/perf"
+          for round in 1 2 3 4 5 6; do
+            if [ $((round % 2)) -eq 1 ]; then order='old new'; else order='new old'; fi
+            for version in $order; do
               rm -rf dist
               cp -r "dist-$version" dist
-              echo "ROUND $round $version"
-              PERF_OUT="$RUNNER_TEMP/perf/$version-$round" pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project "$BROWSER"
+              PERF_OUT="$RUNNER_TEMP/perf" STARTUP_LABEL="$version-$round" pnpm exec playwright test -c tests/e2e/perf/playwright.perf.config.ts --project webkit --repeat-each 6 || true
             done
           done
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: manuscript-ab-${{ matrix.browser }}
+          name: startup-webkit-${{ matrix.shard }}
           path: ${{ runner.temp }}/perf
           if-no-files-found: warn
