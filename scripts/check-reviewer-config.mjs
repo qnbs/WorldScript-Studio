@@ -272,16 +272,13 @@ function validateCodeRabbitReviewPolicy(reviews) {
 }
 
 function validateCodeRabbitAutoReview(reviews) {
-  if (!hasExplicitAutoReview(reviews))
-    fail(
-      '.coderabbit.yaml: automatic review must be enabled, and the review of every push must be set to true or false',
-    );
+  if (!hasEnabledAutoReview(reviews))
+    fail('.coderabbit.yaml: automatic incremental review must be explicit and enabled');
 }
 
-/** The maintainer decides whether every push is reviewed; the file has to say so instead of relying on a vendor default. */
-export function hasExplicitAutoReview(reviews) {
+export function hasEnabledAutoReview(reviews) {
   const autoReview = reviews?.auto_review;
-  return autoReview?.enabled === true && typeof autoReview.auto_incremental_review === 'boolean';
+  return autoReview?.enabled === true && autoReview.auto_incremental_review === true;
 }
 
 function validateCodeRabbitFinishingTouches(reviews) {
