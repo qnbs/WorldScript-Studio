@@ -16,57 +16,55 @@ pub struct ProbeSummary {
     pub text: [u8; TEXT_BYTES],
 }
 
-fn summary(
-    ok: bool,
-    schema_version: u32,
-    chapters: usize,
-    words: usize,
-    text: &str,
-) -> ProbeSummary {
+/// Cuts at a character border and leaves room for the closing zero byte.
+fn text_field(text: &str) -> [u8; TEXT_BYTES] {
     let mut end = text.len().min(TEXT_BYTES - 1);
     while !text.is_char_boundary(end) {
         end -= 1;
     }
     let mut bytes = [0; TEXT_BYTES];
     bytes[..end].copy_from_slice(&text.as_bytes()[..end]);
+    bytes
+}
+
+fn refused(reason: impl ToString) -> ProbeSummary {
     ProbeSummary {
-        ok,
-        schema_version,
-        chapters: u32::try_from(chapters).unwrap_or(u32::MAX),
-        words: words as u64,
-        text: bytes,
+        ok: false,
+        schema_version: 0,
+        chapters: 0,
+        words: 0,
+        text: text_field(&reason.to_string()),
     }
 }
 
 pub fn read_project(bytes: &[u8]) -> ProbeSummary {
-    let refused = |reason: String| summary(false, 0, 0, 0, &reason);
     let text = match std::str::from_utf8(bytes) {
         Ok(text) => text,
-        Err(error) => return refused(error.to_string()),
+        Err(error) => return refused(error),
     };
     let envelope = match parse_envelope(text) {
         Ok(envelope) => envelope,
-        Err(error) => return refused(error.to_string()),
+        Err(error) => return refused(error),
     };
     let envelope = match migrate_to_latest(envelope) {
         Ok(envelope) => envelope,
-        Err(error) => return refused(error.to_string()),
+        Err(error) => return refused(error),
     };
     if let Err(error) = validate(&envelope.project) {
-        return refused(error.to_string());
+        return refused(error);
     }
     let sections = &envelope.project.manuscript;
-    let words = sections
+    let words: usize = sections
         .iter()
         .map(|s| s.content.split_whitespace().count())
         .sum();
-    summary(
-        true,
-        envelope.schema_version,
-        sections.len(),
-        words,
-        &envelope.project.title,
-    )
+    ProbeSummary {
+        ok: true,
+        schema_version: envelope.schema_version,
+        chapters: u32::try_from(sections.len()).unwrap_or(u32::MAX),
+        words: words as u64,
+        text: text_field(&envelope.project.title),
+    }
 }
 
 /// Reads a project file with the Rust core. Returns false only when a pointer is null; every other problem is in `out`.
@@ -85,7 +83,7 @@ pub unsafe extern "C" fn probe_read_project(
     let bytes = std::slice::from_raw_parts(data, len);
     // A panic must not cross into C++.
     let result = catch_unwind(|| read_project(bytes))
-        .unwrap_or_else(|_| summary(false, 0, 0, 0, "the Rust core stopped unexpectedly"));
+        .unwrap_or_else(|_| refused("the Rust core stopped unexpectedly"));
     out.write(result);
     true
 }
@@ -119,8 +117,8 @@ mod tests {
 
     #[test]
     fn never_cuts_a_character_in_half() {
-        let result = summary(true, 2, 0, 0, &"ä🌊".repeat(100));
-        assert!(text(&result).len() <= TEXT_BYTES - 1);
+        let result = refused("ä🌊".repeat(100));
+        assert!(text(&result).starts_with("ä🌊"));
     }
 
     #[test]

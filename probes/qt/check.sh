@@ -18,7 +18,7 @@ cycle() { # name, file, expected first line
   "$BIN" "$file" > "$log" 2>&1 &
   pid=$!
   for _ in $(seq 1 100); do wmctrl -l | grep -qF "$TITLE" && break; sleep 0.1; done
-  wmctrl -l | grep -qF "$TITLE" || { cat "$log"; fail "$name: no window within 10 seconds"; }
+  wmctrl -l | grep -qF "$TITLE" || { cat "$log"; kill -KILL "$pid" 2> /dev/null || true; fail "$name: no window within 10 seconds"; }
   echo "$name: window after $((($(date +%s%N) - started) / 1000000)) ms"
   sleep 2
   import -window root "$OUT/$name.png"
