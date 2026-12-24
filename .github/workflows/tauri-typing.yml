@@ -58,7 +58,9 @@ jobs:
           mkdir -p out
           Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
           export DISPLAY=:99 LC_ALL=C.UTF-8
-          sleep 2; openbox >/dev/null 2>&1 &
+          sleep 2
+          openbox >/dev/null 2>&1 &
+          sleep 3
           export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
           for words in 15000 100000; do
             python3 probes/qt/editor/measure.py build-editor/qt-editor-probe "out/qt-$words" "$words"
