@@ -257,10 +257,12 @@ async function finishAfterMigration(
 async function createInitial(
   snapshot: ProjectData,
   authority: IdbProjectCanonicalAuthority,
+  options: CanonicalAutosaveOptions,
 ): Promise<Evaluation> {
-  const created = await authority.createCanonicalProjectIfAbsent({
-    currentRaw: buildInitialCanonicalRaw(snapshot),
-  });
+  // QNBS-v3: an import into an empty profile creates the project, and its text holds fields this version does not know.
+  const document = replacementDocument(snapshot, options);
+  if (document.status !== 'OK') return final(document);
+  const created = await authority.createCanonicalProjectIfAbsent({ currentRaw: document.raw });
   if (created.status === 'CREATED') {
     return final({ status: 'CREATED', generation: created.generation });
   }
@@ -278,7 +280,7 @@ async function evaluateOnce(
   if (stored !== null && isOutdated(options, stored)) return final({ status: 'OUTDATED' });
   switch (admission.status) {
     case 'ABSENT':
-      return await createInitial(snapshot, authority);
+      return await createInitial(snapshot, authority, options);
     case 'CURRENT':
       return final(
         await commitSnapshot(
