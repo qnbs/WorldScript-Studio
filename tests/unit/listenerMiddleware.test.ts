@@ -64,6 +64,7 @@ const mockRunCodexExcerptEncryptionMigration = vi
 vi.mock('../../services/storageService', () => ({
   storageService: {
     saveSettings: (...args: unknown[]) => mockSaveSettings(...args),
+    loadSettings: async () => null,
   },
 }));
 

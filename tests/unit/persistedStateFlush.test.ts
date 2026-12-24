@@ -18,7 +18,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('../../services/storageService', () => ({
-  storageService: { saveSettings: h.saveSettings },
+  // Nothing stored, so every settings save writes; what two tabs do is covered in settingsSave.test.ts.
+  storageService: { saveSettings: h.saveSettings, loadSettings: async () => null },
 }));
 
 vi.mock('../../services/projectAutosavePersistence', () => ({

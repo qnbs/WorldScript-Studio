@@ -37,7 +37,6 @@ import {
 import { isFactoryResetInProgress } from '../services/factoryResetService';
 import { ProjectFileLockedError, StaleProjectWriterError } from '../services/fs/fsCore';
 import { logger } from '../services/logger';
-import { storageService } from '../services/storageService';
 import type { Character, StorySection, World } from '../types';
 import { isAnalyticsPersistenceAllowed } from './analyticsGate';
 import { semanticSearchModelReady } from './localAiActions';
@@ -48,8 +47,8 @@ import {
   projectPersistenceCoordinator,
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
+import { saveSettingsOfThisTab } from './settingsSave';
 import type { AppDispatch, RootState } from './store';
-import { noteSettingsStored } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
 import { useTransientUiStore } from './transientUiStore';
 
@@ -354,10 +353,7 @@ addDebouncedListener(
 
     try {
       // QNBS-v3 (#332): serialize settings autosaves with visibility and quit flushes.
-      await settingsPersistenceCoordinator.enqueue(async () => {
-        await storageService.saveSettings(state.settings);
-        noteSettingsStored(state.settings);
-      });
+      await settingsPersistenceCoordinator.enqueue(() => saveSettingsOfThisTab(state.settings));
     } catch (error) {
       logger.error('Auto-save (settings) failed:', error);
       // QNBS-v3: Mirror the project auto-save toast so the user knows settings weren't persisted.

@@ -48,6 +48,9 @@ export function noteSettingsStored(settings: RootState['settings']): void {
   announce();
 }
 
+/** The settings this page loaded or last saved; another tab may have stored newer ones since. */
+export const knownStoredSettings = (): RootState['settings'] | null => storedSettings;
+
 /** The state a page starts with came from storage (or is an empty first project). */
 export function noteHydratedState(state: RootState): void {
   storedProject = projectSlices(state);
