@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
 - **"Reload" translated:** this button was still English in ten languages. The texts for a project that is open in two tabs are in place in all 20 languages; native speakers have not checked them (part of #480) (PR #1513).
 - **Backup card in French and Italian:** the dashboard card for backups was still English in these two languages. The texts for the coming backup reminder are in place in all 20 languages; native speakers have not checked them (PR #1511).
 - **Linux desktop app no longer looks frozen after a crash of its window:** when WebKit ends the process that draws the window, the app says so and loads your last saved text again. If it happens twice within ten minutes, it asks first (PR #1509).
