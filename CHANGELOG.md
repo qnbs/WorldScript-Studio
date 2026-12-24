@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Backup card in French and Italian:** the dashboard card for backups was still English in these two languages. The texts for the coming backup reminder are in place in all 20 languages; native speakers have not checked them (PR #1511).
 - **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
 - **Shared links and home-screen icons:** links to the app now show a picture, and the icon on iPhone and Android home screens is displayed correctly (PR #1506).
 - **Web app updates wait for you:** a new version no longer takes over open tabs by itself. It starts when you choose "Update now" or after all tabs were closed (PR #1505).
