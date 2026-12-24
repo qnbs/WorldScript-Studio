@@ -78,6 +78,18 @@ test('a tab with an outdated project does not overwrite the newer text', async (
   for await (const chunk of await (await download).createReadStream()) copy += chunk;
   expect(copy).toContain(OUTDATED);
 
+  // On a phone the notice sits above the text it asks to copy, not on it.
+  const desktop = second.viewportSize();
+  await second.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const above = await notice.boundingBox();
+      const text = await second.locator('#main-content').boundingBox();
+      return above && text ? text.y - (above.y + above.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
+  if (desktop) await second.setViewportSize(desktop);
+
   const later = await context.newPage();
   await later.goto('/');
   await openManuscript(later);
