@@ -17,6 +17,9 @@ vi.mock('../../../services/storageService', () => ({
   },
 }));
 
+const flushPersistedState = vi.hoisted(() => vi.fn(async (_state: unknown) => {}));
+vi.mock('../../../app/persistedStateFlush', () => ({ flushPersistedState }));
+
 vi.mock('../../../services/projectImportSchema', () => {
   const parseImportedProjectJson = vi.fn();
   return {
@@ -133,6 +136,61 @@ describe('removeBinderSubtreeWithAssetsThunk', () => {
 
     // Both root and child asset should be deleted
     expect(storageService.deleteBinderAsset).toHaveBeenCalledTimes(2);
+  });
+
+  describe('with a file', () => {
+    const pdf: BinderNode = {
+      id: 'pdf-1',
+      parentId: null,
+      type: 'pdf',
+      title: 'Map',
+      sortIndex: 0,
+      binderAssetId: 'asset-1',
+    };
+    const binderIds = (state: unknown) =>
+      (
+        state as ReturnType<ReturnType<typeof makeStore>['getState']>
+      ).project.present.data?.binderNodes?.map((n) => n.id);
+
+    it('stores the project without the entry before it deletes the file', async () => {
+      const store = makeStore();
+      store.dispatch(projectActions.setBinderNodes([pdf]));
+      flushPersistedState.mockImplementationOnce(async (state) => {
+        expect(binderIds(state)).toEqual([]);
+        expect(storageService.deleteBinderAsset).not.toHaveBeenCalled();
+      });
+      await store.dispatch(removeBinderSubtreeWithAssetsThunk('pdf-1'));
+      expect(flushPersistedState).toHaveBeenCalledTimes(1);
+      expect(storageService.deleteBinderAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the file when another tab has stored a newer project', async () => {
+      const store = makeStore();
+      store.dispatch(projectActions.setBinderNodes([pdf]));
+      flushPersistedState.mockRejectedValueOnce(new Error('outdated'));
+      await store.dispatch(removeBinderSubtreeWithAssetsThunk('pdf-1'));
+      expect(binderIds(store.getState())).toEqual([]);
+      expect(storageService.deleteBinderAsset).not.toHaveBeenCalled();
+    });
+
+    it('keeps the file when the deletion is undone meanwhile', async () => {
+      const store = makeStore();
+      store.dispatch(projectActions.setBinderNodes([pdf]));
+      flushPersistedState.mockImplementationOnce(async () => {
+        store.dispatch(projectActions.setBinderNodes([pdf]));
+      });
+      await store.dispatch(removeBinderSubtreeWithAssetsThunk('pdf-1'));
+      expect(storageService.deleteBinderAsset).not.toHaveBeenCalled();
+    });
+
+    it('keeps the file while the project may not be stored', async () => {
+      const store = makeStore();
+      store.dispatch(projectActions.setBinderNodes([pdf]));
+      enterSafeSession(store.getState().project.present.data?.id ?? '');
+      await store.dispatch(removeBinderSubtreeWithAssetsThunk('pdf-1'));
+      _resetSafeSessionForTest();
+      expect(storageService.deleteBinderAsset).not.toHaveBeenCalled();
+    });
   });
 
   it('removes the node from Redux state after dispatch', async () => {

@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { deleteFilesAfterSave } from '../app/deleteFilesAfterSave';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { appStoreRef } from '../app/storeRef';
 import { useToast } from '../components/ui/Toast';
 import {
   assertProjectIdentityUnchanged,
@@ -8,7 +10,6 @@ import {
   getProjectTargetStorageId,
   identityUnchanged,
   isExpectedAiCancellationError,
-  isStaleProjectOperationError,
 } from '../features/project/projectIdentity';
 import { selectAllWorlds } from '../features/project/projectSelectors';
 import { projectActions } from '../features/project/projectSlice';
@@ -268,43 +269,27 @@ export const useWorldView = () => {
         return;
       }
       const deletingWorld = worldToDelete;
-      // QNBS-v3: the real delete API, not saveImage(id, '') -- an empty-string save only overwrote the project-qualified key, leaving any pre-qualification legacy blob for this id intact and resurfacable via getImage's fallback.
-      try {
-        await storageService.deleteImage(deletingWorld.id, projectId, (): undefined => {
-          assertProjectIdentityUnchanged(
-            worldDeleteIdentity,
-            captureActiveProjectIdentity(),
-            'world image deletion',
-          );
-          return undefined;
-        });
-      } catch (error) {
-        setWorldToDeleteState(null);
-        setWorldDeleteIdentity(null);
-        const projectStillActive = identityUnchanged(
-          worldDeleteIdentity,
-          captureActiveProjectIdentity(),
-        );
-        if (isStaleProjectOperationError(error) || !projectStillActive) {
-          setIsAtlasOpen(false);
-          setSelectedWorld(null);
-        } else {
-          toast.error(t('error.apiErrorTitle'));
-        }
-        return;
-      }
-      if (!identityUnchanged(worldDeleteIdentity, captureActiveProjectIdentity())) {
-        setWorldToDeleteState(null);
-        setWorldDeleteIdentity(null);
-        setIsAtlasOpen(false);
-        setSelectedWorld(null);
-        return;
-      }
       dispatch(projectActions.deleteWorld(deletingWorld.id));
       setWorldToDelete(null);
       setIsAtlasOpen(false);
       setSelectedWorld(null);
       toast.info(t('worlds.deleteLabel', { name: deletingWorld.name }));
+      // QNBS-v3: the real delete API, not saveImage(id, '') -- an empty-string save only overwrote the project-qualified key, leaving any pre-qualification legacy blob for this id intact and resurfacable via getImage's fallback.
+      await deleteFilesAfterSave({
+        getState: () => appStoreRef.current?.getState(),
+        isUnused: (state) =>
+          identityUnchanged(worldDeleteIdentity, captureActiveProjectIdentity()) &&
+          !state.project.present?.data?.worlds.entities[deletingWorld.id],
+        remove: () =>
+          storageService.deleteImage(deletingWorld.id, projectId, (): undefined => {
+            assertProjectIdentityUnchanged(
+              worldDeleteIdentity,
+              captureActiveProjectIdentity(),
+              'world image deletion',
+            );
+            return undefined;
+          }),
+      });
     }
   }, [dispatch, worldToDelete, worldDeleteIdentity, toast, t, projectId, setWorldToDelete]);
 

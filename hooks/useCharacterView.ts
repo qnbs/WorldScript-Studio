@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { deleteFilesAfterSave } from '../app/deleteFilesAfterSave';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { appStoreRef } from '../app/storeRef';
 import { useToast } from '../components/ui/Toast';
 import {
   assertProjectIdentityUnchanged,
@@ -8,7 +10,6 @@ import {
   getProjectTargetStorageId,
   identityUnchanged,
   isExpectedAiCancellationError,
-  isStaleProjectOperationError,
 } from '../features/project/projectIdentity';
 import { selectAllCharacters } from '../features/project/projectSelectors';
 import { projectActions } from '../features/project/projectSlice';
@@ -232,43 +233,27 @@ export const useCharacterView = () => {
         return;
       }
       const deletingCharacter = characterToDelete;
-      // QNBS-v3: the real delete API, not saveImage(id, '') -- an empty-string save only overwrote the project-qualified key, leaving any pre-qualification legacy blob for this id intact and resurfacable via getImage's fallback.
-      try {
-        await storageService.deleteImage(deletingCharacter.id, projectId, (): undefined => {
-          assertProjectIdentityUnchanged(
-            characterDeleteIdentity,
-            captureActiveProjectIdentity(),
-            'character image deletion',
-          );
-          return undefined;
-        });
-      } catch (error) {
-        setCharacterToDeleteState(null);
-        setCharacterDeleteIdentity(null);
-        const projectStillActive = identityUnchanged(
-          characterDeleteIdentity,
-          captureActiveProjectIdentity(),
-        );
-        if (isStaleProjectOperationError(error) || !projectStillActive) {
-          setIsDossierOpen(false);
-          setSelectedCharacter(null);
-        } else {
-          toast.error(t('error.apiErrorTitle'));
-        }
-        return;
-      }
-      if (!identityUnchanged(characterDeleteIdentity, captureActiveProjectIdentity())) {
-        setCharacterToDeleteState(null);
-        setCharacterDeleteIdentity(null);
-        setIsDossierOpen(false);
-        setSelectedCharacter(null);
-        return;
-      }
       dispatch(projectActions.deleteCharacter(deletingCharacter.id));
       setCharacterToDelete(null);
       setIsDossierOpen(false);
       setSelectedCharacter(null);
       toast.info(t('characters.deleteLabel', { name: deletingCharacter.name }));
+      // QNBS-v3: the real delete API, not saveImage(id, '') -- an empty-string save only overwrote the project-qualified key, leaving any pre-qualification legacy blob for this id intact and resurfacable via getImage's fallback.
+      await deleteFilesAfterSave({
+        getState: () => appStoreRef.current?.getState(),
+        isUnused: (state) =>
+          identityUnchanged(characterDeleteIdentity, captureActiveProjectIdentity()) &&
+          !state.project.present?.data?.characters.entities[deletingCharacter.id],
+        remove: () =>
+          storageService.deleteImage(deletingCharacter.id, projectId, (): undefined => {
+            assertProjectIdentityUnchanged(
+              characterDeleteIdentity,
+              captureActiveProjectIdentity(),
+              'character image deletion',
+            );
+            return undefined;
+          }),
+      });
     }
   }, [
     dispatch,
