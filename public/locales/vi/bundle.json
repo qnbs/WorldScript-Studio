@@ -922,7 +922,7 @@
   "initialProject.logline": "Một hành trình ngàn dặm bắt đầu chỉ với một bước chân...",
   "initialProject.chapter1": "Chương 1",
   "dashboard.greeting": "Chào mừng trở lại với",
-  "dashboard.noLogline": "Chưa có logline. Thêm một cái vào bản thảo inspector!",
+  "dashboard.noLogline": "Chưa có logline. Thêm một câu trong bản thảo, ở mục “Chi tiết”.",
   "dashboard.continueWriting.title": "Viết tiếp",
   "dashboard.continueWriting.button": "Quay lại",
   "dashboard.continueWriting.empty": "Bắt đầu câu chuyện của bạn trong chế độ xem Bản thảo.",

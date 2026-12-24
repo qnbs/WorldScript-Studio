@@ -1014,7 +1014,7 @@
   "dashboard.momentum.thisWeek": "이번주",
   "dashboard.momentum.title": "모멘텀 쓰기",
   "dashboard.momentum.today": "오늘",
-  "dashboard.noLogline": "아직 로그라인이 없습니다. 원고검사기에서 하나 추가해보세요!",
+  "dashboard.noLogline": "아직 로그라인이 없습니다. 원고의 '세부 정보'에서 추가하세요.",
   "dashboard.onboarding.dismiss": "알았어요",
   "dashboard.onboarding.startTour": "가이드 투어",
   "dashboard.onboarding.tip1": "사이드바를 사용하여 원고, 캐릭터, 세계 및 내보내기 사이를 전환하세요.",
