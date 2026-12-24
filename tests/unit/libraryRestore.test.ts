@@ -10,6 +10,7 @@ import {
   buildEncryptedLibraryZipBlob,
   collectLibraryBackupPayload,
   decryptLibraryZipBlob,
+  encryptLibraryInnerBytes,
   type LibraryBackupPayload,
   type StoredStoryProject,
 } from '../../services/libraryBackupService';
@@ -399,6 +400,31 @@ describe('files that are refused', () => {
     ['a newer version', () => zip({ format: 'worldscript-library-v2' }), 'newer-version'],
   ])('%s', async (_name, make, reason) => {
     await expect(decryptLibraryZipBlob(await make(), PASS)).rejects.toMatchObject({ reason });
+  });
+
+  it('an archive that opens but holds something else', async () => {
+    const inner = await new JSZip()
+      .file('payload.json', '{"format":')
+      .generateAsync({ type: 'uint8array' });
+    const { salt, iv, ciphertext } = await encryptLibraryInnerBytes(inner, PASS);
+    const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+    const outer = new JSZip();
+    outer.file(
+      'META.json',
+      JSON.stringify({
+        format: 'worldscript-library-v1',
+        kdf: 'PBKDF2-SHA256',
+        iterations: 600_000,
+        cipher: 'AES-GCM-256',
+        saltBase64: base64(salt),
+        ivBase64: base64(iv),
+      }),
+    );
+    outer.file('vault.bin', ciphertext);
+    const blob = await outer.generateAsync({ type: 'blob' });
+    await expect(decryptLibraryZipBlob(blob, PASS)).rejects.toMatchObject({
+      reason: 'not-a-backup',
+    });
   });
 
   it('a wrong password', async () => {

@@ -406,6 +406,25 @@ function assertReadableFormat(meta: Partial<EncryptedLibraryZipMeta>): void {
   if (!known) throw new LibraryBackupError('newer-version');
 }
 
+function isLibraryPayload(value: unknown): value is LibraryBackupPayload {
+  const { format, projects, snapshots } = (value ?? {}) as Partial<LibraryBackupPayload>;
+  if (format !== LIBRARY_BACKUP_FORMAT || !Array.isArray(snapshots)) return false;
+  return Array.isArray(projects) && projects.every((p) => Array.isArray(p?.binderAssets));
+}
+
+async function readPayload(plain: Uint8Array): Promise<LibraryBackupPayload> {
+  try {
+    const innerZip = await JSZip.loadAsync(plain);
+    const payload: unknown = JSON.parse(
+      (await innerZip.file('payload.json')?.async('string')) ?? 'null',
+    );
+    if (isLibraryPayload(payload)) return payload;
+  } catch {
+    // QNBS-v3: a decrypted archive that cannot be read is reported like one with the wrong content.
+  }
+  throw new LibraryBackupError('not-a-backup');
+}
+
 /** Opens an encrypted library backup. Reads only; `libraryRestore.ts` puts a project back. */
 export async function decryptLibraryZipBlob(
   blob: Blob,
@@ -422,12 +441,5 @@ export async function decryptLibraryZipBlob(
     // QNBS-v3: AES-GCM cannot tell a wrong password from a changed file, so the message names both.
     throw new LibraryBackupError('wrong-password');
   }
-  const innerZip = await JSZip.loadAsync(plain);
-  const payloadEntry = innerZip.file('payload.json');
-  if (!payloadEntry) throw new LibraryBackupError('not-a-backup');
-  const payload = JSON.parse(await payloadEntry.async('string')) as LibraryBackupPayload;
-  if (payload.format !== LIBRARY_BACKUP_FORMAT || !Array.isArray(payload.projects)) {
-    throw new LibraryBackupError('not-a-backup');
-  }
-  return payload;
+  return readPayload(plain);
 }

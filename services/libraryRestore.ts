@@ -4,6 +4,7 @@
  * The project gets a new id, so nothing stored under its old one is overwritten. Research files,
  * versions and the codex are written first; the editor switches to the project last.
  */
+import type { ProjectData } from '../features/project/projectSlice';
 import type { StoryCodex } from '../types';
 import {
   base64ToBytes,
@@ -230,7 +231,7 @@ export interface RestoreRequest {
   payload: LibraryBackupPayload;
   index: number;
   /** The project in the editor, kept as a version of the restored one; null skips that. */
-  keepOpen: { project: StoredStoryProject; label: string } | null;
+  keepOpen: { project: ProjectData | StoredStoryProject; label: string } | null;
   /** Opens an import file in the editor and rejects when it is refused. */
   importFile: (file: File) => Promise<unknown>;
 }

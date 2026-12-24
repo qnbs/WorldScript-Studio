@@ -23,10 +23,6 @@ vi.mock('../../../app/hooks', () => ({
   useAppDispatch: () => dispatch,
   useAppSelector: (selector: (s: unknown) => unknown) => selector(state),
 }));
-vi.mock('../../../features/project/projectSelectors', () => ({
-  selectAllCharacters: () => [],
-  selectAllWorlds: () => [],
-}));
 vi.mock('../../../features/project/thunks/projectManagementThunks', () => ({
   importProjectThunk: vi.fn(),
 }));

@@ -1,7 +1,7 @@
 import type { ChangeEvent, FC, FormEvent } from 'react';
 import { useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { selectAllCharacters, selectAllWorlds } from '../../features/project/projectSelectors';
+import type { ProjectData } from '../../features/project/projectSlice';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
 import { statusActions } from '../../features/status/statusSlice';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -9,7 +9,6 @@ import {
   decryptLibraryZipBlob,
   LibraryBackupError,
   type LibraryBackupPayload,
-  type StoredStoryProject,
 } from '../../services/libraryBackupService';
 import {
   listRestorableProjects,
@@ -31,14 +30,13 @@ const OPEN_ERROR_KEYS = {
 } as const;
 
 /** The project in the editor, or null when it holds nothing worth keeping. */
-function useOpenProject(): StoredStoryProject | null {
-  const project = useAppSelector((s) => s.project?.present?.data ?? null);
-  const characters = useAppSelector(selectAllCharacters);
-  const worlds = useAppSelector(selectAllWorlds);
+function useOpenProject(): ProjectData | null {
+  const project = useAppSelector((s) => s.project?.present?.data);
   if (!project) return null;
-  const hasText = project.manuscript.some((section) => section.content?.trim());
-  if (!hasText && characters.length + worlds.length === 0) return null;
-  return { ...project, characters, worlds } as StoredStoryProject;
+  const { manuscript = [], characters, worlds } = project;
+  const entities = [...(characters?.ids ?? []), ...(worlds?.ids ?? [])];
+  const hasText = manuscript.some((section) => section.content?.trim());
+  return hasText || entities.length > 0 ? project : null;
 }
 
 interface ProjectChoiceProps {
@@ -88,7 +86,7 @@ interface OpenedBackup {
   projects: RestorableProject[];
 }
 
-function useLibraryRestore(openProject: StoredStoryProject | null) {
+function useLibraryRestore(openProject: ProjectData | null) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [file, setFile] = useState<File | null>(null);
