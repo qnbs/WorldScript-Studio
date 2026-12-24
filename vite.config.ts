@@ -37,9 +37,7 @@ export default defineConfig({
       name: 'worldscript-deploy-base-html',
       transformIndexHtml(html) {
         if (deployBase === GITHUB_PAGES_BASE) return html;
-        // QNBS-v3: only rewrite app-relative paths (preceded by quote/space) so
-        // absolute URLs like https://worldscript-studio.app/WorldScript-Studio/
-        // are not corrupted when deployBase is './'.
+        // QNBS-v3: only rewrite app-relative paths (preceded by quote/space), so full addresses like https://qnbs.github.io/WorldScript-Studio/ survive when deployBase is './'.
         return html.replace(/(?<=["'\s])\/WorldScript-Studio\//g, deployBase);
       },
     },
@@ -75,6 +73,8 @@ export default defineConfig({
           '**/worker-*',
           // Install-dialog screenshots are fetched by the browser from the network when it shows the install prompt; they are never needed offline.
           '**/screenshots/**',
+          // Only link previews of other sites load it.
+          'og-image.png',
         ],
       },
       // Manifest bereits in public/manifest.json eingebunden

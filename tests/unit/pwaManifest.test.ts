@@ -75,6 +75,14 @@ describe('PWA manifest icons', () => {
     expect(find('monochrome', '512x512')).toBeDefined();
   });
 
+  it('gives the maskable icon its own file with an opaque background up to the edge', () => {
+    const maskable = manifest.icons.find((icon) => icon.purpose === 'maskable');
+    const others = manifest.icons.filter((icon) => icon !== maskable).map((icon) => icon.src);
+    expect(others).not.toContain(maskable?.src);
+    // PNG colour type 2 = RGB without alpha: nothing can be transparent.
+    expect(pngHeader(maskable?.src ?? '').colorType).toBe(2);
+  });
+
   it('ships the monochrome icon with an alpha channel so the system can tint it', () => {
     const monochrome = manifest.icons.find((icon) => icon.purpose === 'monochrome');
     // PNG colour type 6 = RGBA, 4 = grey + alpha. Without alpha the system would tint a solid square.
