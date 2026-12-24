@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import React, { useCallback, useEffect, useState } from 'react';
-import { APP_NAME, ICONS, PRODUCTION_URL } from '../../constants';
+import { APP_NAME, PRODUCTION_URL } from '../../constants';
 import { useFeatureFlags } from '../../contexts/FeatureFlagsContext';
 import { useSettingsViewContext } from '../../contexts/SettingsViewContext';
 import { usePWA } from '../../hooks/usePWA';
@@ -341,9 +341,13 @@ export const AboutSection: FC = React.memo(() => {
           </h2>
         </CardHeader>
         <CardContent className="text-center text-[var(--sc-text-muted)] space-y-2">
-          <CustomIcon className="w-16 h-16 text-[var(--sc-accent)] mx-auto" aria-hidden="true">
-            {ICONS.WRITER}
-          </CustomIcon>
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            width={64}
+            height={64}
+            className="mx-auto"
+          />
           <h3 className="text-2xl font-bold text-[var(--sc-text-primary)]">{APP_NAME}</h3>
           <p>
             {t('settings.about.versionLabel')} {packageJson.version}
