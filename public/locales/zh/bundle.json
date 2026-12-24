@@ -609,6 +609,7 @@
   "pwa.shareReceivedTitle": "收到共享内容",
   "pwa.updateAvailable": "可用更新",
   "pwa.updateDescription": "WorldScript Studio 的新版本已准备就绪。",
+  "pwa.updateOtherTab": "另一个标签页中仍有未保存的更改。请在那里保存或关闭该标签页，然后重试。",
   "pwa.updateNow": "立即更新",
   "pwa.wentOffline": "你离线了。写入和保存仍然有效。",
   "pwa.unstored.title": "您的最新更改尚未保存",

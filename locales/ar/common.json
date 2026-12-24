@@ -493,6 +493,7 @@
   "pwa.shareReceivedTitle": "تم استلام محتوى مُشارَك",
   "pwa.updateAvailable": "تحديث متاح",
   "pwa.updateDescription": "نسخة جديدة من WorldScript Studio جاهزة.",
+  "pwa.updateOtherTab": "لا تزال هناك تغييرات غير محفوظة في علامة تبويب أخرى. احفظها هناك أو أغلق علامة التبويب، ثم حاول مرة أخرى.",
   "pwa.updateNow": "تحديث الآن",
   "pwa.wentOffline": "أنت غير متصل. الكتابة والحفظ لا يزالان يعملان.",
   "pwa.unstored.title": "لم تُحفظ تغييراتك الأخيرة بعد",

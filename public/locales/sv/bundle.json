@@ -609,6 +609,7 @@
   "pwa.shareReceivedTitle": "Delat innehåll mottaget",
   "pwa.updateAvailable": "Uppdatering tillgänglig",
   "pwa.updateDescription": "En ny version av WorldScript Studio är klar.",
+  "pwa.updateOtherTab": "En annan flik har fortfarande osparade ändringar. Spara dem där eller stäng fliken och försök sedan igen.",
   "pwa.updateNow": "Uppdatera nu",
   "pwa.wentOffline": "Du är offline. Att skriva och spara fungerar fortfarande.",
   "pwa.unstored.title": "Dina senaste ändringar har inte sparats än",
