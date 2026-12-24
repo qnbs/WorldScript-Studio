@@ -4,7 +4,7 @@ name: Qt and Tauri on one machine (evidence)
 on:
   # workflow_dispatch needs the file on the default branch; this evidence branch runs on its own pushes instead.
   push:
-    branches: [evidence/qt-vs-tauri-1520]
+    branches: [evidence/qt-and-tauri-1520]
 
 permissions:
   contents: read
