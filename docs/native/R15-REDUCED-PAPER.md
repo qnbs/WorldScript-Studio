@@ -8,21 +8,24 @@ project with test data only. Decide about users after that. The reason is under 
 
 ## What it would do
 
-The writer can turn encryption on in the desktop app. It is off by default. Projects, versions, pictures, research files
-and the story index are then unreadable without the key. The web app keeps its own passphrase encryption.
+The writer can turn encryption on in the desktop app. It is off by default. It covers three folders of the app data: `projects/`
+(text, research files, story index), `snapshots/` (versions) and `images/`. They are then unreadable without the key. The web
+app keeps its own passphrase encryption.
 
 **Keys.** One random key encrypts the files (AES-256-GCM, existing `WSR1` format). It lies in the system's key store:
 Keychain, Credential Manager or, on Linux, the Secret Service. Without a key store, encryption is not offered.
-The app also creates a recovery key and shows it once. It protects a copy of the file key in the existing `WSRP` package.
+The app also creates a recovery key and shows it once. It opens the existing `WSRP` package, which holds a random 32-byte
+secret; a copy of the file key lies next to the data, encrypted with that secret. This last link is new: the contract keeps
+file keys out of `WSRP` itself and leaves the restore open.
 **Conversion starts only after the writer has typed the recovery key back and the app has opened a test record with it.**
 
 **Conversion.** The app must be the only running copy: it holds the exclusive form of `writers.lock` and blocks editing.
 
 1. Check free space for a second copy, with reserve.
-2. Write an encrypted copy into a new folder and flush it to disk.
+2. Write an encrypted copy of all three folders into one new folder and flush it to disk.
 3. Read the whole copy back, decrypt it and compare every file with the original. Test the recovery key again.
 4. Switch over by replacing one small state file that names the current folder. This is the only moment that counts.
-5. Move the old copy out of `projects/`, show it in the app with its size, and delete it only when the writer confirms.
+5. Move the three old folders aside, show them in the app with their size, and delete them only when the writer confirms.
 
 Changing the key and turning encryption off are the same five steps with a different source and target.
 
@@ -50,8 +53,9 @@ Changing the key and turning encryption off are the same five steps with a diffe
 - **H1b** (automatic removal of leftover files in shared folders) has no purpose here. The app deletes only its own
   unfinished copy and, when asked, the old one.
 
-**The contract shrinks** to sections 2 to 4, 6 (file format), 8.2.1, 8.2.2 and 8.2.5 (keys), 12 and 14. Sections 5.3 to 5.5, 9 to 11
-and the journal documents become history.
+**The contract shrinks.** Sections 2 to 4, 6 (file format), 8.2.1 (recovery), 8.2.5 (key store access) and 14 stay. Sections 8.2,
+8.2.2 and 12 have to be rewritten, because they refer to the anchor of 5.3. Sections 5.3 to 5.5, 9 to 11 and the journal
+documents become history.
 
 **This gives up one property:** someone who can write to the disk could put back an older encrypted copy, and the app
 would not notice. The full contract detects this. For a novel I consider that acceptable.
@@ -61,7 +65,8 @@ would not notice. The full contract detects this. For a novel I consider that ac
 1. **It creates a new way to lose a novel.** Today no lost key can do that. For most writers, loss is worse than being read.
 2. **The system already does it better.** FileVault, BitLocker and LUKS also cover temporary files, the web view and swap,
    at no risk to the project. Ours helps only without disk encryption, or when the app folder is copied or synced.
-3. **It would not cover everything.** The desktop web view keeps own databases, such as scene versions. The Pandoc
+3. **It would not cover everything.** The desktop web view keeps own databases, such as scene
+   versions and the search index across projects. The Pandoc
    export writes the manuscript as readable `book.md` into the temporary folder. Exports stay readable by design. The app
    would have to say so, or it promises too much. On an SSD, deleting the old copy does not guarantee that it is gone.
 4. **The key store is no wall inside the account.** On Linux, an unlocked Secret Service answers every program of the user.
