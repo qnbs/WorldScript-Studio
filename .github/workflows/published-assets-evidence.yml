@@ -1,0 +1,82 @@
+# Throwaway evidence workflow for the v1.29.12 readback. It lives only on an evidence branch and is never merged.
+# It downloads every published release file once and checks inventory, digests, updater manifest, signatures and macOS payloads.
+name: Published assets evidence
+
+on:
+  push:
+    branches:
+      - 'evidence/release-readback-*'
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    name: Published files of v1.29.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: 1.29.12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Download all files and compare them with the digests GitHub recorded
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir assets
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  assets/\(.name)"' > digests.txt
+          test "$(find assets -type f | wc -l)" = "$(wc -l < digests.txt)"
+          sha256sum -c digests.txt
+          echo "RESULT files: $(wc -l < digests.txt), all digests match"
+      - name: Check the inventory and the updater manifest
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readdirSync, readFileSync } from "node:fs";
+            const { validateReleaseAssetNames } = await import(`${process.cwd()}/scripts/release-assets-guard.mjs`);
+            const names = readdirSync("assets");
+            const { errors } = validateReleaseAssetNames(names.filter((n) => n !== "latest.json"), process.env.VERSION);
+            const manifest = JSON.parse(readFileSync("assets/latest.json", "utf8"));
+            const platforms = Object.entries(manifest.platforms);
+            if (manifest.version.replace(/^v/, "") !== process.env.VERSION) errors.push(`manifest version ${manifest.version}`);
+            if (platforms.length !== 7) errors.push(`${platforms.length} platforms`);
+            for (const [platform, { url, signature }] of platforms) {
+              const file = decodeURIComponent(url.split("/").pop());
+              if (!url.includes(`/v${process.env.VERSION}/`)) errors.push(`${platform}: wrong release in ${url}`);
+              if (!names.includes(file)) errors.push(`${platform}: ${file} is not published`);
+              else if (readFileSync(`assets/${file}.sig`, "utf8").trim() !== signature.trim()) errors.push(`${platform}: signature differs from ${file}.sig`);
+              console.log(`RESULT ${platform} -> ${file}`);
+            }
+            if (errors.length > 0) { console.error(errors.join("\n")); process.exit(1); }
+            console.log(`RESULT manifest ok: ${manifest.version}, ${platforms.length} platforms`);'
+      - name: Verify the updater signatures against the key in the app, with a tampered control
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -y -q minisign
+          jq -r '.plugins.updater.pubkey' src-tauri/tauri.conf.json | base64 -d > key.pub
+          count=0
+          for sig in assets/*.sig; do
+            file="${sig%.sig}"; base64 -d < "$sig" > one.minisig
+            minisign -Vm "$file" -p key.pub -x one.minisig
+            count=$((count + 1))
+          done
+          test "$count" = 7
+          cp "$file" tampered; printf x >> tampered
+          if minisign -Vm tampered -p key.pub -x one.minisig; then echo "::error::a tampered file was accepted"; exit 1; fi
+          echo "RESULT $count signatures valid, tampered file refused"
+      - name: Check the macOS updater payloads
+        run: |
+          set -euo pipefail
+          for pair in WorldScript.Studio.app.tar.gz:arm64 WorldScript.Studio_x64.app.tar.gz:x86_64; do
+            rm -rf payload; mkdir payload; tar -xzf "assets/${pair%%:*}" -C payload
+            app="$(find payload -maxdepth 1 -name '*.app')"
+            python3 -c "import plistlib,sys; p=plistlib.load(open(sys.argv[1],'rb')); assert p['CFBundleShortVersionString']==sys.argv[2] and p['CFBundleIdentifier']=='com.worldscript.studio', p" "$app/Contents/Info.plist" "$VERSION"
+            file "$app/Contents/MacOS/worldscript-studio" | grep "${pair##*:}"
+            echo "RESULT ${pair%%:*}: $VERSION, ${pair##*:}"
+          done

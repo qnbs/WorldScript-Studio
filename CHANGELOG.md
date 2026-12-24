@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Evidence only, never merged (v1.29.12 readback):** this branch carries throwaway workflows that check the published v1.29.12 files, the container image and the upgrade from the published v1.29.11 packages. Nothing on it ships.
 - **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
 
 ## [1.29.12] — 2026-12-24
