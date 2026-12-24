@@ -273,7 +273,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
 
   return (
     <div className="relative h-full flex flex-col">
-      <div className={`flex-shrink-0 pt-5 pb-3 ${COLUMN} ${isFocusMode ? 'hidden' : ''}`}>
+      <div className={`flex-shrink-0 pt-2 ${COLUMN} ${isFocusMode ? 'hidden' : ''}`}>
         <ChapterTitle section={activeSection} />
       </div>
       <div className="relative min-h-0 flex-grow">

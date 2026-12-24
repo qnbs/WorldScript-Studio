@@ -6,7 +6,7 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // QNBS-v3: Retain the previous deferred value so pending-state coverage models React's stale render contract.
 const reactDeferredMock = vi.hoisted(() => ({
@@ -111,16 +111,28 @@ vi.mock('../../../components/copilot/InlineAnnotationLayer', () => ({
   InlineAnnotationLayer: () => null,
 }));
 
+vi.mock('../../../hooks/useSpeechRecognition', () => ({
+  useSpeechRecognition: () => ({
+    isSupported: true,
+    isListening: false,
+    transcript: '',
+    toggleListening: vi.fn(),
+    setTranscript: vi.fn(),
+  }),
+}));
+
 // The title waits before it reports a change; here it reports at once.
 vi.mock('../../../components/ui/DebouncedTextarea', () => ({
   DebouncedTextarea: ({
     value,
     onDebouncedChange,
+    format,
     onKeyDown,
     placeholder,
   }: {
     value: string;
     onDebouncedChange: (v: string) => void;
+    format: (v: string) => string;
     onKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement>;
     placeholder?: string;
   }) => (
@@ -128,7 +140,7 @@ vi.mock('../../../components/ui/DebouncedTextarea', () => ({
       data-testid="debounced-input"
       value={value}
       placeholder={placeholder}
-      onChange={(e) => onDebouncedChange(e.target.value)}
+      onChange={(e) => onDebouncedChange(format(e.target.value))}
       onKeyDown={onKeyDown}
     />
   ),
@@ -285,6 +297,38 @@ describe('ManuscriptEditor', () => {
       target: { value: 'Ebbe \n und Flut' },
     });
     expect(mockHandleTitleChange).toHaveBeenCalledWith('sec-1', 'Ebbe und Flut');
+  });
+
+  it('offers dictation for the title and for the text', () => {
+    render(<ManuscriptEditor isFocusMode={false} />);
+    expect(screen.getAllByLabelText('common.dictation.start')).toHaveLength(2);
+  });
+
+  describe('the field behind the title', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows a pasted title without its line break and is as high as its text', async () => {
+      const { DebouncedTextarea } = await vi.importActual<
+        typeof import('../../../components/ui/DebouncedTextarea')
+      >('../../../components/ui/DebouncedTextarea');
+      vi.stubGlobal('CSS', { supports: () => false });
+      const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(38);
+      render(
+        <DebouncedTextarea
+          value="Ebbe und Flut"
+          onDebouncedChange={vi.fn()}
+          format={(text) => text.replace(/\s*\n\s*/g, ' ')}
+          fitContent
+        />,
+      );
+      const field = screen.getByTestId('editor-textarea');
+      expect(field).toHaveStyle({ height: '38px' });
+      height.mockReturnValue(76);
+      fireEvent.change(field, { target: { value: 'Ebbe \n und Flut am Abend' } });
+      expect(field).toHaveValue('Ebbe und Flut am Abend');
+      expect(field).toHaveStyle({ height: '76px' });
+      vi.unstubAllGlobals();
+    });
   });
 
   it('renders in focus mode without throwing', () => {
