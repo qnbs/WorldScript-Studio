@@ -290,6 +290,8 @@ Retaining a file handle must not silently create a second writer authority.
 
 Where supported, expose truthful `navigator.storage.persisted()` / `persist()` / `estimate()` state.
 
+Today the app asks for `persist()` once per page after an edit was stored (`services/persistentStorage.ts`). Firefox would show its own question while someone types, so there only the button on the dashboard card asks. The card shows what the browser answered. The same card and one message at start, at most every two weeks, ask for an export when edits have been without one for two weeks (`services/backupReminder.ts`). Snapshots stay in the same storage and do not count as a backup.
+
 The storage-health UI should distinguish:
 
 - authoritative projects/structured data;
