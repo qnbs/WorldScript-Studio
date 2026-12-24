@@ -375,7 +375,7 @@ Update hardening must refactor this path **in place** or explicitly retire repla
 
 Each build has its own static and dynamic cache, named after the version and the precached files, so two deployments of one version never share files. A new version installs and then waits: only a first install activates at once. Open tabs keep their version and its cached files until the user chooses **Update now** in one of them, or until all tabs are closed. Each tab then stores its edits before it reloads, and stays open if that fails.
 
-Still open: applying the update in one tab does not yet ask the other tabs first.
+**Update now** first stores this tab's edits. It then needs a lock that every tab shares while it holds unstored edits (`app/unstoredEditsLock.ts`), so the new version cannot start while another tab still has something to lose; the message says so instead. Browsers without Web Locks skip that question, and each tab still protects its own edits before it reloads. A tab that still runs a release from before this rule does not share the lock, so it cannot hold back the first update that brings the rule. Such a tab only tries to store its edits when it goes into the background or, if it is visible, before it reloads.
 
 Target update state model:
 

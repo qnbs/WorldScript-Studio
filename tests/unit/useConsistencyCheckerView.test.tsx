@@ -334,15 +334,19 @@ describe('useConsistencyCheckerView', () => {
         signal?: AbortSignal,
       ) => {
         abortSignal = signal ?? null;
-        return new Promise((resolve) => {
-          setTimeout(resolve, 100);
+        // QNBS-v3: ends with the abort, like a real provider; a timer would outlive the test and fail the whole run.
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
         });
       },
     );
 
     const { result, unmount } = renderHook(() => useConsistencyCheckerView());
+    let check: Promise<void> | undefined;
     act(() => {
-      result.current.runCheck('c1');
+      check = result.current.runCheck('c1');
     });
     // QNBS-v3: flush microtasks from mocked embedText/retrieveContext so runCheck reaches generateText.
     await act(async () => {
@@ -354,6 +358,7 @@ describe('useConsistencyCheckerView', () => {
     if (abortSignal) {
       expect((abortSignal as AbortSignal).aborted).toBe(true);
     }
+    await check;
   });
 
   it('loads story codex and adds it to the prompt arguments', async () => {
