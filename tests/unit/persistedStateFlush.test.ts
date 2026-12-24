@@ -39,6 +39,7 @@ import {
   noteProjectStored,
   resetStoredStateForTests,
 } from '../../app/storedStateTracker';
+import { BACKUP_INTERVAL_MS, getBackupStatus } from '../../services/backupReminder';
 import { noteLoadedProject, noteSavedProject } from '../../services/browserProjectBaseline';
 import {
   _resetSafeSessionForTest,
@@ -135,6 +136,26 @@ describe('flushPersistedState', () => {
     noteHydratedState(state);
     await flushPersistedState(state);
     expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the backup clock with an edit, not with an unedited write', async () => {
+    localStorage.clear();
+    const twoWeeksLater = Date.now() + BACKUP_INTERVAL_MS + 60_000;
+    const state = buildState();
+    noteLoadedProject(null);
+    noteHydratedState(state);
+    await flushPersistedState(state);
+    expect(h.persistProjectAutosaveSnapshot).toHaveBeenCalledTimes(1);
+    expect(getBackupStatus('proj-1', twoWeeksLater).overdue).toBe(false);
+
+    await flushPersistedState(
+      buildState({
+        project: {
+          present: { data: { id: 'proj-1', title: 'Edited' } },
+        } as unknown as RootState['project'],
+      }),
+    );
+    expect(getBackupStatus('proj-1', twoWeeksLater).overdue).toBe(true);
   });
 
   it('writes a new project once and then leaves it alone (#480)', async () => {

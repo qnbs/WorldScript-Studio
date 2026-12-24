@@ -1,5 +1,6 @@
 import type { RootState } from '../app/store';
 import type { ProjectData } from '../features/project/projectSlice';
+import { noteProjectExported } from './backupReminder';
 import { buildInitialCanonicalRaw } from './projectAutosaveCanonicalWriter';
 import { toPortableProjectRaw } from './projectCanonicalEgress';
 
@@ -47,4 +48,5 @@ export function downloadManuscriptText(state: RootState): void {
 export function downloadProjectCopy(state: RootState): void {
   const project = state.project.present.data;
   download(buildProjectCopy(state), 'application/json', fileName(project.title, 'backup.json'));
+  noteProjectExported(project.id);
 }

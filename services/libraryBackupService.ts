@@ -4,6 +4,7 @@
  */
 import JSZip from 'jszip';
 import type { Settings, StoryProject } from '../types';
+import { noteProjectExported } from './backupReminder';
 import { ProjectLoadError } from './fs/projectFsStore';
 import { logger } from './logger';
 import { toPortableProjectRaw, toPortableSnapshotRaw } from './projectCanonicalEgress';
@@ -274,10 +275,15 @@ export async function buildEncryptedLibraryZipBlob(
   outer.file('META.json', JSON.stringify(meta, null, 2));
   outer.file('vault.bin', ciphertext);
 
-  return outer.generateAsync({
+  const archive = await outer.generateAsync({
     type: 'blob',
     compression: 'STORE',
   });
+  // QNBS-v3: an unreadable project is in the archive without its text, so it is not backed up.
+  for (const { projectId, projectRaw } of payload.projects) {
+    if (projectRaw !== null) noteProjectExported(projectId);
+  }
+  return archive;
 }
 
 /** Decode encrypted export for tests / future importer (does not restore into IDB). */
