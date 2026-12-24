@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FileDeletion } from '../../../app/deleteFilesAfterSave';
+import type { RootState } from '../../../app/store';
 import { projectActions } from '../../../features/project/projectSlice';
 import { useCharacterView } from '../../../hooks/useCharacterView';
 import type { Character } from '../../../types';
@@ -97,6 +99,13 @@ vi.mock('../../../features/project/thunks/characterThunks', () => {
     regenerateCharacterFieldThunk: regenerateThunk,
   };
 });
+
+const mockDeleteFilesAfterSave = vi.hoisted(() =>
+  vi.fn(({ remove }: { remove: () => Promise<void> }) => remove()),
+);
+vi.mock('../../../app/deleteFilesAfterSave', () => ({
+  deleteFilesAfterSave: mockDeleteFilesAfterSave,
+}));
 
 // QNBS-v3: id-then-projectId argument order mirrors the reordered storageService signature.
 vi.mock('../../../services/storageService', () => ({
@@ -554,40 +563,26 @@ describe('confirmDelete', () => {
     expect(mockToast.info).toHaveBeenCalled();
   });
 
-  it('clears a stale delete confirmation without dispatching a deletion', async () => {
-    const char = makeCharacter('c1', 'Hero');
+  it('leaves the image to the deletion that waits for the stored project', async () => {
     const { result } = renderHook(() => useCharacterView());
-    act(() => result.current.setCharacterToDelete(char));
-    act(() => {
-      result.current.setSelectedCharacter(char);
-      result.current.setIsDossierOpen(true);
-    });
-    mockIsStaleError.mockReturnValue(true);
-    mockDeleteImage.mockRejectedValueOnce({ name: 'StaleProjectOperationError' });
+    act(() => result.current.setCharacterToDelete(makeCharacter('c1', 'Hero')));
+    mockDeleteFilesAfterSave.mockResolvedValueOnce(undefined);
 
     await act(async () => {
       await result.current.confirmDelete();
     });
 
-    expect(result.current.characterToDelete).toBeNull();
-    expect(result.current.selectedCharacter).toBeNull();
-    expect(result.current.isDossierOpen).toBe(false);
-    expect(mockDispatch).not.toHaveBeenCalledWith(projectActions.deleteCharacter('c1'));
-  });
+    expect(mockDispatch).toHaveBeenCalledWith(projectActions.deleteCharacter('c1'));
+    expect(mockDeleteImage).not.toHaveBeenCalled();
 
-  it('clears the confirmation and shows an error when image deletion fails', async () => {
-    const char = makeCharacter('c1', 'Hero');
-    const { result } = renderHook(() => useCharacterView());
-    act(() => result.current.setCharacterToDelete(char));
-    mockDeleteImage.mockRejectedValueOnce(new Error('storage failed'));
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.characterToDelete).toBeNull();
-    expect(mockToast.error).toHaveBeenCalledWith('error.apiErrorTitle');
-    expect(mockDispatch).not.toHaveBeenCalledWith(projectActions.deleteCharacter('c1'));
+    const [[deletion]] = mockDeleteFilesAfterSave.mock.calls as unknown as [[FileDeletion]];
+    const { isUnused } = deletion;
+    const stateWith = (entities: object) =>
+      ({ project: { present: { data: { characters: { entities } } } } }) as unknown as RootState;
+    expect(isUnused(stateWith({}))).toBe(true);
+    expect(isUnused(stateWith({ c1: {} }))).toBe(false);
+    mockCaptureIdentity.mockReturnValue('id:replacement');
+    expect(isUnused(stateWith({}))).toBe(false);
   });
 
   it('clears a confirmation when the active project changes before delete starts', async () => {
@@ -608,52 +603,6 @@ describe('confirmDelete', () => {
     expect(result.current.selectedCharacter).toBeNull();
     expect(result.current.isDossierOpen).toBe(false);
     expect(mockDeleteImage).not.toHaveBeenCalled();
-  });
-
-  it('clears a confirmation when the active project changes after storage', async () => {
-    const char = makeCharacter('c1', 'Hero');
-    const { result } = renderHook(() => useCharacterView());
-    act(() => {
-      result.current.setCharacterToDelete(char);
-      result.current.setSelectedCharacter(char);
-      result.current.setIsDossierOpen(true);
-    });
-    mockDeleteImage.mockImplementationOnce(async () => {
-      mockCaptureIdentity.mockReturnValue('id:replacement');
-    });
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.characterToDelete).toBeNull();
-    expect(result.current.selectedCharacter).toBeNull();
-    expect(result.current.isDossierOpen).toBe(false);
-    expect(mockDispatch).not.toHaveBeenCalledWith(projectActions.deleteCharacter('c1'));
-  });
-
-  // QNBS-v3: [Grund: a backend failure can arrive after an incarnation switch / Impact: suppress stale error UI and selection / Kreativer Mehrwert: keep feedback scoped to the active project]
-  it('suppresses a backend error after the active project changes', async () => {
-    const char = makeCharacter('c1', 'Hero');
-    const { result } = renderHook(() => useCharacterView());
-    act(() => {
-      result.current.setCharacterToDelete(char);
-      result.current.setSelectedCharacter(char);
-      result.current.setIsDossierOpen(true);
-    });
-    mockDeleteImage.mockImplementationOnce(async () => {
-      mockCaptureIdentity.mockReturnValue('id:replacement');
-      throw new Error('storage failed');
-    });
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.characterToDelete).toBeNull();
-    expect(result.current.selectedCharacter).toBeNull();
-    expect(result.current.isDossierOpen).toBe(false);
-    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   it('does nothing when characterToDelete is null', async () => {

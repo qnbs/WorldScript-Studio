@@ -1,5 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { v4 as uuidv4 } from 'uuid';
+import { deleteFilesAfterSave } from '../../../app/deleteFilesAfterSave';
 import type { RootState } from '../../../app/store';
 import { storageService } from '../../../services/storageService';
 import type { BinderNode } from '../../../types';
@@ -28,7 +29,16 @@ function projectStorageId(data: { id?: string } | undefined): string {
   return data?.id && data.id.length > 0 ? data.id : 'browser-project';
 }
 
-/** QNBS-v3: Binder-Blobs aus StorageBackend entfernen bevor Redux-Knoten fallen — verhindert IDB-Toter Speicher. */
+function isUnusedIn(
+  data: { id?: string; binderNodes?: BinderNode[] } | undefined,
+  projectId: string,
+  assetIds: string[],
+): boolean {
+  const used = data?.binderNodes?.some((n) => assetIds.includes(n.binderAssetId ?? ''));
+  return projectStorageId(data) === projectId && !used;
+}
+
+/** Removes the nodes first and their files only when the project without them is stored (#480). */
 export const removeBinderSubtreeWithAssetsThunk = createAsyncThunk(
   'project/removeBinderSubtreeWithAssets',
   async (rootId: string, { getState, dispatch }) => {
@@ -37,13 +47,19 @@ export const removeBinderSubtreeWithAssetsThunk = createAsyncThunk(
     const nodes = data?.binderNodes ?? [];
     const subtreeIds = collectSubtreeIds(nodes, rootId);
     const pid = projectStorageId(data);
-    for (const nid of subtreeIds) {
-      const node = nodes.find((n) => n.id === nid);
-      if (node?.binderAssetId) {
-        await storageService.deleteBinderAsset(pid, node.binderAssetId);
-      }
-    }
+    const removed = new Set(subtreeIds);
+    const assetIds = nodes.flatMap((n) =>
+      removed.has(n.id) && n.binderAssetId ? [n.binderAssetId] : [],
+    );
     dispatch(projectActions.deleteBinderNode(rootId));
+    if (assetIds.length === 0) return;
+    await deleteFilesAfterSave({
+      getState: () => getState() as RootState,
+      isUnused: (later) => isUnusedIn(selectProjectData(later), pid, assetIds),
+      remove: async () => {
+        for (const assetId of assetIds) await storageService.deleteBinderAsset(pid, assetId);
+      },
+    });
   },
 );
 

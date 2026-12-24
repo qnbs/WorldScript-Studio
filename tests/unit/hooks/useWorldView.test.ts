@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FileDeletion } from '../../../app/deleteFilesAfterSave';
+import type { RootState } from '../../../app/store';
 import { useWorldView } from '../../../hooks/useWorldView';
 import type { World } from '../../../types';
 
@@ -94,6 +96,13 @@ vi.mock('../../../features/project/thunks/worldThunks', () => {
     uploadWorldImageThunk: vi.fn(),
   };
 });
+
+const mockDeleteFilesAfterSave = vi.hoisted(() =>
+  vi.fn(({ remove }: { remove: () => Promise<void> }) => remove()),
+);
+vi.mock('../../../app/deleteFilesAfterSave', () => ({
+  deleteFilesAfterSave: mockDeleteFilesAfterSave,
+}));
 
 vi.mock('../../../services/storageService', () => ({
   storageService: {
@@ -493,45 +502,28 @@ describe('confirmDelete', () => {
     admission?.();
   });
 
-  it('clears a stale delete confirmation without dispatching a deletion', async () => {
-    const world = makeWorld('w1');
-    mockWorlds = [world];
+  it('leaves the image to the deletion that waits for the stored project', async () => {
     const { result } = renderHook(() => useWorldView());
-    act(() => result.current.handleDelete('w1'));
-    act(() => {
-      result.current.setSelectedWorld(world);
-      result.current.setIsAtlasOpen(true);
-    });
-    mockIsStaleError.mockReturnValue(true);
-    mockDeleteImage.mockRejectedValueOnce({ name: 'StaleProjectOperationError' });
+    act(() => result.current.setWorldToDelete(makeWorld('w1')));
+    mockDeleteFilesAfterSave.mockResolvedValueOnce(undefined);
 
     await act(async () => {
       await result.current.confirmDelete();
     });
 
-    expect(result.current.worldToDelete).toBeNull();
-    expect(result.current.selectedWorld).toBeNull();
-    expect(result.current.isAtlasOpen).toBe(false);
-    expect(mockDispatch).not.toHaveBeenCalledWith(
+    expect(mockDispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'project/deleteWorld', payload: 'w1' }),
     );
-  });
+    expect(mockDeleteImage).not.toHaveBeenCalled();
 
-  it('clears the confirmation and shows an error when image deletion fails', async () => {
-    const world = makeWorld('w1');
-    const { result } = renderHook(() => useWorldView());
-    act(() => result.current.setWorldToDelete(world));
-    mockDeleteImage.mockRejectedValueOnce(new Error('storage failed'));
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.worldToDelete).toBeNull();
-    expect(mockToast.error).toHaveBeenCalledWith('error.apiErrorTitle');
-    expect(mockDispatch).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'project/deleteWorld', payload: 'w1' }),
-    );
+    const [[deletion]] = mockDeleteFilesAfterSave.mock.calls as unknown as [[FileDeletion]];
+    const { isUnused } = deletion;
+    const stateWith = (entities: object) =>
+      ({ project: { present: { data: { worlds: { entities } } } } }) as unknown as RootState;
+    expect(isUnused(stateWith({}))).toBe(true);
+    expect(isUnused(stateWith({ w1: {} }))).toBe(false);
+    mockCaptureIdentity.mockReturnValue('id:replacement');
+    expect(isUnused(stateWith({}))).toBe(false);
   });
 
   it('clears a confirmation when the active project changes before delete starts', async () => {
@@ -552,53 +544,6 @@ describe('confirmDelete', () => {
     expect(result.current.selectedWorld).toBeNull();
     expect(result.current.isAtlasOpen).toBe(false);
     expect(mockDeleteImage).not.toHaveBeenCalled();
-  });
-
-  it('clears a confirmation when the active project changes after storage', async () => {
-    const world = makeWorld('w1', 'Arda');
-    const { result } = renderHook(() => useWorldView());
-    act(() => {
-      result.current.setWorldToDelete(world);
-      result.current.setSelectedWorld(world);
-      result.current.setIsAtlasOpen(true);
-    });
-    mockDeleteImage.mockImplementationOnce(async () => {
-      mockCaptureIdentity.mockReturnValue('id:replacement');
-    });
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.worldToDelete).toBeNull();
-    expect(result.current.selectedWorld).toBeNull();
-    expect(result.current.isAtlasOpen).toBe(false);
-    expect(mockDispatch).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'project/deleteWorld', payload: 'w1' }),
-    );
-  });
-
-  it('suppresses a backend error after the active project changes', async () => {
-    const world = makeWorld('w1', 'Arda');
-    const { result } = renderHook(() => useWorldView());
-    act(() => {
-      result.current.setWorldToDelete(world);
-      result.current.setSelectedWorld(world);
-      result.current.setIsAtlasOpen(true);
-    });
-    mockDeleteImage.mockImplementationOnce(async () => {
-      mockCaptureIdentity.mockReturnValue('id:replacement');
-      throw new Error('storage failed');
-    });
-
-    await act(async () => {
-      await result.current.confirmDelete();
-    });
-
-    expect(result.current.worldToDelete).toBeNull();
-    expect(result.current.selectedWorld).toBeNull();
-    expect(result.current.isAtlasOpen).toBe(false);
-    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   it('does nothing when worldToDelete is null', async () => {
