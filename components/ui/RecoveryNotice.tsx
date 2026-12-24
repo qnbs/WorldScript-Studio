@@ -17,7 +17,7 @@ const OutdatedProjectNotice: FC<{ takeFocus: boolean }> = ({ takeFocus }) => {
       ref={region}
       testId="outdated-project-notice"
       title={t('desktop.staleWriter.title')}
-      description={t('desktop.staleWriter.description')}
+      description={t('pwa.outdated.description')}
       message={message}
       onMessage={setMessage}
       lastAction={

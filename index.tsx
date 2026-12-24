@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
 import App from './App';
 import { remindOfBackup } from './app/backupReminderNotice';
+import { watchOtherTab } from './app/otherTab';
 import { flushPersistedState } from './app/persistedStateFlush';
 import { type AppDispatch, appStoreRef, type RootState, setupStore } from './app/store';
 import { noteHydratedState } from './app/storedStateTracker';
@@ -245,3 +246,5 @@ async function mountApp(safeOpenRefusedProjectId?: string): Promise<void> {
 }
 
 void bootApp();
+// QNBS-v3 (#480): once per page; bootApp can run again after unlocking.
+watchOtherTab();
