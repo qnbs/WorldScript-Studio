@@ -89,6 +89,13 @@ describe('WelcomePortal', () => {
     expect(() => render(<WelcomePortal onExit={vi.fn()} />)).not.toThrow();
   });
 
+  it('shows the logo from the shared source as decoration', () => {
+    const { container } = render(<WelcomePortal onExit={vi.fn()} />);
+    const logo = container.querySelector('img');
+    expect(logo?.getAttribute('src')).toBe(`${import.meta.env.BASE_URL}favicon.svg`);
+    expect(logo?.getAttribute('alt')).toBe('');
+  });
+
   it('shows language selector dropdown', () => {
     render(<WelcomePortal onExit={vi.fn()} />);
     // LanguageSelector is now a dropdown with aria-haspopup="listbox"
