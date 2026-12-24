@@ -47,6 +47,13 @@ async function startDeployment(target: string): Promise<Deployment> {
             'content-type': 'text/javascript',
             'cache-control': 'no-store',
           });
+          console.log(
+            'PROBE2 served',
+            Date.now(),
+            port,
+            body.match(/APP_VERSION\s+= '[^']+'/)?.[0],
+            body.length,
+          );
           response.end(body);
         });
       },
@@ -261,36 +268,49 @@ const observe = (page: Page, sendAt: number[], total: number) =>
     { sendAt, total },
   );
 
-for (const [name, sendAt, fill] of [
-  ['at once', [0, 9000], true],
-  ['after 5s', [5000], true],
-  ['at once, no typing', [0, 9000], false],
+for (const [name, settle, sendAt] of [
+  ['A at once', 0, [0, 9000]],
+  ['B settled, at once', 4000, [0, 9000]],
+  ['C settled, after 5s', 4000, [5000]],
 ] as const) {
-  test(`probe ${name}`, async ({ page, context }) => {
+  test(`probe ${name}`, async ({ page, context }, info) => {
     test.setTimeout(90_000);
-    context.on('serviceworker', (w) => console.log('PROBE worker', name, w.url()));
-    context.on('console', (m) => {
-      if (m.text().includes('Service Worker v'))
-        console.log('PROBE log', name, Date.now(), m.text());
-    });
-    context.on('request', (r) => {
-      if (r.url().endsWith('/sw.js')) console.log('PROBE sw.js', name, Date.now());
-    });
+    const id = `${name} | ${info.project.name}`;
+    let zero = Date.now();
+    const lines: string[] = [];
+    const note = (text: string) => lines.push(`${Date.now() - zero} ${text}`);
     await startWithStoredText(page);
-    if (fill) await editor(page).fill(STORED + UNSAVED);
-    // Keep the page: only the worker matters here.
     await breakStorage(page);
-    console.log('PROBE before', name, Date.now());
-    deployment.release();
-    const updated = await page.evaluate(async () => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      const r = await reg?.update();
-      return `i=${r?.installing?.state} w=${r?.waiting?.state} a=${r?.active?.state}`;
+    await page.waitForTimeout(settle);
+    const cdp = await context.newCDPSession(page);
+    cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+      for (const v of versions)
+        note(
+          `v${v.versionId} ${v.status}/${v.runningStatus} clients=${v.controlledClients?.length ?? 0}`,
+        );
     });
-    console.log('PROBE updated', name, Date.now(), updated);
-    const rows = await observe(page, [...sendAt], 14_000);
-    console.log(`PROBE rows ${name} ${JSON.stringify(rows)}`);
+    cdp.on('ServiceWorker.workerErrorReported', ({ errorMessage }) =>
+      note(`ERROR ${errorMessage.versionId} ${errorMessage.errorMessage}`),
+    );
+    await cdp.send('ServiceWorker.enable');
+    context.on('console', (m) => {
+      if (m.text().includes('Service Worker')) note(`log ${m.text()}`);
+    });
+    page.on('request', (r) => note(`page request ${r.method()} ${r.url().slice(-70)}`));
+    page.on('requestfinished', (r) => note(`page done ${r.url().slice(-70)}`));
+    zero = Date.now();
+    deployment.release();
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration())?.update();
+    });
+    note('update() returned');
+    const rows = await observe(page, [...sendAt], 14_000).catch((e: Error) => [
+      { t: -1, event: e.message.slice(0, 80) },
+    ]);
+    console.log(
+      `PROBE2 ${id}\nPROBE2 rows ${JSON.stringify(rows)}\n${lines.map((l) => `PROBE2   ${l}`).join('\n')}`,
+    );
   });
 }
 
-void [setVisibility, deployUpdate, expectNoReload, expectWayOut];
+void [setVisibility, deployUpdate, expectNoReload, expectWayOut, UNSAVED];
