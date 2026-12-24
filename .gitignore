@@ -42,6 +42,7 @@ src-tauri/target/
 
 # crates/ (Wave 2 Rust Core workspace) build output
 crates/target/
+probes/qt/core/target/
 .env
 
 test-results/

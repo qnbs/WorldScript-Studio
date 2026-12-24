@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "title": "Das Haus am Siel – Größe & Straße",
+    "logline": "Eine Straße taucht aus dem Watt auf.",
+    "characters": [{ "id": "c1", "name": "Jette" }],
+    "worlds": [],
+    "manuscript": [
+      {
+        "id": "s1",
+        "title": "Ebbe",
+        "content": "Um drei Uhr hätte das Wasser zurück sein müssen."
+      },
+      { "id": "s2", "title": "Der Brief", "content": "Der Umschlag war trocken geblieben." },
+      { "id": "s3", "title": "Salz", "content": "Jette schwieg, und Marten schwieg auch." }
+    ]
+  }
+}

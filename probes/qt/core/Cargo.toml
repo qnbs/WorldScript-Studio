@@ -1,0 +1,14 @@
+[package]
+name = "qt-probe-core"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+worldscript-project = { path = "../../../crates/worldscript-project" }
+
+# Its own workspace: the probe changes neither the app's nor the core's lockfile.
+[workspace]
