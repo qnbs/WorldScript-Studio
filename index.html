@@ -31,7 +31,7 @@
     <meta property="og:image:type"  content="image/png" />
     <meta property="og:image:width"  content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt"   content="WorldScript Studio: a W drawn as a pen stroke, with an ink dot" />
+    <meta property="og:image:alt"   content="WorldScript Studio: a W with a pen nib in the middle" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card"        content="summary_large_image" />
@@ -99,7 +99,7 @@
       <div class="aurora-blob blob-3"></div>
     </div>
     <!-- QNBS-v3: static boot shell paints before any script runs; React's first render replaces it, and services/bootStatus.ts treats it as "not mounted yet". -->
-    <div id="root"><div data-boot-shell role="status" aria-busy="true" style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:Inter,system-ui,sans-serif;font-size:1.25rem;font-weight:600;opacity:.8">WorldScript Studio</div></div>
+    <div id="root"><div data-boot-shell role="status" aria-busy="true" style="display:flex;flex-direction:column;gap:1rem;align-items:center;justify-content:center;min-height:100vh;font-family:Inter,system-ui,sans-serif;font-size:1.25rem;font-weight:600;opacity:.8"><img src="%BASE_URL%favicon.svg" width="72" height="72" alt="" />WorldScript Studio</div></div>
     <script type="module" src="/index.tsx"></script>
   </body>
 </html>

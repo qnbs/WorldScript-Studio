@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WorldScript Studio">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0f172a"/>
-      <stop offset="1" stop-color="#1e293b"/>
-    </linearGradient>
-    <linearGradient id="ink" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#818cf8"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <!-- W monogram drawn as two quill strokes; the central apex carries an ink point (pen nib) -->
-  <path d="M118 150 L192 362 L256 250 L320 362 L394 150"
-        fill="none" stroke="url(#ink)" stroke-width="46"
-        stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="238" r="17" fill="#f8fafc"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>WorldScript Studio</title><style>@media(max-width:24px){.large{display:none}.small{display:inline}}</style><rect width="512" height="512" rx="112" fill="#0f172a"/><g class="large"><path d="M104 150 L184 376 L205 338" fill="none" stroke="#38bdf8" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><path d="M408 150 L328 376 L307 338" fill="none" stroke="#38bdf8" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><path d="M256 78 C276 138 320 178 320 232 L256 342 L192 232 C192 178 236 138 256 78 Z" fill="#f8fafc"/><path d="M256 142 V222" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="232" r="30" fill="#0f172a"/></g><g class="small" display="none"><path d="M76 144 L158 404 L218 322" fill="none" stroke="#38bdf8" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><path d="M436 144 L354 404 L294 322" fill="none" stroke="#38bdf8" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><path d="M256 48 C268 92 312 116 312 158 L256 250 L200 158 C200 116 244 92 256 48 Z" fill="#f8fafc"/></g></svg>

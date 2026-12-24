@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517).
 - **Comments, writing goals, feature switches and LoRA adapters with two open tabs:** changes made in one tab are no longer lost when the other tab stores its own (part of #480) (PR #1516).
 - **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
 - **Settings with two open tabs:** a tab in the background no longer takes back settings you changed in another tab. Each tab stores only what was changed in it (part of #480) (PR #1515).
