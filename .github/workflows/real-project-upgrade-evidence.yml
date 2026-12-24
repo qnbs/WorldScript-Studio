@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 env:
   # Run id of the candidate packaging; empty reinstalls 1.29.11 and so only checks the test itself.
-  CANDIDATE_RUN: ''
+  CANDIDATE_RUN: '51613061771'
   GH_TOKEN: ${{ github.token }}
 jobs:
   linux:
@@ -34,7 +34,7 @@ jobs:
           test "sha256:$(sha256sum old/*.deb | cut -d' ' -f1)" = "$want"
           if [ -n "$CANDIDATE_RUN" ]; then gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-ubuntu-22.04 --dir cand; cp "$(find cand -name '*_1.29.12_amd64.deb' -print -quit)" new.deb; else cp old/*.deb new.deb; fi
           sha256sum new.deb
-          bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb openbox imagemagick libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
+          bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb openbox imagemagick dbus-x11 libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
           sudo dpkg -i old/*.deb && dpkg -s world-script-studio | grep -x 'Version: 1.29.11'
       - run: cargo install tauri-driver --locked --version 2.1.0
       - name: Display and driver
@@ -56,11 +56,18 @@ jobs:
       - name: Write on, end the web process by hand, start again
         run: |
           node scripts/evidence/real-project-upgrade.mjs edit out "$DATA" /usr/bin/worldscript-studio || exit 1
-          sleep 3; /usr/bin/worldscript-studio > out/app.log 2>&1 & sleep 25
-          web() { pgrep -f WebKitWebProcess | sort | tr '\n' ' '; }
-          import -window root out/webend-1-before.png; before="$(web)"; pkill -KILL -f WebKitWebProcess; sleep 25; import -window root out/webend-2-after.png
-          echo "RESULT web process before: $before after: $(web) app: $(pgrep -x worldscript-stu > /dev/null && echo alive || echo gone)"; grep -a '\[webview\]' out/app.log || echo "RESULT no [webview] line in the log"
-          pkill -f /usr/bin/worldscript-studio; sleep 4
+          sleep 3; pkill -f /usr/bin/worldscript-studio || true; sleep 2
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          dbus-run-session -- /usr/bin/worldscript-studio > out/app.log 2>&1 &
+          sleep 40
+          web() { pgrep -f WebKitWebProcess | sort | tr '\n' ' ' || true; }
+          import -window root out/webend-1-before.png; before="$(web)"
+          [ -n "$before" ] || { echo "::error::no web process to end"; ps aux | grep -i -E 'worldscript|webkit'; exit 1; }
+          pkill -KILL -f WebKitWebProcess; sleep 30; import -window root out/webend-2-after.png; after="$(web)"
+          echo "RESULT web process before: $before after: $after app: $(pgrep -f '^/usr/bin/worldscript-studio' > /dev/null && echo alive || echo gone)"
+          grep -a '\[webview\]' out/app.log || echo "RESULT no [webview] line in the log"
+          [ -n "$after" ] && [ "$after" != "$before" ] || { echo "::error::the web process did not come back"; exit 1; }
+          pkill -f /usr/bin/worldscript-studio; sleep 4; unset WEBKIT_DISABLE_COMPOSITING_MODE
           node scripts/evidence/real-project-upgrade.mjs restart out "$DATA" /usr/bin/worldscript-studio
       - if: always()
         run: find /usr/share/icons -name '*orld*cript*' -exec cp --parents {} out/ \; ; grep -h . /usr/share/applications/*orld*cript*.desktop

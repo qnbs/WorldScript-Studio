@@ -1,0 +1,33 @@
+# Throwaway evidence workflow for v1.29.12 (plan point 5). It lives only on an evidence branch and is never merged.
+name: Web update evidence
+on:
+  push:
+    branches: ['evidence/upgrade-paths-*']
+permissions:
+  contents: read
+jobs:
+  web-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build the candidate commit and the published 1.29.11 from their own sources
+        run: |
+          set -euo pipefail
+          mkdir -p evidence-builds
+          git fetch --depth 1 origin 213f177164ed082d6a05d77fb8e0a7d643db7da7 refs/tags/v1.29.11:refs/tags/v1.29.11
+          for pair in new:213f177164ed082d6a05d77fb8e0a7d643db7da7 old:v1.29.11; do
+            git worktree add --detach "$RUNNER_TEMP/${pair%%:*}" "${pair#*:}"
+            (cd "$RUNNER_TEMP/${pair%%:*}" && pnpm install --frozen-lockfile && pnpm run build)
+            mv "$RUNNER_TEMP/${pair%%:*}/dist" "evidence-builds/${pair%%:*}"
+          done
+          grep -H "const APP_VERSION" evidence-builds/*/sw.js
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Update with two open tabs
+        run: pnpm exec playwright test -c tests/e2e/evidence/web-update.config.ts
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: web-update, path: evidence-out, retention-days: 30 }
