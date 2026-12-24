@@ -4,6 +4,26 @@ import { useTransientUiStore } from '../app/transientUiStore';
 import { useMediaQuery } from './useMediaQuery';
 import { useResizablePanels } from './useResizablePanels';
 
+/** The chapters and details beside the text, for windows that are wide enough. */
+function useSideColumns() {
+  // QNBS-v3: the text comes first, so details start closed until there is room for three columns.
+  const isRoomy = useMediaQuery('(min-width: 1536px)');
+  // QNBS-v3: below 1280px two columns would leave the text a narrow strip, so the details take the place of the chapters.
+  const fitsBoth = useMediaQuery('(min-width: 1280px)');
+  const [chaptersShown, setChaptersShown] = useState(true);
+  const [detailsShown, setDetailsShown] = useState<boolean | null>(null);
+  const detailsOpen = detailsShown ?? isRoomy;
+  const chaptersOpen = chaptersShown && (fitsBoth || !detailsOpen);
+  const toggleChapters = () => {
+    setChaptersShown(!chaptersOpen);
+    if (!chaptersOpen && !fitsBoth) setDetailsShown(false);
+  };
+  return {
+    chapters: { isOpen: chaptersOpen, toggle: toggleChapters },
+    details: { isOpen: detailsOpen, toggle: () => setDetailsShown(!detailsOpen) },
+  };
+}
+
 export function useManuscriptLayout() {
   const manuscriptResearchSplitOpen = useTransientUiStore((s) => s.manuscriptResearchSplitOpen);
   const setManuscriptResearchSplitOpen = useTransientUiStore(
@@ -36,16 +56,12 @@ export function useManuscriptLayout() {
     }
   }, [isWide]);
 
-  // QNBS-v3: the text comes first, so details start closed until there is room for three columns.
-  const isRoomy = useMediaQuery('(min-width: 1536px)');
-  const [chaptersShown, setChaptersShown] = useState(true);
-  const [detailsShown, setDetailsShown] = useState<boolean | null>(null);
-  const detailsOpen = detailsShown ?? isRoomy;
+  const columns = useSideColumns();
   const chapters = isWide
-    ? { isOpen: chaptersShown, toggle: () => setChaptersShown((shown) => !shown) }
+    ? columns.chapters
     : { isOpen: isNavDrawerOpen, toggle: () => setIsNavDrawerOpen(!isNavDrawerOpen) };
   const details = isWide
-    ? { isOpen: detailsOpen, toggle: () => setDetailsShown(!detailsOpen) }
+    ? columns.details
     : {
         isOpen: isInspectorDrawerOpen,
         toggle: () => setIsInspectorDrawerOpen(!isInspectorDrawerOpen),

@@ -34,11 +34,11 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({ icon, isOn, onClick, title, chi
     onClick={onClick}
     aria-pressed={isOn}
     title={title}
-    className={
+    className={`!min-h-touch ${
       isOn
         ? 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)]'
         : 'text-[var(--sc-text-secondary)]'
-    }
+    }`}
   >
     <Icon name={icon} size="md" className="me-2" aria-hidden />
     {children}
@@ -84,7 +84,7 @@ const ChapterColumn: FC<Omit<ManuscriptDesktopLayoutProps, 'project'>> = (props)
     <>
       {/* QNBS-v3: the minimum width keeps every label readable; container-type serves the panel's own width queries. */}
       <div
-        className="h-full min-w-60 flex-shrink-0 overflow-hidden border-e border-[var(--sc-border-subtle)]"
+        className="h-full min-w-60 overflow-hidden border-e border-[var(--sc-border-subtle)]"
         style={{ width: `${leftPanelWidth}%`, containerType: 'inline-size' }}
       >
         <ChapterPanel {...props} />
@@ -116,7 +116,7 @@ const DetailsColumn: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }) =>
         value={rightPanelWidth}
       />
       <div
-        className="flex h-full min-w-72 flex-shrink-0 flex-col overflow-hidden border-s border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]"
+        className="flex h-full min-w-72 flex-col overflow-hidden border-s border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]"
         style={{ width: `${rightPanelWidth}%`, containerType: 'inline-size' }}
       >
         <h2 className="flex min-h-[3.25rem] flex-shrink-0 items-center border-b border-[var(--sc-border-subtle)] px-4 text-sm font-semibold text-[var(--sc-text-primary)]">
@@ -163,7 +163,7 @@ const WritingArea: FC<ManuscriptDesktopLayoutProps> = ({ project, layout, enable
   const { isFocusMode, manuscriptResearchSplitOpen, setManuscriptResearchSplitOpen } = layout;
   return (
     <div
-      className={`flex h-full min-w-0 flex-grow flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
+      className={`flex h-full min-w-72 flex-grow flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
     >
       <ManuscriptToolbar layout={layout} />
       <div className="flex min-h-0 w-full flex-1">

@@ -20,13 +20,18 @@ export const Drawer: React.FC<DrawerProps> = ({
 }) => {
   const { t } = useTranslation();
   const titleId = useId();
+  // QNBS-v3: callers pass a new function on every render; restarting the effect for it would pull the cursor out of a field in the drawer.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   const drawerRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        closeRef.current();
       }
     };
 
@@ -97,7 +102,7 @@ export const Drawer: React.FC<DrawerProps> = ({
     }
 
     return undefined;
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const backdropClasses = `fixed inset-0 bg-[var(--sc-backdrop-strong)] z-40 transition-opacity duration-sc-normal ${isOpen ? 'backdrop-blur-sm' : 'opacity-0 pointer-events-none'}`;
 

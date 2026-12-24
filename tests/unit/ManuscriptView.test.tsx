@@ -196,7 +196,7 @@ describe('ManuscriptView', () => {
             removeEventListener: vi.fn(),
           }) as unknown as MediaQueryList,
       );
-      render(<ManuscriptView />);
+      return render(<ManuscriptView />);
     }
 
     afterEach(() => vi.restoreAllMocks());
@@ -228,6 +228,28 @@ describe('ManuscriptView', () => {
       expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
       await userEvent.click(button('manuscript.zenMode.label'));
       expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+    });
+
+    it('shows the details in place of the chapters where only two columns fit', async () => {
+      renderAt(1100);
+      await userEvent.click(button('manuscript.inspector.title'));
+      expect(screen.queryByText('Chapter 1')).toBeNull();
+      expect(screen.getByText('manuscript.inspector.charCount')).toBeInTheDocument();
+      await userEvent.click(button('manuscript.navigator.title'));
+      expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+      expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
+    });
+
+    it('leaves the cursor in a field of the details drawer when the project changes', async () => {
+      const view = renderAt(820);
+      await userEvent.click(button('manuscript.inspector.title'));
+      const field = screen
+        .getAllByRole('dialog')
+        .flatMap((drawer) => within(drawer).queryAllByRole('textbox'))[0];
+      if (!field) throw new Error('no field');
+      field.focus();
+      view.rerender(<ManuscriptView />);
+      expect(field).toHaveFocus();
     });
 
     it('opens the chapters as a drawer on a tablet and closes it after the choice', async () => {
