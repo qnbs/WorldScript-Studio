@@ -1,7 +1,8 @@
 //! `worldscript_app_data_admission` (#831): joins the app-data writers once per process and, when no
 //! other writer is alive, reclaims the project locks a crashed writer left (see `crate::instance_lock`).
 //! The storage bootstrap calls it before it admits any writer. Later calls repeat the first outcome
-//! and never reclaim again, because by then this process may hold project locks of its own.
+//! and never reclaim again, because by then this process may hold project locks of its own. The one
+//! exception is a lost page (`page_lost`): it can no longer hold any.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -70,6 +71,17 @@ impl AppDataInstance {
         });
         outcome
     }
+
+    /// Forgets the admission after the page that wrote was lost (#332), so the next page joins anew.
+    /// Joining reclaims a project lock the lost page left behind, unless another writer is alive.
+    /// Only call this when no page of this process is running.
+    #[cfg(any(target_os = "linux", test))]
+    pub fn page_lost(&self) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
 }
 
 fn admit(app_data: Result<PathBuf, String>) -> (Option<WriterLock>, AppDataAdmission) {
@@ -135,6 +147,39 @@ mod tests {
         assert_eq!(instance.admit_once(|| Ok(dir.clone())), first);
         assert!(locks.join("live.lock").exists());
         drop(instance);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn after_a_lost_page_the_next_call_reclaims_the_lock_it_left_behind() {
+        let dir = temp_app_data("page-lost");
+        let left_behind = dir.join(PROJECT_LOCKS_DIR).join("interrupted-save.lock");
+        let instance = AppDataInstance::default();
+        instance.admit_once(|| Ok(dir.clone()));
+        fs::write(&left_behind, b"").unwrap();
+
+        instance.page_lost();
+        let next = instance.admit_once(|| Ok(dir.clone()));
+        assert_eq!(next, AppDataAdmission::new("exclusive", 1, None));
+        assert!(!left_behind.exists());
+        drop(instance);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn after_a_lost_page_a_lock_of_another_writer_stays() {
+        let dir = temp_app_data("page-lost-shared");
+        let live = dir.join(PROJECT_LOCKS_DIR).join("live.lock");
+        let instance = AppDataInstance::default();
+        instance.admit_once(|| Ok(dir.clone()));
+        let other_process = join_writers(&dir).unwrap();
+        fs::write(&live, b"").unwrap();
+
+        instance.page_lost();
+        let next = instance.admit_once(|| Ok(dir.clone()));
+        assert_eq!(next, AppDataAdmission::new("shared", 0, None));
+        assert!(live.exists());
+        drop(other_process);
         fs::remove_dir_all(&dir).ok();
     }
 
