@@ -1,6 +1,6 @@
 # R-15, reduced: optional encryption of desktop projects
 
-**For the maintainer's decision. No code, nothing enabled.** Point B of #1520; it would replace gates 4 to 7 of the
+**Decided by the maintainer on 2026-12-24, see the end. Nothing is enabled.** Point B of #1520; it would replace gates 4 to 7 of the
 [full contract](R15-SECURE-STORAGE-CONTRACT.md).
 
 **Recommendation:** first give the encrypted library backup a way back into the app, then build the first encrypted
@@ -84,8 +84,10 @@ One test project is stored, closed, opened and restored encrypted in the desktop
 refuses real projects. It is done when these are proven in CI on Linux, Windows and macOS: ending the process at each of the five
 steps, a missing key, the recovery key on a fresh profile, and 1.29.12 opened on the encrypted folder.
 
-## Your decisions
+## Decided on 2026-12-24
 
-1. Encrypted backup with import first, then the trial? (recommended)
-2. May D3 and H1b go, with the accident protection above in their place?
-3. Is it acceptable that an older copy put back by someone else is not noticed?
+1. **Order:** the encrypted backup gets its way back into the app first (#1525). After that comes the trial, with test
+   data only. Encryption for users needs its own go-ahead.
+2. **D3 and H1b are dropped.** The accident protection described above stays: the exclusive lock, a folder name of its own
+   for each conversion, the writer's confirmation and the second comparison before the switch.
+3. **Accepted:** the app does not notice when someone puts back an older encrypted copy.
