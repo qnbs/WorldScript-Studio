@@ -22,16 +22,22 @@ async function startDeployment(target: string): Promise<Deployment> {
   let released = false;
   const { hostname, port } = new URL(target);
   const server = http.createServer((request, response) => {
+    const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
+    const headers = { ...request.headers, 'accept-encoding': 'identity' };
+    if (isWorker) {
+      // Otherwise the app's server answers "not modified" without a body, and an empty worker would be delivered.
+      delete headers['if-none-match'];
+      delete headers['if-modified-since'];
+    }
     const upstream = http.request(
       {
         hostname,
         port,
         path: request.url,
         method: request.method,
-        headers: { ...request.headers, 'accept-encoding': 'identity' },
+        headers,
       },
       (reply) => {
-        const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
         if (!released || !isWorker) {
           response.writeHead(reply.statusCode ?? 502, reply.headers);
           reply.pipe(response);
