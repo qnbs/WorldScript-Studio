@@ -6,7 +6,8 @@
  * <OfflineIndicator>   — subtle pill badge shown when offline
  */
 
-import type { FC } from 'react';
+import { type FC, useSyncExternalStore } from 'react';
+import { getUpdateReloadStatus, subscribeUpdateReload } from '../../app/updateReload';
 import { usePWA } from '../../hooks/usePWA';
 import { useTranslation } from '../../hooks/useTranslation';
 import { Icon } from './Icon';
@@ -138,8 +139,10 @@ export const PWAInstallBanner: FC = () => {
 export const PWAUpdateToast: FC = () => {
   const { isUpdateAvailable, applyUpdate, dismissUpdate } = usePWA();
   const { t } = useTranslation();
+  const status = useSyncExternalStore(subscribeUpdateReload, getUpdateReloadStatus);
+  const updating = status === 'updating';
 
-  if (!isUpdateAvailable) return null;
+  if (!isUpdateAvailable && !updating) return null;
 
   return (
     // QNBS-v3 (Visual Maturity #E, DS-6): a solid surface replaces a translucent one, matching Toast's (PR C) and PWAInstallBanner's now-solid treatment above — same floating-notification pattern, missed here because this file wasn't in PR C's scope.
@@ -168,13 +171,16 @@ export const PWAUpdateToast: FC = () => {
           {t('pwa.updateAvailable')}
         </p>
         <p className="text-xs text-[var(--sc-text-muted)] mt-0.5 leading-snug">
-          {t('pwa.updateDescription')}
+          {t(status === 'otherTab' ? 'pwa.updateOtherTab' : 'pwa.updateDescription')}
         </p>
         <div className="flex items-center gap-2 mt-3">
           <button
             type="button"
             onClick={applyUpdate}
+            // Not `disabled`: that would drop the keyboard focus while saving.
+            aria-disabled={updating}
             className="
+              aria-disabled:opacity-50
               px-3 py-1.5
               rounded-lg
               bg-[var(--sc-accent)] hover:bg-[var(--sc-accent-hover)]
@@ -182,12 +188,14 @@ export const PWAUpdateToast: FC = () => {
               transition-all active:scale-95
             "
           >
-            {t('pwa.updateNow')}
+            {t(updating ? 'pwa.unstored.saving' : 'pwa.updateNow')}
           </button>
-          <button
-            type="button"
-            onClick={dismissUpdate}
-            className="
+          {/* While the update is on its way there is nothing to put off, and the outcome must stay visible. */}
+          {!updating && (
+            <button
+              type="button"
+              onClick={dismissUpdate}
+              className="
               px-3 py-1.5
               rounded-lg
               text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]
@@ -195,26 +203,29 @@ export const PWAUpdateToast: FC = () => {
               text-xs font-medium
               transition-colors
             "
-          >
-            {t('pwa.later')}
-          </button>
+            >
+              {t('pwa.later')}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Close */}
-      <button
-        type="button"
-        onClick={dismissUpdate}
-        aria-label={t('pwa.closeNotification')}
-        className="
+      {!updating && (
+        <button
+          type="button"
+          onClick={dismissUpdate}
+          aria-label={t('pwa.closeNotification')}
+          className="
           shrink-0 p-1 rounded-lg
           text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]
           hover:bg-[var(--sc-surface-overlay)]
           transition-colors
         "
-      >
-        <Icon name="close" size="sm" aria-hidden />
-      </button>
+        >
+          <Icon name="close" size="sm" aria-hidden />
+        </button>
+      )}
     </div>
   );
 };

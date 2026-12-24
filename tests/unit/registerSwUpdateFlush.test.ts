@@ -998,6 +998,7 @@ describe('register-sw — a new version waits for the user (#485)', () => {
   }
 
   beforeEach(() => {
+    resetUpdateReloadForTests();
     window.worldScriptPWA.pendingUpdate = null;
   });
 
@@ -1012,7 +1013,37 @@ describe('register-sw — a new version waits for the user (#485)', () => {
 
     expect(waiting.postMessage).not.toHaveBeenCalled();
     window.worldScriptPWA.pendingUpdate?.();
-    expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+    await vi.waitFor(() =>
+      expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' }),
+    );
+    // Ends the attempt, which otherwise keeps the lock for the next test.
+    waiting.moveTo('activating');
+  });
+
+  it('does not take a discarded worker for a started update', async () => {
+    vi.useFakeTimers();
+    try {
+      const waiting = new FakeWorker('installed');
+      await registerWith({ waiting });
+      window.worldScriptPWA.pendingUpdate?.();
+      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
+      waiting.moveTo('redundant');
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(getUpdateReloadStatus()).toBe('updating');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(getUpdateReloadStatus()).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the message again when the update is started after it was closed', async () => {
+    await registerWith({ waiting: new FakeWorker('installed') });
+    const shown = vi.fn();
+    window.addEventListener('sw-update-available', shown);
+    window.worldScriptPWA.pendingUpdate?.();
+    window.removeEventListener('sw-update-available', shown);
+    expect(shown).toHaveBeenCalledTimes(1);
   });
 
   it('offers the update in a force-refreshed tab that no worker controls', async () => {

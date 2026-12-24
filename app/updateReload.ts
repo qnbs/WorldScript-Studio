@@ -8,23 +8,32 @@ import {
 import type { RootState } from './store';
 import { samePersistedState, storedVerdict, subscribeStoredState } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
+import { whenNoTabHasUnstoredEdits } from './unstoredEditsLock';
 
 /**
- * Reloads the page after an app update, but never on its own while an edit is not stored (#518).
+ * Starts an app update and reloads the page after it, but never while an edit is not stored (#518, #485).
  *
- * The new service worker has already deleted the old version's caches when this runs, so nothing
+ * The new service worker may already have deleted the old version's caches when this runs, so nothing
  * here, nor the notice shown for `blocked`, may depend on code that is loaded on demand.
+ *
+ * `updating`: the user asked for the update, it is on its way. `otherTab`: another tab prevents it.
  */
-export type UpdateReloadStatus = 'idle' | 'blocked' | 'saving';
+export type UpdateReloadStatus = 'idle' | 'updating' | 'otherTab' | 'blocked' | 'saving';
 
 const MAX_SAVE_ATTEMPTS = 5;
 // QNBS-v3: bounds one save — it can queue behind another tab's exclusive Web Lock forever.
 const SAVE_TIMEOUT_MS = 8000;
 // QNBS-v3: some editors hand their text to the store with a short delay, so a pause in typing must pass before the store can be trusted to hold the last keystroke.
 const QUIET_INPUT_MS = 1500;
+// Longer than a normal autosave in another tab takes.
+const OTHER_TABS_MS = 6000;
+// A new version that has not started by then failed to; the message must not claim progress for ever.
+const START_MS = 10_000;
 
 let status: UpdateReloadStatus = 'idle';
 let activeAttempt: Promise<void> | null = null;
+/** Starts the waiting version. Null when it has already taken over, so only the reload is left. */
+let startNewVersion: (() => Promise<void>) | null = null;
 let stopWaitingForSave: (() => void) | null = null;
 let lastInputAt = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
@@ -114,12 +123,17 @@ async function confirmStoredWithoutSaving(): Promise<boolean> {
   return !state || storedVerdict(state) !== 'unstored';
 }
 
+function stopWaitingForStoredEdits(): void {
+  stopWaitingForSave?.();
+  stopWaitingForSave = null;
+}
+
 function blockReload(): void {
   setStatus('blocked');
   // QNBS-v3: a later autosave may succeed on its own; then nothing is at risk any more and the notice would be wrong.
   stopWaitingForSave ??= subscribeStoredState(() => {
     const state = currentState();
-    if (state && storedVerdict(state) === 'stored') void reloadForUpdate('confirm');
+    if (state && storedVerdict(state) === 'stored') void attempt('confirm');
   });
 }
 
@@ -127,15 +141,61 @@ function blockReload(): void {
  * `save`: store pending edits first. `confirm`: only reload when nothing is pending.
  */
 export function reloadForUpdate(mode: 'save' | 'confirm'): Promise<void> {
+  startNewVersion = null;
+  return attempt(mode);
+}
+
+/**
+ * Stores this tab's edits, waits until no other tab has unstored ones, and starts the new version. The page then reloads through `reloadForUpdate`, like every other tab.
+ */
+export function updateWhenStored(start: () => Promise<void>): Promise<void> {
+  if (status === 'updating') return activeAttempt ?? Promise.resolve();
+  startNewVersion = start;
+  setStatus('updating');
+  return attempt('save');
+}
+
+function attempt(mode: 'save' | 'confirm'): Promise<void> {
   activeAttempt ??= attemptReload(mode).finally(() => {
     activeAttempt = null;
   });
   return activeAttempt;
 }
 
+/** True when the new version has already taken over, so this page may go on to reload. */
+async function newVersionTookOver(start: () => Promise<void>): Promise<boolean> {
+  let started = false;
+  const allTabsStored = await whenNoTabHasUnstoredEdits(async () => {
+    started = await startsInTime(start);
+  }, OTHER_TABS_MS);
+  // The takeover may have been reported while this attempt was still active.
+  if (!startNewVersion) return true;
+  if (!allTabsStored) setStatus('otherTab');
+  // Otherwise the message stays until the page reloads.
+  else if (!started) setStatus('idle');
+  return false;
+}
+
+/** False when the new version has not started after a while, so no tab waits for it for ever. */
+async function startsInTime(start: () => Promise<void>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), START_MS);
+  });
+  const started = await Promise.race([start().then(() => true), limit]);
+  clearTimeout(timer);
+  return started;
+}
+
 async function attemptReload(mode: 'save' | 'confirm'): Promise<void> {
   try {
-    const stored = await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving());
+    let stored = await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving());
+    if (stored && startNewVersion && !isFactoryResetInProgress()) {
+      stopWaitingForStoredEdits();
+      if (!(await newVersionTookOver(startNewVersion))) return;
+      // The user may have typed while the new version started.
+      stored = await saveCurrentState();
+    }
     // QNBS-v3: a factory reset deletes the data on purpose and reloads by itself.
     if (isFactoryResetInProgress()) return;
     if (stored) {
@@ -155,14 +215,14 @@ export async function retryUpdateReload(): Promise<void> {
   // An automatic check may be running; it does not save, so the request must not end with it.
   await activeAttempt;
   setStatus('saving');
-  await reloadForUpdate('save');
+  await attempt('save');
 }
 
 export function resetUpdateReloadForTests(): void {
   status = 'idle';
   activeAttempt = null;
-  stopWaitingForSave?.();
-  stopWaitingForSave = null;
+  startNewVersion = null;
+  stopWaitingForStoredEdits();
   lastInputAt = Number.NEGATIVE_INFINITY;
   listeners.clear();
 }

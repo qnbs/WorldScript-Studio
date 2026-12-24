@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { flush, resetting } = vi.hoisted(() => ({ flush: vi.fn(), resetting: vi.fn(() => false) }));
 vi.mock('../../app/persistedStateFlush', () => ({ flushPersistedState: flush }));
 vi.mock('../../services/factoryResetService', () => ({ isFactoryResetInProgress: resetting }));
+const { askTabs } = vi.hoisted(() => ({ askTabs: vi.fn() }));
+vi.mock('../../app/unstoredEditsLock', () => ({ whenNoTabHasUnstoredEdits: askTabs }));
 
 import { projectPersistenceCoordinator } from '../../app/persistenceCoordinator';
 import type { RootState } from '../../app/store';
@@ -20,6 +22,7 @@ import {
   reloadForUpdate,
   resetUpdateReloadForTests,
   retryUpdateReload,
+  updateWhenStored,
   watchTyping,
 } from '../../app/updateReload';
 
@@ -267,5 +270,103 @@ describe('after a blocked reload', () => {
     noteProjectStored(state);
     await vi.advanceTimersByTimeAsync(0);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('updateWhenStored (#485)', () => {
+  const start = vi.fn(async () => undefined);
+  const allTabsStored = async (work: () => Promise<void>) => {
+    await work();
+    return true;
+  };
+
+  beforeEach(() => {
+    start.mockReset();
+    start.mockResolvedValue(undefined);
+    askTabs.mockReset();
+    askTabs.mockImplementation(allTabsStored);
+  });
+
+  it('stores this tab first, then starts the new version, which triggers the reload', async () => {
+    edit('new');
+    flush.mockImplementation(saves);
+    const done = updateWhenStored(start);
+    expect(getUpdateReloadStatus()).toBe('updating');
+    await done;
+    expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
+      start.mock.invocationCallOrder[0] as number,
+    );
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('updating');
+
+    await reloadForUpdate('save');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start the new version while this tab cannot store its edits', async () => {
+    edit('new');
+    flush.mockRejectedValue(new Error('no space'));
+    await updateWhenStored(start);
+    expect(askTabs).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
+
+    flush.mockImplementation(saves);
+    await retryUpdateReload();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when another tab still has unstored edits, and can be asked again', async () => {
+    askTabs.mockResolvedValueOnce(false);
+    await updateWhenStored(start);
+    expect(start).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('otherTab');
+
+    await updateWhenStored(start);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry by itself on a later autosave after another tab refused', async () => {
+    edit('new');
+    flush.mockRejectedValue(new Error('no space'));
+    await updateWhenStored(start);
+    askTabs.mockResolvedValue(false);
+    noteProjectStored(state);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getUpdateReloadStatus()).toBe('otherTab');
+    expect(askTabs).toHaveBeenCalledTimes(1);
+
+    edit('newer');
+    noteProjectStored(state);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(askTabs).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores text typed during the start before it reloads', async () => {
+    flush.mockImplementation(saves);
+    start.mockImplementation(async () => {
+      edit('typed meanwhile');
+      void reloadForUpdate('save');
+    });
+    await updateWhenStored(start);
+    expect(flush).toHaveBeenCalledWith(state);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start the new version during a factory reset', async () => {
+    resetting.mockReturnValue(true);
+    await updateWhenStored(start);
+    expect(start).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('offers the update again when the new version does not start', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(getUpdateReloadStatus()).toBe('idle');
+    expect(reload).not.toHaveBeenCalled();
   });
 });

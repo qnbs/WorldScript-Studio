@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Updates ask every tab first:** a new version starts only when no open tab still has unstored text. Otherwise the message says that another tab is not finished yet (PR #1508).
 - **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
 - **Shared links and home-screen icons:** links to the app now show a picture, and the icon on iPhone and Android home screens is displayed correctly (PR #1506).
 - **Web app updates wait for you:** a new version no longer takes over open tabs by itself. It starts when you choose "Update now" or after all tabs were closed (PR #1505).
