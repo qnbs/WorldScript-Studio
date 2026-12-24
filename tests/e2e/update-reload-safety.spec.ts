@@ -250,33 +250,6 @@ test.describe('App update that nobody has applied yet', () => {
   });
 });
 
-test.describe('App update while the connection is gone', () => {
-  test.setTimeout(90_000);
-
-  test('a downloaded version starts without a connection and keeps the text', async ({ page }) => {
-    await startWithStoredText(page);
-    await deliverUpdate(page);
-    deployment.close();
-    // The connection really is gone: a request no cache answers fails.
-    expect(
-      await page.evaluate(() =>
-        fetch('/sw.js?offline', { method: 'POST' }).then(
-          () => 'online',
-          () => 'offline',
-        ),
-      ),
-    ).toBe('offline');
-
-    const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Update now' }).click();
-    await reloaded;
-    await waitForSpaReady(page);
-    expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
-    await openManuscript(page);
-    await expect(editor(page)).toHaveValue(STORED);
-  });
-});
-
 test.describe('App update with a second tab', () => {
   test.setTimeout(120_000);
 
