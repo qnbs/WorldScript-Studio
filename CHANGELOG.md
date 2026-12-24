@@ -7,62 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!-- release-candidate: v1.29.11 -->
+<!-- release-candidate: v1.29.12 -->
 
-- **Notices on phones:** the notice that another tab saved a newer version no longer covers the text you may want to copy (part of #480) (PR #1522).
-- **Older app version after an update:** if a newer version has already updated the database, the start screen no longer offers to delete all projects, only to reload. The offline page always shows the logo (part of #485) (PR #1521).
-- **Files and pictures with two open tabs:** deleting an entry in an outdated tab no longer removes a file that the newer project still uses (part of #480) (PR #1519).
-- **New logo in the desktop app:** the icons for Windows, macOS and Linux show the W with the pen nib (PR #1518).
-- **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517).
-- **Comments, writing goals, feature switches and LoRA adapters with two open tabs:** changes made in one tab are no longer lost when the other tab stores its own (part of #480) (PR #1516).
-- **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
-- **Settings with two open tabs:** a tab in the background no longer takes back settings you changed in another tab. Each tab stores only what was changed in it (part of #480) (PR #1515).
+## [1.29.12] — 2026-12-24
+
+- **Release status:** 1.29.12 is a maintenance release after 1.29.11. It protects your text when the app is open in two tabs and while the app updates, reminds you of backups, and brings the new logo. The storage format of your projects does not change.
+
+### Added
+
 - **Protection for your texts and a backup reminder:** the app asks the browser not to delete your texts when space runs out. If edits have gone without an export for two weeks, it reminds you at most every two weeks. The dashboard card for backups shows the last export (PR #1512).
-- **"Reload" translated:** this button was still English in ten languages. The texts for a project that is open in two tabs are in place in all 20 languages; native speakers have not checked them (part of #480) (PR #1513).
-- **Backup card in French and Italian:** the dashboard card for backups was still English in these two languages. The texts for the coming backup reminder are in place in all 20 languages; native speakers have not checked them (PR #1511).
-- **Linux desktop app no longer looks frozen after a crash of its window:** when WebKit ends the process that draws the window, the app says so and loads your last saved text again. If it happens twice within ten minutes, it asks first (PR #1509).
-- **Updates ask every tab first:** a new version starts only when no open tab still has unstored text. Otherwise the message says that another tab is not finished yet (PR #1510).
-- **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
-- **Shared links and home-screen icons:** links to the app now show a picture, and the icon on iPhone and Android home screens is displayed correctly (PR #1506).
+- **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
+- **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517).
+- **New logo in the desktop app:** the icons for Windows, macOS and Linux show the W with the pen nib (PR #1518).
+
+### Changed
+
 - **Web app updates wait for you:** a new version no longer takes over open tabs by itself. It starts when you choose "Update now" or after all tabs were closed (PR #1505).
-- **Checks before a change counts as done:** a browser walk in German and English, light and dark, phone and desktop, plus one page each on what the app is for and how it should look (PR #1504).
-- **Phone manuscript tabs reachable by their visible name:** screen readers and voice control announced the short tabs above the chapter under a different name than the one shown (PR #1503).
-- **Faster pull request checks:** unit tests use four workers in CI, the browser tests run in two halves, and build and browser tests start together with the unit tests instead of after them. Every check still has to pass (PR #1502).
-- **App updates no longer discard unsaved changes:** an update used to reload the page even when saving had failed. The page now stays open, says so, and offers to save again or to download the text or the whole project. It reloads only once everything is stored (part of #518) (PR #1499).
-- **App updates, preparation:** texts in all languages and a copy function that works without storage, for the coming notice that an update waits while changes are not saved. Nothing visible changes yet (part of #518) (PR #1498).
-- **Tests for project data:** empty projects, undo state and lookups in the project selectors are now covered. The Vercel cleanup report no longer counts an unclear production deployment twice (part of #764 and #627) (PR #1497).
-- **Vercel storage:** the cleanup after each merge now also deletes superseded production deployments. The newest three, the live one, rollback candidates and everything unclear stay. It also works again with the current Vercel command-line tool, which no longer accepts the old confirmation (part of #627) (PR #1496).
-- **On-demand Claude review:** the maintainer can start a read-only review of a pull request with one command and pause it with a repository switch. It is advisory, holds no write permission, and never reports a missing review as a clean one (PR #1471).
-- **Claude review, forged paths:** a file path with angle brackets is refused, so it cannot imitate the marker that prevents posting a review twice (PR #1481).
+- **Updates ask every tab first:** a new version starts only when no open tab still has unstored text. Otherwise the message says that another tab is not finished yet (PR #1510).
 - **AI Writing Studio on the desktop:** tool names are shown in full instead of only their first word, and the options of a tool are no longer cut off. Wrong or half-English tool names are corrected in twelve languages (PR #1483).
-- **Tests for AI timeouts and retries (part of #764):** time limits, cancellation, the desktop HTTP client and its fallback, waiting times between retries, and notifications when the AI mode changes. No change to the app (PR #1494).
-- **Tests for the OpenRouter pause:** after repeated rate limits the app pauses OpenRouter for five minutes. Tests now check that the pause survives a reload, ends on time and can be lifted, and they cover retries, interrupted answers and error messages. The app itself is unchanged (PR #1487).
-- **Mutation tests give valid results again:** the tool that checks whether tests notice deliberately built-in errors did not support the test runner in use and always reported 0 %. It now runs the tests. The first measured module is below the limit, so tests are missing there (PR #1486).
-- **Visual tests notice single symbols:** the image comparison allows 8 instead of 12,000 differing pixels, waits for the finished view and also covers the whole navigation. The push check and CI say when reference images need an update, and `pnpm run vrt:review` takes them over (PR #1482).
-- **Docs: v1.29.11 release record:** the evidence record states what was verified before and after publication: the cleaned failed-task log on a real 1.29.10 profile, the microphone in the packaged Linux and Windows apps, upgrades from the published packages, updater signatures, container image, and the known limits of dictation on macOS and Linux (PR #1476).
 
 ### Fixed
 
 - **An outdated browser tab no longer overwrites newer text:** if another tab has saved the project in the meantime, the older tab stops saving and says so. You can download its text or the whole project there and then load the newer version (part of #480) (PR #1501).
 - **An unedited browser tab no longer saves:** a second tab with an older version could overwrite newer text just by going into the background, although nothing was typed in it. The browser version now writes the project only after a change. (part of #480) (PR #1500).
-- **Accessibility settings survive one unreadable value:** if a single stored value could not be read, all accessibility settings went back to their defaults and were saved that way. Now only that value is reset; high contrast, large text and the others stay (PR #1493).
-- **Browser tests start reliably:** the shared start step now waits for the welcome screen or the main view instead of checking once, which left about 3 in 100 WebKit starts stuck on the welcome screen. Tests only; the app is unchanged (PR #1492).
+- **App updates no longer discard unsaved changes:** an update used to reload the page even when saving had failed. The page now stays open, says so, and offers to save again or to download the text or the whole project. It reloads only once everything is stored (part of #518) (PR #1499).
+- **Comments, writing goals, feature switches and LoRA adapters with two open tabs:** changes made in one tab are no longer lost when the other tab stores its own (part of #480) (PR #1516).
+- **Settings with two open tabs:** a tab in the background no longer takes back settings you changed in another tab. Each tab stores only what was changed in it (part of #480) (PR #1515).
+- **Files and pictures with two open tabs:** deleting an entry in an outdated tab no longer removes a file that the newer project still uses (part of #480) (PR #1519).
+- **Older app version after an update:** if a newer version has already updated the database, the start screen no longer offers to delete all projects, only to reload. The offline page always shows the logo (part of #485) (PR #1521).
+- **Notices on phones:** the notice that another tab saved a newer version no longer covers the text you may want to copy (part of #480) (PR #1522).
+- **Linux desktop app no longer looks frozen after a crash of its window:** when WebKit ends the process that draws the window, the app says so and loads your last saved text again. If it happens twice within ten minutes, it asks first (PR #1509).
 - **Typing in very long chapters:** the layer that shows the text with marked names and typos is now divided into paragraphs, so a typed character no longer makes the browser lay out the whole chapter again. Saved projects are not affected (part of #1348) (PR #1490).
+- **Shared links and home-screen icons:** links to the app now show a picture, and the icon on iPhone and Android home screens is displayed correctly (PR #1506).
+- **Accessibility settings survive one unreadable value:** if a single stored value could not be read, all accessibility settings went back to their defaults and were saved that way. Now only that value is reset; high contrast, large text and the others stay (PR #1493).
 - **Cancelled AI answers stop at once:** when several pieces of text arrive together, the OpenRouter and Ollama connections no longer pass on the rest after a cancellation. The editor already ignored such text (PR #1489).
-- **Dictation says why it does not start (part of #1474 and #1475):** a refused or missing microphone, a missing network, an unsupported language or a system that cannot record now shows a translated message, both at the text fields and for voice control. Before, the button did nothing. Dictation and listening for commands also no longer stay shown as active after recognition failed (PR #1479).
 - **Dictation uses the app language (part of #1475):** text fields and the command palette recognized German for every system language except German and English. They now follow the language chosen in the app, in your regional variant where the browser names one (PR #1477).
 - **No microphone button without speech recognition:** text fields and the command palette hide it where the platform has no speech recognition, as in the Linux desktop app. Voice control and offline dictation are not affected (PR #1477).
 - **macOS asks for microphone and speech recognition (part of #1475):** the desktop app now declares why it needs both. The declarations were missing, so macOS refused without asking. The eight-second wait for speech now starts when recognition starts, not while macOS or the browser is still asking for permission (PR #1477).
 - **A refused microphone ends voice control:** browser speech recognition restarted without pause after such an error (PR #1477).
+- **Phone manuscript tabs reachable by their visible name:** screen readers and voice control announced the short tabs above the chapter under a different name than the one shown (PR #1503).
+- **"Reload" translated:** this button was still English in ten languages. The texts for a project that is open in two tabs are in place in all 20 languages; native speakers have not checked them (part of #480) (PR #1513).
+- **Backup card in French and Italian:** the dashboard card for backups was still English in these two languages. The texts for the coming backup reminder are in place in all 20 languages; native speakers have not checked them (PR #1511).
+- **Dictation says why it does not start (part of #1474 and #1475):** a refused or missing microphone, a missing network, an unsupported language or a system that cannot record now shows a translated message, both at the text fields and for voice control. Before, the button did nothing. Dictation and listening for commands also no longer stay shown as active after recognition failed (PR #1479).
 
-### Security
+### Security and privacy
 
-- **Build tooling without Zod 3:** the Codecov plugin for bundle statistics was removed because it still required a Zod version with a known flaw. It was only used while building; the app was not affected. Four notices about unmaintained Rust packages without a known flaw stay accepted until 2027-04-30 (part of #1163 and #1164) (PR #1495).
-- **Four security exceptions fewer:** development tools now use the fixed `glob` 14 and `minimatch` 11, so the accepted exceptions for four medium advisories are gone. Neither library is part of the app (PR #1485).
-- **`es-toolkit` 1.54.0 (GHSA-mc5p-3gj7-h877) and no more `domutils`:** neither is part of the app. `es-toolkit` belongs to the chart library `recharts`, which the app does not import. `domutils` came with an unused snapshot helper of the Storybook test tool, which is now left out (PR #1480).
 - **`fflate` 0.8.4 (CVE-2026-142183):** a crafted ZIP archive could block the program for a long time while unpacking. The library comes with the DOCX and PDF export, which only create files and never unpack them, so the app was not affected (PR #1478).
 - **`undici` 7.30.5 and `axios` 1.22.0:** several high and critical advisories in development tools. Neither library is part of the app (PR #1478).
 - **Weekly Snyk signal:** an additional dependency scan runs next to the daily OSV scan. It does not block merges, and without its token it reports "skipped" instead of "clean" (PR #1478).
+- **`es-toolkit` 1.54.0 (GHSA-mc5p-3gj7-h877) and no more `domutils`:** neither is part of the app. `es-toolkit` belongs to the chart library `recharts`, which the app does not import. `domutils` came with an unused snapshot helper of the Storybook test tool, which is now left out (PR #1480).
+- **Four security exceptions fewer:** development tools now use the fixed `glob` 14 and `minimatch` 11, so the accepted exceptions for four medium advisories are gone. Neither library is part of the app (PR #1485).
+- **Build tooling without Zod 3:** the Codecov plugin for bundle statistics was removed because it still required a Zod version with a known flaw. It was only used while building; the app was not affected. Four notices about unmaintained Rust packages without a known flaw stay accepted until 2027-04-30 (part of #1163 and #1164) (PR #1495).
+
+### Internal engineering (no change to the app)
+
+- **Release preparation:** version numbers, this list and the evidence record for v1.29.12 (PR #1523).
+- **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
+- **Checks before a change counts as done:** a browser walk in German and English, light and dark, phone and desktop, plus one page each on what the app is for and how it should look (PR #1504).
+- **Faster pull request checks:** unit tests use four workers in CI, the browser tests run in two halves, and build and browser tests start together with the unit tests instead of after them. Every check still has to pass (PR #1502).
+- **App updates, preparation:** texts in all languages and a copy function that works without storage, for the coming notice that an update waits while changes are not saved. Nothing visible changes yet (part of #518) (PR #1498).
+- **Tests for project data:** empty projects, undo state and lookups in the project selectors are now covered. The Vercel cleanup report no longer counts an unclear production deployment twice (part of #764 and #627) (PR #1497).
+- **Vercel storage:** the cleanup after each merge now also deletes superseded production deployments. The newest three, the live one, rollback candidates and everything unclear stay. It also works again with the current Vercel command-line tool, which no longer accepts the old confirmation (part of #627) (PR #1496).
+- **On-demand Claude review:** the maintainer can start a read-only review of a pull request with one command and pause it with a repository switch. It is advisory, holds no write permission, and never reports a missing review as a clean one (PR #1471).
+- **Claude review, forged paths:** a file path with angle brackets is refused, so it cannot imitate the marker that prevents posting a review twice (PR #1481).
+- **Tests for AI timeouts and retries (part of #764):** time limits, cancellation, the desktop HTTP client and its fallback, waiting times between retries, and notifications when the AI mode changes. No change to the app (PR #1494).
+- **Tests for the OpenRouter pause:** after repeated rate limits the app pauses OpenRouter for five minutes. Tests now check that the pause survives a reload, ends on time and can be lifted, and they cover retries, interrupted answers and error messages. The app itself is unchanged (PR #1487).
+- **Mutation tests give valid results again:** the tool that checks whether tests notice deliberately built-in errors did not support the test runner in use and always reported 0 %. It now runs the tests. The first measured module is below the limit, so tests are missing there (PR #1486).
+- **Visual tests notice single symbols:** the image comparison allows 8 instead of 12,000 differing pixels, waits for the finished view and also covers the whole navigation. The push check and CI say when reference images need an update, and `pnpm run vrt:review` takes them over (PR #1482).
+- **Docs: v1.29.11 release record:** the evidence record states what was verified before and after publication: the cleaned failed-task log on a real 1.29.10 profile, the microphone in the packaged Linux and Windows apps, upgrades from the published packages, updater signatures, container image, and the known limits of dictation on macOS and Linux (PR #1476).
+- **Browser tests start reliably:** the shared start step now waits for the welcome screen or the main view instead of checking once, which left about 3 in 100 WebKit starts stuck on the welcome screen. Tests only; the app is unchanged (PR #1492).
 
 ## [1.29.11] — 2026-12-22
 
