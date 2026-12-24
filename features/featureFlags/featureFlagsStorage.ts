@@ -59,9 +59,9 @@ export function loadFeatureFlags(): string | null {
   return stored;
 }
 
-/** Persist the current feature flags state. */
-export function saveFeatureFlags(state: FeatureFlagsState): void {
-  setItem(FEATURE_FLAGS_STORAGE_KEY, JSON.stringify(state));
+/** Persist the current feature flags state; false when the browser refused. */
+export function saveFeatureFlags(state: FeatureFlagsState): boolean {
+  return setItem(FEATURE_FLAGS_STORAGE_KEY, JSON.stringify(state));
 }
 
 /** TEST ONLY: reset the in-memory/storage state used by tests. */

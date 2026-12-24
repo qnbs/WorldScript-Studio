@@ -1,5 +1,6 @@
-import { createSlice, type Middleware, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { DUCKDB_ANALYTICS_AVAILABLE } from '../../services/duckdb/duckdbAvailability';
+import { createSharedSlicePersistence, keepMatching, parseRecord } from '../sharedSlicePersistence';
 import { loadFeatureFlags, saveFeatureFlags } from './featureFlagsStorage';
 
 export interface FeatureFlagsState {
@@ -109,10 +110,6 @@ const loadFeatureFlagsState = (): FeatureFlagsState => {
   } catch {
     return defaultFeatureFlagsState;
   }
-};
-
-const saveFeatureFlagsState = (state: FeatureFlagsState) => {
-  saveFeatureFlags(state);
 };
 
 const initialState: FeatureFlagsState = loadFeatureFlagsState();
@@ -247,17 +244,22 @@ export const selectEnableLocalFirstSync = (state: { featureFlags: FeatureFlagsSt
 export const selectEnableBrowserOllama = (state: { featureFlags: FeatureFlagsState }) =>
   state.featureFlags.enableBrowserOllama;
 
-export const featureFlagsPersistenceMiddleware: Middleware<unknown, unknown> =
-  (storeAPI) => (next) => (action) => {
-    const result = next(action);
-    const actionType = (action as { type?: string }).type;
-
-    if (typeof actionType === 'string' && actionType.startsWith('featureFlags/')) {
-      const state = storeAPI.getState() as { featureFlags: FeatureFlagsState };
-      saveFeatureFlagsState(state.featureFlags);
-    }
-
-    return result;
-  };
+export const featureFlagsPersistenceMiddleware = createSharedSlicePersistence({
+  name: 'featureFlags',
+  read: loadFeatureFlags,
+  takeOver: (stored) => {
+    const parsed = parseRecord(stored);
+    return parsed
+      ? featureFlagsActions.setFeatureFlags({
+          ...defaultFeatureFlagsState,
+          ...keepMatching(parsed, defaultFeatureFlagsState),
+        })
+      : null;
+  },
+  write: (state) => {
+    const { featureFlags } = state as { featureFlags: FeatureFlagsState };
+    if (!saveFeatureFlags(featureFlags)) throw new Error('Feature flags were not stored');
+  },
+});
 
 export default featureFlagsSlice.reducer;
