@@ -90,8 +90,11 @@ test('a tab with an outdated project does not overwrite the newer text', async (
   await writeAndSave(second, `${NEWER} Now the second tab may write.`);
   await expect(notice).toHaveCount(0);
 
-  // The browser passes the place on when the first tab is closed.
+  // The browser passes the place on; the third tab was waiting before the reloaded second one.
   await expect(elsewhere(second)).toBeVisible();
   await first.close();
+  await expect(elsewhere(later)).toHaveCount(0);
+  await expect(elsewhere(second)).toBeVisible();
+  await later.close();
   await expect(elsewhere(second)).toHaveCount(0);
 });
