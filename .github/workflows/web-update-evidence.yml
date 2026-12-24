@@ -2,7 +2,7 @@
 name: Web update evidence
 on:
   push:
-    branches: ['evidence/upgrade-paths-*']
+    branches: ['evidence/web-update-*']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
             (cd "$RUNNER_TEMP/${pair%%:*}" && pnpm install --frozen-lockfile && pnpm run build)
             mv "$RUNNER_TEMP/${pair%%:*}/dist" "evidence-builds/${pair%%:*}"
           done
-          grep -H "const APP_VERSION" evidence-builds/*/sw.js
+          for name in old new; do echo "RESULT $name build: $(grep -oE '1\.29\.[0-9]+' "evidence-builds/$name/sw.js" | sort -u | tr '\n' ' ')"; done
       - run: pnpm exec playwright install --with-deps chromium
       - name: Update with two open tabs
         run: pnpm exec playwright test -c tests/e2e/evidence/web-update.config.ts
