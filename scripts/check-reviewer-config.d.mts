@@ -4,7 +4,7 @@ export function hasValidPathInstructionShape(instruction: unknown): boolean;
 
 export function hasValidReviewerRole(role: unknown): boolean;
 
-export function hasSingleAutoReview(reviews: unknown): boolean;
+export function hasExplicitAutoReview(reviews: unknown): boolean;
 
 export function isRegularReviewerConfigFile(path: string): boolean;
 

@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  hasExplicitAutoReview,
   hasIncludedPathFilterTarget,
-  hasSingleAutoReview,
   hasValidPathInstructionShape,
   hasValidReviewerRole,
   isCanonicalReviewerConfigPath,
@@ -97,15 +97,18 @@ describe('reviewer governance validators', () => {
     expect(isCanonicalReviewerConfigPath('codecov.yml', 'deepsource')).toBe(false);
   });
 
-  it('requires typed non-empty reviewer roles and one automatic CodeRabbit review', () => {
+  it('requires typed non-empty reviewer roles and an explicit CodeRabbit auto-review', () => {
     expect(hasValidReviewerRole('semantic-ai-review')).toBe(true);
     expect(hasValidReviewerRole('  ')).toBe(false);
     expect(hasValidReviewerRole({})).toBe(false);
+    for (const auto_incremental_review of [true, false]) {
+      expect(
+        hasExplicitAutoReview({ auto_review: { enabled: true, auto_incremental_review } }),
+      ).toBe(true);
+    }
+    expect(hasExplicitAutoReview({ auto_review: { enabled: true } })).toBe(false);
     expect(
-      hasSingleAutoReview({ auto_review: { enabled: true, auto_incremental_review: false } }),
-    ).toBe(true);
-    expect(
-      hasSingleAutoReview({ auto_review: { enabled: true, auto_incremental_review: true } }),
+      hasExplicitAutoReview({ auto_review: { enabled: 'false', auto_incremental_review: true } }),
     ).toBe(false);
   });
 

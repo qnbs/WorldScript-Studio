@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
-- **Docs: v1.29.12 release record:** the evidence record states what was checked before and after publication, and names the known limit of the encrypted library backup. CodeRabbit reviews a pull request when it opens and once more on request, not after every push. No change to the app (PR #1529).
+- **Docs: v1.29.12 release record:** the evidence record states what was checked before and after publication, and names the known limit of the encrypted library backup. The reviewer check now lets the maintainer decide whether CodeRabbit reviews every push. No change to the app (PR #1529).
 - **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
 
 ## [1.29.12] — 2026-12-24
 
 - **Release status:** 1.29.12 is a maintenance release after 1.29.11. It protects your text when the app is open in two tabs and while the app updates, reminds you of backups, and brings the new logo. The storage format of your projects does not change.
+
+### Known limit
+
+- **Encrypted library backup:** this version cannot open such a backup again, and the backup does not contain the pictures of characters and worlds. To keep a copy you can open again, use "Export Backup" under Settings, Data & Backups for the project. That file also has no pictures (added after publication; #1525).
 
 ### Added
 

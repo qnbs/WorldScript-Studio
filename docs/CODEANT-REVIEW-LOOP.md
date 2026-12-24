@@ -16,8 +16,8 @@
 > **Which bot posts inline comments — observed, not fixed by roster (updated 2026-08-28):** in
 > practice, **CodeRabbit** is the reviewer most consistently posting inline actionable/nitpick/
 > outside-diff-range comments on PRs in this repository — see `PR-CI-MERGE-WORKFLOW.md` for its
-> trigger semantics (one automatic review when the PR opens, one requested review at the end;
-> `@coderabbitai review`/`@coderabbitai full review` are not interchangeable rituals). `CodeAnt AI` may expose five
+> trigger semantics (automatic incremental review is the normal path; `@coderabbitai review`/
+> `@coderabbitai full review` are not interchangeable rituals). `CodeAnt AI` may expose five
 > CI **status checks** (`CodeAnt - Quality Gates/SAST/SCA/SCR/Test Coverage`) to verify green, and may
 > also post a genuine inline review thread (confirmed on PR #538) — inspect its actual current output
 > per PR rather than assuming a fixed channel; when it does post a resolvable thread, that thread gets
@@ -42,9 +42,9 @@ diff on an already-consumed delta is a legitimate terminal state, not a reason t
 
 ## 1. The Iron Rule — loop until quiescent
 
-**The correction loop does not stop after one pass.** A push that fixes comments is not
-reviewed by CodeRabbit on its own; the one review requested at the end can surface **new** findings
-caused by the fixes themselves (a "wave"). Each wave is handled exactly like the first.
+**The correction loop does not stop after one pass.** A push that fixes comments is normally picked
+up by automatic incremental review, which routinely surfaces **new** findings caused by the fixes
+themselves (a "wave"). Each wave is handled exactly like the first.
 
 > **Termination condition — see `PR-CI-MERGE-WORKFLOW.md`'s merge-readiness classification for the
 > full rule.** In short: **ZERO** review threads unresolved, all three review channels checked, and
@@ -68,8 +68,9 @@ caused by the fixes themselves (a "wave"). Each wave is handled exactly like the
         │ 6. Commit + push (one wave = one commit)     │
         │ 7. Reply to every thread (cite commit) +     │
         │    resolve it → 0 unresolved                 │
-        │ 8. Once, when the PR is otherwise ready:     │
-        │    post `@coderabbitai review`               │
+        │ 8. Push auto-triggers incremental review;    │
+        │    manual `@coderabbitai review` only if     │
+        │    auto-review is paused/inapplicable         │
         └───────────────┬─────────────────────────────┘
                         │ new actionable findings?
               ┌── yes ──┘         └── no / NO_NEW_INCREMENTAL_DIFF ──┐
@@ -222,11 +223,13 @@ cite evidence) **and** is resolved.
 
 ## 7. After the wave is pushed — check for review, don't ritualistically re-trigger
 
-CodeRabbit reviews a PR when it opens, not on every push (`auto_incremental_review: false`). When all
-findings are answered and the required checks are green, request the final review **once**:
-`gh pr comment PR_NUMBER --body "@coderabbitai review"`. Check the **full review history** first (not
-just the latest status — a rate-limited latest status can hide an earlier real review).
-Once a review of the current delta lands, go back to step 2. If the delta was already incrementally consumed and nothing new is coming, that's `NO_NEW_INCREMENTAL_DIFF`
+A push normally **auto-triggers** CodeRabbit's incremental review on its own. Check the **full
+review history** (not just the latest status — a rate-limited latest status can hide an earlier
+real review) to see whether it already ran. Post `gh pr comment PR_NUMBER --body "@coderabbitai
+review"` only when that history shows automatic review is paused/inapplicable, or CodeRabbit's own
+reply says the manual trigger is what applies — see `PR-CI-MERGE-WORKFLOW.md`'s CodeRabbit trigger
+semantics for the full rule. Once a review of the current delta lands, go back to step 2. If the
+delta was already incrementally consumed and nothing new is coming, that's `NO_NEW_INCREMENTAL_DIFF`
 — a legitimate reason to move to the merge-readiness classification in step 8, not a reason to keep
 waiting. Repeat until the **termination condition** in §1 holds.
 

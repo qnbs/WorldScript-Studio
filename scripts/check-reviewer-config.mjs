@@ -272,14 +272,16 @@ function validateCodeRabbitReviewPolicy(reviews) {
 }
 
 function validateCodeRabbitAutoReview(reviews) {
-  if (!hasSingleAutoReview(reviews))
-    fail('.coderabbit.yaml: review on opening must be enabled and review on every push disabled');
+  if (!hasExplicitAutoReview(reviews))
+    fail(
+      '.coderabbit.yaml: automatic review must be enabled, and the review of every push must be set to true or false',
+    );
 }
 
-/** One review when a pull request opens; the next one is requested once at the end. */
-export function hasSingleAutoReview(reviews) {
+/** The maintainer decides whether every push is reviewed; the file has to say so instead of relying on a vendor default. */
+export function hasExplicitAutoReview(reviews) {
   const autoReview = reviews?.auto_review;
-  return autoReview?.enabled === true && autoReview.auto_incremental_review === false;
+  return autoReview?.enabled === true && typeof autoReview.auto_incremental_review === 'boolean';
 }
 
 function validateCodeRabbitFinishingTouches(reviews) {
