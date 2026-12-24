@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal engineering (no change to the app)
 
+- **Release preparation:** version numbers, this list and the evidence record for v1.29.12 (PR #1523).
 - **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
 - **Checks before a change counts as done:** a browser walk in German and English, light and dark, phone and desktop, plus one page each on what the app is for and how it should look (PR #1504).
 - **Faster pull request checks:** unit tests use four workers in CI, the browser tests run in two halves, and build and browser tests start together with the unit tests instead of after them. Every check still has to pass (PR #1502).
