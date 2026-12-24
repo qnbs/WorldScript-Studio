@@ -55,3 +55,58 @@ jobs:
           name: qt-probe
           path: ${{ runner.temp }}/qt-probe-out
           retention-days: 14
+
+  qt-editor-probe:
+    name: ⌨️ Qt text field (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Linux, runner: ubuntu-24.04, host: linux, arch: linux_gcc_64, folder: gcc_64 }
+          - { system: Windows, runner: windows-2025, host: windows, arch: win64_msvc2022_64, folder: msvc2022_64 }
+          - { system: macOS, runner: macos-15, host: mac, arch: clang_64, folder: macos }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      QT_VERSION: 6.8.3
+      BINARY: ${{ matrix.host == 'windows' && 'build-editor/Release/qt-editor-probe.exe' || 'build-editor/qt-editor-probe' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the window tools
+        if: matrix.host == 'linux'
+        timeout-minutes: 15
+        run: >-
+          bash scripts/ci/apt-install.sh cmake g++ libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0
+          libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb openbox fonts-dejavu-core
+      # The same Qt version from the Qt project on all three systems, so the numbers can be compared.
+      - name: Install Qt
+        timeout-minutes: 15
+        run: pipx run --spec aqtinstall==3.3.0 aqt install-qt ${{ matrix.host }} desktop "$QT_VERSION" ${{ matrix.arch }} --outputdir qt
+      - name: Build the text field
+        run: |
+          set -euo pipefail
+          cmake -S probes/qt/editor -B build-editor -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/qt/$QT_VERSION/${{ matrix.folder }}"
+          cmake --build build-editor --config Release
+      - name: Type and measure
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/qt/$QT_VERSION/${{ matrix.folder }}/bin:$PATH"
+          run=(python3 probes/qt/editor/measure.py "$BINARY" qt-editor-out)
+          if [ "${{ matrix.host }}" = linux ]; then
+            export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software LC_ALL=C.UTF-8
+            xvfb-run -a -s '-screen 0 1280x800x24' bash -c 'openbox > /dev/null 2>&1 & sleep 2; "$@"' _ "${run[@]}"
+          else
+            "${run[@]}"
+          fi
+      - name: Keep the pictures and numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qt-editor-probe-${{ matrix.system }}
+          path: qt-editor-out
+          retention-days: 14
