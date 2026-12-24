@@ -120,7 +120,11 @@ describe('ecoModeService', () => {
       await expect(ecoModeService.applyAdaptiveMode()).resolves.toBeUndefined();
     });
 
-    it('caches battery level and notifies on levelchange', async () => {
+    it('caches battery level and passes a levelchange on to the settings', async () => {
+      const { appStoreRef } = await import('../../../../app/storeRef');
+      const { settingsActions } = await import('../../../../features/settings/settingsSlice');
+      const dispatch = vi.fn();
+      appStoreRef.current = { dispatch } as unknown as typeof appStoreRef.current;
       const listeners: Array<() => void> = [];
       const batteryMock = {
         level: 0.8,
@@ -138,8 +142,13 @@ describe('ecoModeService', () => {
       batteryMock.level = 0.1;
       for (const cb of listeners) cb();
       expect(ecoModeService.isEcoMode()).toBe(true); // 0.1 → eco
+      // QNBS-v3: the settings follow through lazy imports; without waiting they load after the test ended and fail the run.
+      await vi.waitFor(() =>
+        expect(dispatch).toHaveBeenCalledWith(settingsActions.setAiMode('eco')),
+      );
 
       // Cleanup
+      appStoreRef.current = null;
       Object.defineProperty(navigator, 'getBattery', { value: undefined, configurable: true });
     });
   });

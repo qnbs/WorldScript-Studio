@@ -27,7 +27,7 @@ export const OfflineIndicator: FC = () => {
       role="status"
       aria-live="polite"
       className="
-        fixed bottom-4 right-4 z-[var(--sc-z-toast)]
+        fixed bottom-4 end-4 z-[var(--sc-z-toast)]
         flex flex-col gap-1
         px-4 py-3
         rounded-xl
@@ -151,8 +151,8 @@ export const PWAUpdateToast: FC = () => {
       aria-busy={updating}
       aria-live="assertive"
       className="
-        fixed top-4 right-4 z-[var(--sc-z-toast)]
-        w-80
+        fixed top-4 end-4 z-[var(--sc-z-toast)]
+        w-80 max-w-[calc(100vw-2rem)]
         flex items-start gap-3
         p-4
         rounded-2xl
