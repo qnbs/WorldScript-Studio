@@ -2,6 +2,8 @@ mod commands;
 mod instance_lock;
 mod lora;
 mod pandoc;
+#[cfg(target_os = "linux")]
+mod webview_recovery;
 
 use tauri::Emitter;
 
@@ -181,6 +183,11 @@ pub fn run() {
                 )?;
             }
             install_app_menu(app)?;
+            // QNBS-v3 (#332): without this, a window whose web process WebKit ended only shows its last picture.
+            #[cfg(target_os = "linux")]
+            for window in tauri::Manager::webview_windows(app).values() {
+                webview_recovery::watch(window)?;
+            }
             Ok(())
         });
 

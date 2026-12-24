@@ -1,7 +1,8 @@
 //! `worldscript_app_data_admission` (#831): joins the app-data writers once per process and, when no
 //! other writer is alive, reclaims the project locks a crashed writer left (see `crate::instance_lock`).
 //! The storage bootstrap calls it before it admits any writer. Later calls repeat the first outcome
-//! and never reclaim again, because by then this process may hold project locks of its own.
+//! and never reclaim again, because by then this process may hold project locks of its own. The one
+//! exception is a lost page (`page_lost`): it can no longer hold any.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -70,6 +71,17 @@ impl AppDataInstance {
         });
         outcome
     }
+
+    /// Forgets the admission after the page that wrote was lost (#332), so the next page joins anew.
+    /// Joining reclaims a project lock the lost page left behind, unless another writer is alive.
+    /// Only call this when no page of this process is running.
+    #[cfg(any(target_os = "linux", test))]
+    pub fn page_lost(&self) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
 }
 
 fn admit(app_data: Result<PathBuf, String>) -> (Option<WriterLock>, AppDataAdmission) {
@@ -136,6 +148,27 @@ mod tests {
         assert!(locks.join("live.lock").exists());
         drop(instance);
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn after_a_lost_page_only_a_lock_no_other_writer_can_hold_is_reclaimed() {
+        for (other_writer_alive, expected) in [
+            (false, AppDataAdmission::new("exclusive", 1, None)),
+            (true, AppDataAdmission::new("shared", 0, None)),
+        ] {
+            let dir = temp_app_data("page-lost");
+            let instance = AppDataInstance::default();
+            instance.admit_once(|| Ok(dir.clone()));
+            let other_process = other_writer_alive.then(|| join_writers(&dir).unwrap());
+            let lock = dir.join(PROJECT_LOCKS_DIR).join("open-save.lock");
+            fs::write(&lock, b"").unwrap();
+
+            instance.page_lost();
+            assert_eq!(instance.admit_once(|| Ok(dir.clone())), expected);
+            assert_eq!(lock.exists(), other_writer_alive);
+            drop(other_process);
+            fs::remove_dir_all(&dir).ok();
+        }
     }
 
     #[test]
