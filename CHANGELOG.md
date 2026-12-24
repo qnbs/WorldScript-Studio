@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Comments, writing goals, feature switches and LoRA adapters with two open tabs:** changes made in one tab are no longer lost when the other tab stores its own (part of #480) (PR #1516).
 - **Settings with two open tabs:** a tab in the background no longer takes back settings you changed in another tab. Each tab stores only what was changed in it (part of #480) (PR #1515).
 - **Protection for your texts and a backup reminder:** the app asks the browser not to delete your texts when space runs out. If edits have gone without an export for two weeks, it reminds you at most every two weeks. The dashboard card for backups shows the last export (PR #1512).
 - **"Reload" translated:** this button was still English in ten languages. The texts for a project that is open in two tabs are in place in all 20 languages; native speakers have not checked them (part of #480) (PR #1513).
