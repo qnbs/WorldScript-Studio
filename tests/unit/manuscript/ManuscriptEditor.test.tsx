@@ -303,7 +303,8 @@ describe('ManuscriptEditor', () => {
 
   it('goes to a scene and marks it as the current one', () => {
     const text = 'Erste Szene.\n\n***\n\nZweite Szene.';
-    mockActiveSection = { id: 'sec-1', title: 'Chapter One', content: text };
+    const stored = text.replaceAll('\n', '\r\n');
+    mockActiveSection = { id: 'sec-1', title: 'Chapter One', content: stored };
     render(<ManuscriptEditor isFocusMode={false} />);
     const strip = screen.getByRole('navigation', { name: 'manuscript.scenes.label' });
     const [first, second] = within(strip).getAllByRole('button');

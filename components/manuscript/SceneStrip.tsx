@@ -27,14 +27,16 @@ interface SceneStripProps {
 /** Shows where you are in a chapter with several scenes; a click goes to that scene. */
 export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
   const { t, editorRef } = useManuscriptViewContext();
-  const scenes = useMemo(() => splitScenes(content), [content]);
+  // A field counts every line break as one character, also in text that came with Windows line breaks.
+  const text = useMemo(() => content.replace(/\r\n?/g, '\n'), [content]);
+  const scenes = useMemo(() => splitScenes(text), [text]);
   const current = sceneAt(scenes, useCursorPlace(editorRef));
   if (scenes.length < 2) return null;
 
   const goTo = (scene: Scene) => {
     const field = editorRef.current;
     if (!field) return;
-    const line = content.slice(0, scene.start).split('\n').length - 1;
+    const line = text.slice(0, scene.start).split('\n').length - 1;
     const block = mirrorRef.current?.children[line];
     field.focus({ preventScroll: true });
     field.setSelectionRange(scene.start, scene.start);

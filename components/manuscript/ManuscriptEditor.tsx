@@ -69,9 +69,9 @@ const TYPOS_DE: Record<string, string> = {
   haken: 'Haken',
 };
 
-// QNBS-v3: a line of about 65 characters in the middle, while the scroll bar stays at the edge. The writing field and its mirror share this, or the letters drift apart.
-const COLUMN = 'px-[max(1rem,calc((100%-36rem)/2))]';
-const FOCUS_COLUMN = 'px-[max(1rem,calc((100%-42rem)/2))] pt-12';
+// QNBS-v3: a line of about 65 characters in the middle, while the scroll bar stays at the edge. From tablet width up the margin also has room for the scene strip. The writing field and its mirror share this, or the letters drift apart.
+const COLUMN = 'px-[max(1rem,calc((100%-36rem)/2))] md:px-[max(3rem,calc((100%-36rem)/2))]';
+const FOCUS_COLUMN = 'px-[max(3rem,calc((100%-42rem)/2))] pt-12';
 
 export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFocusMode }) => {
   const {
