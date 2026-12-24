@@ -6,7 +6,7 @@
  * <OfflineIndicator>   — subtle pill badge shown when offline
  */
 
-import { type FC, useSyncExternalStore } from 'react';
+import { type FC, type ReactNode, useSyncExternalStore } from 'react';
 import { getUpdateReloadStatus, subscribeUpdateReload } from '../../app/updateReload';
 import { usePWA } from '../../hooks/usePWA';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -136,13 +136,13 @@ export const PWAInstallBanner: FC = () => {
 // ────────────────────────────────────────────────────────────
 // PWAUpdateToast
 // ────────────────────────────────────────────────────────────
-export const PWAUpdateToast: FC = () => {
+export const PWAUpdateToast: FC<{ otherwise?: ReactNode }> = ({ otherwise = null }) => {
   const { isUpdateAvailable, applyUpdate, dismissUpdate } = usePWA();
   const { t } = useTranslation();
   const status = useSyncExternalStore(subscribeUpdateReload, getUpdateReloadStatus);
   const updating = status === 'updating';
 
-  if (!isUpdateAvailable && !updating) return null;
+  if (!isUpdateAvailable && !updating) return otherwise;
 
   return (
     // QNBS-v3 (Visual Maturity #E, DS-6): a solid surface replaces a translucent one, matching Toast's (PR C) and PWAInstallBanner's now-solid treatment above — same floating-notification pattern, missed here because this file wasn't in PR C's scope.

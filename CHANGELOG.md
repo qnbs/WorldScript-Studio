@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
 - **Settings with two open tabs:** a tab in the background no longer takes back settings you changed in another tab. Each tab stores only what was changed in it (part of #480) (PR #1515).
 - **Protection for your texts and a backup reminder:** the app asks the browser not to delete your texts when space runs out. If edits have gone without an export for two weeks, it reminds you at most every two weeks. The dashboard card for backups shows the last export (PR #1512).
 - **"Reload" translated:** this button was still English in ten languages. The texts for a project that is open in two tabs are in place in all 20 languages; native speakers have not checked them (part of #480) (PR #1513).
