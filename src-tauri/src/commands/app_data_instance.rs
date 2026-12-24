@@ -151,36 +151,24 @@ mod tests {
     }
 
     #[test]
-    fn after_a_lost_page_the_next_call_reclaims_the_lock_it_left_behind() {
-        let dir = temp_app_data("page-lost");
-        let left_behind = dir.join(PROJECT_LOCKS_DIR).join("interrupted-save.lock");
-        let instance = AppDataInstance::default();
-        instance.admit_once(|| Ok(dir.clone()));
-        fs::write(&left_behind, b"").unwrap();
+    fn after_a_lost_page_only_a_lock_no_other_writer_can_hold_is_reclaimed() {
+        for (other_writer_alive, expected) in [
+            (false, AppDataAdmission::new("exclusive", 1, None)),
+            (true, AppDataAdmission::new("shared", 0, None)),
+        ] {
+            let dir = temp_app_data("page-lost");
+            let instance = AppDataInstance::default();
+            instance.admit_once(|| Ok(dir.clone()));
+            let other_process = other_writer_alive.then(|| join_writers(&dir).unwrap());
+            let lock = dir.join(PROJECT_LOCKS_DIR).join("open-save.lock");
+            fs::write(&lock, b"").unwrap();
 
-        instance.page_lost();
-        let next = instance.admit_once(|| Ok(dir.clone()));
-        assert_eq!(next, AppDataAdmission::new("exclusive", 1, None));
-        assert!(!left_behind.exists());
-        drop(instance);
-        fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn after_a_lost_page_a_lock_of_another_writer_stays() {
-        let dir = temp_app_data("page-lost-shared");
-        let live = dir.join(PROJECT_LOCKS_DIR).join("live.lock");
-        let instance = AppDataInstance::default();
-        instance.admit_once(|| Ok(dir.clone()));
-        let other_process = join_writers(&dir).unwrap();
-        fs::write(&live, b"").unwrap();
-
-        instance.page_lost();
-        let next = instance.admit_once(|| Ok(dir.clone()));
-        assert_eq!(next, AppDataAdmission::new("shared", 0, None));
-        assert!(live.exists());
-        drop(other_process);
-        fs::remove_dir_all(&dir).ok();
+            instance.page_lost();
+            assert_eq!(instance.admit_once(|| Ok(dir.clone())), expected);
+            assert_eq!(lock.exists(), other_writer_alive);
+            drop(other_process);
+            fs::remove_dir_all(&dir).ok();
+        }
     }
 
     #[test]
