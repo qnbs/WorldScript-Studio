@@ -1,7 +1,7 @@
 //! Recovery when WebKitGTK ends the web process (#332).
 //!
-//! WebKit ends that process when it crashes or uses too much memory. The window then stays open without
-//! content, which looks like a frozen app. The first time, the page is loaded again from the last stored
+//! WebKit ends that process when it crashes or uses too much memory. The window then keeps
+//! showing its last picture and reacts to nothing, which looks like a frozen app. The first time, the page is loaded again from the last stored
 //! state. If it happens again soon, only the message appears, and the user decides whether to try again.
 //! macOS and Windows are not covered here.
 
@@ -45,7 +45,7 @@ const ENGLISH: Texts = Texts {
     crashed: "The part of WorldScript Studio that shows the window stopped unexpectedly.",
     out_of_memory: "The part of WorldScript Studio that shows the window used too much memory and was stopped.",
     reloaded: "It is being loaded again with your last saved text. Changes from the last few seconds may be missing.",
-    again: "This happened twice in a short time, so it is not loaded again by itself. Your last saved text is kept.",
+    again: "This happened twice in a short time, so it is not loaded again by itself. Until you load it again or restart the app, the window does not respond. Your last saved text is kept.",
     reload: "Load again",
     not_now: "Not now",
 };
@@ -55,7 +55,7 @@ const GERMAN: Texts = Texts {
     crashed: "Der Teil von WorldScript Studio, der das Fenster anzeigt, wurde unerwartet beendet.",
     out_of_memory: "Der Teil von WorldScript Studio, der das Fenster anzeigt, brauchte zu viel Speicher und wurde beendet.",
     reloaded: "Er wird mit deinem zuletzt gespeicherten Text neu geladen. Änderungen der letzten Sekunden können fehlen.",
-    again: "Das ist zweimal kurz hintereinander passiert, deshalb wird nicht von selbst neu geladen. Dein zuletzt gespeicherter Text bleibt erhalten.",
+    again: "Das ist zweimal kurz hintereinander passiert, deshalb wird nicht von selbst neu geladen. Bis du neu lädst oder die App neu startest, reagiert das Fenster nicht. Dein zuletzt gespeicherter Text bleibt erhalten.",
     reload: "Neu laden",
     not_now: "Nicht jetzt",
 };
