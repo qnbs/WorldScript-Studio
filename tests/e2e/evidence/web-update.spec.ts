@@ -111,7 +111,10 @@ async function expectNewVersion(context: BrowserContext, text: string): Promise<
   await page.goto(url);
   await openManuscript(page);
   await expect(editor(page)).toHaveValue(text);
-  expect(await versions(page)).toEqual(['worldscript-static-v1.29.12']);
+  // 1.29.12 adds the build to the name on purpose; exactly one store, the new one, may be left.
+  expect(await versions(page)).toEqual([
+    expect.stringMatching(/^worldscript-static-v1\.29\.12\+[0-9a-f]+$/),
+  ]);
   await page.screenshot({ path: test.info().outputPath('after.png') });
 }
 
