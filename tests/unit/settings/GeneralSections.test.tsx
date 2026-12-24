@@ -429,6 +429,24 @@ describe('GeneralSection — PWAInstallCard', () => {
     expect(screen.getByText('settings.pwa.notAvailableTitle')).toBeInTheDocument();
   });
 
+  it('offers a waiting update, also after its message was closed (#485)', () => {
+    const applyUpdate = vi.fn();
+    mockUsePWA.mockReturnValueOnce({
+      isInstallable: false,
+      isInstalled: true,
+      isUpdateAvailable: true,
+      isOffline: false,
+      installApp: vi.fn(),
+      dismissInstall: vi.fn(),
+      applyUpdate,
+      dismissUpdate: vi.fn(),
+      clearCache: vi.fn().mockResolvedValue(undefined),
+    });
+    render(<GeneralSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'pwa.updateNow' }));
+    expect(applyUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the clear cache button in all states', () => {
     render(<GeneralSection />);
     expect(screen.getByText('settings.pwa.clearCache')).toBeInTheDocument();

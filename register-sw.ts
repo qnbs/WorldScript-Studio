@@ -243,7 +243,8 @@ function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistrati
     if (!worker || followedWorkers.has(worker)) return;
     followedWorkers.add(worker);
     const report = () => {
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+      // Not the controller: a force-refreshed tab has none, but the update still waits (#485).
+      if (worker.state === 'installed' && registration.active) {
         announceUpdateAvailable(worker);
       }
       if (worker.state === 'activating') withdrawUpdate();

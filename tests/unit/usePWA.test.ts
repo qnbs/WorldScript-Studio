@@ -89,6 +89,14 @@ describe('usePWA', () => {
     expect(pendingUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the update for Settings when the message is closed (#485)', () => {
+    (window as { worldScriptPWA?: unknown }).worldScriptPWA = { pendingUpdate: vi.fn() };
+    const message = renderHook(() => usePWA());
+    act(() => message.result.current.dismissUpdate());
+    expect(message.result.current.isUpdateAvailable).toBe(false);
+    expect(renderHook(() => usePWA()).result.current.isUpdateAvailable).toBe(true);
+  });
+
   it('withdraws the message once any tab applies the update (#485)', () => {
     const { result } = renderHook(() => usePWA());
     act(() => {

@@ -973,18 +973,21 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     }
   }
 
-  async function registerWith(workers: { installing?: FakeWorker; waiting?: FakeWorker }) {
+  async function registerWith(
+    workers: { installing?: FakeWorker; waiting?: FakeWorker },
+    { controlled = true, installedBefore = true } = {},
+  ) {
     const registration = Object.assign(new EventTarget(), {
       scope: '/',
       installing: workers.installing ?? null,
       waiting: workers.waiting ?? null,
-      active: { state: 'activated', scriptURL: OWN_SW_URL },
+      active: installedBefore ? { state: 'activated', scriptURL: OWN_SW_URL } : null,
     });
     Object.defineProperty(navigator, 'serviceWorker', {
       value: {
         register: vi.fn().mockResolvedValue(registration),
         getRegistration: vi.fn().mockResolvedValue(registration),
-        controller: { scriptURL: OWN_SW_URL },
+        controller: controlled ? { scriptURL: OWN_SW_URL } : null,
         addEventListener: vi.fn(),
       },
       writable: true,
@@ -1010,6 +1013,18 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     expect(waiting.postMessage).not.toHaveBeenCalled();
     window.worldScriptPWA.pendingUpdate?.();
     expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+  });
+
+  it('offers the update in a force-refreshed tab that no worker controls', async () => {
+    await registerWith({ waiting: new FakeWorker('installed') }, { controlled: false });
+    expect(window.worldScriptPWA.pendingUpdate).toBeTypeOf('function');
+  });
+
+  it('does not call a first installation an update', async () => {
+    const installing = new FakeWorker('installing');
+    await registerWith({ installing }, { controlled: false, installedBefore: false });
+    installing.moveTo('installed');
+    expect(window.worldScriptPWA.pendingUpdate).toBeNull();
   });
 
   it('announces an update the browser was already installing before registration finished', async () => {
