@@ -609,6 +609,7 @@
   "pwa.shareReceivedTitle": "Contenido compartido recibido",
   "pwa.updateAvailable": "Actualización disponible",
   "pwa.updateDescription": "Una nueva versión de WorldScript Studio está lista.",
+  "pwa.updateOtherTab": "Otra pestaña todavía tiene cambios sin guardar. Guárdalos allí o cierra esa pestaña y vuelve a intentarlo.",
   "pwa.updateNow": "Actualizar ahora",
   "pwa.wentOffline": "Estás sin conexión. La escritura y el guardado siguen funcionando.",
   "pwa.unstored.title": "Tus últimos cambios aún no se han guardado",

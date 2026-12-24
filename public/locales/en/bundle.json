@@ -494,6 +494,7 @@
   "pwa.install": "Install",
   "pwa.updateAvailable": "Update available",
   "pwa.updateDescription": "A new version of WorldScript Studio is ready.",
+  "pwa.updateOtherTab": "Another tab still has unsaved changes. Save them there or close that tab, then try again.",
   "pwa.updateNow": "Update now",
   "pwa.later": "Later",
   "pwa.closeMessage": "Close message",
