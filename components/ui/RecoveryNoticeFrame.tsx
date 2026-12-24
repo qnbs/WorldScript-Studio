@@ -20,7 +20,7 @@ interface RecoveryNoticeFrameProps {
   ref?: Ref<HTMLElement>;
 }
 
-/** A notice for edits that are only in this tab: says why and always offers a copy of them. */
+/** A notice for edits that are only in this tab: says why and always offers a copy of them. It stands above the page in the document, so on a phone it moves the text down instead of covering it. */
 export const RecoveryNoticeFrame: FC<RecoveryNoticeFrameProps> = ({
   testId,
   title,
@@ -53,7 +53,7 @@ export const RecoveryNoticeFrame: FC<RecoveryNoticeFrameProps> = ({
       aria-label={title}
       aria-busy={busy}
       data-testid={testId}
-      className="fixed top-4 end-4 z-[var(--sc-z-toast)] w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 rounded-2xl bg-[var(--sc-surface-raised)] border border-[var(--sc-warning-border)] shadow-2xl"
+      className="shrink-0 m-2 max-h-[45dvh] md:fixed md:m-0 md:top-4 md:end-4 md:z-[var(--sc-z-toast)] md:w-96 md:max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 rounded-2xl bg-[var(--sc-surface-raised)] border border-[var(--sc-warning-border)] shadow-2xl"
     >
       <div role="alert">
         <p className="text-sm font-semibold text-[var(--sc-text-primary)]">{title}</p>

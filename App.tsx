@@ -736,6 +736,9 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   isSidebarOpen={appState.isSidebarOpen}
                   onOpenPalette={() => setCommandPaletteOpen(true)}
                 />
+                <ErrorBoundary onReset={() => {}}>
+                  <UpdateNotices />
+                </ErrorBoundary>
                 <main
                   ref={mainRef}
                   id="main-content"
@@ -782,9 +785,6 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   </Suspense>
                 </ErrorBoundary>
               )}
-              <ErrorBoundary onReset={() => {}}>
-                <UpdateNotices />
-              </ErrorBoundary>
               <ErrorBoundary onReset={() => {}}>
                 <PWAInstallBanner />
               </ErrorBoundary>
