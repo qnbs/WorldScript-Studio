@@ -27,7 +27,7 @@ A navigator, not a second policy. `AGENTS.md` and the documents below are author
 - Use conventional commits and `Part of #N` / `Refs #N`. The hooks reject closing keywords and AI attribution in commit messages, tags and PR text.
 - Run the CodeScene delta (`cs delta origin/main`) before pushing. Fix any degradation by refactoring, never by suppression.
 - Push with `PR_BUDGET_BASE=origin/main pnpm run ci:prepush && PR_BUDGET_BASE=origin/main git push`. Then confirm the remote head with `git ls-remote` before claiming "fixed in <sha>".
-- Changing the test count needs a separate README metrics commit (`node scripts/sync-readme-metrics.mjs`).
+- When a change alters the test count, run `node scripts/sync-readme-metrics.mjs` and stage `README.md` in the same commit.
 - Every PR needs a `CHANGELOG.md` `[Unreleased]` entry with `(PR #N)`. Add it right after `gh pr create`.
 
 ## Review convergence
@@ -44,7 +44,7 @@ For each finding:
 - fix the root cause, including tests, i18n and docs where they belong, or reply with evidence
 - reply in its thread, then resolve it
 
-Re-check after each push until a fresh review brings no new findings and 0 threads are unresolved.
+Re-check after each push until the termination condition in `docs/CODEANT-REVIEW-LOOP.md` section 1 holds. That section also says when a late minor finding moves to a follow-up PR instead of restarting CI.
 
 Respect reviewer quotas. A limited or absent bot is NO_SIGNAL, not a clean pass.
 
@@ -60,7 +60,8 @@ Then run:
 
 ```
 H=$(gh pr view N --json headRefOid --jq .headRefOid)
-gh pr merge N --squash --match-head-commit "$H"
+T=$(gh pr view N --json title --jq .title)
+gh pr merge N --squash --match-head-commit "$H" --subject "$T (#N)"
 ```
 
 The repository uses strict up-to-date merges. After each merge, merge `origin/main` into the remaining PRs: keep both CHANGELOG entries, and regenerate README metrics.

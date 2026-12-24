@@ -56,6 +56,13 @@ themselves (a "wave"). Each wave is handled exactly like the first.
 >
 > Until the termination condition holds, **keep iterating**. Never declare the PR done while new
 > actionable comments are still arriving or any thread is open.
+>
+> **Late minor findings (maintainer rule, 2026-12-16).** Once every check on the exact head is
+> green, a minor or nitpick finding moves to a follow-up PR instead of restarting CI. This holds
+> only when the finding does not touch runtime correctness, security, privacy, data integrity,
+> migrations, release truth, a governance contract or a required check, and the PR stays truthful
+> without it. Judge the substance, not the severity label. Write the deferred change down in the
+> follow-up, say so in the thread, then resolve the thread.
 
 ```text
         ┌─────────────────────────────────────────────┐

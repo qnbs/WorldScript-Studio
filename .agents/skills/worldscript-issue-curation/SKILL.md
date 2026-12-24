@@ -13,7 +13,7 @@ GitHub is the canonical engineering record. Linear (team Qnbs, `QNB-*`) is the p
 
 1. Search both trackers for the concept, not only the title words:
    - `gh issue list --state open --search "<terms>"`
-   - Linear `list_issues` with `query`
+   - the Linear issue search
    - search programme parents too: #1293 AI audit, #557 accessibility matrix, #1369 locales, #1397 selection components
 2. Prefer extending an existing issue: append a dated "Scope extended (owner, YYYY-MM-DD)" section and relink. A new issue needs a distinct done-when that no open issue owns.
 3. Never create a parallel epic. Smaller defects found along the way get one focused issue, linked as `Part of #N` from the programme.
@@ -23,7 +23,7 @@ GitHub is the canonical engineering record. Linear (team Qnbs, `QNB-*`) is the p
 - Title: `area(scope): outcome`.
 - Body sections: Problem with a verbatim symptom, Cause (with evidence state), Scope as bounded slices, Done when, Not in scope.
 - For bodies longer than a paragraph, edit with `gh issue edit N --body-file <file>`. Build the file from the live body, never from memory.
-- Mirror in Linear with a link to the GitHub record. Use `save_issue` with `patch` for partial edits.
+- Mirror in Linear with a link to the GitHub record. When updating an issue, send only the fields that change.
 - **Linear auto-links bare `#N` to the wrong repository.** Always write `https://github.com/qnbs/WorldScript-Studio/issues/N` in Linear text.
 - Relations: `relatedTo`, `parentId` and `blockedBy` mirror the GitHub programme structure. Read back after the save.
 - Move the Linear status with the real state: Backlog, then In Progress at the first commit, then Done only after the GitHub issue closes.
