@@ -6,6 +6,7 @@ import { remindOfBackup } from './app/backupReminderNotice';
 import { flushPersistedState } from './app/persistedStateFlush';
 import { type AppDispatch, appStoreRef, type RootState, setupStore } from './app/store';
 import { noteHydratedState } from './app/storedStateTracker';
+import { watchUnstoredEdits } from './app/unstoredEditsLock';
 import { IdbUnlockModal } from './components/settings/IdbUnlockModal';
 import { trackInputModality } from './components/ui/inputModality';
 import { I18nProvider } from './contexts/I18nContext';
@@ -201,6 +202,7 @@ async function mountApp(safeOpenRefusedProjectId?: string): Promise<void> {
     // QNBS-v3 (#518): the page starts from stored data, so an app update may reload it until something changes.
     noteHydratedState(store.getState() as RootState);
     void remindOfBackup(appStoreRef.current);
+    watchUnstoredEdits(store as unknown as Parameters<typeof watchUnstoredEdits>[0]);
 
     // QNBS-v3: visibilitychange-Flush reduziert Datenverlust, wenn Tabs abrupt in den Hintergrund wechseln.
     const flushOnHidden = () => {

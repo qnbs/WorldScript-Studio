@@ -250,6 +250,51 @@ test.describe('App update that nobody has applied yet', () => {
   });
 });
 
+test.describe('App update with a second tab', () => {
+  test.setTimeout(120_000);
+
+  test('does not start while the other tab holds unstored text, and starts once it is stored', async ({
+    page,
+    context,
+  }) => {
+    await startWithStoredText(page);
+    const other = await context.newPage();
+    await other.goto(deployment.url);
+    await waitForSpaReady(other);
+    await openManuscript(other);
+    await expect(editor(other)).toHaveValue(STORED);
+    await breakStorage(other);
+    await editor(other).fill(STORED + UNSAVED);
+
+    await page.bringToFront();
+    await deliverUpdate(page);
+    const updateNow = page.getByRole('button', { name: 'Update now' });
+    await updateNow.click();
+    await expect(page.getByText(/Another tab still has unsaved changes/)).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(await sameDocument(page)).toBe(true);
+    expect(await staticCaches(page)).toHaveLength(2);
+    await expect(editor(other)).toHaveValue(STORED + UNSAVED);
+
+    await other.evaluate(() => {
+      (window as unknown as { storageBroken: boolean }).storageBroken = false;
+    });
+    await other.bringToFront();
+    await editor(other).fill(`${STORED}${UNSAVED} Now it is.`);
+    await expect(other.getByText(/All changes saved/i)).toBeVisible({ timeout: 15_000 });
+
+    await page.bringToFront();
+    const reloaded = page.waitForEvent('framenavigated', { timeout: 30_000 });
+    await updateNow.click();
+    await reloaded;
+    await waitForSpaReady(page);
+    expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
+    await openManuscript(page);
+    await expect(editor(page)).toHaveValue(`${STORED}${UNSAVED} Now it is.`);
+  });
+});
+
 test.describe('App update while an edit is not stored', () => {
   test.setTimeout(90_000);
 

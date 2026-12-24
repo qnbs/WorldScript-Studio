@@ -47,6 +47,10 @@ tauri-plugin-process = "2"
 tokio = { version = "1", features = ["sync", "time", "process", "rt-multi-thread"] }
 worldscript-project = { path = "../crates/worldscript-project" }
 
+# QNBS-v3 (#332): only for the signal that the web process ended; the version must stay the one wry uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_20"] }
+
 [dev-dependencies]
 minisign-verify = "0.2.5"
 
