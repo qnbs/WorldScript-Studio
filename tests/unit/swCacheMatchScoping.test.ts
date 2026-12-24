@@ -74,8 +74,11 @@ describe('service worker — caches.match() is always scoped to an owned cache (
     ]);
   });
 
-  it('offlineFallback (reachable from every fetch-handler catch path) reads offline.html from CACHE_STATIC, where it is precached', () => {
+  it('offlineFallback (reachable from every fetch-handler catch path) reads offline.html and installed images from CACHE_STATIC, where they are precached', () => {
     const calls = cachesDotMatchCalls(offlineFallbackBlock(swSource));
-    expect(calls).toEqual(['caches.match(`<BASE>offline.html`, { cacheName: CACHE_STATIC })']);
+    expect(calls).toEqual([
+      'caches.match(`<BASE>offline.html`, { cacheName: CACHE_STATIC })',
+      'caches.match(request, { cacheName: CACHE_STATIC })',
+    ]);
   });
 });

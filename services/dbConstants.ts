@@ -8,7 +8,11 @@ export const LEGACY_DB_NAME = 'worldscript-db';
 export const STATE_DB_NAME = 'worldscript-state-db';
 export const DATA_DB_NAME = 'worldscript-data-db';
 
-/** Current schema version for both state and data DBs. */
+/**
+ * Current schema version for both state and data DBs.
+ *
+ * Rule for raising it (#485): only add stores or indexes, never rename or remove what an older version reads. The browser then refuses the database to older versions, which can then only reload.
+ */
 // QNBS-v3: v8 — projects-index-store for Cross-Project-Search v2; backwards-compatible addStore migration.
 export const DB_VERSION = 8;
 

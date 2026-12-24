@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
-- **Older app version after an update:** if a newer version has already updated the database, the start screen no longer offers to delete all projects, only to reload (part of #485) (PR #1521).
+- **Older app version after an update:** if a newer version has already updated the database, the start screen no longer offers to delete all projects, only to reload. The offline page always shows the logo (part of #485) (PR #1521).
 - **New logo in the desktop app:** the icons for Windows, macOS and Linux show the W with the pen nib (PR #1518).
 - **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517).
 - **Comments, writing goals, feature switches and LoRA adapters with two open tabs:** changes made in one tab are no longer lost when the other tab stores its own (part of #480) (PR #1516).

@@ -117,6 +117,17 @@ async function cachedLocaleBundle(dynamicCache, request) {
   );
 }
 
+function imagePlaceholder() {
+  return new Response(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+       <rect width="200" height="200" fill="#1e293b"/>
+       <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle"
+             fill="#64748b" font-family="sans-serif" font-size="14">Offline</text>
+     </svg>`,
+    { headers: { 'Content-Type': 'image/svg+xml' } }
+  );
+}
+
 async function offlineFallback(request) {
   if (request.destination === 'document') {
     // QNBS-v3: scoped to CACHE_STATIC (where offline.html is precached) — an unscoped caches.match() searches every cache on the shared qnbs.github.io origin, not just this app's own.
@@ -127,14 +138,8 @@ async function offlineFallback(request) {
     });
   }
   if (request.destination === 'image') {
-    return new Response(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-         <rect width="200" height="200" fill="#1e293b"/>
-         <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle"
-               fill="#64748b" font-family="sans-serif" font-size="14">Offline</text>
-       </svg>`,
-      { headers: { 'Content-Type': 'image/svg+xml' } }
-    );
+    // The logo is installed with the app; without this the offline page would show the placeholder.
+    return (await caches.match(request, { cacheName: CACHE_STATIC })) || imagePlaceholder();
   }
   return new Response('', { status: 408 });
 }
