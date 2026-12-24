@@ -3,12 +3,22 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { Icon } from './Icon';
 
+type DrawerPosition = 'left' | 'right' | 'bottom';
+
+const SIDE = 'top-0 h-full w-4/5 max-w-sm';
+// QNBS-v3: logical properties (start-0/end-0) instead of left-0/right-0 for RTL readiness.
+const PLACE: Record<DrawerPosition, string> = {
+  left: `${SIDE} start-0 border-e`,
+  right: `${SIDE} end-0 border-s`,
+  bottom: 'inset-x-0 bottom-0 h-[75dvh] overflow-hidden rounded-t-2xl border-t',
+};
+
 interface DrawerProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
-  position?: 'left' | 'right';
+  position?: DrawerPosition;
 }
 
 export const Drawer: React.FC<DrawerProps> = ({
@@ -106,13 +116,13 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   const backdropClasses = `fixed inset-0 bg-[var(--sc-backdrop-strong)] z-40 transition-opacity duration-sc-normal ${isOpen ? 'backdrop-blur-sm' : 'opacity-0 pointer-events-none'}`;
 
-  // QNBS-v3: Logical properties (start-0/end-0) instead of left-0/right-0 for RTL readiness.
-  const drawerContainerClasses = `fixed top-0 h-full w-4/5 max-w-sm bg-[var(--sc-surface-base)] z-50 shadow-2xl flex flex-col transition-transform duration-sc-normal ease-sc-standard border-[var(--sc-border-subtle)] ${position === 'left' ? 'start-0 border-e' : 'end-0 border-s'}`;
+  const drawerContainerClasses = `fixed bg-[var(--sc-surface-base)] z-50 shadow-2xl flex flex-col transition-transform duration-sc-normal ease-sc-standard border-[var(--sc-border-subtle)] ${PLACE[position]}`;
 
   // QNBS-v3: a shift does not turn around by itself in Arabic, Hebrew and Persian; without rtl: a closed drawer would lie over the text.
   const transformClass = {
     left: isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full',
     right: isOpen ? 'translate-x-0' : 'translate-x-full rtl:-translate-x-full',
+    bottom: isOpen ? 'translate-y-0' : 'translate-y-full',
   };
 
   return (

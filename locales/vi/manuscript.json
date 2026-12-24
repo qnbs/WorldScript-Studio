@@ -1,4 +1,5 @@
 {
+  "manuscript.navigator.position": "Chương {{number}} trên {{total}}",
   "manuscript.navigator.title": "Chương",
   "manuscript.inspector.title": "Chi tiết",
   "manuscript.inspector.regionAriaLabel": "Chi tiết dự án và công cụ trợ lý AI",
@@ -50,9 +51,6 @@
   "manuscript.researchSplit.empty": "Không có gì bị ghim.",
   "manuscript.researchSplit.linkHint": "Mở trong tab trình duyệt mới để bảo mật.",
   "manuscript.leftPanel.tabsAria": "Chế độ thanh bên bản thảo",
-  "manuscript.leftPanel.mobileChapters": "Mục lục",
-  "manuscript.leftPanel.mobileBinder": "Tư liệu",
-  "manuscript.leftPanel.openDrawer": "Mở thanh bên",
   "manuscript.sectionHistory.title": "Lịch sử phần",
   "manuscript.sectionHistory.saveSnapshot": "Lưu ảnh chụp nhanh của phần",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — điểm lưu",
