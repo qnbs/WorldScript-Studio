@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Docs: v1.29.12 release record:** the evidence record states what was checked before and after publication, and names the known limit of the encrypted library backup. CodeRabbit reviews a pull request when it opens and once more on request, not after every push. No change to the app (PR #1529).
 - **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
 
 ## [1.29.12] — 2026-12-24

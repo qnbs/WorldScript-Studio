@@ -272,13 +272,14 @@ function validateCodeRabbitReviewPolicy(reviews) {
 }
 
 function validateCodeRabbitAutoReview(reviews) {
-  if (!hasEnabledAutoReview(reviews))
-    fail('.coderabbit.yaml: automatic incremental review must be explicit and enabled');
+  if (!hasSingleAutoReview(reviews))
+    fail('.coderabbit.yaml: review on opening must be enabled and review on every push disabled');
 }
 
-export function hasEnabledAutoReview(reviews) {
+/** One review when a pull request opens; the next one is requested once at the end. */
+export function hasSingleAutoReview(reviews) {
   const autoReview = reviews?.auto_review;
-  return autoReview?.enabled === true && autoReview.auto_incremental_review === true;
+  return autoReview?.enabled === true && autoReview.auto_incremental_review === false;
 }
 
 function validateCodeRabbitFinishingTouches(reviews) {

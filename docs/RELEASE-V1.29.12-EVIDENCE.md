@@ -1,7 +1,6 @@
 # v1.29.12 release evidence
 
-**Status: PREPARED pending.** The owner asked for this preparation on 2026-12-24 (#1520). Packaging and qualification,
-and the signed tag with publication, each need a separate approval.
+**Status: VERIFIED.** The owner approved the tag and the publication on 2026-12-24 (#1520).
 
 ## Why 1.29.12
 
@@ -24,7 +23,7 @@ and the signed tag with publication, each need a separate approval.
 - **Shipped dependencies:** `fflate` 0.8.4 (#1478). The other lockfile changes belong to development tools.
 - **Desktop shell:** new Rust module `webview_recovery.rs` and a direct, Linux-only dependency on `webkit2gtk`, in the
   version `wry` already uses. macOS packages declare why they need the microphone and speech recognition. New icons.
-- **System requirements:** no change expected; to be confirmed on the packages.
+- **System requirements:** unchanged. The published deb packages of 1.29.11 and 1.29.12 name the same dependencies.
 
 ## Scope
 
@@ -35,6 +34,9 @@ and the signed tag with publication, each need a separate approval.
 
 ## Known limits
 
+- **Encrypted library backup:** this version cannot open such a backup again, and the backup holds no pictures of
+  characters and worlds (#1525). The project export under Data & Backups can be opened again; it holds no pictures either.
+  Added to the release notes after publication.
 - **First update to this version:** a tab that still runs 1.29.11 follows the old rules until it is reloaded.
 - **Two tabs:** a tab shows changes from another tab only after its own save or a reload. If both change the same group
   of settings, the later save wins. Browsers without Web Locks show no note about a second tab.
@@ -43,21 +45,36 @@ and the signed tag with publication, each need a separate approval.
   new texts. #332 stays open until its reporter confirms.
 - **First visit:** the web app works offline only after it has stored about 2,500 files (68 MB).
 
-## Qualification plan (needs approval)
-
-1. Fresh OSV run and the full packaging of all desktop formats from the candidate commit.
-2. Upgrade from the published 1.29.11 packages with a real project; the text, settings and pictures must be unchanged.
-3. Linux package: end the web process by hand and expect the last saved text; the new icon in menu and task bar.
-4. macOS package: the microphone question appears.
-5. Web: update a real 1.29.11 installation with two open tabs, once with unstored text.
-
 ## State ladder
 
-| State       | Required evidence                                                                                | Status  |
-| ----------- | ------------------------------------------------------------------------------------------------ | ------- |
-| `PREPARED`  | Signed version PR merged; version metadata synchronized                                          | pending |
-| `CANDIDATE` | Exact main SHA after green CI/CD, CodeQL and build check, with production and retention verified | pending |
-| `QUALIFIED` | The plan above                                                                                   | pending |
-| `TAGGED`    | Signed annotated `v1.29.12` tag on the qualified SHA                                             | pending |
-| `PUBLISHED` | Tauri, Docker and CI/CD tag workflows succeed                                                    | pending |
-| `VERIFIED`  | Assets, checksums, updater signatures, macOS architectures, container image, published upgrade   | pending |
+| State       | Evidence                                                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `PREPARED`  | #1523 prepared the version; #1524 merged as `213f1771`, the release candidate                                                |
+| `CANDIDATE` | `213f1771`: CI/CD 51612945595, CodeQL 51612945635, build check 51612945567; three superseded production deployments removed  |
+| `QUALIFIED` | OSV 51613068119, packaging 51613061771, package upgrades 51618781609, project upgrade 51618781713 and web update 51622582961 |
+| `TAGGED`    | Signed annotated tag on the qualified SHA; exact-ref OSV audit inside the tag workflow                                       |
+| `PUBLISHED` | CI/CD 51634161766, Docker 51634161736 and Tauri 51634161768 succeeded                                                        |
+| `VERIFIED`  | Published files 51639886411, container image 51639886428, upgrade from the published 1.29.11 packages 51639886368            |
+
+## Packaged-application evidence
+
+- **Upgrade with a project of 40 chapters** (51618781713; Linux deb, Windows NSIS, macOS arm64): the project file is
+  byte-identical, no setting changed and all four pictures are unchanged, after installing and after the first start. On
+  Linux and Windows the data was entered in the installed 1.29.11; on macOS it was copied from the Linux run.
+- **Linux web process ended by hand** (same run): the app comes back, says so and shows the saved text.
+- **macOS package:** the usage texts for microphone and speech recognition are present. The question itself was not seen,
+  because the hosted Macs have no microphone.
+- **Web update from 1.29.11 with two tabs** (51622582961, Chromium): stored text, text typed just before the update in the
+  other tab, and text that could not be saved all survived.
+- **New icon:** seen in the Linux title bar and the macOS dock, not in application menus or the Windows task bar.
+- **Not started:** the AppImage. **Not run with the project:** macOS on Intel, rpm and MSI (package upgrade only).
+
+## Published artifacts
+
+- **Release** (51639886411): 25 files, each SHA-256 equal to its API digest. `latest.json` names
+  1.29.12 with seven platforms; the seven signatures verify against the key in the app, and a tampered file is refused.
+- **macOS updater payloads:** `com.worldscript.studio` 1.29.12, arm64 and x86_64.
+- **GHCR** (51639886428): `1.29.12`, `1.29` and `latest` are
+  `sha256:8585dd8a2dfe4e807228445dfed74e205e7f9f31e51c6906ba167f334f9d250e`; the container smoke test passed against it.
+- **Upgrade from the published 1.29.11 packages** (51639886368): DEB, RPM, NSIS, MSI and both macOS architectures. The MSI path
+  checks identity and a data marker without launching the app.
