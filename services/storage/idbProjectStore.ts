@@ -447,8 +447,18 @@ export class IdbProjectStore extends IdbAssetStore {
   // --- StorageBackend: per-project methods (browser = single-project mode) ---
 
   async loadSettings(): Promise<Settings | null> {
-    const state = await this.loadState();
-    return state?.settings ?? null;
+    // QNBS-v3 (#480): read alone; every settings save reads first and must not decode the whole project for that.
+    return retryDb(async () => {
+      await assertSecureStorageReadable();
+      const store = await this.getObjectStore(APP_DATA_STORE, 'readonly');
+      const raw = await new Promise<unknown>((resolve, reject) => {
+        const request = store.get('settings');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const settings = await idbReadSecure(raw);
+      return settings ? normalizePersistedSettings(settings as Record<string, unknown>) : null;
+    });
   }
 
   async loadProject(projectId: string): Promise<StoryProject | null> {

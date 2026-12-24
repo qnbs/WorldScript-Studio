@@ -8,19 +8,14 @@ import { isFactoryResetInProgress } from '../services/factoryResetService';
 import { protectStorageQuietly } from '../services/persistentStorage';
 import { persistProjectAutosaveSnapshot } from '../services/projectAutosavePersistence';
 import { isProjectPersistenceAdmitted } from '../services/startupSafeSession';
-import { storageService } from '../services/storageService';
 import {
   type ChainMark,
   projectPersistenceCoordinator,
   settingsPersistenceCoordinator,
 } from './persistenceCoordinator';
+import { saveSettingsOfThisTab } from './settingsSave';
 import type { RootState } from './store';
-import {
-  isProjectEdited,
-  needsNoProjectWrite,
-  noteProjectStored,
-  noteSettingsStored,
-} from './storedStateTracker';
+import { isProjectEdited, needsNoProjectWrite, noteProjectStored } from './storedStateTracker';
 
 /** One queued project save of autosave and flush; `state` is what `enriched` was built from. */
 export async function persistUnlessUnedited(
@@ -56,10 +51,7 @@ export async function flushPersistedState(state: RootState): Promise<void> {
   const presentData = state.project.present?.data;
   // QNBS-v3 (#332): make visibility and quit flushes wait behind both active and queued saves.
   const saves: Promise<unknown>[] = [
-    settingsPersistenceCoordinator.enqueue(async () => {
-      await storageService.saveSettings(state.settings);
-      noteSettingsStored(state.settings);
-    }),
+    settingsPersistenceCoordinator.enqueue(() => saveSettingsOfThisTab(state.settings)),
   ];
   // QNBS-v3: a fenced safe-session project is skipped, never rejected — quitApp aborts on any flush rejection, so a fence must not make the window unquittable.
   if (presentData && isProjectPersistenceAdmitted(presentData.id)) {
