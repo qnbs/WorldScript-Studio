@@ -398,7 +398,7 @@ describe('pictures of desktop projects', () => {
   it('claims no picture from old versions when several projects exist and none is noted as open', async () => {
     files.set('/app/images/c1.png', AVATAR);
     vi.spyOn(storageService, 'getActiveProjectId').mockResolvedValue(null);
-    for (const [path, text] of [...files]) {
+    for (const [path, text] of files) {
       if (path.includes('/my-novel/')) files.set(path.replace('/my-novel/', '/second/'), text);
     }
     expect((await picturesIn()).map(([id, , images]) => [id, images])).toEqual([
