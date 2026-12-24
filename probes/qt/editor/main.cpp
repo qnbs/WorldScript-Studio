@@ -119,11 +119,9 @@ static int fail(const char *reason)
     return 1;
 }
 
-static std::optional<QString> readChapter(const QStringList &args)
+static std::optional<QString> readChapter(const QString &path)
 {
-    if (args.size() != 3)
-        return std::nullopt;
-    QFile file(args[1]);
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return std::nullopt;
     return QString::fromUtf8(file.readAll());
@@ -164,21 +162,8 @@ static void composeLetters(QQuickItem *editor, QString &expected)
     }
 }
 
-int main(int argc, char *argv[])
+static int measureTyping(QQuickWindow *window, const QString &chapter, const QString &picture, double memoryEmpty)
 {
-    QGuiApplication app(argc, argv);
-    const QStringList args = app.arguments();
-    const std::optional<QString> chapter = readChapter(args);
-    if (!chapter)
-        return fail("usage: qt-editor-probe <readable chapter.txt> <picture.png>");
-    const double memoryEmpty = memoryMb();
-
-    QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"chapter", *chapter}});
-    engine.load(QUrl("qrc:/Editor.qml"));
-    if (engine.rootObjects().isEmpty())
-        return fail("the window did not load");
-    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     auto *editor = window ? window->findChild<QQuickItem *>("text") : nullptr;
     if (!editor)
         return fail("no text field");
@@ -193,24 +178,46 @@ int main(int argc, char *argv[])
     settle(1000);
     const double memoryLoaded = memoryMb();
 
-    QString expected = *chapter;
+    QString expected = chapter;
     const std::optional<QJsonObject> typing = typeInPlaces(window, editor, frames, expected);
     if (!typing)
         return fail("a typed character never appeared");
     composeLetters(editor, expected);
     settle(300);
     const bool textIsExact = editor->property("text").toString() == expected;
-    if (!window->grabWindow().save(args[2]))
+    if (!window->grabWindow().save(picture))
         return fail("no picture");
 
     const QJsonObject result{{"qt", qVersion()},
                              {"platform", QGuiApplication::platformName()},
                              {"graphics", int(window->rendererInterface()->graphicsApi())},
-                             {"words", int(chapter->split(QChar(' '), Qt::SkipEmptyParts).size())},
+                             {"words", int(chapter.split(QChar(' '), Qt::SkipEmptyParts).size())},
                              {"typingMs", *typing},
                              {"textIsExact", textIsExact},
                              {"memoryMb", QJsonObject{{"empty", memoryEmpty}, {"loaded", memoryLoaded}, {"typed", memoryMb()}}}};
     std::printf("%s\n", QJsonDocument(result).toJson(QJsonDocument::Compact).constData());
     window->close();
     return 0;
+}
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    // Without arguments the window stays open for trying it out, with the chapter that lies beside the program.
+    const QString path = args.value(1, QCoreApplication::applicationDirPath() + "/../chapter.txt");
+    const std::optional<QString> chapter = readChapter(path);
+    if (!chapter)
+        return fail("usage: qt-editor-probe [<chapter.txt> [<picture.png>]]");
+    const double memoryEmpty = memoryMb();
+
+    QQmlApplicationEngine engine;
+    engine.setInitialProperties({{"chapter", *chapter}});
+    engine.loadFromModule("Probe", "Editor");
+    if (engine.rootObjects().isEmpty())
+        return fail("the window did not load");
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    if (args.size() < 3)
+        return app.exec();
+    return measureTyping(window, *chapter, args[2], memoryEmpty);
 }

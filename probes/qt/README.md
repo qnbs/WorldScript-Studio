@@ -22,4 +22,13 @@ Step 2 of 3: a real text field with a chapter of 15,000 words, on Linux, Windows
 Not covered: a real keyboard and input method (the keys are created inside the program), a graphics card on Linux, and
 screen readers.
 
+Step 3 of 3: the comparison with the published Tauri app, on one page in
+[`QT-OR-TAURI.md`](../../docs/native/QT-OR-TAURI.md).
+
+- `compare/switch.py`: how long an app needs to show its picture again after another window covered it, taken from the
+  screen itself.
+- To try the text field on Linux: open the latest run of the [Qt probe](https://github.com/qnbs/WorldScript-Studio/actions/workflows/qt-probe.yml),
+  download `worldscript-qt-probe-linux`, unpack it and start `bin/qt-editor-probe`. It opens `chapter.txt` from the
+  same folder; another text file can be given as an argument. It never saves.
+
 The bridge is provisional; gate G2 decides about the final one. Delete this folder when the maintainer has decided.

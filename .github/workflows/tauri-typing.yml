@@ -1,0 +1,178 @@
+# Evidence branch only (#1520), never merged: the published app measured like probes/qt/editor.
+name: Qt and Tauri on one machine (evidence)
+
+on:
+  # workflow_dispatch needs the file on the default branch; this evidence branch runs on its own pushes instead.
+  push:
+    branches: [evidence/qt-vs-tauri-1520]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (published deb)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Download and verify the published v1.29.12 .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v1.29.12 --repo "$GITHUB_REPOSITORY" --pattern '*_amd64.deb' --dir pkg
+          deb="$(ls pkg/*.deb)"
+          expected="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.12" --jq '.assets[] | select(.name | endswith("_amd64.deb")) | .digest')"
+          actual="sha256:$(sha256sum "$deb" | cut -d' ' -f1)"
+          echo "release $expected | download $actual"
+          [ "$expected" = "$actual" ]
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+      - name: Install WebKitWebDriver, Xvfb and the app's runtime dependencies
+        timeout-minutes: 15
+        run: bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb openbox xdotool python3-xlib dbus-x11 cmake g++ libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 fonts-dejavu-core libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
+      - name: Install the published .deb
+        run: |
+          set -euo pipefail
+          sudo dpkg -i "$DEB"
+          dpkg -s world-script-studio | grep -E '^(Package|Version|Status):'
+          command -v WebKitWebDriver
+      - name: Install tauri-driver 2.1.0
+        run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Build the Qt probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          pipx run --spec aqtinstall==3.3.0 aqt install-qt linux desktop 6.8.3 linux_gcc_64 --outputdir qt
+          cmake -S probes/qt/editor -B build-editor -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/qt/6.8.3/gcc_64"
+          cmake --build build-editor --config Release
+      - name: Measure both apps, one after the other
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          export DISPLAY=:99 LC_ALL=C.UTF-8
+          sleep 2; openbox >/dev/null 2>&1 &
+          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software
+          for words in 15000 100000; do
+            python3 probes/qt/editor/measure.py build-editor/qt-editor-probe "out/qt-$words" "$words"
+            build-editor/qt-editor-probe "out/qt-$words/chapter.txt" & probe=$!
+            sleep 5; echo "Qt $words uncover $(python3 probes/qt/compare/switch.py 'Qt editor probe')" | tee -a out/uncover.txt; kill "$probe"
+          done
+          # With a session bus like on a real desktop; without one GTK waits 25 seconds for it at every start.
+          dbus-run-session -- tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
+          timeout 30 bash -c 'until curl -fsS http://127.0.0.1:4444/status >/dev/null 2>&1; do sleep 1; done' || true
+          for words in 15000 100000; do
+            node scripts/evidence/tauri-typing.mjs /usr/bin/worldscript-studio "out/tauri-$words" "Linux, WebKitGTK" "$words"
+          done
+      - name: Upload Phase 0 evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tauri-typing-linux
+          path: out/
+          retention-days: 14
+
+  windows:
+    name: Windows (published MSI)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+      - name: Download and verify the published v1.29.12 MSI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v1.29.12 --repo "$GITHUB_REPOSITORY" --pattern '*_x64_en-US.msi' --dir pkg
+          msi="$(ls pkg/*.msi)"
+          expected="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.12" --jq '.assets[] | select(.name | endswith("_x64_en-US.msi")) | .digest')"
+          actual="sha256:$(sha256sum "$msi" | cut -d' ' -f1)"
+          echo "release $expected | download $actual"
+          [ "$expected" = "$actual" ]
+          echo "MSI=$msi" >> "$GITHUB_ENV"
+      - name: Install the published MSI and locate the app
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path $env:MSI).Path
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', 'msi-install.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content msi-install.log -Tail 60; exit $p.ExitCode }
+          $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs") | Where-Object { $_ -and (Test-Path $_) }
+          $dirs = foreach ($r in $roots) { Get-ChildItem $r -Directory -Filter '*WorldScript*' -ErrorAction SilentlyContinue }
+          $exes = $dirs | ForEach-Object { Get-ChildItem $_.FullName -Filter *.exe -Recurse } | Where-Object { $_.Name -notmatch 'uninst' }
+          $exes | ForEach-Object { Write-Output "found $($_.FullName) $($_.VersionInfo.ProductVersion)" }
+          if (@($exes).Count -ne 1) { Write-Error "expected exactly one installed app executable"; exit 1 }
+          "APP_EXE=$($exes[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Fetch the msedgedriver that matches the installed WebView2 runtime
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $pv = (Get-ItemProperty -Path $key -Name pv -ErrorAction Stop).pv
+          Write-Output "WebView2 runtime $pv"
+          New-Item -ItemType Directory -Force -Path driver | Out-Null
+          Invoke-WebRequest -Uri "https://msedgedriver.microsoft.com/$pv/edgedriver_win64.zip" -OutFile driver\edgedriver.zip
+          Expand-Archive driver\edgedriver.zip -DestinationPath driver -Force
+          & driver\msedgedriver.exe --version
+          "EDGE_DRIVER=$((Resolve-Path driver\msedgedriver.exe).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install tauri-driver 2.1.0
+        run: cargo install tauri-driver --locked --version 2.1.0
+      # Phase 0b finding: wry always sets AdditionalBrowserArguments, and the WebView2 process never got msedgedriver's
+      # --remote-debugging-port. The WebView2 policy override is runner configuration only; the installed app is unchanged.
+      - name: Let WebView2 accept the driver's remote-debugging port for this app only
+        shell: pwsh
+        run: |
+          foreach ($hive in 'HKLM:', 'HKCU:') {
+            $k = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $k -Force | Out-Null
+            New-ItemProperty -Path $k -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
+            Get-ItemProperty -Path $k | Select-Object 'worldscript-studio.exe' | Format-List
+          }
+      - name: Build the Qt probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          pipx run --spec aqtinstall==3.3.0 aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 --outputdir qt
+          cmake -S probes/qt/editor -B build-editor -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/qt/6.8.3/msvc2022_64"
+          cmake --build build-editor --config Release
+      - name: Attach a WebDriver session to the installed app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $driver = Start-Process tauri-driver -ArgumentList '--native-driver', "`"$env:EDGE_DRIVER`"" -RedirectStandardOutput out\tauri-driver.log -RedirectStandardError out\tauri-driver.err.log -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+            try { Invoke-WebRequest -Uri http://127.0.0.1:4444/status -UseBasicParsing | Out-Null; $ready = $true } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ready) { Write-Error 'tauri-driver did not answer on port 4444'; exit 1 }
+          $env:PATH = "$PWD\qt\6.8.3\msvc2022_64\bin;$env:PATH"
+          foreach ($words in 15000, 100000) {
+            python probes/qt/editor/measure.py build-editor/Release/qt-editor-probe.exe "out/qt-$words" $words
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            node scripts/evidence/tauri-typing.mjs "$env:APP_EXE" "out/tauri-$words" "Windows, WebView2" $words
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          $code = $LASTEXITCODE
+          Stop-Process -Id $driver.Id -Force -ErrorAction SilentlyContinue
+          exit $code
+      - name: Upload Phase 0b evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tauri-typing-windows
+          path: |
+            out/
+            msi-install.log
+          retention-days: 14
