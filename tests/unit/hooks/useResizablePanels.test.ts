@@ -124,7 +124,37 @@ describe('useResizablePanels', () => {
       expect(result.current.leftPanelWidth).toBe(10); // direct set has no clamp
     });
   });
-});
 
-// React import for typing
-import type React from 'react';
+  describe('beside the app menu', () => {
+    afterEach(() => {
+      document.documentElement.dir = '';
+    });
+
+    function dragLeftPanelTo(clientX: number): number {
+      const { result } = renderHook(() => useResizablePanels(24, 26));
+      const handle = {
+        setPointerCapture: vi.fn(),
+        parentElement: { getBoundingClientRect: () => ({ left: 200, width: 800 }) },
+      };
+      act(() => {
+        result.current.startLeftResize(
+          makePointerEvent(400, { currentTarget: handle } as never) as never,
+        );
+      });
+      vi.advanceTimersByTime(20);
+      act(() => {
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX }));
+      });
+      return result.current.leftPanelWidth;
+    }
+
+    it('measures the panel from the start of its row', () => {
+      expect(dragLeftPanelTo(440)).toBeCloseTo(30);
+    });
+
+    it('measures from the right edge in right-to-left languages', () => {
+      document.documentElement.dir = 'rtl';
+      expect(dragLeftPanelTo(760)).toBeCloseTo(30);
+    });
+  });
+});
