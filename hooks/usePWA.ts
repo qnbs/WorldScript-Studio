@@ -12,7 +12,7 @@ import { useTranslation } from './useTranslation';
 //   isOffline        — navigator.onLine === false
 //   installApp()     — trigger install prompt
 //   dismissInstall() — hide install banner for this session
-//   applyUpdate()    — reload to activate new SW version
+//   applyUpdate()    — activate the waiting version; the page then stores and reloads
 //   dismissUpdate()  — hide update toast without reloading
 //   clearCache()     — wipe all SW caches (settings nuclear option)
 // ──────────────────────────────────────────────────────────────
@@ -29,14 +29,41 @@ interface UsePWAReturn {
   clearCache: () => Promise<void>;
 }
 
+type WaitingUpdate = Pick<UsePWAReturn, 'isUpdateAvailable' | 'applyUpdate' | 'dismissUpdate'>;
+
+/** The new version that is installed and waits for the user. */
+function useWaitingUpdate(): WaitingUpdate {
+  const [apply, setApply] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { applyUpdate: () => void };
+      setApply(() => detail.applyUpdate);
+    };
+    const onActivating = () => setApply(null);
+    window.addEventListener('sw-update-available', onUpdate);
+    window.addEventListener('sw-update-activating', onActivating);
+    // QNBS-v3 (#485): the event may have fired before this component mounted.
+    setApply(() => window.worldScriptPWA?.pendingUpdate ?? null);
+
+    return () => {
+      window.removeEventListener('sw-update-available', onUpdate);
+      window.removeEventListener('sw-update-activating', onActivating);
+    };
+  }, []);
+
+  const applyUpdate = useCallback(() => apply?.(), [apply]);
+  const dismissUpdate = useCallback(() => setApply(null), []);
+  return { isUpdateAvailable: apply !== null, applyUpdate, dismissUpdate };
+}
+
 export function usePWA(): UsePWAReturn {
   const { t } = useTranslation();
   const announce = useAnnounce();
   const [isInstallable, setIsInstallable] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [isUpdateAvailable, setIsUpdateAvailable] = useState(false);
+  const { isUpdateAvailable, applyUpdate, dismissUpdate } = useWaitingUpdate();
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [applyUpdateFn, setApplyUpdateFn] = useState<(() => void) | null>(null);
   // QNBS-v3: Track previous offline state so the announcement fires only on genuine transitions, not on initial mount.
   const prevOfflineRef = useRef(isOffline);
 
@@ -69,14 +96,6 @@ export function usePWA(): UsePWAReturn {
     };
     window.addEventListener('sw-installed', onInstalled);
 
-    // ── SW update available ────────────────────────────────────
-    const onUpdate = (e: Event) => {
-      const detail = (e as CustomEvent).detail as { applyUpdate: () => void };
-      setApplyUpdateFn(() => detail.applyUpdate);
-      setIsUpdateAvailable(true);
-    };
-    window.addEventListener('sw-update-available', onUpdate);
-
     // ── Sync initial installed state from global object ────────
     if (window.worldScriptPWA?.isInstalled) {
       setIsInstalled(true);
@@ -98,7 +117,6 @@ export function usePWA(): UsePWAReturn {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('sw-installable', onInstallable);
       window.removeEventListener('sw-installed', onInstalled);
-      window.removeEventListener('sw-update-available', onUpdate);
     };
   }, []);
 
@@ -119,14 +137,6 @@ export function usePWA(): UsePWAReturn {
     } catch {
       /* Storage unavailable */
     }
-  }, []);
-
-  const applyUpdate = useCallback(() => {
-    applyUpdateFn?.();
-  }, [applyUpdateFn]);
-
-  const dismissUpdate = useCallback(() => {
-    setIsUpdateAvailable(false);
   }, []);
 
   const clearCache = useCallback(async () => {

@@ -17,7 +17,8 @@ import { ThemeCustomizationCard } from './ThemeCustomizationCard';
 // QNBS-v3: PWA install card — always accessible from Settings even after banner dismissed.
 const PWAInstallCard: FC = () => {
   const { t } = useSettingsViewContext();
-  const { isInstallable, isInstalled, installApp, clearCache } = usePWA();
+  const { isInstallable, isInstalled, isUpdateAvailable, applyUpdate, installApp, clearCache } =
+    usePWA();
   const [cacheCleared, setCacheCleared] = useState(false);
 
   const handleClearCache = useCallback(async () => {
@@ -48,6 +49,17 @@ const PWAInstallCard: FC = () => {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* QNBS-v3 (#485): stays here after "Later" closed the message. */}
+        {isUpdateAvailable && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-[var(--sc-text-primary)]">
+              {t('pwa.updateDescription')}
+            </p>
+            <Button variant="primary" onClick={applyUpdate} className="w-full sm:w-auto">
+              {t('pwa.updateNow')}
+            </Button>
+          </div>
+        )}
         {isInstalled ? (
           <div className="flex items-start gap-3">
             <span
