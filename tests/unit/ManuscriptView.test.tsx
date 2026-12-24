@@ -135,18 +135,33 @@ vi.mock('../../contexts/CommandExecutorContext', () => ({
 // ---------------------------------------------------------------------------
 
 describe('ManuscriptView', () => {
+  function renderAt(width: number) {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: width >= Number(/\d+/.exec(query)?.[0]),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+    return render(<ManuscriptView />);
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
   it('renders without throwing', () => {
     expect(() => render(<ManuscriptView />)).not.toThrow();
   });
 
   it('shows add section button', () => {
-    render(<ManuscriptView />);
+    renderAt(1280);
     const items = screen.getAllByText('manuscript.addSection');
     expect(items.length).toBeGreaterThan(0);
   });
 
   it('shows section title in sidebar', () => {
-    render(<ManuscriptView />);
+    renderAt(1280);
     const items = screen.getAllByText('Chapter 1');
     expect(items.length).toBeGreaterThan(0);
   });
@@ -179,27 +194,12 @@ describe('ManuscriptView', () => {
       activeSection: { id: 'm1', title: 'Chapter 1', content: 'Hello world.' },
       activeSectionStats: { wordCount: 2, charCount: 11, readTime: 1 },
     } as never);
-    render(<ManuscriptView />);
+    renderAt(1600);
     expect(screen.getAllByText('manuscript.inspector.statsTitle').length).toBeGreaterThan(0);
   });
 
   describe('side panels', () => {
     const button = (name: string) => screen.getByRole('button', { name });
-
-    function renderAt(width: number) {
-      vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query) =>
-          ({
-            matches: width >= Number(/\d+/.exec(query)?.[0]),
-            media: query,
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-          }) as unknown as MediaQueryList,
-      );
-      return render(<ManuscriptView />);
-    }
-
-    afterEach(() => vi.restoreAllMocks());
 
     it('shows the chapters and keeps the details closed until asked for', async () => {
       renderAt(1280);
@@ -261,6 +261,35 @@ describe('ManuscriptView', () => {
       await userEvent.click(within(drawer).getByRole('button', { name: 'outline.selectSection' }));
       expect(baseContextValue.setActiveSectionId).toHaveBeenCalledWith('m1');
       expect(screen.queryByText('Chapter 1')).toBeNull();
+    });
+
+    it('names the chapter and its place on the phone and opens the list from below', async () => {
+      const { useManuscriptView } = await import('../../hooks/useManuscriptView');
+      const atChapter = {
+        ...baseContextValue,
+        activeSectionId: 'm1',
+        activeSection: { id: 'm1', title: 'Chapter 1', content: 'Hello world.' },
+      };
+      const usual = vi.mocked(useManuscriptView).getMockImplementation();
+      vi.mocked(useManuscriptView).mockReturnValue(atChapter as never);
+      try {
+        renderAt(390);
+        const opener = screen.getByRole('button', {
+          name: /^Chapter 1\s*manuscript\.navigator\.position$/,
+        });
+        expect(opener).toHaveAttribute('aria-expanded', 'false');
+        await userEvent.click(opener);
+        expect(opener).toHaveAttribute('aria-expanded', 'true');
+        const [sheet] = screen.getAllByRole('dialog');
+        if (!sheet) throw new Error('no sheet');
+        expect(sheet).toHaveClass('bottom-0', 'translate-y-0');
+        await userEvent.click(within(sheet).getByRole('button', { name: 'outline.selectSection' }));
+        expect(opener).toHaveAttribute('aria-expanded', 'false');
+        expect(sheet).toHaveClass('translate-y-full');
+      } finally {
+        vi.mocked(useManuscriptView).mockReset();
+        if (usual) vi.mocked(useManuscriptView).mockImplementation(usual);
+      }
     });
 
     it('keeps the closed drawers apart, out of reach and outside the text in every direction', () => {

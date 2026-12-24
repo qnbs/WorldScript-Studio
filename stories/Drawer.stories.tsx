@@ -12,7 +12,7 @@ const meta: Meta<typeof Drawer> = {
   argTypes: {
     position: {
       control: 'select',
-      options: ['left', 'right'],
+      options: ['left', 'right', 'bottom'],
     },
   },
   parameters: {
@@ -56,7 +56,9 @@ const I18nMockProvider: React.FC<{ children: React.ReactNode }> = ({ children })
   </I18nContext.Provider>
 );
 
-const DrawerExample: React.FC<{ position?: 'left' | 'right' }> = ({ position = 'left' }) => {
+const DrawerExample: React.FC<{ position?: 'left' | 'right' | 'bottom' }> = ({
+  position = 'left',
+}) => {
   const [open, setOpen] = useState(true);
 
   return (
@@ -87,6 +89,11 @@ const DrawerExample: React.FC<{ position?: 'left' | 'right' }> = ({ position = '
 export const Left: Story = {
   render: (args) => <DrawerExample {...args} />,
   args: { position: 'left' },
+};
+
+export const Bottom: Story = {
+  render: (args) => <DrawerExample {...args} />,
+  args: { position: 'bottom' },
 };
 
 export const Right: Story = {
