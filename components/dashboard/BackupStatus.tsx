@@ -11,46 +11,53 @@ import {
 } from '../../services/persistentStorage';
 import { Button } from '../ui/Button';
 
-const StorageProtection: FC = () => {
+type Shown = Protection | 'refused';
+
+const TEXT_KEYS = {
+  protected: 'dashboard.backup.storageProtected',
+  atRisk: 'dashboard.backup.storageAtRisk',
+  refused: 'dashboard.backup.storageRefused',
+} as const;
+
+function useStorageProtection() {
   const { t } = useTranslation();
   const announce = useAnnounce();
-  const [protection, setProtection] = useState<Protection>('unsupported');
-  const [refused, setRefused] = useState(false);
+  const [shown, setShown] = useState<Shown>('unsupported');
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     void getStorageProtection().then((current) => {
-      if (mounted) setProtection(current);
+      if (mounted) setShown(current);
     });
-    const unsubscribe = subscribeStorageProtection(setProtection);
+    const unsubscribe = subscribeStorageProtection(setShown);
     return () => {
       mounted = false;
       unsubscribe();
     };
   }, []);
 
-  if (protection === 'unsupported') return null;
-
   const protect = async () => {
     if (asking) return;
     setAsking(true);
     // Without an answer the texts are as unprotected as after a refusal, and the advice is the same.
-    const granted = (await requestStorageProtection()) === 'protected';
+    const result = (await requestStorageProtection()) === 'protected' ? 'protected' : 'refused';
     setAsking(false);
-    setProtection(granted ? 'protected' : 'atRisk');
-    setRefused(!granted);
-    announce(t(granted ? 'dashboard.backup.storageProtected' : 'dashboard.backup.storageRefused'));
+    setShown(result);
+    announce(t(TEXT_KEYS[result]));
   };
+  return { shown, asking, protect };
+}
+
+const StorageProtection: FC = () => {
+  const { t } = useTranslation();
+  const { shown, asking, protect } = useStorageProtection();
+  if (shown === 'unsupported') return null;
 
   return (
     <div className="space-y-2" aria-busy={asking}>
-      <p className="text-xs text-[var(--sc-text-muted)]">
-        {protection === 'protected' && t('dashboard.backup.storageProtected')}
-        {protection === 'atRisk' &&
-          t(refused ? 'dashboard.backup.storageRefused' : 'dashboard.backup.storageAtRisk')}
-      </p>
-      {protection === 'atRisk' && (
+      <p className="text-xs text-[var(--sc-text-muted)]">{t(TEXT_KEYS[shown])}</p>
+      {shown !== 'protected' && (
         // Not `disabled`: that would drop the keyboard focus while the browser asks.
         <Button
           type="button"
