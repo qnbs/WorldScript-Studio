@@ -15,10 +15,13 @@ export const LIBRARY_BACKUP_FORMAT = 'worldscript-library-v1' as const;
 // QNBS-v3: 600k matches OWASP 2024 minimum for PBKDF2-HMAC-SHA-256.
 const PBKDF2_ITERATIONS = 600_000;
 
+/** A stored project; `StoryProject` itself does not name the id storage adds. */
+export type StoredStoryProject = StoryProject & { id?: string | undefined };
+
 export interface LibraryProjectBundle {
   projectId: string;
   /** Readable parsed view (portable: local metadata removed). A parse cannot hold integers beyond Number.MAX_SAFE_INTEGER exactly; `projectRaw` is the exact copy. */
-  project: StoryProject | null;
+  project: StoredStoryProject | null;
   /** QNBS-v3 (#553 §2.8): the stored canonical text of the last saved generation, portable — authoritative for any restore; null when the project could not be read. Unsaved editor changes are not included. */
   projectRaw: string | null;
   storyCodex: unknown;
@@ -29,6 +32,14 @@ export interface LibraryProjectBundle {
     /** base64 of raw bytes */
     dataBase64: string;
   }>;
+  /** Character and world pictures as the image store returns them. Absent in archives written before #1525. */
+  images?: LibraryImageEntry[];
+}
+
+export interface LibraryImageEntry {
+  /** Id of the character or world the picture belongs to. */
+  id: string;
+  data: string;
 }
 
 export interface LibraryBackupPayload {
@@ -80,7 +91,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-function base64ToBytes(b64: string): Uint8Array {
+export function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) {
@@ -152,6 +163,32 @@ export async function decryptLibraryInnerBytes(
   return new Uint8Array(plain);
 }
 
+function entitiesOf(collection: unknown): Record<string, unknown>[] {
+  if (typeof collection !== 'object' || collection === null) return [];
+  const list = Array.isArray(collection)
+    ? collection
+    : Object.values((collection as { entities?: object }).entities ?? {});
+  return list.filter((entity) => typeof entity === 'object' && entity !== null);
+}
+
+/** Ids of the characters and worlds a project marks as having a picture. */
+export function illustratedEntityIds(project: StoredStoryProject | null): string[] {
+  const ids = [
+    ...entitiesOf(project?.characters).filter((c) => c['hasAvatar'] === true),
+    ...entitiesOf(project?.worlds).filter((w) => w['hasAmbianceImage'] === true),
+  ].map((entity) => entity['id']);
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
+}
+
+async function collectImages(project: StoredStoryProject | null): Promise<LibraryImageEntry[]> {
+  const images: LibraryImageEntry[] = [];
+  for (const id of illustratedEntityIds(project)) {
+    const data = await storageService.getImage(id, project?.id);
+    if (data) images.push({ id, data });
+  }
+  return images;
+}
+
 export async function collectLibraryBackupPayload(
   onProgress?: (phase: string, done: number, total: number) => void,
 ): Promise<LibraryBackupPayload> {
@@ -182,7 +219,7 @@ export async function collectLibraryBackupPayload(
       });
       projectRaw = null;
     }
-    const project = projectRaw === null ? null : (JSON.parse(projectRaw) as StoryProject);
+    const project = projectRaw === null ? null : (JSON.parse(projectRaw) as StoredStoryProject);
     const codex = await storageService.getStoryCodex(projectId);
     const ragVectors = await storageService.getRagVectors(projectId);
     const binderIds = await storageService.listBinderAssetIds(projectId);
@@ -207,6 +244,7 @@ export async function collectLibraryBackupPayload(
       storyCodex: codex,
       ragVectors,
       binderAssets,
+      images: await collectImages(project),
     });
     done += 3;
     onProgress?.('project', done, total);
@@ -287,25 +325,68 @@ export async function buildEncryptedLibraryZipBlob(
   return archive;
 }
 
-/** Decode encrypted export for tests / future importer (does not restore into IDB). */
+export type LibraryBackupErrorReason = 'not-a-backup' | 'newer-version' | 'wrong-password';
+
+export class LibraryBackupError extends Error {
+  constructor(public readonly reason: LibraryBackupErrorReason) {
+    super(`The library backup could not be opened: ${reason}`);
+    this.name = 'LibraryBackupError';
+  }
+}
+
+async function readBackupContainer(
+  blob: Blob,
+): Promise<{ meta: Partial<EncryptedLibraryZipMeta>; ciphertext: Uint8Array }> {
+  try {
+    const outer = await JSZip.loadAsync(blob);
+    const meta: unknown = JSON.parse((await outer.file('META.json')?.async('string')) ?? 'null');
+    const ciphertext = await outer.file('vault.bin')?.async('uint8array');
+    if (typeof meta === 'object' && meta !== null && ciphertext) return { meta, ciphertext };
+  } catch {
+    // QNBS-v3: a file that is no readable ZIP is reported like a ZIP without our two entries.
+  }
+  throw new LibraryBackupError('not-a-backup');
+}
+
+const READABLE_FORMAT = {
+  format: LIBRARY_BACKUP_FORMAT,
+  kdf: 'PBKDF2-SHA256',
+  iterations: PBKDF2_ITERATIONS,
+  cipher: 'AES-GCM-256',
+} satisfies Partial<EncryptedLibraryZipMeta>;
+
+function assertReadableFormat(meta: Partial<EncryptedLibraryZipMeta>): void {
+  if (typeof meta.format !== 'string' || !meta.format.startsWith('worldscript-library-')) {
+    throw new LibraryBackupError('not-a-backup');
+  }
+  const known = Object.entries(READABLE_FORMAT).every(
+    ([key, value]) => meta[key as keyof EncryptedLibraryZipMeta] === value,
+  );
+  if (!known) throw new LibraryBackupError('newer-version');
+}
+
+/** Opens an encrypted library backup. Reads only; `libraryRestore.ts` puts a project back. */
 export async function decryptLibraryZipBlob(
   blob: Blob,
   passphrase: string,
 ): Promise<LibraryBackupPayload> {
-  const outer = await JSZip.loadAsync(blob);
-  const metaFile = outer.file('META.json');
-  const vaultFile = outer.file('vault.bin');
-  if (!metaFile || !vaultFile) {
-    throw new Error('Invalid WorldScript library backup: missing META.json or vault.bin');
+  const { meta, ciphertext } = await readBackupContainer(blob);
+  assertReadableFormat(meta);
+  let plain: Uint8Array;
+  try {
+    const salt = base64ToBytes(meta.saltBase64 ?? '');
+    const iv = base64ToBytes(meta.ivBase64 ?? '');
+    plain = await decryptLibraryInnerBytes(ciphertext, passphrase, salt, iv);
+  } catch {
+    // QNBS-v3: AES-GCM cannot tell a wrong password from a changed file, so the message names both.
+    throw new LibraryBackupError('wrong-password');
   }
-  const meta = JSON.parse(await metaFile.async('string')) as EncryptedLibraryZipMeta;
-  const ciphertext = await vaultFile.async('uint8array');
-  const salt = base64ToBytes(meta.saltBase64);
-  const iv = base64ToBytes(meta.ivBase64);
-  const plain = await decryptLibraryInnerBytes(ciphertext, passphrase, salt, iv);
   const innerZip = await JSZip.loadAsync(plain);
   const payloadEntry = innerZip.file('payload.json');
-  if (!payloadEntry) throw new Error('Invalid inner archive');
-  const txt = await payloadEntry.async('string');
-  return JSON.parse(txt) as LibraryBackupPayload;
+  if (!payloadEntry) throw new LibraryBackupError('not-a-backup');
+  const payload = JSON.parse(await payloadEntry.async('string')) as LibraryBackupPayload;
+  if (payload.format !== LIBRARY_BACKUP_FORMAT || !Array.isArray(payload.projects)) {
+    throw new LibraryBackupError('not-a-backup');
+  }
+  return payload;
 }

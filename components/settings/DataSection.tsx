@@ -17,6 +17,7 @@ import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
+import { LibraryRestoreDialog } from './LibraryRestoreDialog';
 
 export const DataSection: FC = () => {
   const {
@@ -186,6 +187,7 @@ export const DataSection: FC = () => {
             >
               {t('settings.data.libraryExport.button')}
             </Button>
+            <LibraryRestoreDialog />
           </div>
           <div className="mt-6 pt-6 border-t border-[var(--sc-border-subtle)] space-y-3">
             <h3 className="font-semibold text-[var(--sc-text-primary)]">
