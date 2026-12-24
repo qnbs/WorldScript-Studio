@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Notices on phones:** the notice that another tab saved a newer version no longer covers the text you may want to copy (part of #480) (PR #1522).
 - **Older app version after an update:** if a newer version has already updated the database, the start screen no longer offers to delete all projects, only to reload. The offline page always shows the logo (part of #485) (PR #1521).
 - **Files and pictures with two open tabs:** deleting an entry in an outdated tab no longer removes a file that the newer project still uses (part of #480) (PR #1519).
 - **New logo in the desktop app:** the icons for Windows, macOS and Linux show the W with the pen nib (PR #1518).
