@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.11 -->
 
+- **Backup card in French and Italian:** the dashboard card for backups was still English in these two languages. The texts for the coming backup reminder are in place in all 20 languages; native speakers have not checked them (PR #1511).
 - **Linux desktop app no longer looks frozen after a crash of its window:** when WebKit ends the process that draws the window, the app says so and loads your last saved text again. If it happens twice within ten minutes, it asks first (PR #1509).
 - **Updates ask every tab first:** a new version starts only when no open tab still has unstored text. Otherwise the message says that another tab is not finished yet (PR #1510).
 - **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
