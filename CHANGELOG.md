@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Docs: Qt or Tauri:** one page compares a Qt text field with the published app and leaves the decision to the maintainer. No change to the app (PR #1535).
 - **Manuscript view, second step:** the text stands in a column of comfortable width, a long chapter title wraps instead of being cut off, and on wide screens the word count no longer covers the text. A side panel no longer jumps when you start to drag its edge, also in right-to-left languages. The help uses the new names (part of #1434) (PR #1533).
 - **Import into an empty app keeps everything:** a project from a newer version can hold data this version does not know. If nothing was stored yet, the first save dropped it (PR #1531).
 - **Language picker on the welcome page:** on wide screens it sits in the corner instead of stretching over the whole window (PR #1531).

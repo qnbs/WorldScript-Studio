@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the editor probe three times and writes one table. usage: measure.py <binary> <output folder>"""
+"""Runs the editor probe three times and writes one table. usage: measure.py <binary> <output folder> [<words>]"""
 import json
 import os
 import pathlib
@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-WORDS = 15_000
+WORDS = int(sys.argv[3]) if len(sys.argv) > 3 else 15_000
 SENTENCE = (
     "Um drei Uhr hätte das Watt wieder unter Wasser stehen müssen, doch der Schlick lag grau und glänzend da, "
     "und kein einziger Priel füllte sich."

@@ -82,7 +82,7 @@ jobs:
         timeout-minutes: 15
         run: >-
           bash scripts/ci/apt-install.sh cmake g++ libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0
-          libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb openbox fonts-dejavu-core
+          libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb openbox xdotool fonts-dejavu-core
       # The same Qt version from the Qt project on all three systems, so the numbers can be compared.
       - name: Install Qt
         timeout-minutes: 15
@@ -103,6 +103,22 @@ jobs:
           else
             "${run[@]}"
           fi
+      - name: Pack a folder to try out and start it without the installed Qt
+        if: matrix.host == 'linux'
+        run: |
+          set -euo pipefail
+          cp qt-editor-out/chapter.txt build-editor/chapter.txt
+          cmake --install build-editor --prefix "$PWD/worldscript-qt-probe"
+          tar -czf worldscript-qt-probe.tar.gz worldscript-qt-probe
+          mv qt qt-away
+          LC_ALL=C.UTF-8 xvfb-run -a -s '-screen 0 1280x800x24' probes/qt/editor/starts.sh worldscript-qt-probe/bin/qt-editor-probe
+      - name: Keep the folder to try out
+        if: matrix.host == 'linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worldscript-qt-probe-linux
+          path: worldscript-qt-probe.tar.gz
+          retention-days: 90
       - name: Keep the pictures and numbers
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
