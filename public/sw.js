@@ -5,10 +5,30 @@
 //           offline fallback, push notifications, share target
 // ============================================================
 
-// QNBS-v3: version bump auto-synced from package.json by scripts/sync-sw-version.mjs — every CACHE_STATIC/CACHE_DYNAMIC name changes too, so this alone invalidates all prior caches on next activate.
+// QNBS-v3: version bump auto-synced from package.json by scripts/sync-sw-version.mjs — every cache name below contains it, so this alone invalidates all prior caches on next activate.
 const APP_VERSION   = '1.29.11';
-const CACHE_STATIC  = `worldscript-static-v${APP_VERSION}`;
-const CACHE_DYNAMIC = `worldscript-dynamic-v${APP_VERSION}`;
+
+// VitePWA (injectManifest) replaces self.__WB_MANIFEST at build time with the full hashed asset
+// list. In dev / standalone mode the array is empty and only the minimal shell URLs are precached.
+// eslint-disable-next-line no-underscore-dangle
+const _WB_MANIFEST = self.__WB_MANIFEST || [];
+
+// QNBS-v3 (#485): names the precached files, not the release. Two deployments of one version must not share a cache, or the waiting one overwrites the files of the running one.
+function buildSuffix(manifest) {
+  if (manifest.length === 0) return '';
+  // Two 32-bit hashes: fast enough for every worker start, and long enough to tell builds apart.
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (const char of JSON.stringify(manifest)) {
+    a = Math.imul(a ^ char.charCodeAt(0), 2654435761);
+    b = Math.imul(b ^ char.charCodeAt(0), 1597334677);
+  }
+  return `+${[a, b].map((part) => (part >>> 0).toString(16).padStart(8, '0')).join('')}`;
+}
+
+const BUILD         = `${APP_VERSION}${buildSuffix(_WB_MANIFEST)}`;
+const CACHE_STATIC  = `worldscript-static-v${BUILD}`;
+const CACHE_DYNAMIC = `worldscript-dynamic-v${BUILD}`;
 const CACHE_IMAGES  = `worldscript-images-v${APP_VERSION}`;
 const ALL_CACHES    = [CACHE_STATIC, CACHE_DYNAMIC, CACHE_IMAGES];
 
@@ -36,12 +56,6 @@ const swLogger = {
 };
 
 // ── Pre-cache shell assets ───────────────────────────────────
-// VitePWA (injectManifest) replaces self.__WB_MANIFEST at build time with
-// the full hashed asset list. In dev / standalone mode the array is empty
-// and we fall back to the minimal shell URLs below.
-// eslint-disable-next-line no-underscore-dangle
-const _WB_MANIFEST = self.__WB_MANIFEST || [];
-
 const EXPLICIT_SHELL_URLS = [BASE, `${BASE}index.html`, `${BASE}manifest.json`, `${BASE}favicon.svg`, `${BASE}offline.html`];
 
 // QNBS-v3: keep these files in the injected manifest (their content hash still changes sw.js's own bytes, triggering an update with no version bump) but drop them here so cache.addAll() never sees the same resolved URL twice — tracked against every URL seen so far, not just the explicit list, since two manifest entries could otherwise collide with each other.
