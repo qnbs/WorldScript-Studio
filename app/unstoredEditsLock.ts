@@ -88,6 +88,32 @@ async function anotherTabIsQueued(): Promise<boolean> {
   }
 }
 
+async function startWhenAlone(work: () => Promise<void>, patienceMs: number): Promise<boolean> {
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), patienceMs);
+  let started = false;
+  const startUnlessQueued = async () => {
+    if (await anotherTabIsQueued()) return;
+    started = true;
+    clearTimeout(timer);
+    await work();
+  };
+  const options = { mode: 'exclusive', signal: patience.signal } as const;
+  try {
+    // Asking again puts this tab behind the queued one.
+    while (!started) await navigator.locks.request(LOCK_NAME, options, startUnlessQueued);
+    return true;
+  } catch (error) {
+    if (started) throw error;
+    if (patience.signal.aborted) return false;
+    // The browser refused the lock itself, which is the same as not having it.
+    await work();
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Runs `work` once no other tab has unstored edits, and keeps new ones out of the way until it is done. Returns false when another tab did not finish in time.
  *
@@ -101,35 +127,11 @@ export async function whenNoOtherTabHasUnstoredEdits(
     await work();
     return true;
   }
-  const patience = new AbortController();
-  const timer = setTimeout(() => patience.abort(), patienceMs);
-  let started = false;
-  const startUnlessQueued = async () => {
-    if (await anotherTabIsQueued()) return;
-    started = true;
-    clearTimeout(timer);
-    await work();
-  };
   asking = true;
   release();
   try {
-    // Asking again puts this tab behind the queued one.
-    while (!started) {
-      await navigator.locks.request(
-        LOCK_NAME,
-        { mode: 'exclusive', signal: patience.signal },
-        startUnlessQueued,
-      );
-    }
-    return true;
-  } catch (error) {
-    if (started) throw error;
-    if (patience.signal.aborted) return false;
-    // The browser refused the lock itself, which is the same as not having it.
-    await work();
-    return true;
+    return await startWhenAlone(work, patienceMs);
   } finally {
-    clearTimeout(timer);
     asking = false;
     holdIfNeeded?.();
   }

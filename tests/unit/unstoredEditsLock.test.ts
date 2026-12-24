@@ -118,6 +118,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function askOtherTabs() {
+  const work = vi.fn(async () => undefined);
+  return { work, result: whenNoOtherTabHasUnstoredEdits(work, 6000) };
+}
+
 describe('unstored edits lock', () => {
   it('is held from an edit until that edit is stored', async () => {
     expect(locks.held).toEqual([]);
@@ -142,29 +147,21 @@ describe('unstored edits lock', () => {
     expect(work).toHaveBeenCalledTimes(1);
   });
 
-  it('lets an update wait for a save in another tab that finishes in time', async () => {
-    const store = locks.otherTab();
-    const work = vi.fn(async () => undefined);
-    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(work).not.toHaveBeenCalled();
-    store();
-    await expect(result).resolves.toBe(true);
-    expect(work).toHaveBeenCalledTimes(1);
-  });
-
-  it('also waits for a tab that got new edits after the question', async () => {
-    const storeFirst = locks.otherTab();
-    const work = vi.fn(async () => undefined);
-    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
-    const storeSecond = locks.otherTab();
-    storeFirst();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(work).not.toHaveBeenCalled();
-    storeSecond();
-    await expect(result).resolves.toBe(true);
-    expect(work).toHaveBeenCalledTimes(1);
-  });
+  it.each([false, true])(
+    'lets an update wait for another tab, also when a second one gets edits meanwhile: %s',
+    async (second) => {
+      const others = [locks.otherTab()];
+      const { work, result } = askOtherTabs();
+      if (second) others.push(locks.otherTab());
+      for (const store of others) {
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(work).not.toHaveBeenCalled();
+        store();
+      }
+      await expect(result).resolves.toBe(true);
+      expect(work).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('is not held up by typing in this tab, which holds the lock again afterwards', async () => {
     tab.edit('edited');
@@ -205,8 +202,7 @@ describe('unstored edits lock', () => {
 
   it('never starts an update while an edit in another tab stays unstored', async () => {
     const store = locks.otherTab();
-    const work = vi.fn(async () => undefined);
-    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
+    const { work, result } = askOtherTabs();
     await vi.advanceTimersByTimeAsync(6000);
     await expect(result).resolves.toBe(false);
     store();
