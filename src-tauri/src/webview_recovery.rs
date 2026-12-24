@@ -9,7 +9,9 @@ use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind,
+};
 use webkit2gtk::{WebProcessTerminationReason, WebViewExt};
 
 use crate::commands::app_data_instance::AppDataInstance;
@@ -36,6 +38,7 @@ struct Texts {
     out_of_memory: &'static str,
     reloaded: &'static str,
     again: &'static str,
+    restart: &'static str,
     reload: &'static str,
     not_now: &'static str,
 }
@@ -46,6 +49,7 @@ const ENGLISH: Texts = Texts {
     out_of_memory: "The part of WorldScript Studio that shows the window used too much memory and was stopped.",
     reloaded: "It is being loaded again with your last saved text. Changes from the last few seconds may be missing.",
     again: "This happened twice in a short time, so it is not loaded again by itself. Until you load it again or restart the app, the window does not respond. Your last saved text is kept.",
+    restart: "It could not be loaded again. Please close the app and start it again. Your last saved text is kept.",
     reload: "Load again",
     not_now: "Not now",
 };
@@ -56,6 +60,7 @@ const GERMAN: Texts = Texts {
     out_of_memory: "Der Teil von WorldScript Studio, der das Fenster anzeigt, brauchte zu viel Speicher und wurde beendet.",
     reloaded: "Er wird mit deinem zuletzt gespeicherten Text neu geladen. Änderungen der letzten Sekunden können fehlen.",
     again: "Das ist zweimal kurz hintereinander passiert, deshalb wird nicht von selbst neu geladen. Bis du neu lädst oder die App neu startest, reagiert das Fenster nicht. Dein zuletzt gespeicherter Text bleibt erhalten.",
+    restart: "Das Neuladen hat nicht geklappt. Bitte schließe die App und starte sie neu. Dein zuletzt gespeicherter Text bleibt erhalten.",
     reload: "Neu laden",
     not_now: "Nicht jetzt",
 };
@@ -74,37 +79,35 @@ fn system_language() -> Option<String> {
         .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
 }
 
-fn load_again<R: Runtime>(app: &AppHandle<R>, label: &str) {
-    // The lost page may have left a project lock behind that would block every later save.
-    app.state::<AppDataInstance>().page_lost();
-    let reloaded = app
-        .get_webview_window(label)
-        .map(|window| window.reload().map_err(|error| error.to_string()));
-    if let Some(Err(error)) = reloaded {
-        eprintln!("[webview] loading the page again failed: {error}");
-    }
+fn system_texts() -> &'static Texts {
+    texts_for(system_language().as_deref())
 }
 
-fn show_message<R: Runtime>(app: &AppHandle<R>, label: &str, memory: bool, response: Response) {
-    let texts = texts_for(system_language().as_deref());
-    let what = if memory {
-        texts.out_of_memory
-    } else {
-        texts.crashed
+/// Returns false when the page cannot be loaded again, so the user is not promised something that never happens.
+fn load_again<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+    // The lost page may have left a project lock behind that would block every later save.
+    app.state::<AppDataInstance>().page_lost();
+    let result = match app.get_webview_window(label) {
+        Some(window) => window.reload().map_err(|error| error.to_string()),
+        None => Err("the window is gone".to_string()),
     };
-    let next = match response {
-        Response::Reload => texts.reloaded,
-        Response::AskFirst => texts.again,
-    };
-    let message = app
-        .dialog()
-        .message(format!("{what}\n\n{next}"))
-        .title(texts.title)
-        .kind(MessageDialogKind::Warning);
-    if response == Response::Reload {
-        message.show(|_| ());
-        return;
+    if let Err(error) = &result {
+        eprintln!("[webview] loading the page again failed: {error}");
     }
+    result.is_ok()
+}
+
+fn warning<R: Runtime>(app: &AppHandle<R>, text: String) -> MessageDialogBuilder<R> {
+    let title = system_texts().title;
+    app.dialog()
+        .message(text)
+        .title(title)
+        .kind(MessageDialogKind::Warning)
+}
+
+fn ask_to_load_again<R: Runtime>(app: &AppHandle<R>, label: &str, what: &str) {
+    let texts = system_texts();
+    let message = warning(app, format!("{what}\n\n{}", texts.again));
     let (app, label) = (app.clone(), label.to_string());
     message
         .buttons(MessageDialogButtons::OkCancelCustom(
@@ -112,8 +115,8 @@ fn show_message<R: Runtime>(app: &AppHandle<R>, label: &str, memory: bool, respo
             texts.not_now.to_string(),
         ))
         .show(move |confirmed| {
-            if confirmed {
-                load_again(&app, &label);
+            if confirmed && !load_again(&app, &label) {
+                warning(&app, texts.restart.to_string()).show(|_| ());
             }
         });
 }
@@ -134,11 +137,21 @@ pub fn watch<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
                 }
                 let now = Instant::now();
                 let response = respond(previous.replace(Some(now)), now);
-                if response == Response::Reload {
-                    load_again(&app, &label);
+                let texts = system_texts();
+                let what = match reason {
+                    WebProcessTerminationReason::ExceededMemoryLimit => texts.out_of_memory,
+                    _ => texts.crashed,
+                };
+                if response == Response::AskFirst {
+                    ask_to_load_again(&app, &label, what);
+                    return;
                 }
-                let memory = reason == WebProcessTerminationReason::ExceededMemoryLimit;
-                show_message(&app, &label, memory, response);
+                let next = if load_again(&app, &label) {
+                    texts.reloaded
+                } else {
+                    texts.restart
+                };
+                warning(&app, format!("{what}\n\n{next}")).show(|_| ());
             });
     })
 }
