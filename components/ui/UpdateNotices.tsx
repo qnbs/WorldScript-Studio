@@ -1,5 +1,6 @@
 import { type FC, useEffect, useRef, useSyncExternalStore } from 'react';
 import { getUpdateReloadStatus, subscribeUpdateReload } from '../../app/updateReload';
+import { OtherTabNotice } from './OtherTabNotice';
 import { PWAUpdateToast } from './PWAComponents';
 import { RecoveryNotice } from './RecoveryNotice';
 import { UnstoredEditsNotice } from './UnstoredEditsNotice';
@@ -25,7 +26,11 @@ export const UpdateNotices: FC = () => {
   });
   return (
     <div ref={holder} className="contents">
-      <RecoveryNotice otherwise={editsAtRisk ? <UnstoredEditsNotice /> : <PWAUpdateToast />} />
+      <RecoveryNotice
+        otherwise={
+          editsAtRisk ? <UnstoredEditsNotice /> : <PWAUpdateToast otherwise={<OtherTabNotice />} />
+        }
+      />
     </div>
   );
 };
