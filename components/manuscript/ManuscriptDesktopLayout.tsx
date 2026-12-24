@@ -163,7 +163,7 @@ const WritingArea: FC<ManuscriptDesktopLayoutProps> = ({ project, layout, enable
   const { isFocusMode, manuscriptResearchSplitOpen, setManuscriptResearchSplitOpen } = layout;
   return (
     <div
-      className={`flex h-full min-w-72 flex-grow flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
+      className={`flex h-full min-w-72 flex-1 flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
     >
       <ManuscriptToolbar layout={layout} />
       <div className="flex min-h-0 w-full flex-1">

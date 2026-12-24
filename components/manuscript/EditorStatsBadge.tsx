@@ -18,7 +18,7 @@ export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTim
   }
   if (parts.length === 0) return null;
   return (
-    <div className="absolute bottom-20 left-6 md:bottom-4 text-xs text-[var(--sc-text-muted)] bg-[var(--sc-surface-raised)]/90 border border-[var(--sc-border-subtle)] px-3 py-1 rounded-full pointer-events-none backdrop-blur-sm shadow-sm transition-opacity duration-300">
+    <div className="absolute bottom-20 start-6 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-1 text-xs tabular-nums text-[var(--sc-text-secondary)] pointer-events-none md:static md:flex-shrink-0 md:rounded-none md:border-x-0 md:border-b-0 md:bg-transparent md:py-2.5 md:text-center">
       {parts.join(' · ')}
     </div>
   );
