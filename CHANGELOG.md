@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- release-candidate: v1.29.12 -->
 
 - **Docs: v1.29.12 release record:** the evidence record states what was checked before and after publication, and names the known limit of the encrypted library backup. No change to the app (PR #1529).
+- **Encrypted library backup can be restored:** Settings, Data & Backups now opens such a backup and brings back one of its projects with text, versions, research files and pictures. The project gets its own place, so nothing already stored is overwritten, and the text of the open project is kept as a version. New backups also contain the pictures of characters and worlds; until now they were left out without a word (PR #1528).
 - **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
 
 ## [1.29.12] — 2026-12-24
