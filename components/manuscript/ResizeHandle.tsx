@@ -21,8 +21,7 @@ export const Resizer: FC<ResizerProps> = React.memo(
       }
     };
     return (
-      // QNBS-v3: w-8 (32px) expands the interactive hit zone for WCAG 2.5.5 touch target compliance;
-      //          the visual pill stays w-0.5 inside. aria-valuenow reflects actual panel %.
+      // QNBS-v3: w-8 keeps a 32px touch target around the thin pill, and -mx-4 lets it overlap both sides instead of taking room from the text.
       // biome-ignore lint/a11y/useSemanticElements: interactive separator with aria-valuenow/min/max acts as a slider widget; <hr> has no support for these ARIA props or keyboard/pointer handlers.
       <div
         role="separator"
@@ -35,7 +34,7 @@ export const Resizer: FC<ResizerProps> = React.memo(
         onPointerDown={onPointerDown}
         onKeyDown={handleKeyDown}
         style={{ touchAction: 'none' }}
-        className="w-8 h-full cursor-col-resize flex items-center justify-center group z-10 transition-colors duration-sc-fast ease-sc-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
+        className="-mx-4 w-8 h-full flex-shrink-0 cursor-col-resize flex items-center justify-center group z-10 transition-colors duration-sc-fast ease-sc-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
       >
         <div
           className="w-0.5 h-8 bg-[var(--sc-border-subtle)] group-hover:bg-[var(--sc-accent)] group-hover:h-full transition-all duration-300 rounded-full"

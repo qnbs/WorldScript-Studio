@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Добавить новый раздел",
+  "manuscript.addSection": "Новая глава",
   "manuscript.binder.addFolder": "Папка",
   "manuscript.binder.addLink": "Добавить веб-ссылку",
   "manuscript.binder.addNote": "Примечание",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Открыть рядом с рукописью",
   "manuscript.binder.previewLoading": "Загрузка предварительного просмотра…",
   "manuscript.binder.previewUnavailable": "Предварительный просмотр недоступен.",
-  "manuscript.binder.tab": "связующее",
+  "manuscript.binder.tab": "Материалы",
   "manuscript.contentPlaceholder": "Напишите контент для {{title}}...",
   "manuscript.deleteSection": "Удалить раздел",
   "manuscript.grammar.checkButton": "Проверьте грамматику и стиль",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} мин.",
   "manuscript.inspector.regionAriaLabel": "Подробности проекта и инструменты-помощники искусственного интеллекта",
   "manuscript.inspector.statsTitle": "Статистика раздела",
-  "manuscript.inspector.title": "Инспектор",
+  "manuscript.inspector.title": "Сведения",
   "manuscript.leftPanel.mobileBinder": "Рез",
   "manuscript.leftPanel.mobileChapters": "ТОС",
   "manuscript.leftPanel.openDrawer": "Открыть боковую панель",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Миры",
   "manuscript.navigator.largeManuscript": "Большая рукопись ({{count}} сцен) — активна виртуальная прокрутка.",
   "manuscript.navigator.largeManuscriptDismiss": "Увольнять",
-  "manuscript.navigator.title": "Навигатор",
+  "manuscript.navigator.title": "Главы",
   "manuscript.researchSplit.close": "Закрыть раскол",
   "manuscript.researchSplit.empty": "Ничего не закреплено.",
   "manuscript.researchSplit.linkHint": "Открывается в новой вкладке браузера в целях безопасности.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Сохранить снимок раздела",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — контрольная точка",
   "manuscript.sectionHistory.title": "История раздела",
-  "manuscript.select": "Выберите раздел в навигаторе, чтобы начать писать.",
+  "manuscript.select": "Выберите главу в списке, чтобы начать писать.",
   "manuscript.spellcheck.applyFix": "Применить исправление",
   "manuscript.spellcheck.didYouMean": "Вы имели в виду?",
   "manuscript.titlePlaceholder": "Название раздела",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Предварительный просмотр ниже; полное изображение сохранено в локальном хранилище.",
   "manuscript.visualize.successTitle": "Изображение сцены готово",
   "manuscript.visualize.title": "Иллюстрация сцены",
-  "manuscript.zenMode.enter": "Войдите в режим дзен",
-  "manuscript.zenMode.exit": "Выйти из режима Дзен",
-  "manuscript.zenMode.label": "Режим Дзен"
+  "manuscript.zenMode.enter": "Включить режим фокуса",
+  "manuscript.zenMode.exit": "Выйти из режима фокуса",
+  "manuscript.zenMode.label": "Фокус"
 }

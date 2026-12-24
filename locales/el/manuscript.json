@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Προσθήκη New Section",
+  "manuscript.addSection": "Νέο κεφάλαιο",
   "manuscript.binder.addFolder": "Ντοσιέ",
   "manuscript.binder.addLink": "Προσθήκη web link",
   "manuscript.binder.addNote": "Σημείωμα",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Ανοιχτό δίπλα στο χειρόγραφο",
   "manuscript.binder.previewLoading": "Φόρτωση preview…",
   "manuscript.binder.previewUnavailable": "Η προεπισκόπηση δεν είναι διαθέσιμη.",
-  "manuscript.binder.tab": "Βιβλιοδέτης",
+  "manuscript.binder.tab": "Έρευνα",
   "manuscript.contentPlaceholder": "Γράψτε περιεχόμενο για {{title}}...",
   "manuscript.deleteSection": "Διαγραφή Section",
   "manuscript.grammar.checkButton": "Ελέγξτε τη γραμματική και το στυλ",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} λεπτά",
   "manuscript.inspector.regionAriaLabel": "Λεπτομέρειες έργου και βοηθητικά εργαλεία AI",
   "manuscript.inspector.statsTitle": "Στατιστικά Ενοτήτων",
-  "manuscript.inspector.title": "Επιθεωρητής",
+  "manuscript.inspector.title": "Λεπτομέρειες",
   "manuscript.leftPanel.mobileBinder": "Res",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "Άνοιγμα πλαϊνής γραμμής",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Κόσμοι",
   "manuscript.navigator.largeManuscript": "Μεγάλο χειρόγραφο ({{count}} σκηνές) — ενεργή εικονική κύλιση.",
   "manuscript.navigator.largeManuscriptDismiss": "Απολύω",
-  "manuscript.navigator.title": "Πλοηγός",
+  "manuscript.navigator.title": "Κεφάλαια",
   "manuscript.researchSplit.close": "Κλείσιμο split",
   "manuscript.researchSplit.empty": "Τίποτα καρφιτσωμένο.",
   "manuscript.researchSplit.linkHint": "Ανοίγει σε νέα καρτέλα προγράμματος περιήγησης για ασφάλεια.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Αποθήκευση section snapshot",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — σημείο ελέγχου",
   "manuscript.sectionHistory.title": "Ιστορικό τμήματος",
-  "manuscript.select": "Επιλέξτε μια ενότητα από το πρόγραμμα πλοήγησης για να ξεκινήσετε τη σύνταξη.",
+  "manuscript.select": "Επιλέξτε ένα κεφάλαιο από τη λίστα για να αρχίσετε να γράφετε.",
   "manuscript.spellcheck.applyFix": "Εφαρμογή Διόρθωσης",
   "manuscript.spellcheck.didYouMean": "Μήπως εννοούσες;",
   "manuscript.titlePlaceholder": "Τίτλος Ενότητας",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Προεπισκόπηση παρακάτω. πλήρης εικόνα αποθηκευμένη στον τοπικό χώρο αποθήκευσης.",
   "manuscript.visualize.successTitle": "Έτοιμη η εικόνα σκηνής",
   "manuscript.visualize.title": "Εικονογράφηση σκηνής",
-  "manuscript.zenMode.enter": "Μπείτε στη λειτουργία Zen",
-  "manuscript.zenMode.exit": "Έξοδος από τη λειτουργία Zen",
-  "manuscript.zenMode.label": "Λειτουργία Ζεν"
+  "manuscript.zenMode.enter": "Έναρξη λειτουργίας εστίασης",
+  "manuscript.zenMode.exit": "Έξοδος από τη λειτουργία εστίασης",
+  "manuscript.zenMode.label": "Εστίαση"
 }

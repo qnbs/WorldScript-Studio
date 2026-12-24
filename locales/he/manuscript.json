@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "הוספת סעיף חדש",
+  "manuscript.addSection": "פרק חדש",
   "manuscript.binder.addFolder": "תיקייה",
   "manuscript.binder.addLink": "הוספת קישור ווב",
   "manuscript.binder.addNote": "פתק",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "פתיחה לצד כתב היד",
   "manuscript.binder.previewLoading": "טוען תצוגה מקדימה…",
   "manuscript.binder.previewUnavailable": "תצוגה מקדימה אינה זמינה.",
-  "manuscript.binder.tab": "קלסר",
+  "manuscript.binder.tab": "תחקיר",
   "manuscript.contentPlaceholder": "כתבו תוכן עבור {{title}}...",
   "manuscript.deleteSection": "מחיקת סעיף",
   "manuscript.grammar.checkButton": "בדיקת דקדוק וסגנון",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} דק׳",
   "manuscript.inspector.regionAriaLabel": "פרטי הפרויקט וכלי עוזר ה‑AI",
   "manuscript.inspector.statsTitle": "סטטיסטיקת הסעיף",
-  "manuscript.inspector.title": "מפקח",
+  "manuscript.inspector.title": "פרטים",
   "manuscript.leftPanel.mobileBinder": "מחקר",
   "manuscript.leftPanel.mobileChapters": "תוכן",
   "manuscript.leftPanel.openDrawer": "פתיחת סרגל הצד",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "עולמות",
   "manuscript.navigator.largeManuscript": "כתב יד גדול ‏({{count}} סצנות) — גלילה וירטואלית פעילה.",
   "manuscript.navigator.largeManuscriptDismiss": "סגירה",
-  "manuscript.navigator.title": "נווט",
+  "manuscript.navigator.title": "פרקים",
   "manuscript.researchSplit.close": "סגירת פיצול",
   "manuscript.researchSplit.empty": "שום דבר לא הוצמד.",
   "manuscript.researchSplit.linkHint": "נפתח בלשונית דפדפן חדשה מטעמי אבטחה.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "שמירת תמונת מצב של הסעיף",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — נקודת ביקורת",
   "manuscript.sectionHistory.title": "היסטוריית הסעיף",
-  "manuscript.select": "בחרו סעיף מהנווט כדי להתחיל לכתוב.",
+  "manuscript.select": "בחרו פרק מהרשימה כדי להתחיל לכתוב.",
   "manuscript.spellcheck.applyFix": "החלת תיקון",
   "manuscript.spellcheck.didYouMean": "האם התכוונתם?",
   "manuscript.titlePlaceholder": "כותרת הסעיף",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "תצוגה מקדימה למטה; התמונה המלאה נשמרה באחסון המקומי.",
   "manuscript.visualize.successTitle": "תמונת הסצנה מוכנה",
   "manuscript.visualize.title": "איור הסצנה",
-  "manuscript.zenMode.enter": "כניסה למצב זן",
-  "manuscript.zenMode.exit": "יציאה ממצב זן",
-  "manuscript.zenMode.label": "מצב זן"
+  "manuscript.zenMode.enter": "הפעלת מצב מיקוד",
+  "manuscript.zenMode.exit": "יציאה ממצב מיקוד",
+  "manuscript.zenMode.label": "מיקוד"
 }

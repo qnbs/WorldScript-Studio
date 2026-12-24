@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "افزودن بخش جدید",
+  "manuscript.addSection": "فصل جدید",
   "manuscript.binder.addFolder": "پوشه",
   "manuscript.binder.addLink": "لینک وب را اضافه کنید",
   "manuscript.binder.addNote": "توجه داشته باشید",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "در کنار نسخه خطی باز کنید",
   "manuscript.binder.previewLoading": "در حال بارگیری پیش نمایش…",
   "manuscript.binder.previewUnavailable": "پیش نمایش در دسترس نیست.",
-  "manuscript.binder.tab": "کلاسور",
+  "manuscript.binder.tab": "پژوهش",
   "manuscript.contentPlaceholder": "برای {{title}} مطالب بنویسید...",
   "manuscript.deleteSection": "حذف بخش",
   "manuscript.grammar.checkButton": "گرامر و سبک را بررسی کنید",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} دقیقه",
   "manuscript.inspector.regionAriaLabel": "جزئیات پروژه و ابزارهای دستیار هوش مصنوعی",
   "manuscript.inspector.statsTitle": "بخش آمار",
-  "manuscript.inspector.title": "بازرس",
+  "manuscript.inspector.title": "جزئیات",
   "manuscript.leftPanel.mobileBinder": "Res",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "نوار کناری را باز کنید",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "دنیاها",
   "manuscript.navigator.largeManuscript": "نسخه خطی بزرگ ({{count}} صحنه) - پیمایش مجازی فعال است.",
   "manuscript.navigator.largeManuscriptDismiss": "رد کردن",
-  "manuscript.navigator.title": "ناوبر",
+  "manuscript.navigator.title": "فصل‌ها",
   "manuscript.researchSplit.close": "بستن تقسیم",
   "manuscript.researchSplit.empty": "چیزی سنجاق نشده است.",
   "manuscript.researchSplit.linkHint": "برای امنیت در یک برگه مرورگر جدید باز می شود.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "ذخیره عکس فوری بخش",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} - ایست بازرسی",
   "manuscript.sectionHistory.title": "تاریخچه بخش",
-  "manuscript.select": "برای شروع نوشتن، بخشی را از ناوبر انتخاب کنید.",
+  "manuscript.select": "برای شروع نوشتن، فصلی را از فهرست انتخاب کنید.",
   "manuscript.spellcheck.applyFix": "فیکس را اعمال کنید",
   "manuscript.spellcheck.didYouMean": "منظورت این بود؟",
   "manuscript.titlePlaceholder": "عنوان بخش",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "پیش نمایش زیر؛ تصویر کامل در حافظه محلی ذخیره شده است.",
   "manuscript.visualize.successTitle": "تصویر صحنه آماده است",
   "manuscript.visualize.title": "تصویر صحنه",
-  "manuscript.zenMode.enter": "وارد حالت ذن شوید",
-  "manuscript.zenMode.exit": "از حالت ذن خارج شوید",
-  "manuscript.zenMode.label": "حالت ذن"
+  "manuscript.zenMode.enter": "شروع حالت تمرکز",
+  "manuscript.zenMode.exit": "خروج از حالت تمرکز",
+  "manuscript.zenMode.label": "تمرکز"
 }

@@ -37,8 +37,8 @@ const mockHandleAddSection = vi.fn();
 const mockHandleDeleteSection = vi.fn();
 
 const mockManuscript = [
-  { id: 'sec-1', title: 'Prologue', content: '' },
-  { id: 'sec-2', title: 'Chapter One', content: '' },
+  { id: 'sec-1', title: 'Prologue', content: 'Three short words' },
+  { id: 'sec-2', title: 'Chapter One', content: 'Two more' },
   { id: 'sec-3', title: 'Chapter Two', content: '' },
 ];
 
@@ -73,6 +73,14 @@ import { StoryNavigator } from '../../../components/manuscript/NavigatorPanel';
 // ---------------------------------------------------------------------------
 
 describe('StoryNavigator', () => {
+  it('shows the words of each chapter and of the whole book', () => {
+    render(<StoryNavigator />);
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(within(first as HTMLElement).getByText('3')).toBeInTheDocument();
+    expect(within(second as HTMLElement).getAllByText('2')).toHaveLength(2);
+    expect(screen.getByText(/^5 common\.words$/)).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockActiveSectionId = 'sec-1';
@@ -169,13 +177,14 @@ describe('StoryNavigator', () => {
   });
 
   // QNBS-v3: Regression test for nested-button DOM/a11y violation fix
-  it('row select is not a <button>, so move/delete buttons are not nested in a button', () => {
+  it('names a row after its visible title and keeps move and delete out of that button', () => {
     render(<StoryNavigator />);
-    // outer row must be a role=button div, NOT a <button> element
-    const rows = screen.getAllByLabelText(/outline\.selectSection/);
-    expect(rows[0]!.tagName).toBe('DIV');
-    // and the move controls must be real, separately-focusable buttons
-    expect(within(rows[0]!).getByLabelText(/outline\.moveUp/).tagName).toBe('BUTTON');
+    const [row] = screen.getAllByLabelText(/outline\.selectSection/);
+    expect(row?.textContent).toBe('Prologue');
+    expect(row).toHaveAccessibleDescription(/common\.words/);
+    for (const name of [/outline\.moveUp/, /outline\.moveDown/, /manuscript\.deleteSection/])
+      for (const control of screen.getAllByLabelText(name))
+        expect(control.parentElement?.closest('button, [role="button"]')).toBeNull();
   });
 
   it('Enter and Space on the row trigger select', async () => {

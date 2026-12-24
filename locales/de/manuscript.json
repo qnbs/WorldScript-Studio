@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Neuen Abschnitt hinzufügen",
+  "manuscript.addSection": "Neues Kapitel",
   "manuscript.binder.addFolder": "Ordner",
   "manuscript.binder.addLink": "Weblink hinzufügen",
   "manuscript.binder.addNote": "Notiz",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} Min.",
   "manuscript.inspector.regionAriaLabel": "Projektdetails und KI-Hilfen",
   "manuscript.inspector.statsTitle": "Abschnittsstatistiken",
-  "manuscript.inspector.title": "Inspektor",
+  "manuscript.inspector.title": "Details",
   "manuscript.leftPanel.mobileBinder": "For",
   "manuscript.leftPanel.mobileChapters": "Kap",
   "manuscript.leftPanel.openDrawer": "Seitenleiste öffnen",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Welten",
   "manuscript.navigator.largeManuscript": "Großes Manuskript ({{count}} Szenen) — virtuelles Scrollen aktiv.",
   "manuscript.navigator.largeManuscriptDismiss": "Schließen",
-  "manuscript.navigator.title": "Navigator",
+  "manuscript.navigator.title": "Kapitel",
   "manuscript.researchSplit.close": "Split schließen",
   "manuscript.researchSplit.empty": "Kein Eintrag angepinnt.",
   "manuscript.researchSplit.linkHint": "Öffnet aus Sicherheitsgründen in einem neuen Tab.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Abschnitts-Snapshot speichern",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — Checkpoint",
   "manuscript.sectionHistory.title": "Abschnitts-Verlauf",
-  "manuscript.select": "Wählen Sie einen Abschnitt aus dem Navigator, um mit dem Schreiben zu beginnen.",
+  "manuscript.select": "Wähle ein Kapitel aus der Liste, um zu schreiben.",
   "manuscript.spellcheck.applyFix": "Korrektur anwenden",
   "manuscript.spellcheck.didYouMean": "Meinten Sie?",
   "manuscript.titlePlaceholder": "Kapiteltitel",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Vorschau unten; das vollständige Bild liegt im lokalen Speicher.",
   "manuscript.visualize.successTitle": "Szenenbild fertig",
   "manuscript.visualize.title": "Szenen-Illustration",
-  "manuscript.zenMode.enter": "Zen-Modus aktivieren",
-  "manuscript.zenMode.exit": "Zen-Modus verlassen",
-  "manuscript.zenMode.label": "Zen-Modus"
+  "manuscript.zenMode.enter": "Fokusmodus starten",
+  "manuscript.zenMode.exit": "Fokusmodus beenden",
+  "manuscript.zenMode.label": "Fokus"
 }

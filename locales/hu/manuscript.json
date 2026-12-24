@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Új szakasz hozzáadása",
+  "manuscript.addSection": "Új fejezet",
   "manuscript.binder.addFolder": "Mappa",
   "manuscript.binder.addLink": "Web hivatkozás hozzáadása",
   "manuscript.binder.addNote": "Jegyzet",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Nyissa meg a kézirat mellett",
   "manuscript.binder.previewLoading": "Előnézet betöltése…",
   "manuscript.binder.previewUnavailable": "Az előnézet nem érhető el.",
-  "manuscript.binder.tab": "Kötőanyag",
+  "manuscript.binder.tab": "Kutatás",
   "manuscript.contentPlaceholder": "Írj tartalmat a {{title}}...",
   "manuscript.deleteSection": "Szakasz törlése",
   "manuscript.grammar.checkButton": "Ellenőrizze a nyelvtant és a stílust",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} min",
   "manuscript.inspector.regionAriaLabel": "A projekt részletei és az AI-asszisztens eszközök",
   "manuscript.inspector.statsTitle": "Szakasz statisztika",
-  "manuscript.inspector.title": "Ellenőr",
+  "manuscript.inspector.title": "Részletek",
   "manuscript.leftPanel.mobileBinder": "Res",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "Nyissa meg az oldalsávot",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Világok",
   "manuscript.navigator.largeManuscript": "Nagy kézirat ({{count}} jelenetek) – a virtuális görgetés aktív.",
   "manuscript.navigator.largeManuscriptDismiss": "Elvetés",
-  "manuscript.navigator.title": "Navigátor",
+  "manuscript.navigator.title": "Fejezetek",
   "manuscript.researchSplit.close": "Felosztás bezárása",
   "manuscript.researchSplit.empty": "Nincs rögzítve semmi.",
   "manuscript.researchSplit.linkHint": "A biztonság kedvéért egy új böngészőlapon nyílik meg.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Mentse el a szakasz pillanatképét",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — ellenőrzőpont",
   "manuscript.sectionHistory.title": "Szakasztörténet",
-  "manuscript.select": "Az írás megkezdéséhez válasszon ki egy részt a navigátorból.",
+  "manuscript.select": "Válassz egy fejezetet a listából az íráshoz.",
   "manuscript.spellcheck.applyFix": "Javítás alkalmazása",
   "manuscript.spellcheck.didYouMean": "úgy érted?",
   "manuscript.titlePlaceholder": "Szakasz címe",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Előnézet lent; teljes kép mentve a helyi tárhelyen.",
   "manuscript.visualize.successTitle": "A jelenet képe készen áll",
   "manuscript.visualize.title": "Jelenet illusztráció",
-  "manuscript.zenMode.enter": "Lépjen be a Zen módba",
-  "manuscript.zenMode.exit": "Lépjen ki a Zen módból",
-  "manuscript.zenMode.label": "Zen mód"
+  "manuscript.zenMode.enter": "Fókusz mód indítása",
+  "manuscript.zenMode.exit": "Kilépés a fókusz módból",
+  "manuscript.zenMode.label": "Fókusz"
 }
