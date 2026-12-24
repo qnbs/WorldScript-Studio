@@ -1,6 +1,7 @@
 // QNBS-v3: Progress tracker state is ephemeral session data + user goals.
 //          Persisted to localStorage so goals survive refresh but session resets cleanly.
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
 
 export interface WritingSessionLive {
   startedAt: number; // Date.now()
@@ -103,6 +104,10 @@ const progressTrackerSlice = createSlice({
   name: 'progressTracker',
   initialState: loadState,
   reducers: {
+    /** Another tab has stored newer goals or totals; a running session belongs to its own tab. */
+    takeOverStored(state, action: PayloadAction<Partial<ProgressTrackerState>>) {
+      return { ...state, ...action.payload, activeSession: state.activeSession };
+    },
     startSession(state, action: PayloadAction<number>) {
       state.activeSession = {
         startedAt: Date.now(),
@@ -157,21 +162,17 @@ export const selectTotalWordsAllTime = (state: { progressTracker: ProgressTracke
   state.progressTracker.totalWordsAllTime;
 
 // ── Persistence middleware ────────────────────────────────────────────────────
-import type { Middleware } from '@reduxjs/toolkit';
-
-export const progressTrackerPersistenceMiddleware: Middleware<unknown, unknown> =
-  (storeAPI) => (next) => (action) => {
-    const result = next(action);
-    const actionType = (action as { type?: string }).type;
-    if (typeof actionType === 'string' && actionType.startsWith('progressTracker/')) {
-      try {
-        const state = storeAPI.getState() as { progressTracker: ProgressTrackerState };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progressTracker));
-      } catch {
-        // localStorage may be unavailable
-      }
-    }
-    return result;
-  };
+export const progressTrackerPersistenceMiddleware = createSharedSlicePersistence({
+  name: 'progressTracker',
+  read: () => localStorage.getItem(STORAGE_KEY),
+  takeOver: (stored) => {
+    const parsed = parseRecord(stored);
+    return parsed ? progressTrackerActions.takeOverStored(parsed) : null;
+  },
+  write: (state) => {
+    const { progressTracker } = state as { progressTracker: ProgressTrackerState };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progressTracker));
+  },
+});
 
 export default progressTrackerSlice.reducer;

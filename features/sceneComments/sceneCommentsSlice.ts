@@ -7,6 +7,7 @@ import {
   type PayloadAction,
 } from '@reduxjs/toolkit';
 import type { CommentReply, SceneComment } from '../../types';
+import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
 
 const commentsAdapter = createEntityAdapter<SceneComment>();
 
@@ -34,6 +35,10 @@ const sceneCommentsSlice = createSlice({
   name: 'sceneComments',
   initialState: loadState,
   reducers: {
+    /** Another tab has stored newer comments. */
+    takeOverStored(state, action: PayloadAction<SceneComment[]>) {
+      commentsAdapter.setAll(state.comments, action.payload);
+    },
     addComment(state, action: PayloadAction<SceneComment>) {
       commentsAdapter.addOne(state.comments, action.payload);
     },
@@ -91,22 +96,18 @@ export const selectUnresolvedCountBySection = (sectionId: string) =>
   );
 
 // ── Persistence middleware ────────────────────────────────────────────────────
-import type { Middleware } from '@reduxjs/toolkit';
-
-export const sceneCommentsPersistenceMiddleware: Middleware<unknown, unknown> =
-  (storeAPI) => (next) => (action) => {
-    const result = next(action);
-    const actionType = (action as { type?: string }).type;
-    if (typeof actionType === 'string' && actionType.startsWith('sceneComments/')) {
-      try {
-        const state = storeAPI.getState() as { sceneComments: SceneCommentsState };
-        const comments = commentsSelectors.selectAll(state.sceneComments.comments);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ comments }));
-      } catch {
-        // localStorage may be unavailable
-      }
-    }
-    return result;
-  };
+export const sceneCommentsPersistenceMiddleware = createSharedSlicePersistence({
+  name: 'sceneComments',
+  read: () => localStorage.getItem(STORAGE_KEY),
+  takeOver: (stored) => {
+    const comments = parseRecord(stored)?.['comments'];
+    return Array.isArray(comments) ? sceneCommentsActions.takeOverStored(comments) : null;
+  },
+  write: (state) => {
+    const { sceneComments } = state as { sceneComments: SceneCommentsState };
+    const comments = commentsSelectors.selectAll(sceneComments.comments);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ comments }));
+  },
+});
 
 export default sceneCommentsSlice.reducer;

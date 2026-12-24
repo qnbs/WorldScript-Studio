@@ -4,7 +4,8 @@
  *          Follows proForgeSlice.ts patterns exactly. NOT wrapped with redux-undo.
  */
 
-import { createSlice, type Middleware, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
 import type {
   DatasetEntry,
   LoraActiveView,
@@ -48,6 +49,11 @@ const loraSlice = createSlice({
   name: 'lora',
   initialState,
   reducers: {
+    /** Another tab has stored newer adapters, runs or choices. */
+    takeOverStored(state, action: PayloadAction<Partial<LoraState>>) {
+      return { ...state, ...action.payload };
+    },
+
     // -----------------------------------------------------------------------
     // Navigation
     // -----------------------------------------------------------------------
@@ -291,35 +297,27 @@ export default loraSlice.reducer;
 
 const LORA_STORAGE_KEY = 'worldscript-lora';
 
-type StateWithLora = { lora: LoraState };
-
-// QNBS-v3: State typed as unknown (Redux store constraint); cast inside where lora shape is needed.
-export const loraPersistenceMiddleware: Middleware<Record<string, never>, unknown> =
-  (store) => (next) => (action) => {
-    const result = next(action);
-    const act = action as Record<string, unknown>;
-    if (
-      typeof act['type'] === 'string' &&
-      act['type'].startsWith('lora/') &&
-      !act['type'].includes('trainingProgress') // skip high-frequency updates
-    ) {
-      try {
-        const state = store.getState() as StateWithLora;
-        const toPersist: Partial<LoraState> = {
-          adapters: state.lora.adapters,
-          activeAdapterId: state.lora.activeAdapterId,
-          runHistory: state.lora.runHistory,
-          selectedPresetId: state.lora.selectedPresetId,
-          selectedBaseModel: state.lora.selectedBaseModel,
-          onboardingDismissed: state.lora.onboardingDismissed,
-        };
-        localStorage.setItem(LORA_STORAGE_KEY, JSON.stringify(toPersist));
-      } catch {
-        // localStorage quota exceeded — not critical
-      }
-    }
-    return result;
-  };
+export const loraPersistenceMiddleware = createSharedSlicePersistence({
+  name: 'lora',
+  read: () => localStorage.getItem(LORA_STORAGE_KEY),
+  takeOver: (stored) => {
+    const parsed = parseRecord(stored);
+    return parsed ? loraSlice.actions.takeOverStored(parsed) : null;
+  },
+  write: (state) => {
+    const { lora } = state as { lora: LoraState };
+    const toPersist: Partial<LoraState> = {
+      adapters: lora.adapters,
+      activeAdapterId: lora.activeAdapterId,
+      runHistory: lora.runHistory,
+      selectedPresetId: lora.selectedPresetId,
+      selectedBaseModel: lora.selectedBaseModel,
+      onboardingDismissed: lora.onboardingDismissed,
+    };
+    localStorage.setItem(LORA_STORAGE_KEY, JSON.stringify(toPersist));
+  },
+  skip: (type) => type.includes('trainingProgress'),
+});
 
 export function loadPersistedLoraState(): Partial<LoraState> | null {
   try {

@@ -1,5 +1,6 @@
-import { createSlice, type Middleware, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { DUCKDB_ANALYTICS_AVAILABLE } from '../../services/duckdb/duckdbAvailability';
+import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
 import { loadFeatureFlags, saveFeatureFlags } from './featureFlagsStorage';
 
 export interface FeatureFlagsState {
@@ -247,17 +248,13 @@ export const selectEnableLocalFirstSync = (state: { featureFlags: FeatureFlagsSt
 export const selectEnableBrowserOllama = (state: { featureFlags: FeatureFlagsState }) =>
   state.featureFlags.enableBrowserOllama;
 
-export const featureFlagsPersistenceMiddleware: Middleware<unknown, unknown> =
-  (storeAPI) => (next) => (action) => {
-    const result = next(action);
-    const actionType = (action as { type?: string }).type;
-
-    if (typeof actionType === 'string' && actionType.startsWith('featureFlags/')) {
-      const state = storeAPI.getState() as { featureFlags: FeatureFlagsState };
-      saveFeatureFlagsState(state.featureFlags);
-    }
-
-    return result;
-  };
+export const featureFlagsPersistenceMiddleware = createSharedSlicePersistence({
+  name: 'featureFlags',
+  read: loadFeatureFlags,
+  takeOver: (stored) =>
+    parseRecord(stored) ? featureFlagsActions.setFeatureFlags(loadFeatureFlagsState()) : null,
+  write: (state) =>
+    saveFeatureFlagsState((state as { featureFlags: FeatureFlagsState }).featureFlags),
+});
 
 export default featureFlagsSlice.reducer;
