@@ -10,12 +10,26 @@ import { storageService } from '../../services/storageService';
 import type { ProjectSnapshot, StoryProject, View } from '../../types';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { BackupStatus } from './BackupStatus';
 
 export const SETTINGS_CATEGORY_STORAGE_KEY = 'worldscript-settings-category';
 
 export interface BackupQuickActionsCardProps {
   onNavigate: (view: View) => void;
 }
+
+const LatestSnapshot: FC<{ snapshot: ProjectSnapshot | null }> = ({ snapshot }) => {
+  const { t } = useTranslation();
+  if (!snapshot) return null;
+  return (
+    <p className="text-xs text-[var(--sc-text-muted)]">
+      {t('dashboard.backup.latestSnapshot', {
+        name: snapshot.name || t('dashboard.backup.unnamedSnapshot'),
+        date: new Date(snapshot.date).toLocaleString(),
+      })}
+    </p>
+  );
+};
 
 export const BackupQuickActionsCard: FC<BackupQuickActionsCardProps> = ({ onNavigate }) => {
   const { t } = useTranslation();
@@ -91,14 +105,8 @@ export const BackupQuickActionsCard: FC<BackupQuickActionsCardProps> = ({ onNavi
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-[var(--sc-text-secondary)]">{t('dashboard.backup.hint')}</p>
-        {latestSnapshot && (
-          <p className="text-xs text-[var(--sc-text-muted)]">
-            {t('dashboard.backup.latestSnapshot', {
-              name: latestSnapshot.name || t('dashboard.backup.unnamedSnapshot'),
-              date: new Date(latestSnapshot.date).toLocaleString(),
-            })}
-          </p>
-        )}
+        <LatestSnapshot snapshot={latestSnapshot} />
+        <BackupStatus projectId={project?.id} />
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={handleExport}>
             {t('dashboard.backup.exportJson')}

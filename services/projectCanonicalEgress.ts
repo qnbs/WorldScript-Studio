@@ -10,6 +10,7 @@
 
 import type { ProjectData } from '../features/project/projectSlice';
 import type { StoryProject } from '../types';
+import { noteProjectExported } from './backupReminder';
 import { isReplacementPending, replacementCarrierFor } from './editorProjectGeneration';
 import { buildInitialCanonicalRaw } from './projectAutosaveCanonicalWriter';
 import { buildAutosaveOwnedProjectEdit } from './projectAutosaveEditBridge';
@@ -118,6 +119,7 @@ export async function downloadCanonicalProjectExport(
 ): Promise<boolean> {
   // QNBS-v3 (#553 a1): one failure contract for loading and for the browser download itself — any error reports through onRefused and resolves false, and a created object URL is always revoked.
   let url: string | undefined;
+  const readAt = Date.now();
   try {
     const raw = await loadCanonicalEgressRaw(projectId, project);
     url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
@@ -125,6 +127,7 @@ export async function downloadCanonicalProjectExport(
     link.download = `${project.title.replace(/\s+/g, '_')}_backup.json`;
     link.href = url;
     link.click();
+    noteProjectExported(projectId, readAt);
     return true;
   } catch (error) {
     onRefused(error);

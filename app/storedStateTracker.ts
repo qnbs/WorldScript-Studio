@@ -54,6 +54,10 @@ export function noteHydratedState(state: RootState): void {
   storedSettings = state.settings;
 }
 
+/** Whether the project itself (not the settings) differs from what is known to be stored. */
+export const isProjectEdited = (state: RootState): boolean =>
+  storedProject !== null && !sameProject(storedProject, projectSlices(state));
+
 export function storedVerdict(state: RootState): StoredVerdict {
   if (storedProject === null || storedSettings === null) return 'unknown';
   const stored =
