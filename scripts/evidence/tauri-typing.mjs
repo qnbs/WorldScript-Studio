@@ -1,0 +1,184 @@
+// Evidence only, never merged (#1520): the packaged Tauri app with a chapter of 15,000 words, measured like probes/qt/editor.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const [application, outDir, label] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const isWindows = process.platform === 'win32';
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const middle = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+async function call(method, path, body) {
+  const response = await fetch(`http://127.0.0.1:4444${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await response.json();
+  if (!response.ok)
+    throw new Error(
+      `${method} ${path} -> ${response.status} ${JSON.stringify(json).slice(0, 600)}`,
+    );
+  return json.value;
+}
+
+/** Start time and memory of the app and everything it started. */
+function processes() {
+  if (isWindows) {
+    const script = `$all = Get-CimInstance Win32_Process; $app = $all | Where-Object { $_.ExecutablePath -eq '${application}' } | Select-Object -First 1
+      $ids = @($app.ProcessId); do { $n = $ids.Count; $ids = @($all | Where-Object { $ids -contains $_.ProcessId -or $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) } while ($ids.Count -ne $n)
+      $sum = (Get-Process -Id $ids -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum
+      $start = [DateTimeOffset](Get-Process -Id $app.ProcessId).StartTime
+      @{ memoryMb = $sum / 1MB; startedAt = $start.ToUnixTimeMilliseconds(); count = $ids.Count } | ConvertTo-Json`;
+    return JSON.parse(
+      execFileSync('pwsh', ['-NoProfile', '-Command', script], { encoding: 'utf8' }),
+    );
+  }
+  const script = `
+import json,os,subprocess
+app=int(subprocess.check_output(['pgrep','-xo','worldscript-stu']).split()[0])
+parent={}
+for p in filter(str.isdigit,os.listdir('/proc')):
+    try: parent[int(p)]=int(open(f'/proc/{p}/stat').read().rsplit(')',1)[1].split()[1])
+    except OSError: pass
+ids={app}
+while True:
+    more={p for p,q in parent.items() if q in ids}|ids
+    if more==ids: break
+    ids=more
+pss=0
+for p in ids:
+    out=subprocess.run(['sudo','cat',f'/proc/{p}/smaps_rollup'],capture_output=True,text=True).stdout
+    pss+=sum(int(l.split()[1]) for l in out.splitlines() if l.startswith('Pss:'))
+ticks=int(open(f'/proc/{app}/stat').read().rsplit(')',1)[1].split()[19])
+boot=[int(l.split()[1]) for l in open('/proc/stat') if l.startswith('btime')][0]
+import time
+boot=time.time()-float(open('/proc/uptime').read().split()[0])
+print(json.dumps({'memoryMb':pss/1024,'startedAt':(boot+ticks/os.sysconf('SC_CLK_TCK'))*1000,'count':len(ids)}))`;
+  return JSON.parse(execFileSync('python3', ['-c', script], { encoding: 'utf8' }));
+}
+
+const SENTENCE =
+  'Um drei Uhr hätte das Watt wieder unter Wasser stehen müssen, doch der Schlick lag grau und glänzend da, und kein einziger Priel füllte sich.'.split(
+    ' ',
+  );
+const words = Array.from({ length: 15_000 }, (_, i) => SENTENCE[i % SENTENCE.length]);
+const paragraphs = [];
+for (let i = 0; i < words.length; i += 60) paragraphs.push(words.slice(i, i + 60).join(' '));
+const chapter = paragraphs.join(' \n\n');
+
+const inApp = {
+  firstPicture: `const e = performance.getEntriesByName('first-contentful-paint')[0]; return e ? performance.timeOrigin + e.startTime : null;`,
+  click: `const [texts] = arguments; const all = [...document.querySelectorAll('button, a')].filter((b) => b.offsetParent);
+    const hit = all.find((b) => texts.some((t) => (b.getAttribute('aria-label') ?? b.textContent).trim().toLowerCase().startsWith(t.toLowerCase())));
+    if (hit) hit.click(); return hit ? true : all.map((b) => (b.getAttribute('aria-label') ?? b.textContent).trim()).slice(0, 40);`,
+  fill: `const [text] = arguments; const f = document.querySelector('[data-testid=manuscript-editor-textarea]'); if (!f) return false;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(f, text);
+    f.dispatchEvent(new Event('input', { bubbles: true })); return true;`,
+  // The visible letters are in the layer behind the field, so a key counts as shown when that layer has it and a frame followed.
+  type: `const [share, keys, count, done] = arguments; (async () => {
+    const f = document.querySelector('[data-testid=manuscript-editor-textarea]'); const mirror = document.querySelector('[data-testid=manuscript-editor-mirror]');
+    const frame = () => new Promise((r) => requestAnimationFrame(r)); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const afterPaint = () => new Promise((r) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }));
+    f.focus(); const at = Math.round(share * f.value.length); f.setSelectionRange(at, at); await wait(1500);
+    const times = [];
+    for (let i = 0; i < count; i++) {
+      const key = keys[i % keys.length]; const before = mirror.textContent.length; const start = performance.now();
+      document.execCommand('insertText', false, key);
+      while (mirror.textContent.length === before) { if (performance.now() - start > 5000) return done('never shown at key ' + i); await frame(); }
+      await afterPaint(); times.push(performance.now() - start); await wait(25);
+    }
+    times.sort((a, b) => a - b); const q = (s) => times[Math.floor(s * (times.length - 1))];
+    done({ median: q(0.5), p95: q(0.95), max: times.at(-1), keys: count });
+  })().catch((e) => done('error: ' + e));`,
+};
+
+async function run(index) {
+  const caps = { alwaysMatch: { 'tauri:options': { application } } };
+  const { sessionId } = await call('POST', '/session', { capabilities: caps });
+  const js = (script, ...args) =>
+    call('POST', `/session/${sessionId}/execute/sync`, { script, args });
+  const jsLater = (script, ...args) =>
+    call('POST', `/session/${sessionId}/execute/async`, { script, args });
+  const picture = async (name) =>
+    writeFileSync(
+      `${outDir}/${name}.png`,
+      Buffer.from(await call('GET', `/session/${sessionId}/screenshot`), 'base64'),
+    );
+  const click = async (...texts) => {
+    let seen;
+    for (let i = 0; i < 40; i++) {
+      seen = await js(inApp.click, texts);
+      if (seen === true) return;
+      await sleep(500);
+    }
+    await picture(`stuck-${index}`);
+    throw new Error(`no button ${texts}: ${JSON.stringify(seen)}`);
+  };
+  try {
+    await call('POST', `/session/${sessionId}/timeouts`, { script: 120_000 });
+    let shownAt = null;
+    for (let i = 0; i < 40 && !shownAt; i++) {
+      shownAt = await js(inApp.firstPicture);
+      await sleep(250);
+    }
+    await sleep(4000);
+    const empty = processes();
+    if (index === 0) {
+      await click(
+        'Create New Project',
+        'Create a new project',
+        'New Project',
+        'Start a new',
+        'Neues Projekt',
+      );
+      await click('Blank', 'Start with a blank', 'Leer');
+      await sleep(3000);
+    }
+    await click('Manuscript', 'Manuskript');
+    await sleep(2000);
+    if (!(await js(inApp.fill, chapter))) throw new Error('no editor');
+    await sleep(6000);
+    const loaded = processes();
+    const typingMs = {};
+    for (const [place, share] of [
+      ['end', 1],
+      ['middle', 0.5],
+      ['start', 0],
+    ]) {
+      typingMs[place] = await jsLater(inApp.type, share, 'Größe über Äcker, süße Öfen ', 84);
+      if (typeof typingMs[place] === 'string') throw new Error(`${place}: ${typingMs[place]}`);
+    }
+    await picture(`tauri-${index + 1}`);
+    await sleep(3000);
+    return {
+      startMs: shownAt - empty.startedAt,
+      processes: loaded.count,
+      typingMs,
+      memoryMb: { empty: empty.memoryMb, loaded: loaded.memoryMb, typed: processes().memoryMb },
+    };
+  } finally {
+    await call('DELETE', `/session/${sessionId}`).catch(() => undefined);
+    await sleep(2000);
+  }
+}
+
+const runs = [];
+for (let i = 0; i < 3; i++) runs.push(await run(i));
+writeFileSync(`${outDir}/result.json`, JSON.stringify(runs, null, 2));
+const m = (pick) => middle(runs.map(pick));
+const line = (place, name) =>
+  `| Key to finished picture, ${name} of the chapter | ${m((r) => r.typingMs[place].median).toFixed(1)} ms, 95 of 100 under ${m((r) => r.typingMs[place].p95).toFixed(1)} ms, worst ${m((r) => r.typingMs[place].max).toFixed(1)} ms |`;
+const table = [
+  `### Tauri app 1.29.12 with 15,000 words: ${label}`,
+  '',
+  '| Measured (middle of three runs) | Result |',
+  '| --- | --- |',
+  `| Start until the first picture | ${m((r) => r.startMs).toFixed(0)} ms |`,
+  line('start', 'start'),
+  line('middle', 'middle'),
+  line('end', 'end'),
+  `| Memory: open, with the chapter, after typing | ${m((r) => r.memoryMb.empty).toFixed(0)}, ${m((r) => r.memoryMb.loaded).toFixed(0)}, ${m((r) => r.memoryMb.typed).toFixed(0)} MB in ${runs[0].processes} processes |`,
+  '',
+].join('\n');
+console.log(table);
