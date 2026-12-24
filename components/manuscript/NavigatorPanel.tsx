@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { FC } from 'react';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 
 const LARGE_MANUSCRIPT_THRESHOLD = 500;
 
@@ -8,8 +8,28 @@ import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 
+interface WrittenSection {
+  id: string;
+  title: string;
+  content?: string;
+}
+
+// QNBS-v3: a section object is replaced when it changes, so its count can be kept with it; typing recounts one chapter, not the book.
+const wordCounts = new WeakMap<WrittenSection, number>();
+
+function countWords(section: WrittenSection): number {
+  const known = wordCounts.get(section);
+  if (known !== undefined) return known;
+  const words = section.content?.match(/\S+/g)?.length ?? 0;
+  wordCounts.set(section, words);
+  return words;
+}
+
+const formatCount = (count: number) =>
+  count.toLocaleString(document.documentElement.lang || undefined);
+
 interface NavigatorItemProps {
-  section: { id: string; title: string };
+  section: WrittenSection;
   index: number;
   isActive: boolean;
   isDragging: boolean;
@@ -38,37 +58,49 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
     onDelete,
     t,
   }) => {
-    // QNBS-v3: <li> removed — the virtualizer wrapper <li> in NavigatorPanel is the real list item.
-    //          Rendering <li> inside a virtualizer <div> caused axe `list`+`listitem` violations.
-    // QNBS-v3: Outer element is a div with role="button" to avoid nested <button> violation.
+    const wordsId = useId();
+    // QNBS-v3: the row in StoryNavigator is the list item; a second <li> here broke the list for screen readers.
     return (
-      // biome-ignore lint/a11y/useSemanticElements: intentional div+role=button to prevent nested button DOM violation; move/delete buttons must be separate interactive elements
       <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onSelect(section.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelect(section.id);
-          }
-        }}
-        aria-label={t('outline.selectSection', { title: section.title })}
-        className={`group relative rounded-md cursor-pointer py-1.5 pr-2 min-h-[44px] md:min-h-0 flex items-center justify-between text-left transition-all duration-200 w-full before:absolute before:left-0 before:inset-y-1 before:w-0.5 before:rounded-full before:bg-[var(--sc-accent)] before:transition-opacity before:duration-200 ${isActive ? 'pl-3 bg-[var(--nav-background-active)] text-[var(--nav-text-active)] before:opacity-100' : 'pl-2 hover:bg-[var(--nav-background-hover)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)] before:opacity-0'} ${isDragging ? 'opacity-60 scale-[1.02] shadow-sc-xl' : ''}`}
+        className={`group relative rounded-md cursor-pointer py-2 pe-2.5 min-h-touch flex items-center gap-2 text-start transition-all duration-200 w-full ps-2.5 ${isActive ? 'bg-[var(--nav-background-active)] text-[var(--nav-text-active)]' : 'hover:bg-[var(--nav-background-hover)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'} ${isDragging ? 'opacity-60 scale-[1.02] shadow-sc-xl' : ''}`}
       >
         <span
-          className={`text-sm flex-grow truncate mr-2 ${isActive ? 'font-semibold tracking-tight' : 'font-medium'}`}
+          aria-hidden="true"
+          className="w-6 flex-shrink-0 self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)]"
         >
-          {section.title}
+          {index + 1}
+        </span>
+        {/* QNBS-v3: only the title is the button, so its spoken name matches what it shows; before: stretches the click over the whole row. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: Firefox does not start dragging the row from a real <button>. */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onSelect(section.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelect(section.id);
+            }
+          }}
+          aria-label={t('outline.selectSection', { title: section.title })}
+          aria-describedby={wordsId}
+          aria-current={isActive ? 'true' : undefined}
+          className={`flex min-w-0 flex-grow items-center self-stretch text-sm before:absolute before:inset-0 before:rounded-md focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-[var(--sc-ring-focus)] ${isActive ? 'font-semibold' : ''}`}
+        >
+          <span className="min-w-0 break-words hyphens-auto">{section.title}</span>
+        </div>
+        <span
+          id={wordsId}
+          className="hidden self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)] md:inline"
+        >
+          {formatCount(countWords(section))}
+          <span className="sr-only"> {t('common.words')}</span>
         </span>
         {/* QNBS-v3: Always visible on touch devices (no hover); hidden until hover on pointer devices. */}
-        <div className="flex-shrink-0 flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+        <div className="relative z-10 flex-shrink-0 flex items-center opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:end-1 md:pointer-fine:top-1 md:pointer-fine:rounded-sc-md md:pointer-fine:bg-[var(--sc-surface-overlay)] md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveUp(index);
-            }}
+            onClick={() => onMoveUp(index)}
             disabled={isFirst}
             className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-surface-raised)] disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
             title={t('common.moveUp')}
@@ -78,10 +110,7 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveDown(index);
-            }}
+            onClick={() => onMoveDown(index)}
             disabled={isLast}
             className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-surface-raised)] disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
             title={t('common.moveDown')}
@@ -92,10 +121,7 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
           {canDelete && (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(section.id);
-              }}
+              onClick={() => onDelete(section.id)}
               className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] focus-visible:ring-2 focus-visible:ring-[var(--sc-danger-fg)]"
               title={t('manuscript.deleteSection')}
               aria-label={t('manuscript.deleteSection')}
@@ -179,6 +205,7 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
     const sections = Array.isArray(manuscript) ? manuscript : [];
     const scrollRef = useRef<HTMLUListElement>(null);
     const [isLargeNoticeVisible, setIsLargeNoticeVisible] = useState(true);
+    const totalWords = sections.reduce((sum, section) => sum + countWords(section), 0);
     const isLargeManuscript = sections.length >= LARGE_MANUSCRIPT_THRESHOLD;
     const virtualizer = useVirtualizer({
       count: sections.length,
@@ -255,11 +282,19 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
             );
           })}
         </ul>
-        <div className="p-3 border-t border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]/50">
-          <Button onClick={handleAddSection} variant="secondary" className="w-full justify-center">
-            <Icon name="plus" size="sm" className="me-2" />
+        <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-3 border-t border-[var(--sc-border-subtle)] px-2 py-1.5">
+          <Button
+            onClick={handleAddSection}
+            variant="ghost"
+            size="sm"
+            className="!min-h-touch font-semibold"
+          >
+            <Icon name="plus" size="sm" className="me-2" aria-hidden />
             {t('manuscript.addSection')}
           </Button>
+          <span className="px-2 text-xs tabular-nums text-[var(--sc-text-secondary)]">
+            {formatCount(totalWords)} {t('common.words')}
+          </span>
         </div>
       </div>
     );

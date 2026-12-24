@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Lägg till nytt avsnitt",
+  "manuscript.addSection": "Nytt kapitel",
   "manuscript.binder.addFolder": "Mapp",
   "manuscript.binder.addLink": "Lägg till webblänk",
   "manuscript.binder.addNote": "Notera",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Öppen bredvid manuskriptet",
   "manuscript.binder.previewLoading": "Laddar förhandsgranskning...",
   "manuscript.binder.previewUnavailable": "Förhandsgranskning inte tillgänglig.",
-  "manuscript.binder.tab": "Bindemedel",
+  "manuscript.binder.tab": "Research",
   "manuscript.contentPlaceholder": "Skriv innehåll för {{title}}...",
   "manuscript.deleteSection": "Ta bort avsnitt",
   "manuscript.grammar.checkButton": "Kontrollera grammatik och stil",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} min",
   "manuscript.inspector.regionAriaLabel": "Projektdetaljer och AI-assistentverktyg",
   "manuscript.inspector.statsTitle": "Sektionsstatistik",
-  "manuscript.inspector.title": "Inspektör",
+  "manuscript.inspector.title": "Detaljer",
   "manuscript.leftPanel.mobileBinder": "Res",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "Öppna sidofältet",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Världar",
   "manuscript.navigator.largeManuscript": "Stort manuskript ({{count}} scener) — virtuell rullning aktiv.",
   "manuscript.navigator.largeManuscriptDismiss": "Avfärda",
-  "manuscript.navigator.title": "Navigatör",
+  "manuscript.navigator.title": "Kapitel",
   "manuscript.researchSplit.close": "Stäng split",
   "manuscript.researchSplit.empty": "Inget fastnat.",
   "manuscript.researchSplit.linkHint": "Öppnas i en ny webbläsarflik för säkerhet.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Spara ögonblicksbild av avsnitt",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — kontrollpunkt",
   "manuscript.sectionHistory.title": "Sektionshistorik",
-  "manuscript.select": "Välj ett avsnitt från navigatorn för att börja skriva.",
+  "manuscript.select": "Välj ett kapitel i listan för att börja skriva.",
   "manuscript.spellcheck.applyFix": "Använd Fix",
   "manuscript.spellcheck.didYouMean": "Menade du?",
   "manuscript.titlePlaceholder": "Avsnittsrubrik",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Förhandsgranska nedan; hela bilden sparas i lokal lagring.",
   "manuscript.visualize.successTitle": "Scenbild redo",
   "manuscript.visualize.title": "Scen illustration",
-  "manuscript.zenMode.enter": "Gå in i Zen-läge",
-  "manuscript.zenMode.exit": "Avsluta Zen-läget",
-  "manuscript.zenMode.label": "Zen-läge"
+  "manuscript.zenMode.enter": "Starta fokusläget",
+  "manuscript.zenMode.exit": "Avsluta fokusläget",
+  "manuscript.zenMode.label": "Fokus"
 }
