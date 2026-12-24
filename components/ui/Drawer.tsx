@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from '../../hooks/useTranslation';
 import { Icon } from './Icon';
 
@@ -19,6 +19,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   position = 'left',
 }) => {
   const { t } = useTranslation();
+  const titleId = useId();
   const drawerRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
 
@@ -103,9 +104,10 @@ export const Drawer: React.FC<DrawerProps> = ({
   // QNBS-v3: Logical properties (start-0/end-0) instead of left-0/right-0 for RTL readiness.
   const drawerContainerClasses = `fixed top-0 h-full w-4/5 max-w-sm bg-[var(--sc-surface-base)] z-50 shadow-2xl flex flex-col transition-transform duration-sc-normal ease-sc-standard border-[var(--sc-border-subtle)] ${position === 'left' ? 'start-0 border-e' : 'end-0 border-s'}`;
 
+  // QNBS-v3: a shift does not turn around by itself in Arabic, Hebrew and Persian; without rtl: a closed drawer would lie over the text.
   const transformClass = {
-    left: isOpen ? 'translate-x-0' : '-translate-x-full',
-    right: isOpen ? 'translate-x-0' : 'translate-x-full',
+    left: isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full',
+    right: isOpen ? 'translate-x-0' : 'translate-x-full rtl:-translate-x-full',
   };
 
   return (
@@ -117,10 +119,11 @@ export const Drawer: React.FC<DrawerProps> = ({
         className={`${drawerContainerClasses} ${transformClass[position]}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="drawer-title"
+        aria-labelledby={titleId}
+        inert={!isOpen}
       >
         <div className="flex items-center justify-between p-4 border-b border-[var(--sc-border-subtle)] flex-shrink-0">
-          <h2 id="drawer-title" className="text-xl font-semibold text-[var(--sc-text-primary)]">
+          <h2 id={titleId} className="text-xl font-semibold text-[var(--sc-text-primary)]">
             {title}
           </h2>
           <button

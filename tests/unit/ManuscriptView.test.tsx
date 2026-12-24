@@ -240,5 +240,14 @@ describe('ManuscriptView', () => {
       expect(baseContextValue.setActiveSectionId).toHaveBeenCalledWith('m1');
       expect(screen.queryByText('Chapter 1')).toBeNull();
     });
+
+    it('keeps the closed drawers apart, out of reach and outside the text in every direction', () => {
+      renderAt(820);
+      const drawers = screen.getAllByRole('dialog');
+      expect(new Set(drawers.map((d) => d.getAttribute('aria-labelledby'))).size).toBe(2);
+      expect(drawers.map((d) => d.hasAttribute('inert'))).toEqual([true, true]);
+      expect(drawers[0]).toHaveClass('-translate-x-full', 'rtl:translate-x-full');
+      expect(drawers[1]).toHaveClass('translate-x-full', 'rtl:-translate-x-full');
+    });
   });
 });
