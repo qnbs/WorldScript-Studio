@@ -15,6 +15,8 @@ export interface InitStorageResult {
   success: boolean;
   /** Whether a legacy worldscript-db migration was performed. */
   migrated: boolean;
+  /** What went wrong when success === false. */
+  cause?: unknown;
   /** Human-readable error message when success === false. */
   error?: string;
 }
@@ -27,7 +29,7 @@ function formatStorageError(err: unknown): string {
       return 'Database is in an invalid state. Please reload the page.';
     if (err.name === 'AbortError') return 'Database open was aborted.';
     if (err.name === 'VersionError')
-      return 'Database schema mismatch. Try clearing site data in browser settings.';
+      return 'The database was updated by a newer app version. Reload the page.';
   }
   if (err instanceof Error) return err.message;
   return 'Unknown storage error.';
@@ -97,7 +99,7 @@ export async function initializeStorage(): Promise<InitStorageResult> {
     return { success: true, migrated: false };
   } catch (err) {
     logger.error('dbInitialization: initializeStorage failed', err);
-    return { success: false, migrated: false, error: formatStorageError(err) };
+    return { success: false, migrated: false, cause: err, error: formatStorageError(err) };
   }
 }
 

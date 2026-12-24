@@ -8,17 +8,22 @@ import { getStartupRecoveryActions } from './startupRecoveryPolicy';
 import { storageService } from './storageService';
 
 // QNBS-v3: keep startup recovery render decisions testable so destructive reset stays bound to backend provenance.
-export async function renderStorageInitializationFailure(root: Root): Promise<void> {
+export async function renderStorageInitializationFailure(
+  root: Root,
+  cause?: unknown,
+): Promise<void> {
   const copy = await loadStorageErrorCopy();
+  const { canReset } = getStartupRecoveryActions(cause, 'indexeddb');
+  const reset = async () => {
+    await resetAllDatabases();
+    window.location.reload();
+  };
   root.render(
     <React.StrictMode>
       <StorageErrorScreen
         copy={copy}
         failureKind="storage"
-        onReset={async () => {
-          await resetAllDatabases();
-          window.location.reload();
-        }}
+        {...(canReset ? { onReset: reset } : {})}
       />
     </React.StrictMode>,
   );

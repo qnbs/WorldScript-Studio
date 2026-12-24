@@ -79,6 +79,18 @@ describe('dbInitialization', () => {
       expect(result.error).toBeTruthy();
     });
 
+    it('asks for a reload and never for deleting data when the database is newer', async () => {
+      const err = new DOMException('requested version is lower', 'VersionError');
+      mockInitDB.mockRejectedValue(err);
+      const { initializeStorage } = await import('../../services/dbInitialization');
+
+      const result = await initializeStorage();
+
+      expect(result.cause).toBe(err);
+      expect(result.error).toMatch(/reload/i);
+      expect(result.error).not.toMatch(/clear|delete/i);
+    });
+
     it('returns failure with error.message for generic Error', async () => {
       mockInitDB.mockRejectedValue(new Error('disk full'));
       const { initializeStorage } = await import('../../services/dbInitialization');
