@@ -572,6 +572,30 @@ describe('saveAutosaveSnapshotCanonical replacement (#553 a10)', () => {
     expect(raw).not.toContain('A-only');
   });
 
+  it('an import into an empty profile keeps the data this version does not know', async () => {
+    const authority = new IdbProjectCanonicalAuthority();
+    const imported = snapshot({
+      title: 'Imported',
+      characters: { ids: [], entities: {} },
+      worlds: { ids: [], entities: {} },
+    });
+    const carrier = JSON.stringify({
+      ...JSON.parse(buildInitialCanonicalRaw(imported)),
+      futureOnly: { kept: true },
+    });
+
+    const result = await saveAutosaveSnapshotCanonical(imported, authority, {
+      replacement: true,
+      replacementRaw: carrier,
+    });
+
+    expect(result.status).toBe('CREATED');
+    expect(JSON.parse((await storedProject(authority)).raw)).toMatchObject({
+      title: 'Imported',
+      futureOnly: { kept: true },
+    });
+  });
+
   it('fails closed when the restore carrier cannot take the editor edit', async () => {
     const authority = new IdbProjectCanonicalAuthority();
     await seedProjectRecord(authority, { data: predecessorA });
