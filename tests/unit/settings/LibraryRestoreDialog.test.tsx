@@ -136,6 +136,8 @@ describe('LibraryRestoreDialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: `${KEY}.restore` }));
     expect(await screen.findByRole('alert')).toHaveTextContent(`${KEY}.errorNotKept`);
     expect(dispatch).not.toHaveBeenCalled();
+    // The promise to keep the open text must go once it cannot be held.
+    expect(screen.queryByText(`${KEY}.replaceHint`)).toBeNull();
 
     fireEvent.click(button('restoreAnyway'));
     await waitFor(() => expect(dispatch).toHaveBeenCalled());

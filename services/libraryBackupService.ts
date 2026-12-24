@@ -180,13 +180,62 @@ export function illustratedEntityIds(project: StoredStoryProject | null): string
   return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
 }
 
-async function collectImages(project: StoredStoryProject | null): Promise<LibraryImageEntry[]> {
+interface ProjectSource {
+  projectId: string;
+  project: StoredStoryProject | null;
+}
+
+// QNBS-v3: a desktop project folder can be named differently from the id inside the project, and pictures may lie under either; these reads never change who owns a picture.
+async function findOwnImage(id: string, source: ProjectSource): Promise<string | null> {
+  for (const namespace of new Set([source.projectId, source.project?.id || source.projectId])) {
+    const data = await storageService.getQualifiedImage(id, namespace);
+    if (data) return data;
+  }
+  return null;
+}
+
+// QNBS-v3: reading a picture from before project namespaces claims all of them for the asking id, so only the project open in the app may ask, under the id the app itself uses.
+async function findSharedImage(id: string, { projectId }: ProjectSource): Promise<string | null> {
+  const active = (await storageService.getActiveProjectId()) ?? projectId;
+  if (active !== projectId) return null;
+  const opened = (await storageService.loadProject(projectId)) as StoredStoryProject | null;
+  return storageService.getImage(id, opened?.id || 'default');
+}
+
+// QNBS-v3: an unreadable picture must not keep the text out of the backup, so it is left out here and reported through missingPictures.
+async function collectImages(source: ProjectSource): Promise<LibraryImageEntry[]> {
   const images: LibraryImageEntry[] = [];
-  for (const id of illustratedEntityIds(project)) {
-    const data = await storageService.getImage(id, project?.id);
-    if (data) images.push({ id, data });
+  for (const id of illustratedEntityIds(source.project)) {
+    try {
+      const data = (await findOwnImage(id, source)) ?? (await findSharedImage(id, source));
+      if (data) images.push({ id, data });
+    } catch (error) {
+      logger.warn('library backup: unreadable picture', { id, error: String(error) });
+    }
   }
   return images;
+}
+
+/** Pictures a project shows but its backup does not hold. */
+export function missingPictures({ project, images }: LibraryProjectBundle): number {
+  return illustratedEntityIds(project).length - (images?.length ?? 0);
+}
+
+async function collectBinderAssets(
+  projectId: string,
+  onAsset: (count: number) => void,
+): Promise<LibraryProjectBundle['binderAssets']> {
+  const binderAssets: LibraryProjectBundle['binderAssets'] = [];
+  let count = 0;
+  for (const assetId of await storageService.listBinderAssetIds(projectId)) {
+    const payload = await storageService.getBinderAsset(projectId, assetId);
+    if (payload) {
+      const dataBase64 = bytesToBase64(new Uint8Array(payload.data));
+      binderAssets.push({ assetId, meta: payload.meta, dataBase64 });
+    }
+    onAsset(++count);
+  }
+  return binderAssets;
 }
 
 export async function collectLibraryBackupPayload(
@@ -222,21 +271,10 @@ export async function collectLibraryBackupPayload(
     const project = projectRaw === null ? null : (JSON.parse(projectRaw) as StoredStoryProject);
     const codex = await storageService.getStoryCodex(projectId);
     const ragVectors = await storageService.getRagVectors(projectId);
-    const binderIds = await storageService.listBinderAssetIds(projectId);
-    const binderAssets: LibraryProjectBundle['binderAssets'] = [];
-    let bi = 0;
-    for (const assetId of binderIds) {
-      const payload = await storageService.getBinderAsset(projectId, assetId);
-      if (payload) {
-        binderAssets.push({
-          assetId,
-          meta: payload.meta,
-          dataBase64: bytesToBase64(new Uint8Array(payload.data)),
-        });
-      }
-      bi++;
-      onProgress?.(`binder:${projectId}`, done + bi, total);
-    }
+    const doneBefore = done;
+    const binderAssets = await collectBinderAssets(projectId, (count) =>
+      onProgress?.(`binder:${projectId}`, doneBefore + count, total),
+    );
     projects.push({
       projectId,
       project,
@@ -244,7 +282,7 @@ export async function collectLibraryBackupPayload(
       storyCodex: codex,
       ragVectors,
       binderAssets,
-      images: await collectImages(project),
+      images: await collectImages({ projectId, project }),
     });
     done += 3;
     onProgress?.('project', done, total);
@@ -287,6 +325,7 @@ export interface EncryptedLibraryZipMeta {
 export async function buildEncryptedLibraryZipBlob(
   passphrase: string,
   onProgress?: (phase: string, done: number, total: number) => void,
+  onMissingPictures?: (count: number) => void,
 ): Promise<Blob> {
   const readAt = Date.now();
   const payload = await collectLibraryBackupPayload(onProgress);
@@ -322,6 +361,8 @@ export async function buildEncryptedLibraryZipBlob(
   for (const { projectId, projectRaw } of payload.projects) {
     if (projectRaw !== null) noteProjectExported(projectId, readAt);
   }
+  const missing = payload.projects.reduce((sum, bundle) => sum + missingPictures(bundle), 0);
+  if (missing > 0) onMissingPictures?.(missing);
   return archive;
 }
 

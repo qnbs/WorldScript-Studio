@@ -13,11 +13,50 @@ import {
 } from '../../services/settingsExchange';
 import { normalizePersistedSettings } from '../../services/storage/idbProjectStore';
 import { isTauriRuntime } from '../../services/tauriRuntime';
+import type { Settings } from '../../types';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { LibraryRestoreDialog } from './LibraryRestoreDialog';
+
+/** Saves the encrypted backup as a file and returns how many pictures it had to leave out. */
+async function downloadLibraryBackup(passphrase: string): Promise<number> {
+  let missing = 0;
+  const blob = await buildEncryptedLibraryZipBlob(passphrase, undefined, (count) => {
+    missing = count;
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${APP_FILE_SLUG}-library-${new Date().toISOString().slice(0, 10)}.zip`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return missing;
+}
+
+function exportOutcome(
+  missing: number,
+  t: (key: string, replacements?: Record<string, string | number>) => string,
+) {
+  return missing > 0
+    ? {
+        type: 'info' as const,
+        description: t('settings.data.libraryRestore.missingPictures', { missing }),
+      }
+    : { type: 'success' as const, description: t('settings.data.libraryExport.successBody') };
+}
+
+function downloadSettingsJson(settings: Settings): void {
+  const envelope = buildSettingsExportEnvelope(settings);
+  const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${APP_FILE_SLUG}-settings.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export const DataSection: FC = () => {
   const {
@@ -43,18 +82,11 @@ export const DataSection: FC = () => {
     if (!pass) return;
     setLibraryBusy(true);
     try {
-      const blob = await buildEncryptedLibraryZipBlob(pass);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${APP_FILE_SLUG}-library-${new Date().toISOString().slice(0, 10)}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const missing = await downloadLibraryBackup(pass);
       dispatch(
         statusActions.addNotification({
-          type: 'success',
           title: t('settings.data.libraryExport.successTitle'),
-          description: t('settings.data.libraryExport.successBody'),
+          ...exportOutcome(missing, t),
         }),
       );
       // QNBS-v3: notify only after a successful encrypted library export.
@@ -85,17 +117,6 @@ export const DataSection: FC = () => {
     } finally {
       setLibraryBusy(false);
     }
-  };
-
-  const handleExportSettingsJson = () => {
-    const envelope = buildSettingsExportEnvelope(settings);
-    const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${APP_FILE_SLUG}-settings.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleImportSettingsFile: ChangeEventHandler<HTMLInputElement> = (e) => {
@@ -197,7 +218,11 @@ export const DataSection: FC = () => {
               {t('settings.data.settingsFile.description')}
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="secondary" onClick={handleExportSettingsJson}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => downloadSettingsJson(settings)}
+              >
                 {t('settings.data.settingsFile.export')}
               </Button>
               <Button

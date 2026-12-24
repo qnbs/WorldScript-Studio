@@ -7,10 +7,10 @@
 import type { StoryCodex } from '../types';
 import {
   base64ToBytes,
-  illustratedEntityIds,
   type LibraryBackupPayload,
   type LibraryProjectBundle,
   type LibrarySnapshotEntry,
+  missingPictures,
   type StoredStoryProject,
 } from './libraryBackupService';
 import { logger } from './logger';
@@ -78,7 +78,6 @@ function versionsOf(
 /** What the restore dialog lists. */
 export function listRestorableProjects(payload: LibraryBackupPayload): RestorableProject[] {
   return payload.projects.map((bundle, index) => {
-    const pictures = bundle.images?.length ?? 0;
     return {
       index,
       title: bundle.project?.title ?? bundle.projectId,
@@ -86,8 +85,8 @@ export function listRestorableProjects(payload: LibraryBackupPayload): Restorabl
       words: countWords(bundle.project),
       versions: versionsOf(payload, bundle).length,
       researchFiles: bundle.binderAssets.length,
-      pictures,
-      missingPictures: illustratedEntityIds(bundle.project).length - pictures,
+      pictures: bundle.images?.length ?? 0,
+      missingPictures: missingPictures(bundle),
       readable: bundle.projectRaw !== null,
     };
   });
@@ -102,13 +101,19 @@ function withProjectId(raw: string, id: string): string {
   return `{"id":${JSON.stringify(id)}${separator}${members}`;
 }
 
+interface Illustrated {
+  id: string;
+  hasAvatar?: boolean;
+  hasAmbianceImage?: boolean;
+}
+
 function pictureEdit(
-  collection: { id: string }[] | undefined,
+  owners: Illustrated[],
   field: string,
   pictures: Map<string, string>,
 ): EntityCollectionEdit {
   const upsert: { id: string }[] = [];
-  for (const { id } of collection ?? []) {
+  for (const { id } of owners) {
     const data = pictures.get(id);
     if (data === undefined) continue;
     // QNBS-v3: a character and a world may share an id but then also share the one stored picture; the import accepts it only once.
@@ -118,11 +123,9 @@ function pictureEdit(
   return { upsert, preserveExistingFields: true };
 }
 
-function entityList(collection: unknown): { id: string }[] {
+function entityList(collection: unknown): Illustrated[] {
   if (Array.isArray(collection)) return collection;
-  return Object.values(
-    (collection as { entities?: Record<string, { id: string }> })?.entities ?? {},
-  );
+  return Object.values((collection as { entities?: Record<string, Illustrated> })?.entities ?? {});
 }
 
 /** The project as an import file: new id, pictures inline, where the import moves them to storage. */
@@ -136,8 +139,16 @@ function buildImportFile(bundle: LibraryProjectBundle, id: string): File {
     currentRaw: raw,
     edit: {
       collections: {
-        characters: pictureEdit(entityList(project.characters), 'avatarBase64', pictures),
-        worlds: pictureEdit(entityList(project.worlds), 'ambianceImageBase64', pictures),
+        characters: pictureEdit(
+          entityList(project.characters).filter((c) => c.hasAvatar),
+          'avatarBase64',
+          pictures,
+        ),
+        worlds: pictureEdit(
+          entityList(project.worlds).filter((w) => w.hasAmbianceImage),
+          'ambianceImageBase64',
+          pictures,
+        ),
       },
     },
   });
@@ -181,14 +192,21 @@ async function writeCompanions(
   for (const { assetId, meta, dataBase64 } of bundle.binderAssets) {
     await writes.attempt('research file', async () => {
       const { buffer } = base64ToBytes(dataBase64);
+      // QNBS-v3: a safe session has one id for every restore, so an earlier restore may already hold this file; undoing brings it back.
+      const before = await storageService.getBinderAsset(id, assetId);
       await storageService.saveBinderAsset(id, assetId, buffer as ArrayBuffer, meta);
-      return () => storageService.deleteBinderAsset(id, assetId);
+      return () =>
+        before
+          ? storageService.saveBinderAsset(id, assetId, before.data, before.meta)
+          : storageService.deleteBinderAsset(id, assetId);
     });
   }
   if (bundle.storyCodex) {
     await writes.attempt('codex', async () => {
+      const before = await storageService.getStoryCodex(id);
       await storageService.saveStoryCodex({ ...(bundle.storyCodex as StoryCodex), projectId: id });
-      return () => storageService.deleteStoryCodex(id);
+      return () =>
+        before ? storageService.saveStoryCodex(before) : storageService.deleteStoryCodex(id);
     });
   }
 }

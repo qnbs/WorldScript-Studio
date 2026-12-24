@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AppDispatch, type RootState, setupStore } from '../../app/store';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import type { TauriApis } from '../../services/fs/fsCore';
+import { FsProjectStore } from '../../services/fs/projectFsStore';
 import {
   buildEncryptedLibraryZipBlob,
   collectLibraryBackupPayload,
@@ -17,6 +19,7 @@ import {
   restoreLibraryProject,
 } from '../../services/libraryRestore';
 import * as egress from '../../services/projectCanonicalEgress';
+import * as safeSession from '../../services/startupSafeSession';
 import { _resetDbForTest } from '../../services/storage';
 import type { BinderAssetPayload } from '../../services/storageBackend';
 import { storageService } from '../../services/storageService';
@@ -46,6 +49,33 @@ interface TestStore {
 }
 
 const newStore = () => setupStore() as unknown as TestStore;
+
+/** Just enough of the desktop file system for project and picture files. */
+function memoryFiles(files: Map<string, string>): TauriApis {
+  const below = (dir: string) => [...files.keys()].filter((path) => path.startsWith(`${dir}/`));
+  const read = async (path: string) => {
+    const text = files.get(path);
+    if (text === undefined) throw new Error(`ENOENT ${path}`);
+    return text;
+  };
+  return {
+    appDataDir: async () => '/app',
+    join: async (...parts: string[]) => parts.join('/'),
+    exists: async (path: string) => files.has(path) || below(path).length > 0,
+    mkdir: async () => undefined,
+    readTextFile: read,
+    writeTextFile: async (path: string, text: string) => void files.set(path, text),
+    remove: async (path: string) => void files.delete(path),
+    rename: async (from: string, to: string) => {
+      files.set(to, await read(from));
+      files.delete(from);
+    },
+    readDir: async (dir: string) =>
+      [...new Set(below(dir).map((path) => path.slice(dir.length + 1).split('/')[0]))].map(
+        (name) => ({ name }),
+      ),
+  } as unknown as TauriApis;
+}
 
 function emptyProfile(): void {
   globalThis.indexedDB = new IDBFactory();
@@ -229,6 +259,32 @@ describe('library backup and restore', () => {
     expect(await storageService.listSnapshots()).toHaveLength(1);
   });
 
+  it('gives the open project its files back when a second restore in a safe session fails', async () => {
+    const payload = await seedAndBackUp();
+    vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
+    const meta = { mimeType: 'text/plain', originalFileName: 'mine.txt', byteSize: 1 };
+    await storageService.saveBinderAsset('session', 'a1', new Uint8Array([7]).buffer, meta);
+    const importFile = () => Promise.reject(new Error('disk full'));
+    await expect(
+      restoreLibraryProject({ payload, index: 0, keepOpen: null, importFile }),
+    ).rejects.toThrow('disk full');
+    expect((await storageService.getBinderAsset('session', 'a1'))?.meta).toEqual(meta);
+  });
+
+  it('gives a shared id its picture only where the project shows one', async () => {
+    const payload = await seedAndBackUp();
+    const [bundle] = payload.projects;
+    if (!bundle?.projectRaw) throw new Error('no project');
+    bundle.projectRaw = bundle.projectRaw
+      .replaceAll('"c1"', '"w1"')
+      .replace('"hasAvatar":true', '"hasAvatar":false');
+    bundle.images = [{ id: 'w1', data: AMBIANCE }];
+    const store = newStore();
+    await restoreInto(store, payload);
+    expect(editorProject(store).characters.entities['w1']?.hasAvatar).toBe(false);
+    expect(editorProject(store).worlds.entities['w1']?.hasAmbianceImage).toBe(true);
+  });
+
   it('restores the text even when a version and a research file are damaged, and counts them', async () => {
     const payload = await seedAndBackUp();
     const bundle = payload.projects[0];
@@ -255,6 +311,72 @@ describe('library backup and restore', () => {
       [1, true],
       [0, false],
     ]);
+  });
+});
+
+describe('pictures of desktop projects', () => {
+  let files: Map<string, string>;
+  let desktop: FsProjectStore;
+
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    files = new Map();
+    desktop = new FsProjectStore();
+    const core = desktop as unknown as {
+      getApis: () => Promise<TauriApis>;
+      ensureAppDataPath: () => Promise<string>;
+    };
+    vi.spyOn(core, 'getApis').mockResolvedValue(memoryFiles(files));
+    vi.spyOn(core, 'ensureAppDataPath').mockResolvedValue('/app');
+    const backend = storageService as unknown as { getBackend: () => Promise<unknown> };
+    vi.spyOn(backend, 'getBackend').mockResolvedValue(desktop);
+    vi.spyOn(storageService, 'getStorageBackendKind').mockResolvedValue('filesystem');
+    vi.spyOn(storageService, 'loadSettings').mockResolvedValue(null);
+    await desktop.saveProject({ ...novel, id: 'my novel' } as never);
+  });
+
+  const picturesIn = async () => {
+    const { projects } = await collectLibraryBackupPayload();
+    return projects.map(({ projectId, project, images }) => [projectId, project?.id, images]);
+  };
+
+  it('finds them under the folder name and under the id when the two differ', async () => {
+    await desktop.saveImage('c1', AVATAR, 'my novel');
+    await desktop.saveImage('w1', AMBIANCE, 'my-novel');
+    expect(await picturesIn()).toEqual([
+      [
+        'my-novel',
+        'my novel',
+        [
+          { id: 'c1', data: AVATAR },
+          { id: 'w1', data: AMBIANCE },
+        ],
+      ],
+    ]);
+  });
+
+  it('reports an unreadable picture instead of dropping it silently', async () => {
+    await desktop.saveImage('c1', AVATAR, 'my novel');
+    await desktop.saveImage('w1', AMBIANCE, 'my novel');
+    vi.spyOn(desktop, 'getQualifiedImage').mockImplementation(async (id) => {
+      if (id === 'w1') throw new Error('EIO');
+      return AVATAR;
+    });
+    const report = vi.fn();
+    await buildEncryptedLibraryZipBlob(PASS, undefined, report);
+    expect(report).toHaveBeenCalledWith(1);
+  });
+
+  it('claims pictures from old versions only for the project open in the app', async () => {
+    files.set('/app/images/c1.png', AVATAR);
+    vi.spyOn(storageService, 'getActiveProjectId').mockResolvedValue('another');
+    expect(await picturesIn()).toEqual([['my-novel', 'my novel', []]]);
+    expect(files.has('/app/images/.legacy-owner')).toBe(false);
+
+    vi.mocked(storageService.getActiveProjectId).mockResolvedValue('my-novel');
+    const opened = (await desktop.loadProject('my-novel')) as StoredStoryProject;
+    expect(await picturesIn()).toEqual([['my-novel', 'my novel', [{ id: 'c1', data: AVATAR }]]]);
+    expect(files.get('/app/images/.legacy-owner')).toBe(opened.id);
   });
 });
 
