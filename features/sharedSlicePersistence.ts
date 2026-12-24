@@ -20,6 +20,11 @@ function readSafely(read: SharedSlice['read']): string | null {
   }
 }
 
+function typeOf(action: unknown): string {
+  const type = (action as { type?: unknown }).type;
+  return typeof type === 'string' ? type : '';
+}
+
 /**
  * Stores a slice that all tabs share as one localStorage record (#480).
  *
@@ -36,10 +41,8 @@ export const createSharedSlicePersistence =
   (storeAPI) => {
     let known: string | null = null;
     return (next) => (action) => {
-      const type = (action as { type?: unknown }).type;
-      if (typeof type !== 'string' || !type.startsWith(`${name}/`) || skip(type)) {
-        return next(action);
-      }
+      const type = typeOf(action);
+      if (!type.startsWith(`${name}/`) || skip(type)) return next(action);
 
       const stored = readSafely(read);
       const refresh = stored !== null && stored !== known ? takeOver(stored) : null;
