@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Spara ögonblicksbild av avsnitt",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — kontrollpunkt",
   "manuscript.sectionHistory.title": "Sektionshistorik",
+  "manuscript.scenes.item": "Scen {{number}} av {{total}}",
+  "manuscript.scenes.label": "Scener i det här kapitlet",
   "manuscript.select": "Välj ett kapitel i listan för att börja skriva.",
   "manuscript.spellcheck.applyFix": "Använd Fix",
   "manuscript.spellcheck.didYouMean": "Menade du?",

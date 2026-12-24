@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Salva snapshot sezione",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — checkpoint",
   "manuscript.sectionHistory.title": "Cronologia sezione",
+  "manuscript.scenes.item": "Scena {{number}} di {{total}}",
+  "manuscript.scenes.label": "Scene di questo capitolo",
   "manuscript.select": "Scegli un capitolo dall’elenco per iniziare a scrivere.",
   "manuscript.spellcheck.applyFix": "Applica correzione",
   "manuscript.spellcheck.didYouMean": "Intendevi dire?",

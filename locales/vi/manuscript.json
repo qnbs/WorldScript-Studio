@@ -3,6 +3,8 @@
   "manuscript.inspector.title": "Chi tiết",
   "manuscript.inspector.regionAriaLabel": "Chi tiết dự án và công cụ trợ lý AI",
   "manuscript.inspector.aiWorkingStatus": "Trí tuệ nhân tạo đang làm việc theo yêu cầu của bạn.",
+  "manuscript.scenes.item": "Cảnh {{number}} trên {{total}}",
+  "manuscript.scenes.label": "Các cảnh trong chương này",
   "manuscript.select": "Chọn một chương trong danh sách để bắt đầu viết.",
   "manuscript.contentPlaceholder": "Viết nội dung cho {{title}}...",
   "manuscript.mention.characters": "Nhân vật",

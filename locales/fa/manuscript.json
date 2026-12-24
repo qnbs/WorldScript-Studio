@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "ذخیره عکس فوری بخش",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} - ایست بازرسی",
   "manuscript.sectionHistory.title": "تاریخچه بخش",
+  "manuscript.scenes.item": "صحنهٔ {{number}} از {{total}}",
+  "manuscript.scenes.label": "صحنه‌های این فصل",
   "manuscript.select": "برای شروع نوشتن، فصلی را از فهرست انتخاب کنید.",
   "manuscript.spellcheck.applyFix": "فیکس را اعمال کنید",
   "manuscript.spellcheck.didYouMean": "منظورت این بود؟",

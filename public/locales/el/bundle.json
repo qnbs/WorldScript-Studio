@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Αποθήκευση section snapshot",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — σημείο ελέγχου",
   "manuscript.sectionHistory.title": "Ιστορικό τμήματος",
+  "manuscript.scenes.item": "Σκηνή {{number}} από {{total}}",
+  "manuscript.scenes.label": "Σκηνές σε αυτό το κεφάλαιο",
   "manuscript.select": "Επιλέξτε ένα κεφάλαιο από τη λίστα για να αρχίσετε να γράφετε.",
   "manuscript.spellcheck.applyFix": "Εφαρμογή Διόρθωσης",
   "manuscript.spellcheck.didYouMean": "Μήπως εννοούσες;",
