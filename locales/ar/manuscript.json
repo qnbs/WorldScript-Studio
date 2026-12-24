@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "إضافة قسم جديد",
+  "manuscript.addSection": "فصل جديد",
   "manuscript.binder.addFolder": "مجلد",
   "manuscript.binder.addLink": "إضافة رابط ويب",
   "manuscript.binder.addNote": "ملاحظة",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "فتح بجانب المخطوطة",
   "manuscript.binder.previewLoading": "جارٍ تحميل المعاينة…",
   "manuscript.binder.previewUnavailable": "المعاينة غير متاحة.",
-  "manuscript.binder.tab": "المُجلّد",
+  "manuscript.binder.tab": "البحث والمراجع",
   "manuscript.contentPlaceholder": "اكتب محتوى {{title}}...",
   "manuscript.deleteSection": "حذف القسم",
   "manuscript.grammar.checkButton": "فحص القواعد والأسلوب",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} دقيقة",
   "manuscript.inspector.regionAriaLabel": "تفاصيل المشروع وأدوات مساعد الذكاء الاصطناعي",
   "manuscript.inspector.statsTitle": "إحصاءات القسم",
-  "manuscript.inspector.title": "المُفتّش",
+  "manuscript.inspector.title": "التفاصيل",
   "manuscript.leftPanel.mobileBinder": "بحث",
   "manuscript.leftPanel.mobileChapters": "الفهرس",
   "manuscript.leftPanel.openDrawer": "فتح الشريط الجانبي",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "العوالم",
   "manuscript.navigator.largeManuscript": "مخطوطة كبيرة ‏({{count}} مشهد) — التمرير الافتراضي مُفعّل.",
   "manuscript.navigator.largeManuscriptDismiss": "إخفاء",
-  "manuscript.navigator.title": "المُتصفّح",
+  "manuscript.navigator.title": "الفصول",
   "manuscript.researchSplit.close": "إغلاق العرض المنقسم",
   "manuscript.researchSplit.empty": "لا شيء مثبّت.",
   "manuscript.researchSplit.linkHint": "يُفتَح في علامة تبويب متصفّح جديدة لأغراض الأمان.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "حفظ لقطة القسم",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — نقطة تفتيش",
   "manuscript.sectionHistory.title": "سجلّ القسم",
-  "manuscript.select": "اختر قسمًا من المُتصفّح لبدء الكتابة.",
+  "manuscript.select": "اختر فصلًا من القائمة لبدء الكتابة.",
   "manuscript.spellcheck.applyFix": "تطبيق التصحيح",
   "manuscript.spellcheck.didYouMean": "هل تقصد؟",
   "manuscript.titlePlaceholder": "عنوان القسم",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "المعاينة أدناه؛ الصورة الكاملة محفوظة في التخزين المحلي.",
   "manuscript.visualize.successTitle": "صورة المشهد جاهزة",
   "manuscript.visualize.title": "رسم توضيحي للمشهد",
-  "manuscript.zenMode.enter": "الدخول إلى وضع زِن",
-  "manuscript.zenMode.exit": "الخروج من وضع زِن",
-  "manuscript.zenMode.label": "وضع زِن"
+  "manuscript.zenMode.enter": "بدء وضع التركيز",
+  "manuscript.zenMode.exit": "إنهاء وضع التركيز",
+  "manuscript.zenMode.label": "التركيز"
 }

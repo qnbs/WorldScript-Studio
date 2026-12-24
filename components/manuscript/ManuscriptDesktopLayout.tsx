@@ -1,19 +1,16 @@
-// QNBS-v3: Desktop 3-pane layout for ManuscriptView (navigator · editor+research · inspector),
-// extracted from ManuscriptViewUI so each file stays focused on one concern.
-import type { FC } from 'react';
+// QNBS-v3: the text is always there from tablet width up; chapters and details can be closed, and below 1024px they open as drawers.
+import type { ComponentProps, FC, ReactNode } from 'react';
 import { useTransientUiStore } from '../../app/transientUiStore';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import type { ProjectData } from '../../features/project/projectState';
 import type { UseManuscriptLayoutReturn } from '../../hooks/useManuscriptLayout';
-import { BinderPanel } from '../BinderPanel';
 import { ManuscriptResearchSplit } from '../ManuscriptResearchSplit';
 import { Button } from '../ui/Button';
-import { Card, CardHeader } from '../ui/Card';
+import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icon';
-import { SectionIcon } from '../ui/SectionIcon';
+import { ChapterPanel } from './ChapterPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { ManuscriptEditor } from './ManuscriptEditor';
-import { StoryNavigator } from './NavigatorPanel';
 import { Resizer } from './ResizeHandle';
 
 interface ManuscriptDesktopLayoutProps {
@@ -22,180 +19,182 @@ interface ManuscriptDesktopLayoutProps {
   enableBinder: boolean;
 }
 
-export const ManuscriptDesktopLayout: FC<ManuscriptDesktopLayoutProps> = ({
-  project,
-  layout,
-  enableBinder,
-}) => {
+interface ToolbarButtonProps {
+  icon: ComponentProps<typeof Icon>['name'];
+  isOn: boolean;
+  onClick: () => void;
+  title?: string;
+  children: ReactNode;
+}
+
+const ToolbarButton: FC<ToolbarButtonProps> = ({ icon, isOn, onClick, title, children }) => (
+  <Button
+    variant="ghost"
+    size="sm"
+    onClick={onClick}
+    aria-pressed={isOn}
+    title={title}
+    className={
+      isOn
+        ? 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-primary)]'
+        : 'text-[var(--sc-text-secondary)]'
+    }
+  >
+    <Icon name={icon} size="md" className="me-2" aria-hidden />
+    {children}
+  </Button>
+);
+
+const ManuscriptToolbar: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }) => {
   const { t } = useManuscriptViewContext();
-  const manuscriptPinnedBinderNodeId = useTransientUiStore((s) => s.manuscriptPinnedBinderNodeId);
-  const {
-    leftNavTab,
-    setLeftNavTab,
-    isFocusMode,
-    setIsFocusMode,
-    leftPanelWidth,
-    rightPanelWidth,
-    startLeftResize,
-    startRightResize,
-    setLeftPanelWidth,
-    setRightPanelWidth,
-    manuscriptResearchSplitOpen,
-    setManuscriptResearchSplitOpen,
-  } = layout;
+  const { isFocusMode, setIsFocusMode, chapters, details } = layout;
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('sidebar.manuscript')}
+      className="flex min-h-[3.25rem] flex-shrink-0 items-center gap-1 px-3"
+    >
+      {!isFocusMode && (
+        <ToolbarButton icon="menu" isOn={chapters.isOpen} onClick={chapters.toggle}>
+          {t('manuscript.navigator.title')}
+        </ToolbarButton>
+      )}
+      <span className="flex-grow" />
+      <ToolbarButton
+        icon={isFocusMode ? 'fullscreen-exit' : 'fullscreen-enter'}
+        isOn={isFocusMode}
+        onClick={() => setIsFocusMode((on) => !on)}
+        title={t(isFocusMode ? 'manuscript.zenMode.exit' : 'manuscript.zenMode.enter')}
+      >
+        {t('manuscript.zenMode.label')}
+      </ToolbarButton>
+      {!isFocusMode && (
+        <ToolbarButton icon="info" isOn={details.isOpen} onClick={details.toggle}>
+          {t('manuscript.inspector.title')}
+        </ToolbarButton>
+      )}
+    </div>
+  );
+};
 
-  const projectStorageId = project.id && project.id.length > 0 ? project.id : 'browser-project';
-  const pinnedBinderNode = project.binderNodes?.find((n) => n.id === manuscriptPinnedBinderNodeId);
-
+const ChapterColumn: FC<Omit<ManuscriptDesktopLayoutProps, 'project'>> = (props) => {
+  const { t } = useManuscriptViewContext();
+  const { leftPanelWidth, rightPanelWidth, startLeftResize, setLeftPanelWidth } = props.layout;
   return (
     <>
-      {/* Desktop Toolbar - Focus Toggle */}
-      <div className="hidden md:flex justify-end px-2 pb-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsFocusMode((prev) => !prev)}
-          className={`transition-colors ${isFocusMode ? 'text-[var(--sc-accent)] bg-[var(--sc-accent)]/10' : 'text-[var(--sc-text-muted)]'}`}
-          title={isFocusMode ? t('manuscript.zenMode.exit') : t('manuscript.zenMode.enter')}
-        >
-          <Icon
-            name={isFocusMode ? 'fullscreen-exit' : 'fullscreen-enter'}
-            size="md"
-            className="me-2"
-          />
-          {isFocusMode ? t('manuscript.zenMode.exit') : t('manuscript.zenMode.label')}
-        </Button>
+      {/* QNBS-v3: the minimum width keeps every label readable; container-type serves the panel's own width queries. */}
+      <div
+        className="h-full min-w-60 flex-shrink-0 overflow-hidden border-e border-[var(--sc-border-subtle)]"
+        style={{ width: `${leftPanelWidth}%`, containerType: 'inline-size' }}
+      >
+        <ChapterPanel {...props} />
       </div>
+      <Resizer
+        onPointerDown={startLeftResize}
+        // QNBS-v3: both panels together never take more than 80%, so the text keeps its place.
+        onKeyAdjust={(delta) =>
+          setLeftPanelWidth((w) => Math.max(15, Math.min(50, 80 - rightPanelWidth, w + delta)))
+        }
+        label={t('manuscript.resizer.left')}
+        value={leftPanelWidth}
+      />
+    </>
+  );
+};
 
-      {/* Main Content Area */}
-      <main className="flex-grow min-h-0 hidden md:flex md:flex-row relative">
-        {/* Desktop Navigator */}
-        {/* QNBS-v3: container-type enables @container queries inside NavigatorPanel for width-aware layout — LA-2. */}
-        <div
-          className={`h-full flex flex-col transition-all duration-500 ease-in-out overflow-hidden ${isFocusMode ? 'opacity-0 w-0 border-0 pointer-events-none' : 'opacity-100 border-r border-[var(--sc-border-subtle)]'}`}
-          style={{ width: isFocusMode ? 0 : `${leftPanelWidth}%`, containerType: 'inline-size' }}
-        >
-          <Card className="h-full flex flex-col rounded-none border-0 shadow-none">
-            <CardHeader className="py-3 min-h-[50px]">
-              {enableBinder ? (
-                <div
-                  className="flex rounded-lg border border-[var(--sc-border-subtle)] p-0.5 gap-0.5"
-                  role="tablist"
-                  aria-label={t('manuscript.leftPanel.tabsAria')}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={leftNavTab === 'chapters'}
-                    className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                      leftNavTab === 'chapters'
-                        ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]'
-                        : 'text-[var(--sc-text-muted)] hover:bg-[var(--sc-surface-overlay)]'
-                    }`}
-                    onClick={() => setLeftNavTab('chapters')}
-                  >
-                    {t('manuscript.navigator.title')}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={leftNavTab === 'binder'}
-                    className={`flex-1 rounded-md px-2 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                      leftNavTab === 'binder'
-                        ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]'
-                        : 'text-[var(--sc-text-muted)] hover:bg-[var(--sc-surface-overlay)]'
-                    }`}
-                    onClick={() => setLeftNavTab('binder')}
-                  >
-                    {t('manuscript.binder.tab')}
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  {/* QNBS-v3: manuscript section icon from SSOT */}
-                  <SectionIcon section="manuscript" size="xs" />
-                  <h2 className="font-semibold text-sm uppercase tracking-wide text-[var(--sc-text-muted)]">
-                    {t('manuscript.navigator.title')}
-                  </h2>
-                </div>
-              )}
-            </CardHeader>
-            <div className="flex-grow overflow-y-auto min-h-0">
-              {enableBinder && leftNavTab === 'binder' ? <BinderPanel /> : <StoryNavigator />}
-            </div>
-          </Card>
+const DetailsColumn: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }) => {
+  const { t } = useManuscriptViewContext();
+  const { leftPanelWidth, rightPanelWidth, startRightResize, setRightPanelWidth } = layout;
+  return (
+    <>
+      <Resizer
+        onPointerDown={startRightResize}
+        onKeyAdjust={(delta) =>
+          setRightPanelWidth((w) => Math.max(15, Math.min(50, 80 - leftPanelWidth, w + delta)))
+        }
+        label={t('manuscript.resizer.right')}
+        value={rightPanelWidth}
+      />
+      <div
+        className="flex h-full min-w-72 flex-shrink-0 flex-col overflow-hidden border-s border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]"
+        style={{ width: `${rightPanelWidth}%`, containerType: 'inline-size' }}
+      >
+        <h2 className="flex min-h-[3.25rem] flex-shrink-0 items-center border-b border-[var(--sc-border-subtle)] px-4 text-sm font-semibold text-[var(--sc-text-primary)]">
+          {t('manuscript.inspector.title')}
+        </h2>
+        <div className="min-h-0 flex-grow overflow-y-auto">
+          <InspectorPanel />
         </div>
+      </div>
+    </>
+  );
+};
 
-        {!isFocusMode && (
-          <Resizer
-            onPointerDown={startLeftResize}
-            // QNBS-v3: combined constraint — cap so left + the (current) right panel never exceed 80%,
-            // leaving the center editor at least 20%. Clamping each side to 50% independently let both
-            // reach 50% and collapse the editor pane entirely.
-            onKeyAdjust={(delta) =>
-              setLeftPanelWidth((w) => Math.max(15, Math.min(50, 80 - rightPanelWidth, w + delta)))
-            }
-            label={t('manuscript.resizer.left')}
-            value={leftPanelWidth}
-          />
+const TabletDrawers: FC<Omit<ManuscriptDesktopLayoutProps, 'project'>> = (props) => {
+  const { t } = useManuscriptViewContext();
+  const { isNavDrawerOpen, setIsNavDrawerOpen, isInspectorDrawerOpen, setIsInspectorDrawerOpen } =
+    props.layout;
+  return (
+    <>
+      <Drawer
+        isOpen={isNavDrawerOpen}
+        onClose={() => setIsNavDrawerOpen(false)}
+        title={t('manuscript.navigator.title')}
+        position="left"
+      >
+        {isNavDrawerOpen && (
+          <ChapterPanel {...props} onSectionSelect={() => setIsNavDrawerOpen(false)} />
         )}
+      </Drawer>
+      <Drawer
+        isOpen={isInspectorDrawerOpen}
+        onClose={() => setIsInspectorDrawerOpen(false)}
+        title={t('manuscript.inspector.title')}
+        position="right"
+      >
+        {isInspectorDrawerOpen && <InspectorPanel />}
+      </Drawer>
+    </>
+  );
+};
 
-        {/* Editor + optional research split */}
-        <Card
-          className={`h-full flex-grow p-0 rounded-none border-0 shadow-none z-0 bg-[var(--sc-surface-base)] transition-all duration-500 ease-sc-emphasized flex flex-col min-w-0 ${
-            isFocusMode
-              ? 'manuscript-zen-active rounded-sc-lg shadow-sc-lg ring-1 ring-[var(--sc-border-subtle)]'
-              : ''
-          }`}
-        >
-          <div className="flex h-full min-h-0 w-full flex-1">
-            <div className="flex-1 min-h-0 min-w-0 flex flex-col">
-              <ManuscriptEditor isFocusMode={isFocusMode} />
-            </div>
-            {manuscriptResearchSplitOpen && enableBinder ? (
-              <ManuscriptResearchSplit
-                projectId={projectStorageId}
-                node={pinnedBinderNode}
-                onClose={() => setManuscriptResearchSplitOpen(false)}
-              />
-            ) : null}
-          </div>
-        </Card>
-
-        {!isFocusMode && (
-          <Resizer
-            onPointerDown={startRightResize}
-            // QNBS-v3: combined constraint — keep right + (current) left ≤ 80% so the center editor
-            // retains at least 20% (see the left resizer above).
-            onKeyAdjust={(delta) =>
-              setRightPanelWidth((w) => Math.max(15, Math.min(50, 80 - leftPanelWidth, w + delta)))
-            }
-            label={t('manuscript.resizer.right')}
-            value={rightPanelWidth}
-          />
-        )}
-
-        {/* Desktop Inspector */}
-        {/* QNBS-v3: container-type enables @container queries inside InspectorPanel for width-aware layout — LA-2. */}
-        <div
-          className={`h-full flex flex-col transition-all duration-500 ease-in-out overflow-hidden ${isFocusMode ? 'opacity-0 w-0 border-0 pointer-events-none' : 'opacity-100 border-l border-[var(--sc-border-subtle)]'}`}
-          style={{ width: isFocusMode ? 0 : `${rightPanelWidth}%`, containerType: 'inline-size' }}
-        >
-          <Card className="h-full flex flex-col rounded-none border-0 shadow-none">
-            <CardHeader className="py-3 min-h-[50px]">
-              <div className="flex items-center gap-2">
-                <SectionIcon section="manuscript" size="xs" />
-                <h2 className="font-semibold text-sm uppercase tracking-wide text-[var(--sc-text-muted)]">
-                  {t('manuscript.inspector.title')}
-                </h2>
-              </div>
-            </CardHeader>
-            <div className="flex-grow overflow-y-auto">
-              <InspectorPanel />
-            </div>
-          </Card>
+const WritingArea: FC<ManuscriptDesktopLayoutProps> = ({ project, layout, enableBinder }) => {
+  const pinnedBinderNodeId = useTransientUiStore((s) => s.manuscriptPinnedBinderNodeId);
+  const { isFocusMode, manuscriptResearchSplitOpen, setManuscriptResearchSplitOpen } = layout;
+  return (
+    <div
+      className={`flex h-full min-w-0 flex-grow flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
+    >
+      <ManuscriptToolbar layout={layout} />
+      <div className="flex min-h-0 w-full flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ManuscriptEditor isFocusMode={isFocusMode} />
         </div>
+        {manuscriptResearchSplitOpen && enableBinder ? (
+          <ManuscriptResearchSplit
+            projectId={project.id || 'browser-project'}
+            node={project.binderNodes?.find((n) => n.id === pinnedBinderNodeId)}
+            onClose={() => setManuscriptResearchSplitOpen(false)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+export const ManuscriptDesktopLayout: FC<ManuscriptDesktopLayoutProps> = (props) => {
+  const { isWide, isFocusMode, chapters, details } = props.layout;
+  const hasColumns = isWide && !isFocusMode;
+  return (
+    <>
+      <main className="relative flex min-h-0 flex-grow flex-row">
+        {hasColumns && chapters.isOpen && (
+          <ChapterColumn layout={props.layout} enableBinder={props.enableBinder} />
+        )}
+        <WritingArea {...props} />
+        {hasColumns && details.isOpen && <DetailsColumn layout={props.layout} />}
       </main>
+      {!isWide && <TabletDrawers layout={props.layout} enableBinder={props.enableBinder} />}
     </>
   );
 };

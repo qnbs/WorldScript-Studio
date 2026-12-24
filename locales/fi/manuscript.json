@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Lisää uusi osio",
+  "manuscript.addSection": "Uusi luku",
   "manuscript.binder.addFolder": "Kansio",
   "manuscript.binder.addLink": "Lisää verkkolinkki",
   "manuscript.binder.addNote": "Huom",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Avaa käsikirjoituksen vieressä",
   "manuscript.binder.previewLoading": "Ladataan esikatselua…",
   "manuscript.binder.previewUnavailable": "Esikatselu ei ole käytettävissä.",
-  "manuscript.binder.tab": "Sideaine",
+  "manuscript.binder.tab": "Tausta-aineisto",
   "manuscript.contentPlaceholder": "Kirjoita sisältöä {{title}}...",
   "manuscript.deleteSection": "Poista osio",
   "manuscript.grammar.checkButton": "Tarkista kielioppi ja tyyli",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} min",
   "manuscript.inspector.regionAriaLabel": "Projektin tiedot ja tekoälyn aputyökalut",
   "manuscript.inspector.statsTitle": "Osaston tilastot",
-  "manuscript.inspector.title": "Tarkastaja",
+  "manuscript.inspector.title": "Tiedot",
   "manuscript.leftPanel.mobileBinder": "Res",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "Avaa sivupalkki",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Maailmat",
   "manuscript.navigator.largeManuscript": "Suuri käsikirjoitus ({{count}} kohtaukset) — virtuaalinen vieritys aktiivinen.",
   "manuscript.navigator.largeManuscriptDismiss": "Hylkää",
-  "manuscript.navigator.title": "Navigaattori",
+  "manuscript.navigator.title": "Luvut",
   "manuscript.researchSplit.close": "Sulje jako",
   "manuscript.researchSplit.empty": "Mitään ei kiinnitetty.",
   "manuscript.researchSplit.linkHint": "Avautuu uudelle selaimen välilehdelle turvallisuuden vuoksi.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Tallenna osion tilannekuva",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — tarkistuspiste",
   "manuscript.sectionHistory.title": "Osion historia",
-  "manuscript.select": "Aloita kirjoittaminen valitsemalla osio navigaattorista.",
+  "manuscript.select": "Aloita kirjoittaminen valitsemalla luku luettelosta.",
   "manuscript.spellcheck.applyFix": "Käytä korjausta",
   "manuscript.spellcheck.didYouMean": "Tarkoititko?",
   "manuscript.titlePlaceholder": "Osion otsikko",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Esikatselu alla; koko kuva tallennettu paikalliseen tallennustilaan.",
   "manuscript.visualize.successTitle": "Kohtauskuva valmis",
   "manuscript.visualize.title": "Kohtauksen kuva",
-  "manuscript.zenMode.enter": "Siirry Zen-tilaan",
-  "manuscript.zenMode.exit": "Poistu Zen-tilasta",
-  "manuscript.zenMode.label": "Zen-tila"
+  "manuscript.zenMode.enter": "Aloita keskittymistila",
+  "manuscript.zenMode.exit": "Lopeta keskittymistila",
+  "manuscript.zenMode.label": "Keskittyminen"
 }

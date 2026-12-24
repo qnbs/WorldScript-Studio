@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Manuscript view, first step:** the chapter list shows numbers, full titles and words, and chapters and details can be closed. On a tablet both open over the text. "Navigator" is now called "Chapters", "Inspector" "Details", "Zen mode" "Focus", and no label is cut off at 1280 pixels any more (part of #1434) (PR #1530).
 - **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
 
 ## [1.29.12] — 2026-12-24

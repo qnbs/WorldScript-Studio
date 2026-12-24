@@ -37,8 +37,8 @@ const mockHandleAddSection = vi.fn();
 const mockHandleDeleteSection = vi.fn();
 
 const mockManuscript = [
-  { id: 'sec-1', title: 'Prologue', content: '' },
-  { id: 'sec-2', title: 'Chapter One', content: '' },
+  { id: 'sec-1', title: 'Prologue', content: 'Three short words' },
+  { id: 'sec-2', title: 'Chapter One', content: 'Two more' },
   { id: 'sec-3', title: 'Chapter Two', content: '' },
 ];
 
@@ -73,6 +73,14 @@ import { StoryNavigator } from '../../../components/manuscript/NavigatorPanel';
 // ---------------------------------------------------------------------------
 
 describe('StoryNavigator', () => {
+  it('shows the words of each chapter and of the whole book', () => {
+    render(<StoryNavigator />);
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(within(first as HTMLElement).getByText('3')).toBeInTheDocument();
+    expect(within(second as HTMLElement).getAllByText('2')).toHaveLength(2);
+    expect(screen.getByText(/^5 common\.words$/)).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockActiveSectionId = 'sec-1';

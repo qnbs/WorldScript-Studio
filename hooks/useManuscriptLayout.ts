@@ -1,6 +1,4 @@
-// QNBS-v3: Local UI/layout state for ManuscriptView, extracted so ManuscriptViewUI orchestrates
-// only rendering. Holds the nav tab, mobile drawers, desktop focus mode, and the resizable-panel
-// state, plus the Escape-closes-research-split effect. Shared across the desktop + mobile layouts.
+// QNBS-v3: local layout state of ManuscriptView (tabs, drawers, side panels, focus mode, panel widths), shared by the desktop and phone layouts.
 import { useCallback, useEffect, useState } from 'react';
 import { useTransientUiStore } from '../app/transientUiStore';
 import { useMediaQuery } from './useMediaQuery';
@@ -29,17 +27,31 @@ export function useManuscriptLayout() {
     if (open) setNavDrawerOpen(false);
   }, []);
 
-  // QNBS-v3 (#179): mobile drawers are meaningless on desktop — reset them when the viewport crosses to
-  // desktop, so a drawer opened on mobile doesn't stay logically open and reappear on return to mobile.
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+  // QNBS-v3 (#179): with room for columns there are no drawers; reset them, so an open one does not reappear when the window gets narrow again.
+  const isWide = useMediaQuery('(min-width: 1024px)');
   useEffect(() => {
-    if (isDesktop) {
+    if (isWide) {
       setNavDrawerOpen(false);
       setInspectorDrawerOpen(false);
     }
-  }, [isDesktop]);
+  }, [isWide]);
 
-  const panels = useResizablePanels(20, 20);
+  // QNBS-v3: the text comes first, so details start closed until there is room for three columns.
+  const isRoomy = useMediaQuery('(min-width: 1536px)');
+  const [chaptersShown, setChaptersShown] = useState(true);
+  const [detailsShown, setDetailsShown] = useState<boolean | null>(null);
+  const detailsOpen = detailsShown ?? isRoomy;
+  const chapters = isWide
+    ? { isOpen: chaptersShown, toggle: () => setChaptersShown((shown) => !shown) }
+    : { isOpen: isNavDrawerOpen, toggle: () => setIsNavDrawerOpen(!isNavDrawerOpen) };
+  const details = isWide
+    ? { isOpen: detailsOpen, toggle: () => setDetailsShown(!detailsOpen) }
+    : {
+        isOpen: isInspectorDrawerOpen,
+        toggle: () => setIsInspectorDrawerOpen(!isInspectorDrawerOpen),
+      };
+
+  const panels = useResizablePanels(24, 26);
 
   useEffect(() => {
     if (!manuscriptResearchSplitOpen) return;
@@ -51,6 +63,9 @@ export function useManuscriptLayout() {
   }, [manuscriptResearchSplitOpen, setManuscriptResearchSplitOpen]);
 
   return {
+    isWide,
+    chapters,
+    details,
     leftNavTab,
     setLeftNavTab,
     isNavDrawerOpen,

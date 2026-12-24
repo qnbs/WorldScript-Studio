@@ -8,8 +8,28 @@ import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 
+interface WrittenSection {
+  id: string;
+  title: string;
+  content?: string;
+}
+
+// QNBS-v3: a section object is replaced when it changes, so its count can be kept with it; typing recounts one chapter, not the book.
+const wordCounts = new WeakMap<WrittenSection, number>();
+
+function countWords(section: WrittenSection): number {
+  const known = wordCounts.get(section);
+  if (known !== undefined) return known;
+  const words = section.content?.match(/\S+/g)?.length ?? 0;
+  wordCounts.set(section, words);
+  return words;
+}
+
+const formatCount = (count: number) =>
+  count.toLocaleString(document.documentElement.lang || undefined);
+
 interface NavigatorItemProps {
-  section: { id: string; title: string };
+  section: WrittenSection;
   index: number;
   isActive: boolean;
   isDragging: boolean;
@@ -54,15 +74,27 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
           }
         }}
         aria-label={t('outline.selectSection', { title: section.title })}
-        className={`group relative rounded-md cursor-pointer py-1.5 pr-2 min-h-[44px] md:min-h-0 flex items-center justify-between text-left transition-all duration-200 w-full before:absolute before:left-0 before:inset-y-1 before:w-0.5 before:rounded-full before:bg-[var(--sc-accent)] before:transition-opacity before:duration-200 ${isActive ? 'pl-3 bg-[var(--nav-background-active)] text-[var(--nav-text-active)] before:opacity-100' : 'pl-2 hover:bg-[var(--nav-background-hover)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)] before:opacity-0'} ${isDragging ? 'opacity-60 scale-[1.02] shadow-sc-xl' : ''}`}
+        className={`group relative rounded-md cursor-pointer py-2 pe-2.5 min-h-touch flex items-center gap-2 text-start transition-all duration-200 w-full ps-2.5 ${isActive ? 'bg-[var(--nav-background-active)] text-[var(--nav-text-active)]' : 'hover:bg-[var(--nav-background-hover)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'} ${isDragging ? 'opacity-60 scale-[1.02] shadow-sc-xl' : ''}`}
       >
         <span
-          className={`text-sm flex-grow truncate mr-2 ${isActive ? 'font-semibold tracking-tight' : 'font-medium'}`}
+          aria-hidden="true"
+          className="w-6 flex-shrink-0 self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)]"
+        >
+          {index + 1}
+        </span>
+        <span
+          className={`min-w-0 flex-grow break-words hyphens-auto text-sm ${isActive ? 'font-semibold' : ''}`}
         >
           {section.title}
         </span>
+        <span
+          aria-hidden="true"
+          className="hidden self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)] md:inline"
+        >
+          {formatCount(countWords(section))}
+        </span>
         {/* QNBS-v3: Always visible on touch devices (no hover); hidden until hover on pointer devices. */}
-        <div className="flex-shrink-0 flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+        <div className="flex-shrink-0 flex items-center opacity-100 transition-opacity md:absolute md:end-1 md:top-1 md:rounded-sc-md md:bg-[var(--sc-surface-overlay)] md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
           <button
             type="button"
             onClick={(e) => {
@@ -179,6 +211,7 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
     const sections = Array.isArray(manuscript) ? manuscript : [];
     const scrollRef = useRef<HTMLUListElement>(null);
     const [isLargeNoticeVisible, setIsLargeNoticeVisible] = useState(true);
+    const totalWords = sections.reduce((sum, section) => sum + countWords(section), 0);
     const isLargeManuscript = sections.length >= LARGE_MANUSCRIPT_THRESHOLD;
     const virtualizer = useVirtualizer({
       count: sections.length,
@@ -255,11 +288,14 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
             );
           })}
         </ul>
-        <div className="p-3 border-t border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]/50">
-          <Button onClick={handleAddSection} variant="secondary" className="w-full justify-center">
-            <Icon name="plus" size="sm" className="me-2" />
+        <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-3 border-t border-[var(--sc-border-subtle)] px-2 py-1.5">
+          <Button onClick={handleAddSection} variant="ghost" size="sm" className="font-semibold">
+            <Icon name="plus" size="sm" className="me-2" aria-hidden />
             {t('manuscript.addSection')}
           </Button>
+          <span className="px-2 text-xs tabular-nums text-[var(--sc-text-secondary)]">
+            {formatCount(totalWords)} {t('common.words')}
+          </span>
         </div>
       </div>
     );

@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ManuscriptView } from '../../components/ManuscriptView';
 
 // ---------------------------------------------------------------------------
@@ -179,7 +180,65 @@ describe('ManuscriptView', () => {
       activeSectionStats: { wordCount: 2, charCount: 11, readTime: 1 },
     } as never);
     render(<ManuscriptView />);
-    const statsTitles = screen.getAllByText('manuscript.inspector.statsTitle');
-    expect(statsTitles.length).toBeGreaterThan(0);
+    expect(screen.getAllByText('manuscript.inspector.statsTitle').length).toBeGreaterThan(0);
+  });
+
+  describe('side panels', () => {
+    const button = (name: string) => screen.getByRole('button', { name });
+
+    function renderAt(width: number) {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+          ({
+            matches: width >= Number(/\d+/.exec(query)?.[0]),
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+          }) as unknown as MediaQueryList,
+      );
+      render(<ManuscriptView />);
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows the chapters and keeps the details closed until asked for', async () => {
+      renderAt(1280);
+      expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+      expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
+      await userEvent.click(button('manuscript.inspector.title'));
+      expect(screen.getByText('manuscript.inspector.charCount')).toBeInTheDocument();
+      expect(button('manuscript.inspector.title')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('shows all three columns where there is room', () => {
+      renderAt(1600);
+      expect(screen.getByText('manuscript.inspector.charCount')).toBeInTheDocument();
+    });
+
+    it('gives the whole width to the text when the chapters are closed', async () => {
+      renderAt(1280);
+      await userEvent.click(button('manuscript.navigator.title'));
+      expect(screen.queryByText('Chapter 1')).toBeNull();
+    });
+
+    it('leaves only the text and the way out in focus mode', async () => {
+      renderAt(1600);
+      await userEvent.click(button('manuscript.zenMode.label'));
+      expect(screen.queryByText('Chapter 1')).toBeNull();
+      expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
+      await userEvent.click(button('manuscript.zenMode.label'));
+      expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+    });
+
+    it('opens the chapters as a drawer on a tablet and closes it after the choice', async () => {
+      renderAt(820);
+      expect(screen.queryByText('Chapter 1')).toBeNull();
+      await userEvent.click(button('manuscript.navigator.title'));
+      const [drawer] = screen.getAllByRole('dialog');
+      if (!drawer) throw new Error('no drawer');
+      await userEvent.click(within(drawer).getByRole('button', { name: 'outline.selectSection' }));
+      expect(baseContextValue.setActiveSectionId).toHaveBeenCalledWith('m1');
+      expect(screen.queryByText('Chapter 1')).toBeNull();
+    });
   });
 });

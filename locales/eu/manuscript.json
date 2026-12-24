@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Gehitu Atal Berria",
+  "manuscript.addSection": "Kapitulu berria",
   "manuscript.binder.addFolder": "Karpeta",
   "manuscript.binder.addLink": "Gehitu web-esteka",
   "manuscript.binder.addNote": "Oharra",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Ireki eskuizkribuaren ondoan",
   "manuscript.binder.previewLoading": "Aurrebista kargatzen…",
   "manuscript.binder.previewUnavailable": "Aurrebista ez dago erabilgarri.",
-  "manuscript.binder.tab": "Lotzailea",
+  "manuscript.binder.tab": "Ikerketa",
   "manuscript.contentPlaceholder": "Idatzi edukia {{title}}...",
   "manuscript.deleteSection": "Ezabatu Atala",
   "manuscript.grammar.checkButton": "Egiaztatu Gramatika eta Estiloa",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} min",
   "manuscript.inspector.regionAriaLabel": "Proiektuaren xehetasunak eta AI laguntzaile tresnak",
   "manuscript.inspector.statsTitle": "Atala Estatistikak",
-  "manuscript.inspector.title": "Ikuskatzailea",
+  "manuscript.inspector.title": "Xehetasunak",
   "manuscript.leftPanel.mobileBinder": "Erres",
   "manuscript.leftPanel.mobileChapters": "TOC",
   "manuscript.leftPanel.openDrawer": "Ireki alboko barra",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Munduak",
   "manuscript.navigator.largeManuscript": "Eskuizkribu handia ({{count}} eszenak) — korritze birtuala aktiboa.",
   "manuscript.navigator.largeManuscriptDismiss": "Baztertu",
-  "manuscript.navigator.title": "Nabigatzailea",
+  "manuscript.navigator.title": "Kapituluak",
   "manuscript.researchSplit.close": "Itxi zatiketa",
   "manuscript.researchSplit.empty": "Ezer ainguratuta.",
   "manuscript.researchSplit.linkHint": "Segurtasunerako arakatzailearen fitxa berri batean irekitzen da.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Gorde atalaren argazkia",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — kontrol-puntua",
   "manuscript.sectionHistory.title": "Atalaren historia",
-  "manuscript.select": "Hautatu nabigatzaileko atal bat idazten hasteko.",
+  "manuscript.select": "Aukeratu kapitulu bat zerrendan idazten hasteko.",
   "manuscript.spellcheck.applyFix": "Aplikatu Konponketa",
   "manuscript.spellcheck.didYouMean": "Esan nahi zenuen?",
   "manuscript.titlePlaceholder": "Atalaren Izenburua",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Aurrebista behean; irudi osoa tokiko biltegian gordeta.",
   "manuscript.visualize.successTitle": "Eszenaren irudia prest",
   "manuscript.visualize.title": "Eszenaren ilustrazioa",
-  "manuscript.zenMode.enter": "Sartu Zen moduan",
-  "manuscript.zenMode.exit": "Irten Zen modutik",
-  "manuscript.zenMode.label": "Zen modua"
+  "manuscript.zenMode.enter": "Hasi foku modua",
+  "manuscript.zenMode.exit": "Amaitu foku modua",
+  "manuscript.zenMode.label": "Fokua"
 }

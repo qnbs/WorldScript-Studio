@@ -1,5 +1,5 @@
 {
-  "manuscript.addSection": "Aggiungi nuova sezione",
+  "manuscript.addSection": "Nuovo capitolo",
   "manuscript.binder.addFolder": "Cartella",
   "manuscript.binder.addLink": "Aggiungi link web",
   "manuscript.binder.addNote": "Nota",
@@ -21,7 +21,7 @@
   "manuscript.binder.openInSplit": "Apri accanto al manoscritto",
   "manuscript.binder.previewLoading": "Caricamento anteprima…",
   "manuscript.binder.previewUnavailable": "Anteprima non disponibile.",
-  "manuscript.binder.tab": "Raccoglitore",
+  "manuscript.binder.tab": "Ricerche",
   "manuscript.contentPlaceholder": "Scrivi il contenuto per {{title}}...",
   "manuscript.deleteSection": "Elimina sezione",
   "manuscript.grammar.checkButton": "Controlla grammatica e stile",
@@ -31,7 +31,7 @@
   "manuscript.inspector.readTimeValue": "~{{time}} min",
   "manuscript.inspector.regionAriaLabel": "Dettagli progetto e strumenti IA",
   "manuscript.inspector.statsTitle": "Statistiche sezione",
-  "manuscript.inspector.title": "Ispettore",
+  "manuscript.inspector.title": "Dettagli",
   "manuscript.leftPanel.mobileBinder": "Ric",
   "manuscript.leftPanel.mobileChapters": "Ind",
   "manuscript.leftPanel.openDrawer": "Apri barra laterale",
@@ -41,7 +41,7 @@
   "manuscript.mention.worlds": "Mondi",
   "manuscript.navigator.largeManuscript": "Manoscritto grande ({{count}} scene) — scorrimento virtuale attivo.",
   "manuscript.navigator.largeManuscriptDismiss": "Chiudi",
-  "manuscript.navigator.title": "Navigatore",
+  "manuscript.navigator.title": "Capitoli",
   "manuscript.researchSplit.close": "Chiudi split",
   "manuscript.researchSplit.empty": "Nessun elemento appuntato.",
   "manuscript.researchSplit.linkHint": "Si apre in una nuova scheda per sicurezza.",
@@ -53,7 +53,7 @@
   "manuscript.sectionHistory.saveSnapshot": "Salva snapshot sezione",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — checkpoint",
   "manuscript.sectionHistory.title": "Cronologia sezione",
-  "manuscript.select": "Seleziona una sezione dal navigatore per iniziare a scrivere.",
+  "manuscript.select": "Scegli un capitolo dall’elenco per iniziare a scrivere.",
   "manuscript.spellcheck.applyFix": "Applica correzione",
   "manuscript.spellcheck.didYouMean": "Intendevi dire?",
   "manuscript.titlePlaceholder": "Titolo della sezione",
@@ -63,7 +63,7 @@
   "manuscript.visualize.successBody": "Anteprima qui sotto; immagine completa nello storage locale.",
   "manuscript.visualize.successTitle": "Immagine scena pronta",
   "manuscript.visualize.title": "Illustrazione scena",
-  "manuscript.zenMode.enter": "Attiva modalità Zen",
-  "manuscript.zenMode.exit": "Esci dalla modalità Zen",
-  "manuscript.zenMode.label": "Modalità Zen"
+  "manuscript.zenMode.enter": "Attiva la modalità focus",
+  "manuscript.zenMode.exit": "Esci dalla modalità focus",
+  "manuscript.zenMode.label": "Focus"
 }
