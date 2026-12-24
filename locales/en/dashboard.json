@@ -3,7 +3,7 @@
   "initialProject.logline": "A journey of a thousand miles begins with a single step...",
   "initialProject.chapter1": "Chapter 1",
   "dashboard.greeting": "Welcome back to",
-  "dashboard.noLogline": "No logline yet. Add one in the manuscript inspector!",
+  "dashboard.noLogline": "No logline yet. Add one in the manuscript under “Details”.",
   "dashboard.continueWriting.title": "Continue Writing",
   "dashboard.continueWriting.button": "Jump Back In",
   "dashboard.continueWriting.empty": "Start your story in the Manuscript view.",

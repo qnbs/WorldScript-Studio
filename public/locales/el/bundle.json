@@ -1014,7 +1014,7 @@
   "dashboard.momentum.thisWeek": "Αυτή την εβδομάδα",
   "dashboard.momentum.title": "Συγγραφική ορμή",
   "dashboard.momentum.today": "Σήμερα",
-  "dashboard.noLogline": "Δεν υπάρχει σύνδεση ακόμα. Προσθέστε ένα στον επιθεωρητή χειρογράφων!",
+  "dashboard.noLogline": "Δεν υπάρχει logline ακόμα. Πρόσθεσε ένα στο χειρόγραφο, στις «Λεπτομέρειες».",
   "dashboard.onboarding.dismiss": "Κατάλαβα",
   "dashboard.onboarding.startTour": "Εκδρομή με ξεναγό",
   "dashboard.onboarding.tip1": "Χρησιμοποιήστε την πλαϊνή γραμμή για εναλλαγή μεταξύ Manuscript, Characters, Worlds και Export.",
