@@ -183,6 +183,7 @@ export function illustratedEntityIds(project: StoredStoryProject | null): string
 interface ProjectSource {
   projectId: string;
   project: StoredStoryProject | null;
+  isOnlyProject: boolean;
 }
 
 // QNBS-v3: a desktop project folder can be named differently from the id inside the project, and pictures may lie under either; these reads never change who owns a picture.
@@ -194,10 +195,11 @@ async function findOwnImage(id: string, source: ProjectSource): Promise<string |
   return null;
 }
 
-// QNBS-v3: reading a picture from before project namespaces claims all of them for the asking id, so only the project open in the app may ask, under the id the app itself uses.
-async function findSharedImage(id: string, { projectId }: ProjectSource): Promise<string | null> {
-  const active = (await storageService.getActiveProjectId()) ?? projectId;
-  if (active !== projectId) return null;
+// QNBS-v3: reading a picture from before project namespaces claims all of them for the asking id, so only the project open in the app may ask, under the id the app itself uses. Without a note which one is open, that is certain only for a single project.
+async function findSharedImage(id: string, source: ProjectSource): Promise<string | null> {
+  const { projectId, isOnlyProject } = source;
+  const active = await storageService.getActiveProjectId();
+  if (active === null ? !isOnlyProject : active !== projectId) return null;
   const opened = (await storageService.loadProject(projectId)) as StoredStoryProject | null;
   return storageService.getImage(id, opened?.id || 'default');
 }
@@ -282,7 +284,7 @@ export async function collectLibraryBackupPayload(
       storyCodex: codex,
       ragVectors,
       binderAssets,
-      images: await collectImages({ projectId, project }),
+      images: await collectImages({ projectId, project, isOnlyProject: projectIds.length === 1 }),
     });
     done += 3;
     onProgress?.('project', done, total);

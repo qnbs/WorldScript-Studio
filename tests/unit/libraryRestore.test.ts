@@ -394,6 +394,19 @@ describe('pictures of desktop projects', () => {
     expect(await picturesIn()).toEqual([['my-novel', 'my novel', [{ id: 'c1', data: AVATAR }]]]);
     expect(files.get('/app/images/.legacy-owner')).toBe(opened.id);
   });
+
+  it('claims no picture from old versions when several projects exist and none is noted as open', async () => {
+    files.set('/app/images/c1.png', AVATAR);
+    vi.spyOn(storageService, 'getActiveProjectId').mockResolvedValue(null);
+    for (const [path, text] of [...files]) {
+      if (path.includes('/my-novel/')) files.set(path.replace('/my-novel/', '/second/'), text);
+    }
+    expect((await picturesIn()).map(([id, , images]) => [id, images])).toEqual([
+      ['my-novel', []],
+      ['second', []],
+    ]);
+    expect(files.has('/app/images/.legacy-owner')).toBe(false);
+  });
 });
 
 describe('files that are refused', () => {
