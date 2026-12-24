@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- release-candidate: v1.29.11 -->
 
 - **Text for updates with several tabs:** the message that another tab still has unsaved changes, in all 20 languages. The next change shows it (PR #1507).
+- **Shared links and home-screen icons:** links to the app now show a picture, and the icon on iPhone and Android home screens is displayed correctly (PR #1506).
 - **Web app updates wait for you:** a new version no longer takes over open tabs by itself. It starts when you choose "Update now" or after all tabs were closed (PR #1505).
 - **Checks before a change counts as done:** a browser walk in German and English, light and dark, phone and desktop, plus one page each on what the app is for and how it should look (PR #1504).
 - **Phone manuscript tabs reachable by their visible name:** screen readers and voice control announced the short tabs above the chapter under a different name than the one shown (PR #1503).
