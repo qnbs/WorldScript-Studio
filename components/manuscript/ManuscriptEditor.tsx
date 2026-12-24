@@ -8,10 +8,10 @@ import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { resolveEditorFontFamily } from '../../services/editorTypography';
 import type { LanguageToolMatch } from '../../services/languageToolService';
 import { InlineAnnotationLayer } from '../copilot/InlineAnnotationLayer';
-import { DebouncedInput } from '../ui/DebouncedInput';
 import { DictationButton } from '../ui/DictationButton';
 import { Icon } from '../ui/Icon';
 import { Textarea } from '../ui/Textarea';
+import { ChapterTitle } from './ChapterTitle';
 import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
 
@@ -57,12 +57,15 @@ const TYPOS_DE: Record<string, string> = {
   haken: 'Haken',
 };
 
+// QNBS-v3: a line of about 65 characters in the middle, while the scroll bar stays at the edge. The writing field and its mirror share this, or the letters drift apart.
+const COLUMN = 'px-[max(1rem,calc((100%-36rem)/2))]';
+const FOCUS_COLUMN = 'px-[max(1rem,calc((100%-42rem)/2))] pt-12';
+
 export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFocusMode }) => {
   const {
     t,
     activeSection,
     handleContentChange,
-    handleTitleChange,
     mentions,
     handleMentionSelect,
     mentionPosition,
@@ -270,17 +273,10 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
 
   return (
     <div className="relative h-full flex flex-col">
-      <div
-        className={`transition-all duration-500 ease-in-out px-4 sm:px-6 md:px-12 pt-6 pb-2 ${isFocusMode ? 'opacity-0 h-0 overflow-hidden py-0' : 'opacity-100'}`}
-      >
-        <DebouncedInput
-          value={activeSection.title}
-          onDebouncedChange={(val) => handleTitleChange(activeSection.id, val)}
-          className="text-2xl sm:text-3xl font-bold bg-transparent border-0 px-0 h-auto text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:ring-0"
-          placeholder={t('manuscript.titlePlaceholder')}
-        />
+      <div className={`flex-shrink-0 pt-5 pb-3 ${COLUMN} ${isFocusMode ? 'hidden' : ''}`}>
+        <ChapterTitle section={activeSection} />
       </div>
-      <div className="relative flex-grow">
+      <div className="relative min-h-0 flex-grow">
         {/* QNBS-v3: Phase 2 — show insight badge when there are findings for this chapter */}
         <InlineAnnotationLayer sectionTitle={activeSection.title} />
         <Textarea
@@ -294,7 +290,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           onClick={handleSelectionEvents}
           onKeyDown={handleKeyDown}
           onScroll={handleTextareaScroll}
-          className={`h-full w-full leading-relaxed resize-none p-4 sm:p-6 md:p-12 pt-2 bg-transparent border-0 focus:ring-0 flex-grow caret-[var(--sc-text-primary)] text-transparent max-w-3xl mx-auto selection:bg-[var(--sc-accent)]/30 ${isFocusMode ? 'max-w-4xl pt-12' : ''} ${settings.advancedEditor?.nativeSpellCheck ? 'relative z-[5]' : ''}`}
+          className={`h-full w-full leading-relaxed resize-none pt-2 pb-24 bg-transparent !border-0 focus-visible:!ring-0 flex-grow caret-[var(--sc-accent)] text-transparent selection:bg-[var(--sc-accent)]/30 ${isFocusMode ? FOCUS_COLUMN : COLUMN} ${settings.advancedEditor?.nativeSpellCheck ? 'relative z-[5]' : ''}`}
           placeholder={
             activeSection.prompt ||
             t('manuscript.contentPlaceholder', { title: activeSection.title })
@@ -309,7 +305,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           ref={highlightRef}
           data-testid="manuscript-editor-mirror"
           dir={dir}
-          className={`absolute inset-0 p-4 sm:p-6 md:p-12 pt-2 leading-relaxed pointer-events-none overflow-auto max-w-3xl mx-auto transition-all duration-500 ${isFocusMode ? 'max-w-4xl pt-12' : ''} ${isHighlightPending ? 'opacity-75' : 'opacity-100'}`}
+          className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto transition-opacity duration-500 ${isFocusMode ? FOCUS_COLUMN : COLUMN} ${isHighlightPending ? 'opacity-75' : 'opacity-100'}`}
           style={editorStyles}
           aria-hidden="true"
         >

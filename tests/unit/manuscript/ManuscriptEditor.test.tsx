@@ -4,7 +4,7 @@
  *          title input, content textarea, spell-check popover, mention suggestions, word count.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -111,25 +111,25 @@ vi.mock('../../../components/copilot/InlineAnnotationLayer', () => ({
   InlineAnnotationLayer: () => null,
 }));
 
-// Stub DebouncedInput so title changes are testable
-vi.mock('../../../components/ui/DebouncedInput', () => ({
-  DebouncedInput: ({
+// The title waits before it reports a change; here it reports at once.
+vi.mock('../../../components/ui/DebouncedTextarea', () => ({
+  DebouncedTextarea: ({
     value,
     onDebouncedChange,
+    onKeyDown,
     placeholder,
-    ...rest
   }: {
     value: string;
     onDebouncedChange: (v: string) => void;
+    onKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement>;
     placeholder?: string;
-    [k: string]: unknown;
   }) => (
-    <input
+    <textarea
       data-testid="debounced-input"
       value={value}
       placeholder={placeholder}
       onChange={(e) => onDebouncedChange(e.target.value)}
-      {...(rest as object)}
+      onKeyDown={onKeyDown}
     />
   ),
 }));
@@ -277,6 +277,14 @@ describe('ManuscriptEditor', () => {
     render(<ManuscriptEditor isFocusMode={false} />);
     const input = screen.getByTestId('debounced-input');
     expect(input).toHaveAttribute('placeholder', 'manuscript.titlePlaceholder');
+  });
+
+  it('keeps a pasted title in one line of text', () => {
+    render(<ManuscriptEditor isFocusMode={false} />);
+    fireEvent.change(screen.getByTestId('debounced-input'), {
+      target: { value: 'Ebbe \n und Flut' },
+    });
+    expect(mockHandleTitleChange).toHaveBeenCalledWith('sec-1', 'Ebbe und Flut');
   });
 
   it('renders in focus mode without throwing', () => {
