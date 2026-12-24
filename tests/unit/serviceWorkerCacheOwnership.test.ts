@@ -118,6 +118,7 @@ function loadServiceWorker(opts: {
   failAddAllFor?: string;
   failAddAllTimes?: number;
   manifest?: Array<string | { url: string; revision: string }>;
+  hasActiveWorker?: boolean;
 }) {
   const handlers: Record<string, SwHandler> = {};
   // QNBS-v3: real service-worker scripts resolve bare manifest URLs relative to their own script location — the fake needs the same href to detect duplicate-request rejections realistically.
@@ -146,7 +147,7 @@ function loadServiceWorker(opts: {
         clientsClaimCallCount++;
       },
     },
-    registration: { unregister: async () => {} },
+    registration: { active: opts.hasActiveWorker ? {} : null, unregister: async () => {} },
     skipWaiting: () => {
       skipWaitingCallCount++;
     },
@@ -175,6 +176,12 @@ function loadServiceWorker(opts: {
     clientsClaimCalls: () => clientsClaimCallCount,
   };
 }
+
+const staticCacheName = (fakeCaches: FakeCaches): string => {
+  const names = fakeCaches.names().filter((name) => name.startsWith(CURRENT_STATIC));
+  expect(names).toHaveLength(1);
+  return names[0] ?? '';
+};
 
 async function runWaitUntil(handler: SwHandler, event: Record<string, unknown> = {}) {
   let captured: unknown;
@@ -370,6 +377,23 @@ describe('service worker — precache admission gate (#525)', () => {
     expect(skipWaitingCalls()).toBe(1);
   });
 
+  it('an update installs completely and then waits, with the old caches untouched (#485)', async () => {
+    const { getHandler, fakeCaches, skipWaitingCalls } = loadServiceWorker({
+      protocol: 'https:',
+      hostname: 'qnbs.github.io',
+      initialCacheNames: [STALE_STATIC],
+      hasActiveWorker: true,
+    });
+    await runWaitUntil(getHandler('install'));
+    const staticCache = await fakeCaches.open(CURRENT_STATIC);
+    expect(await staticCache.match(ADMISSION_MARKER_URL)).toBeTruthy();
+    expect(skipWaitingCalls()).toBe(0);
+    expect(fakeCaches.names()).toContain(STALE_STATIC);
+
+    await getHandler('message')({ data: { type: 'SKIP_WAITING' } });
+    expect(skipWaitingCalls()).toBe(1);
+  });
+
   it('successful activate after an admitted install prunes the previous owned generation', async () => {
     const { getHandler, fakeCaches } = loadServiceWorker({
       protocol: 'https:',
@@ -421,7 +445,7 @@ describe('service worker — precache manifest deduplication (#525 follow-up)', 
       ],
     });
     await runWaitUntil(getHandler('install'));
-    const staticCache = await fakeCaches.open(CURRENT_STATIC);
+    const staticCache = await fakeCaches.open(staticCacheName(fakeCaches));
     expect(await staticCache.match(ADMISSION_MARKER_URL)).toBeTruthy();
     expect(skipWaitingCalls()).toBe(1);
   });
@@ -438,8 +462,49 @@ describe('service worker — precache manifest deduplication (#525 follow-up)', 
       ],
     });
     await runWaitUntil(getHandler('install'));
-    const staticCache = await fakeCaches.open(CURRENT_STATIC);
+    const staticCache = await fakeCaches.open(staticCacheName(fakeCaches));
     expect(await staticCache.match(ADMISSION_MARKER_URL)).toBeTruthy();
     expect(skipWaitingCalls()).toBe(1);
+  });
+});
+
+describe('service worker — two deployments of the same version (#485)', () => {
+  const install = async (
+    manifest: Array<{ url: string; revision: string }>,
+    initialCacheNames: string[] = [],
+  ) => {
+    const worker = loadServiceWorker({
+      protocol: 'https:',
+      hostname: 'qnbs.github.io',
+      initialCacheNames,
+      manifest,
+      hasActiveWorker: initialCacheNames.length > 0,
+    });
+    await runWaitUntil(worker.getHandler('install'));
+    return worker;
+  };
+  const running = [{ url: 'index.html', revision: 'aaa' }];
+  const next = [{ url: 'index.html', revision: 'bbb' }];
+
+  it('the waiting one keeps its files apart from the running one, and prunes them once it starts', async () => {
+    const runningCache = staticCacheName((await install(running)).fakeCaches);
+    const { getHandler, fakeCaches } = await install(next, [runningCache, FOREIGN_CACHE]);
+    const nextCache = fakeCaches
+      .names()
+      .find((name) => ![runningCache, FOREIGN_CACHE].includes(name));
+
+    expect(nextCache).toMatch(/^worldscript-static-v/);
+    // Nothing was written into the running version's cache.
+    const untouched = await fakeCaches.open(runningCache);
+    expect(await untouched.match(`${TEST_BASE}index.html`)).toBeUndefined();
+
+    await runWaitUntil(getHandler('activate'));
+    expect(fakeCaches.names()).toEqual(expect.arrayContaining([nextCache, FOREIGN_CACHE]));
+    expect(fakeCaches.names()).not.toContain(runningCache);
+  });
+
+  it('the same files keep the same cache name', async () => {
+    const first = staticCacheName((await install(running)).fakeCaches);
+    expect(staticCacheName((await install(running)).fakeCaches)).toBe(first);
   });
 });

@@ -79,6 +79,37 @@ describe('usePWA', () => {
     expect(result.current.isUpdateAvailable).toBe(true);
   });
 
+  it('shows an update that was announced before the hook mounted, and can apply it (#485)', () => {
+    const pendingUpdate = vi.fn();
+    (window as { worldScriptPWA?: unknown }).worldScriptPWA = { pendingUpdate };
+    const { result } = renderHook(() => usePWA());
+
+    expect(result.current.isUpdateAvailable).toBe(true);
+    act(() => result.current.applyUpdate());
+    expect(pendingUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the update for Settings when the message is closed (#485)', () => {
+    (window as { worldScriptPWA?: unknown }).worldScriptPWA = { pendingUpdate: vi.fn() };
+    const message = renderHook(() => usePWA());
+    act(() => message.result.current.dismissUpdate());
+    expect(message.result.current.isUpdateAvailable).toBe(false);
+    expect(renderHook(() => usePWA()).result.current.isUpdateAvailable).toBe(true);
+  });
+
+  it('withdraws the message once any tab applies the update (#485)', () => {
+    const { result } = renderHook(() => usePWA());
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('sw-update-available', { detail: { applyUpdate: vi.fn() } }),
+      );
+    });
+    act(() => {
+      window.dispatchEvent(new CustomEvent('sw-update-activating'));
+    });
+    expect(result.current.isUpdateAvailable).toBe(false);
+  });
+
   it('dismissInstall hides install banner and saves to sessionStorage', () => {
     const { result } = renderHook(() => usePWA());
 
