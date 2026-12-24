@@ -1418,6 +1418,8 @@
   "manuscript.inspector.title": "Details",
   "manuscript.inspector.regionAriaLabel": "Project details and AI assistant tools",
   "manuscript.inspector.aiWorkingStatus": "Artificial intelligence is working on your request.",
+  "manuscript.scenes.item": "Scene {{number}} of {{total}}",
+  "manuscript.scenes.label": "Scenes in this chapter",
   "manuscript.select": "Choose a chapter from the list to start writing.",
   "manuscript.contentPlaceholder": "Write content for {{title}}...",
   "manuscript.mention.characters": "Characters",

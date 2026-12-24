@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Mentse el a szakasz pillanatképét",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — ellenőrzőpont",
   "manuscript.sectionHistory.title": "Szakasztörténet",
+  "manuscript.scenes.item": "{{number}}. jelenet, összesen {{total}}",
+  "manuscript.scenes.label": "A fejezet jelenetei",
   "manuscript.select": "Válassz egy fejezetet a listából az íráshoz.",
   "manuscript.spellcheck.applyFix": "Javítás alkalmazása",
   "manuscript.spellcheck.didYouMean": "úgy érted?",

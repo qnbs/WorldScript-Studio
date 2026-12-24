@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Сохранить снимок раздела",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — контрольная точка",
   "manuscript.sectionHistory.title": "История раздела",
+  "manuscript.scenes.item": "Сцена {{number}} из {{total}}",
+  "manuscript.scenes.label": "Сцены этой главы",
   "manuscript.select": "Выберите главу в списке, чтобы начать писать.",
   "manuscript.spellcheck.applyFix": "Применить исправление",
   "manuscript.spellcheck.didYouMean": "Вы имели в виду?",

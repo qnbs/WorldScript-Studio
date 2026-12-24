@@ -14,6 +14,18 @@ import { Textarea } from '../ui/Textarea';
 import { ChapterTitle } from './ChapterTitle';
 import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
+import { SceneStrip } from './SceneStrip';
+
+/** On the phone the names open as a sheet at the bottom. */
+const MENTION_SHEET: React.CSSProperties = {
+  bottom: '0',
+  left: '0',
+  right: '0',
+  width: '100%',
+  maxHeight: '50vh',
+  borderTop: '1px solid var(--sc-border-subtle)',
+  borderRadius: '16px 16px 0 0',
+};
 
 // Mock Dictionary for simple spell check (English)
 const TYPOS_EN: Record<string, string> = {
@@ -248,16 +260,8 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   }
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-  const mentionStyle: React.CSSProperties = isMobile
-    ? {
-        bottom: '0',
-        left: '0',
-        right: '0',
-        width: '100%',
-        maxHeight: '50vh',
-        borderTop: '1px solid var(--sc-border-subtle)',
-        borderRadius: '16px 16px 0 0',
-      }
+  const mentionStyle = isMobile
+    ? MENTION_SHEET
     : { top: mentionPosition?.top, left: mentionPosition?.left };
 
   const handleSelectionEvents = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
@@ -321,6 +325,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
             />
           )}
         </div>
+        <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
         <DictationButton targetRef={editorRef} />
       </div>
       <EditorStatsBadge

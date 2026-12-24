@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "حفظ لقطة القسم",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — نقطة تفتيش",
   "manuscript.sectionHistory.title": "سجلّ القسم",
+  "manuscript.scenes.item": "المشهد {{number}} من {{total}}",
+  "manuscript.scenes.label": "مشاهد هذا الفصل",
   "manuscript.select": "اختر فصلًا من القائمة لبدء الكتابة.",
   "manuscript.spellcheck.applyFix": "تطبيق التصحيح",
   "manuscript.spellcheck.didYouMean": "هل تقصد؟",

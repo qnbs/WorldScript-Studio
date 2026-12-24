@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Sauvegarder l'instantané de section",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — point de sauvegarde",
   "manuscript.sectionHistory.title": "Historique de section",
+  "manuscript.scenes.item": "Scène {{number}} sur {{total}}",
+  "manuscript.scenes.label": "Scènes de ce chapitre",
   "manuscript.select": "Choisissez un chapitre dans la liste pour commencer à écrire.",
   "manuscript.spellcheck.applyFix": "Appliquer la correction",
   "manuscript.spellcheck.didYouMean": "Vouliez-vous dire ?",

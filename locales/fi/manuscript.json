@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Tallenna osion tilannekuva",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — tarkistuspiste",
   "manuscript.sectionHistory.title": "Osion historia",
+  "manuscript.scenes.item": "Kohtaus {{number}}/{{total}}",
+  "manuscript.scenes.label": "Tämän luvun kohtaukset",
   "manuscript.select": "Aloita kirjoittaminen valitsemalla luku luettelosta.",
   "manuscript.spellcheck.applyFix": "Käytä korjausta",
   "manuscript.spellcheck.didYouMean": "Tarkoititko?",
