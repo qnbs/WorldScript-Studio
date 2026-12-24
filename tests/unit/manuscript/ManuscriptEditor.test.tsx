@@ -318,6 +318,15 @@ describe('ManuscriptEditor', () => {
     expect(first).not.toHaveAttribute('aria-current');
   });
 
+  it('goes to the right place while the strip is still behind the text', () => {
+    mockActiveSection = { id: 'sec-1', title: 'Chapter One', content: 'Eins\n***\nZwei' };
+    render(<ManuscriptEditor isFocusMode={false} />);
+    const field = screen.getByTestId<HTMLTextAreaElement>('editor-textarea');
+    field.value = 'Eins und mehr\n***\nZwei';
+    fireEvent.click(screen.getByRole('button', { name: /Zwei$/ }));
+    expect(field.selectionStart).toBe(field.value.indexOf('Zwei'));
+  });
+
   it('shows no strip in a chapter without scene breaks', () => {
     render(<ManuscriptEditor isFocusMode={false} />);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();

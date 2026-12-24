@@ -1,7 +1,7 @@
 import type { FC, RefObject } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
-import { type Scene, sceneAt, splitScenes } from './scenes';
+import { sceneAt, splitScenes } from './scenes';
 
 /** The place of the cursor in the writing field. */
 function useCursorPlace(fieldRef: RefObject<HTMLTextAreaElement | null>): number {
@@ -28,15 +28,16 @@ interface SceneStripProps {
 export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
   const { t, editorRef } = useManuscriptViewContext();
   // A field counts every line break as one character, also in text that came with Windows line breaks.
-  const text = useMemo(() => content.replace(/\r\n?/g, '\n'), [content]);
-  const scenes = useMemo(() => splitScenes(text), [text]);
+  const scenes = useMemo(() => splitScenes(content.replace(/\r\n?/g, '\n')), [content]);
   const current = sceneAt(scenes, useCursorPlace(editorRef));
   if (scenes.length < 2) return null;
 
-  const goTo = (scene: Scene) => {
+  const goTo = (index: number) => {
     const field = editorRef.current;
-    if (!field) return;
-    const line = text.slice(0, scene.start).split('\n').length - 1;
+    // QNBS-v3: the strip follows a moment behind while typing, so the place comes from the text in the field.
+    const scene = field && splitScenes(field.value)[index];
+    if (!scene) return;
+    const line = field.value.slice(0, scene.start).split('\n').length - 1;
     const block = mirrorRef.current?.children[line];
     field.focus({ preventScroll: true });
     field.setSelectionRange(scene.start, scene.start);
@@ -46,7 +47,7 @@ export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
   return (
     <nav
       aria-label={t('manuscript.scenes.label')}
-      className="absolute top-3 bottom-16 end-5 z-10 hidden w-6 flex-col md:flex"
+      className="absolute top-3 bottom-16 end-5 z-10 hidden w-6 flex-col any-pointer-coarse:end-0 any-pointer-coarse:w-11 md:flex"
     >
       {scenes.map((scene, index) => {
         const name = t('manuscript.scenes.item', {
@@ -58,14 +59,14 @@ export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
           <button
             key={scene.start}
             type="button"
-            onClick={() => goTo(scene)}
+            onClick={() => goTo(index)}
             aria-current={isCurrent ? 'location' : undefined}
             aria-label={`${name}: ${scene.opening}`}
             style={{ flexGrow: scene.words }}
             className="group relative min-h-0 w-full basis-6 py-0.5 focus-visible:outline-none"
           >
             <span
-              className={`ms-auto block h-full w-2 rounded-full transition-[width] group-hover:w-3 group-focus-visible:w-3 group-focus-visible:ring-2 group-focus-visible:ring-[var(--sc-ring-focus)] ${
+              className={`ms-auto block h-full w-2 rounded-full any-pointer-coarse:me-2 transition-[width] group-hover:w-3 group-focus-visible:w-3 group-focus-visible:ring-2 group-focus-visible:ring-[var(--sc-ring-focus)] ${
                 isCurrent ? 'bg-[var(--sc-accent)]' : 'bg-[var(--sc-border-strong)]'
               }`}
             />
