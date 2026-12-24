@@ -148,6 +148,7 @@ export const PWAUpdateToast: FC = () => {
     // QNBS-v3 (Visual Maturity #E, DS-6): a solid surface replaces a translucent one, matching Toast's (PR C) and PWAInstallBanner's now-solid treatment above — same floating-notification pattern, missed here because this file wasn't in PR C's scope.
     <div
       role="alert"
+      aria-busy={updating}
       aria-live="assertive"
       className="
         fixed top-4 right-4 z-[var(--sc-z-toast)]

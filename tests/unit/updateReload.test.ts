@@ -5,7 +5,7 @@ const { flush, resetting } = vi.hoisted(() => ({ flush: vi.fn(), resetting: vi.f
 vi.mock('../../app/persistedStateFlush', () => ({ flushPersistedState: flush }));
 vi.mock('../../services/factoryResetService', () => ({ isFactoryResetInProgress: resetting }));
 const { askTabs } = vi.hoisted(() => ({ askTabs: vi.fn() }));
-vi.mock('../../app/unstoredEditsLock', () => ({ whenNoTabHasUnstoredEdits: askTabs }));
+vi.mock('../../app/unstoredEditsLock', () => ({ whenNoOtherTabHasUnstoredEdits: askTabs }));
 
 import { projectPersistenceCoordinator } from '../../app/persistenceCoordinator';
 import type { RootState } from '../../app/store';

@@ -230,8 +230,8 @@ function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistrati
     const start = () =>
       new Promise<void>((resolve) => {
         worker.addEventListener('statechange', () => {
-          // A discarded worker never starts; then the time limit ends the wait.
-          if (worker.state !== 'redundant') resolve();
+          // Not at `activating`: that can still fail, and then the time limit has to end the wait.
+          if (worker.state === 'activated') resolve();
         });
         worker.postMessage({ type: 'SKIP_WAITING' });
       });

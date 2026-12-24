@@ -6,7 +6,7 @@ import {
   noteProjectStored,
   resetStoredStateForTests,
 } from '../../app/storedStateTracker';
-import { watchUnstoredEdits, whenNoTabHasUnstoredEdits } from '../../app/unstoredEditsLock';
+import { watchUnstoredEdits, whenNoOtherTabHasUnstoredEdits } from '../../app/unstoredEditsLock';
 
 type Work = () => Promise<void>;
 interface Waiting {
@@ -47,6 +47,22 @@ class FakeLocks {
       });
       this.next();
     });
+  }
+
+  query() {
+    return Promise.resolve({
+      pending: this.queue.map(({ mode }) => ({ name: 'worldscript-unstored-edits', mode })),
+    });
+  }
+
+  /** Another tab with unstored edits. Returns what happens when it stores them. */
+  otherTab(): () => void {
+    let store = (): void => undefined;
+    const unstored = new Promise<void>((resolve) => {
+      store = resolve;
+    });
+    void this.request('', { mode: 'shared' }, () => unstored);
+    return () => store();
   }
 
   private next(): void {
@@ -122,28 +138,78 @@ describe('unstored edits lock', () => {
 
   it('lets an update start at once when nothing is unstored', async () => {
     const work = vi.fn(async () => undefined);
-    await expect(whenNoTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
+    await expect(whenNoOtherTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
     expect(work).toHaveBeenCalledTimes(1);
   });
 
-  it('lets an update wait for a save that finishes in time', async () => {
-    tab.edit('edited');
+  it('lets an update wait for a save in another tab that finishes in time', async () => {
+    const store = locks.otherTab();
     const work = vi.fn(async () => undefined);
-    const result = whenNoTabHasUnstoredEdits(work, 6000);
+    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
     await vi.advanceTimersByTimeAsync(1000);
     expect(work).not.toHaveBeenCalled();
-    tab.store();
+    store();
     await expect(result).resolves.toBe(true);
     expect(work).toHaveBeenCalledTimes(1);
   });
 
-  it('never starts an update while an edit stays unstored', async () => {
-    tab.edit('edited');
+  it('also waits for a tab that got new edits after the question', async () => {
+    const storeFirst = locks.otherTab();
     const work = vi.fn(async () => undefined);
-    const result = whenNoTabHasUnstoredEdits(work, 6000);
+    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
+    const storeSecond = locks.otherTab();
+    storeFirst();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(work).not.toHaveBeenCalled();
+    storeSecond();
+    await expect(result).resolves.toBe(true);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not held up by typing in this tab, which holds the lock again afterwards', async () => {
+    tab.edit('edited');
+    let finish = (): void => undefined;
+    const work = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(work).toHaveBeenCalledTimes(1);
+    tab.edit('edited more');
+    expect(locks.held).toEqual(['exclusive']);
+    finish();
+    await expect(result).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(locks.held).toEqual(['shared']);
+  });
+
+  it('leaves the queue when its edits are stored before the lock was granted', async () => {
+    let finish = (): void => undefined;
+    void locks.request(
+      '',
+      { mode: 'exclusive' },
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    tab.edit('edited');
+    expect((await locks.query()).pending).toHaveLength(1);
+    tab.store();
+    expect((await locks.query()).pending).toEqual([]);
+    finish();
+  });
+
+  it('never starts an update while an edit in another tab stays unstored', async () => {
+    const store = locks.otherTab();
+    const work = vi.fn(async () => undefined);
+    const result = whenNoOtherTabHasUnstoredEdits(work, 6000);
     await vi.advanceTimersByTimeAsync(6000);
     await expect(result).resolves.toBe(false);
-    tab.store();
+    store();
     await vi.advanceTimersByTimeAsync(0);
     expect(work).not.toHaveBeenCalled();
   });
@@ -152,7 +218,7 @@ describe('unstored edits lock', () => {
     tab.edit('edited');
     vi.stubGlobal('navigator', {});
     const work = vi.fn(async () => undefined);
-    await expect(whenNoTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
+    await expect(whenNoOtherTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
     expect(work).toHaveBeenCalledTimes(1);
   });
 
@@ -172,7 +238,7 @@ describe('unstored edits lock', () => {
       locks: { request: vi.fn().mockRejectedValue(new DOMException('no', 'SecurityError')) },
     });
     const work = vi.fn(async () => undefined);
-    await expect(whenNoTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
+    await expect(whenNoOtherTabHasUnstoredEdits(work, 6000)).resolves.toBe(true);
     expect(work).toHaveBeenCalledTimes(1);
   });
 });
