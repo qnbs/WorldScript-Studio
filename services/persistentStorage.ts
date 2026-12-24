@@ -6,6 +6,7 @@ export type StorageProtection = 'protected' | 'atRisk' | 'unsupported';
 
 const log = createLogger('persistent-storage');
 let askedInThisPage = false;
+const listeners = new Set<(protection: StorageProtection) => void>();
 
 const storageManager = (): StorageManager | null =>
   !isTauriRuntime() &&
@@ -42,9 +43,19 @@ export function protectStorageQuietly(): void {
   if (askedInThisPage || !storageManager()) return;
   askedInThisPage = true;
   if (/\bFirefox\//.test(navigator.userAgent)) return;
-  void getStorageProtection().then((protection) =>
-    protection === 'atRisk' ? requestStorageProtection() : protection,
-  );
+  void getStorageProtection()
+    .then((protection) => (protection === 'atRisk' ? requestStorageProtection() : protection))
+    .then((protection) => {
+      for (const listener of listeners) listener(protection);
+    });
+}
+
+/** Reports the answer to the quiet request, which can come while the dashboard is already open. */
+export function subscribeStorageProtection(
+  listener: (protection: StorageProtection) => void,
+): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function _resetForTest(): void {

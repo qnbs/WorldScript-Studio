@@ -140,7 +140,9 @@ describe('flushPersistedState', () => {
 
   it('starts the backup clock with an edit, not with an unedited write', async () => {
     localStorage.clear();
-    const twoWeeksLater = Date.now() + BACKUP_INTERVAL_MS + 60_000;
+    const now = 1_800_000_000_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const twoWeeksLater = now + BACKUP_INTERVAL_MS;
     const state = buildState();
     noteLoadedProject(null);
     noteHydratedState(state);
@@ -156,6 +158,7 @@ describe('flushPersistedState', () => {
       }),
     );
     expect(getBackupStatus('proj-1', twoWeeksLater).overdue).toBe(true);
+    clock.mockRestore();
   });
 
   it('writes a new project once and then leaves it alone (#480)', async () => {

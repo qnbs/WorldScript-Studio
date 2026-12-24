@@ -95,6 +95,7 @@ describe('backup reminder', () => {
   });
 
   it('shows one message at the start when a backup is overdue', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(START);
     const dispatch = vi.fn();
     const store = {
       getState: () => ({ project: { present: { data: { id: 'p' } } } }),
@@ -103,7 +104,7 @@ describe('backup reminder', () => {
     await remindOfBackup(store);
     expect(dispatch).not.toHaveBeenCalled();
 
-    noteProjectEdited('p', Date.now() - BACKUP_INTERVAL_MS);
+    noteProjectEdited('p', START - BACKUP_INTERVAL_MS);
     await remindOfBackup(store);
     await remindOfBackup(store);
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -111,5 +112,6 @@ describe('backup reminder', () => {
       type: 'info',
       description: 'dashboard.backup.overdue',
     });
+    clock.mockRestore();
   });
 });

@@ -1,46 +1,65 @@
 import type { FC } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useAnnounce } from '../../contexts/LiveRegionContext';
 import { useTranslation } from '../../hooks/useTranslation';
 import { getBackupStatus, subscribeBackupLog } from '../../services/backupReminder';
 import {
   getStorageProtection,
   type StorageProtection as Protection,
   requestStorageProtection,
+  subscribeStorageProtection,
 } from '../../services/persistentStorage';
 import { Button } from '../ui/Button';
 
 const StorageProtection: FC = () => {
   const { t } = useTranslation();
+  const announce = useAnnounce();
   const [protection, setProtection] = useState<Protection>('unsupported');
   const [refused, setRefused] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     void getStorageProtection().then((current) => {
       if (mounted) setProtection(current);
     });
+    const unsubscribe = subscribeStorageProtection(setProtection);
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
   if (protection === 'unsupported') return null;
 
   const protect = async () => {
-    const result = await requestStorageProtection();
-    setProtection(result === 'protected' ? 'protected' : 'atRisk');
-    setRefused(result !== 'protected');
+    if (asking) return;
+    setAsking(true);
+    // Without an answer the texts are as unprotected as after a refusal, and the advice is the same.
+    const granted = (await requestStorageProtection()) === 'protected';
+    setAsking(false);
+    setProtection(granted ? 'protected' : 'atRisk');
+    setRefused(!granted);
+    announce(t(granted ? 'dashboard.backup.storageProtected' : 'dashboard.backup.storageRefused'));
   };
 
   return (
-    <div className="space-y-2">
-      <p role="status" className="text-xs text-[var(--sc-text-muted)]">
+    <div className="space-y-2" aria-busy={asking}>
+      <p className="text-xs text-[var(--sc-text-muted)]">
         {protection === 'protected' && t('dashboard.backup.storageProtected')}
         {protection === 'atRisk' &&
           t(refused ? 'dashboard.backup.storageRefused' : 'dashboard.backup.storageAtRisk')}
       </p>
       {protection === 'atRisk' && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => void protect()}>
+        // Not `disabled`: that would drop the keyboard focus while the browser asks.
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-touch aria-disabled:opacity-50"
+          aria-disabled={asking}
+          onClick={() => void protect()}
+        >
           {t('dashboard.backup.protectStorage')}
         </Button>
       )}

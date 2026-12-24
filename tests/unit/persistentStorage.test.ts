@@ -4,6 +4,7 @@ import {
   getStorageProtection,
   protectStorageQuietly,
   requestStorageProtection,
+  subscribeStorageProtection,
 } from '../../services/persistentStorage';
 
 const h = vi.hoisted(() => ({ tauri: false }));
@@ -53,10 +54,14 @@ describe('persistent storage', () => {
   });
 
   it('asks quietly once per page', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeStorageProtection(listener);
     protectStorageQuietly();
     protectStorageQuietly();
     await settle();
+    unsubscribe();
     expect(persist).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls).toEqual([['protected']]);
   });
 
   it('does not ask again when the storage is already protected', async () => {
