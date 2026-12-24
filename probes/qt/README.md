@@ -13,4 +13,13 @@ and closes cleanly.
 - `main.cpp`, `Main.qml`: the window. No project rules live here.
 - `check.sh`: opens and closes the window through the window manager three times, and once with a damaged file.
 
+Step 2 of 3: a real text field with a chapter of 15,000 words, on Linux, Windows and macOS.
+
+- `editor/main.cpp`, `editor/Editor.qml`: the field types into itself at the start, in the middle and at the end, waits
+  for the finished picture after every key, composes umlauts as an input method does, and compares the text afterwards.
+- `editor/measure.py`: starts it three times and prints one table into the run summary.
+
+Not covered: a real keyboard and input method (the keys are created inside the program), a graphics card on Linux, and
+screen readers.
+
 The bridge is provisional; gate G2 decides about the final one. Delete this folder when the maintainer has decided.
