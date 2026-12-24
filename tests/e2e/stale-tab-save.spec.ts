@@ -53,6 +53,12 @@ test('a tab with an outdated project does not overwrite the newer text', async (
   await openManuscript(second);
   await expect(editor(second)).toHaveValue(FIRST);
 
+  // The second tab says that the project is open elsewhere, and both stay editable.
+  const elsewhere = (page: Page) => page.getByTestId('other-tab-notice');
+  await expect(elsewhere(second)).toBeVisible();
+  await expect(editor(second)).toBeEditable();
+  await expect(elsewhere(first)).toHaveCount(0);
+
   // Nothing was edited in the second tab, so hiding it neither blocks the first tab nor warns.
   const notice = second.getByTestId('outdated-project-notice');
   await hideAndShow(second);
@@ -83,4 +89,9 @@ test('a tab with an outdated project does not overwrite the newer text', async (
   await expect(editor(second)).toHaveValue(NEWER);
   await writeAndSave(second, `${NEWER} Now the second tab may write.`);
   await expect(notice).toHaveCount(0);
+
+  // The browser passes the place on when the first tab is closed.
+  await expect(elsewhere(second)).toBeVisible();
+  await first.close();
+  await expect(elsewhere(second)).toHaveCount(0);
 });

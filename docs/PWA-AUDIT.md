@@ -377,6 +377,8 @@ Each build has its own static and dynamic cache, named after the version and the
 
 **Update now** first stores this tab's edits. It then needs a lock that every tab shares while it holds unstored edits (`app/unstoredEditsLock.ts`), so the new version cannot start while another tab still has something to lose; the message says so instead. Browsers without Web Locks skip that question, and each tab still protects its own edits before it reloads. A tab that still runs a release from before this rule does not share the lock, so it cannot hold back the first update that brings the rule. Such a tab only tries to store its edits when it goes into the background or, if it is visible, before it reloads.
 
+The first open tab also holds a lock for as long as it lives (`app/otherTab.ts`), and every later tab waits for it. While a tab waits, it says once that the app is open elsewhere too. All tabs stay editable; a save from an outdated tab is refused (#480). Browsers without Web Locks show no such note.
+
 Target update state model:
 
 ```text
