@@ -156,6 +156,17 @@ describe('unstored edits lock', () => {
     expect(work).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for the lock again at the next edit when the browser refused it', async () => {
+    const request = vi.spyOn(locks, 'request').mockRejectedValueOnce(new Error('refused'));
+    tab.edit('edited');
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(locks.held).toEqual([]);
+
+    tab.edit('edited more');
+    expect(locks.held).toEqual(['shared']);
+  });
+
   it('starts the update when the browser refuses the lock', async () => {
     vi.stubGlobal('navigator', {
       locks: { request: vi.fn().mockRejectedValue(new DOMException('no', 'SecurityError')) },

@@ -20,11 +20,18 @@ let letGo: (() => void) | null = null;
 
 function hold(): void {
   if (letGo) return;
+  let mine: (() => void) | null = null;
   const promise = new Promise<void>((resolve) => {
-    letGo = resolve;
+    mine = resolve;
   });
+  letGo = mine;
   // Released before it was granted: the promise is already settled and the lock ends at once.
-  navigator.locks.request(LOCK_NAME, { mode: 'shared' }, () => promise).catch(() => undefined);
+  navigator.locks
+    .request(LOCK_NAME, { mode: 'shared' }, () => promise)
+    .catch(() => {
+      // Refused: the next edit asks again instead of believing that the lock is held.
+      if (letGo === mine) letGo = null;
+    });
 }
 
 function release(): void {

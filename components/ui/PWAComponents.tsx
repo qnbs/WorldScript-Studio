@@ -190,10 +190,12 @@ export const PWAUpdateToast: FC = () => {
           >
             {t(updating ? 'pwa.unstored.saving' : 'pwa.updateNow')}
           </button>
-          <button
-            type="button"
-            onClick={dismissUpdate}
-            className="
+          {/* While the update is on its way there is nothing to put off, and the outcome must stay visible. */}
+          {!updating && (
+            <button
+              type="button"
+              onClick={dismissUpdate}
+              className="
               px-3 py-1.5
               rounded-lg
               text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]
@@ -201,26 +203,29 @@ export const PWAUpdateToast: FC = () => {
               text-xs font-medium
               transition-colors
             "
-          >
-            {t('pwa.later')}
-          </button>
+            >
+              {t('pwa.later')}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Close */}
-      <button
-        type="button"
-        onClick={dismissUpdate}
-        aria-label={t('pwa.closeNotification')}
-        className="
+      {!updating && (
+        <button
+          type="button"
+          onClick={dismissUpdate}
+          aria-label={t('pwa.closeNotification')}
+          className="
           shrink-0 p-1 rounded-lg
           text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]
           hover:bg-[var(--sc-surface-overlay)]
           transition-colors
         "
-      >
-        <Icon name="close" size="sm" aria-hidden />
-      </button>
+        >
+          <Icon name="close" size="sm" aria-hidden />
+        </button>
+      )}
     </div>
   );
 };
