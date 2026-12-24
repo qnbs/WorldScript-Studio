@@ -1,0 +1,33 @@
+name: Memory probe 332 (evidence only, never merged)
+on:
+  push:
+    branches: ['evidence/memory-332']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [v1.28.0, v1.29.11]
+        place: [foreground, background]
+    name: ${{ matrix.tag }} ${{ matrix.place }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/ci/apt-install.sh xvfb openbox imagemagick xdotool dbus-x11 libwebkit2gtk-4.1-0 libayatana-appindicator3-1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag }}
+        run: mkdir pkg && gh release download "$TAG" --pattern '*.deb' --dir pkg && ls -l pkg && sudo apt-get install -y ./pkg/*.deb
+      - env:
+          PLACE: ${{ matrix.place }}
+        run: xvfb-run -a -s '-screen 0 1280x860x24' dbus-run-session -- bash scripts/ci/memory-332-probe.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mem-${{ matrix.tag }}-${{ matrix.place }}
+          path: probe/
