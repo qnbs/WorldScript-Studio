@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Manuscript view on the phone:** the name of the chapter opens the chapter list from below and shows which chapter it is. The short labels "TOC" and "Res" are gone, and the word count no longer covers the text (PR #1537).
 - **Manuscript view, third step:** a chapter with several scenes shows a strip at the edge on wide screens. It tells where you are, shows how long each scene is, and a click goes there. A line with only `***`, `---` or `#` separates two scenes (PR #1534).
 - **Docs: Qt or Tauri:** one page compares a Qt text field with the published app and leaves the decision to the maintainer. No change to the app (PR #1535).
 - **Manuscript view, second step:** the text stands in a column of comfortable width, a long chapter title wraps instead of being cut off, and on wide screens the word count no longer covers the text. A side panel no longer jumps when you start to drag its edge, also in right-to-left languages. The help uses the new names (part of #1434) (PR #1533).

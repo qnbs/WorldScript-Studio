@@ -7,7 +7,7 @@ interface EditorStatsBadgeProps {
   readTime: number;
 }
 
-/** Word count and reading-time badge; each part follows its Settings → Advanced Editor toggle (#818). */
+/** Word count and reading time in a line below the text; each part follows its Settings → Advanced Editor toggle (#818). */
 export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTime }) => {
   const { t } = useTranslation();
   const editor = useAppSelector((state) => state.settings.advancedEditor);
@@ -18,7 +18,7 @@ export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTim
   }
   if (parts.length === 0) return null;
   return (
-    <div className="absolute bottom-20 start-6 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-1 text-xs tabular-nums text-[var(--sc-text-secondary)] pointer-events-none md:static md:flex-shrink-0 md:rounded-none md:border-x-0 md:border-b-0 md:bg-transparent md:py-2.5 md:text-center">
+    <div className="flex-shrink-0 border-t border-[var(--sc-border-subtle)] px-3 py-2 text-center text-xs tabular-nums text-[var(--sc-text-secondary)] md:py-2.5">
       {parts.join(' · ')}
     </div>
   );
