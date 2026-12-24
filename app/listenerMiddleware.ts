@@ -377,7 +377,8 @@ addDebouncedListener(
     const state = api.getState();
     // QNBS-v3: enableCodexAutoTracking promoted to permanent core — Codex always auto-tracks.
     const project = state.project.present?.data;
-    if (!project) return;
+    // QNBS-v3 (#480): an index of text that cannot be saved would replace the one of the newer project.
+    if (!project || isProjectOutdated()) return;
 
     const projectId = project.id || 'default';
     const characters = Object.values(project.characters.entities).filter(Boolean) as Character[];
