@@ -1018,6 +1018,15 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     );
   });
 
+  it('shows the message again when the update is started after it was closed', async () => {
+    await registerWith({ waiting: new FakeWorker('installed') });
+    const shown = vi.fn();
+    window.addEventListener('sw-update-available', shown);
+    window.worldScriptPWA.pendingUpdate?.();
+    window.removeEventListener('sw-update-available', shown);
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
   it('offers the update in a force-refreshed tab that no worker controls', async () => {
     await registerWith({ waiting: new FakeWorker('installed') }, { controlled: false });
     expect(window.worldScriptPWA.pendingUpdate).toBeTypeOf('function');

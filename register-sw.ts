@@ -232,9 +232,15 @@ function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistrati
         worker.addEventListener('statechange', () => resolve(), { once: true });
         worker.postMessage({ type: 'SKIP_WAITING' });
       });
-    const applyUpdate = () => void updateWhenStored(start);
+    const showMessage = () =>
+      window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { applyUpdate } }));
+    const applyUpdate = () => {
+      void updateWhenStored(start);
+      // Started from Settings after "Later": the message returns, because it tells what the update waits for.
+      showMessage();
+    };
     window.worldScriptPWA.pendingUpdate = applyUpdate;
-    window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { applyUpdate } }));
+    showMessage();
   };
 
   // Any tab can apply the update, so every tab withdraws its message when that happens.
