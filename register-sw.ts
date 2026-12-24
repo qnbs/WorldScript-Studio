@@ -229,7 +229,10 @@ function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistrati
   const announceUpdateAvailable = (worker: ServiceWorker) => {
     const start = () =>
       new Promise<void>((resolve) => {
-        worker.addEventListener('statechange', () => resolve(), { once: true });
+        worker.addEventListener('statechange', () => {
+          // A discarded worker never starts; then the time limit ends the wait.
+          if (worker.state !== 'redundant') resolve();
+        });
         worker.postMessage({ type: 'SKIP_WAITING' });
       });
     const showMessage = () =>

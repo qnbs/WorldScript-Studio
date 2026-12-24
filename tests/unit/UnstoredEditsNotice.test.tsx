@@ -109,6 +109,21 @@ describe('UpdateNotices', () => {
     expect(screen.getByTestId('unstored-edits-notice')).toBeTruthy();
   });
 
+  it.each([true, false])(
+    'keeps the keyboard focus when one message replaces the other, but never takes it: %s',
+    (inside) => {
+      h.status = 'saving';
+      render(<UpdateNotices />);
+      if (inside) button('saving').focus();
+      setStatus('otherTab');
+      expect(document.activeElement).toBe(
+        inside ? screen.getByText('update toast') : document.body,
+      );
+      setStatus('blocked');
+      expect(document.activeElement).toBe(inside ? button('saveAgain') : document.body);
+    },
+  );
+
   it('puts a newer project from another tab first and still offers the copies (#480)', () => {
     h.status = 'blocked';
     render(<UpdateNotices />);

@@ -1016,6 +1016,25 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     await vi.waitFor(() =>
       expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' }),
     );
+    // Ends the attempt, which otherwise keeps the lock for the next test.
+    waiting.moveTo('activating');
+  });
+
+  it('does not take a discarded worker for a started update', async () => {
+    vi.useFakeTimers();
+    try {
+      const waiting = new FakeWorker('installed');
+      await registerWith({ waiting });
+      window.worldScriptPWA.pendingUpdate?.();
+      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
+      waiting.moveTo('redundant');
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(getUpdateReloadStatus()).toBe('updating');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(getUpdateReloadStatus()).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the message again when the update is started after it was closed', async () => {
