@@ -10,6 +10,7 @@ import { storageService } from '../../services/storageService';
 import type { ProjectSnapshot, StoryProject, View } from '../../types';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { BackupStatus } from './BackupStatus';
 
 export const SETTINGS_CATEGORY_STORAGE_KEY = 'worldscript-settings-category';
 
@@ -99,6 +100,7 @@ export const BackupQuickActionsCard: FC<BackupQuickActionsCardProps> = ({ onNavi
             })}
           </p>
         )}
+        <BackupStatus projectId={project?.id} />
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={handleExport}>
             {t('dashboard.backup.exportJson')}

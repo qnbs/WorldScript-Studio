@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
 import App from './App';
+import { remindOfBackup } from './app/backupReminderNotice';
 import { flushPersistedState } from './app/persistedStateFlush';
 import { type AppDispatch, appStoreRef, type RootState, setupStore } from './app/store';
 import { noteHydratedState } from './app/storedStateTracker';
@@ -199,6 +200,7 @@ async function mountApp(safeOpenRefusedProjectId?: string): Promise<void> {
 
     // QNBS-v3 (#518): the page starts from stored data, so an app update may reload it until something changes.
     noteHydratedState(store.getState() as RootState);
+    void remindOfBackup(appStoreRef.current);
 
     // QNBS-v3: visibilitychange-Flush reduziert Datenverlust, wenn Tabs abrupt in den Hintergrund wechseln.
     const flushOnHidden = () => {

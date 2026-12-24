@@ -28,6 +28,7 @@ const APP_OWNED_LOCAL_STORAGE_KEYS = new Set([
   'worldscript-hint-flow',
   'worldscript-hint-focus',
   'worldscript-hint-proforge',
+  'worldscript-backup-log',
   // These literal legacy keys were the only keys removed by startup database recovery.
   'worldscript_version',
   'plotBoard_zoom',
