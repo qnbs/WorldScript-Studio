@@ -119,6 +119,10 @@ vi.mock('../../../services/libraryBackupService', () => ({
   buildEncryptedLibraryZipBlob: vi.fn().mockResolvedValue(new Blob(['zip'])),
 }));
 
+vi.mock('../../../components/settings/LibraryRestoreDialog', () => ({
+  LibraryRestoreDialog: () => null,
+}));
+
 vi.mock('../../../services/settingsExchange', () => ({
   buildSettingsExportEnvelope: vi.fn(() => ({ version: 1, settings: {} })),
   parseSettingsImportEnvelope: vi.fn(() => null),
