@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { DUCKDB_ANALYTICS_AVAILABLE } from '../../services/duckdb/duckdbAvailability';
-import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
+import { createSharedSlicePersistence, keepMatching, parseRecord } from '../sharedSlicePersistence';
 import { loadFeatureFlags, saveFeatureFlags } from './featureFlagsStorage';
 
 export interface FeatureFlagsState {
@@ -110,10 +110,6 @@ const loadFeatureFlagsState = (): FeatureFlagsState => {
   } catch {
     return defaultFeatureFlagsState;
   }
-};
-
-const saveFeatureFlagsState = (state: FeatureFlagsState) => {
-  saveFeatureFlags(state);
 };
 
 const initialState: FeatureFlagsState = loadFeatureFlagsState();
@@ -251,10 +247,19 @@ export const selectEnableBrowserOllama = (state: { featureFlags: FeatureFlagsSta
 export const featureFlagsPersistenceMiddleware = createSharedSlicePersistence({
   name: 'featureFlags',
   read: loadFeatureFlags,
-  takeOver: (stored) =>
-    parseRecord(stored) ? featureFlagsActions.setFeatureFlags(loadFeatureFlagsState()) : null,
-  write: (state) =>
-    saveFeatureFlagsState((state as { featureFlags: FeatureFlagsState }).featureFlags),
+  takeOver: (stored) => {
+    const parsed = parseRecord(stored);
+    return parsed
+      ? featureFlagsActions.setFeatureFlags({
+          ...defaultFeatureFlagsState,
+          ...keepMatching(parsed, defaultFeatureFlagsState),
+        })
+      : null;
+  },
+  write: (state) => {
+    const { featureFlags } = state as { featureFlags: FeatureFlagsState };
+    if (!saveFeatureFlags(featureFlags)) throw new Error('Feature flags were not stored');
+  },
 });
 
 export default featureFlagsSlice.reducer;

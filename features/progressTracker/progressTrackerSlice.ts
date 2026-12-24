@@ -1,7 +1,7 @@
 // QNBS-v3: Progress tracker state is ephemeral session data + user goals.
 //          Persisted to localStorage so goals survive refresh but session resets cleanly.
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
+import { createSharedSlicePersistence, keepMatching, parseRecord } from '../sharedSlicePersistence';
 
 export interface WritingSessionLive {
   startedAt: number; // Date.now()
@@ -167,7 +167,9 @@ export const progressTrackerPersistenceMiddleware = createSharedSlicePersistence
   read: () => localStorage.getItem(STORAGE_KEY),
   takeOver: (stored) => {
     const parsed = parseRecord(stored);
-    return parsed ? progressTrackerActions.takeOverStored(parsed) : null;
+    return parsed
+      ? progressTrackerActions.takeOverStored(keepMatching(parsed, defaultState))
+      : null;
   },
   write: (state) => {
     const { progressTracker } = state as { progressTracker: ProgressTrackerState };

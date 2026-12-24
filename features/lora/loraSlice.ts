@@ -5,7 +5,12 @@
  */
 
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
+import {
+  createSharedSlicePersistence,
+  isRecord,
+  keepMatching,
+  parseRecord,
+} from '../sharedSlicePersistence';
 import type {
   DatasetEntry,
   LoraActiveView,
@@ -297,12 +302,28 @@ export default loraSlice.reducer;
 
 const LORA_STORAGE_KEY = 'worldscript-lora';
 
+const hasId = (value: unknown): boolean => isRecord(value) && typeof value['id'] === 'string';
+
+/** The usable part of a stored record; anything else keeps the value of this tab. */
+function usableStoredLora(stored: Record<string, unknown>): Partial<LoraState> {
+  const { activeAdapterId, ...rest } = stored;
+  const usable = keepMatching(rest, initialState);
+  for (const list of ['adapters', 'runHistory']) {
+    const entries = usable[list];
+    if (Array.isArray(entries) && !entries.every(hasId)) delete usable[list];
+  }
+  if (activeAdapterId === null || typeof activeAdapterId === 'string') {
+    usable['activeAdapterId'] = activeAdapterId;
+  }
+  return usable as Partial<LoraState>;
+}
+
 export const loraPersistenceMiddleware = createSharedSlicePersistence({
   name: 'lora',
   read: () => localStorage.getItem(LORA_STORAGE_KEY),
   takeOver: (stored) => {
     const parsed = parseRecord(stored);
-    return parsed ? loraSlice.actions.takeOverStored(parsed) : null;
+    return parsed ? loraSlice.actions.takeOverStored(usableStoredLora(parsed)) : null;
   },
   write: (state) => {
     const { lora } = state as { lora: LoraState };

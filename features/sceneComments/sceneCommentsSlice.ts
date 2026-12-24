@@ -7,7 +7,7 @@ import {
   type PayloadAction,
 } from '@reduxjs/toolkit';
 import type { CommentReply, SceneComment } from '../../types';
-import { createSharedSlicePersistence, parseRecord } from '../sharedSlicePersistence';
+import { createSharedSlicePersistence, isRecord, parseRecord } from '../sharedSlicePersistence';
 
 const commentsAdapter = createEntityAdapter<SceneComment>();
 
@@ -96,12 +96,20 @@ export const selectUnresolvedCountBySection = (sectionId: string) =>
   );
 
 // ── Persistence middleware ────────────────────────────────────────────────────
+const isStoredComment = (value: unknown): value is SceneComment =>
+  isRecord(value) &&
+  ['id', 'sectionId', 'body'].every((key) => typeof value[key] === 'string') &&
+  Array.isArray(value['replies']) &&
+  value['replies'].every(isRecord);
+
 export const sceneCommentsPersistenceMiddleware = createSharedSlicePersistence({
   name: 'sceneComments',
   read: () => localStorage.getItem(STORAGE_KEY),
   takeOver: (stored) => {
     const comments = parseRecord(stored)?.['comments'];
-    return Array.isArray(comments) ? sceneCommentsActions.takeOverStored(comments) : null;
+    return Array.isArray(comments) && comments.every(isStoredComment)
+      ? sceneCommentsActions.takeOverStored(comments)
+      : null;
   },
   write: (state) => {
     const { sceneComments } = state as { sceneComments: SceneCommentsState };

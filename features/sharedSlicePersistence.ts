@@ -40,30 +40,65 @@ export const createSharedSlicePersistence =
   }: SharedSlice): Middleware<unknown, unknown> =>
   (storeAPI) => {
     let known: string | null = null;
+    // Actions the browser refused to store; they are applied again on top of a newer record.
+    let unsaved: unknown[] = [];
+
+    const refresh = (next: (action: unknown) => unknown): void => {
+      const stored = readSafely(read);
+      if (stored === null || stored === known) return;
+      try {
+        const newer = takeOver(stored);
+        if (!newer) return;
+        next(newer);
+        for (const action of unsaved) next(action);
+      } catch {
+        // A record the slice cannot use is replaced by the write that follows.
+      }
+    };
+
+    const store = (action: unknown): void => {
+      try {
+        write(storeAPI.getState());
+        unsaved = [];
+      } catch {
+        // localStorage can be blocked or full; the change then lives in this tab only.
+        unsaved.push(action);
+      }
+      known = readSafely(read);
+    };
+
     return (next) => (action) => {
       const type = typeOf(action);
       if (!type.startsWith(`${name}/`) || skip(type)) return next(action);
-
-      const stored = readSafely(read);
-      const refresh = stored !== null && stored !== known ? takeOver(stored) : null;
-      if (refresh) next(refresh);
+      refresh(next);
       const result = next(action);
-      try {
-        write(storeAPI.getState());
-      } catch {
-        // localStorage can be blocked or full; the change then lives in this tab only.
-      }
-      known = readSafely(read);
+      store(action);
       return result;
     };
   };
 
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const kindOf = (value: unknown): string => (Array.isArray(value) ? 'array' : typeof value);
+
+/** Drops entries of another kind than in `template`; unknown ones stay, a newer version may need them. */
+export function keepMatching(
+  record: Record<string, unknown>,
+  template: object,
+): Record<string, unknown> {
+  const expected = template as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      ([key, value]) => !(key in expected) || kindOf(value) === kindOf(expected[key]),
+    ),
+  );
+}
+
 export function parseRecord(stored: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(stored);
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
