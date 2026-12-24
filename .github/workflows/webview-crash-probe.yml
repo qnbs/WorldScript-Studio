@@ -1,0 +1,38 @@
+name: Webview crash probe (evidence only, never merged)
+on:
+  push:
+    branches: ['evidence/webview-crash-332']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before, src: 'origin/main' }
+          - { name: after, src: 'HEAD' }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Use the desktop shell of this variant
+        env:
+          SRC: ${{ matrix.src }}
+        run: git checkout "$SRC" -- src-tauri && if [ "$SRC" != HEAD ]; then rm -f src-tauri/src/webview_recovery.rs; fi && git status --short
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          toolchain: stable
+      - run: bash scripts/ci/apt-install.sh libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb openbox imagemagick xdotool dbus-x11
+      - run: pnpm exec tauri build --debug --no-bundle
+      - run: xvfb-run -a -s '-screen 0 1280x860x24' dbus-run-session -- bash scripts/ci/webview-crash-probe.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.name }}
+          path: probe/
