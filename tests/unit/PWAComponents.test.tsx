@@ -20,6 +20,11 @@ const mockUsePWA = vi.fn(() => ({
   dismissUpdate: mockDismissUpdate,
 }));
 
+const { updateStatus } = vi.hoisted(() => ({ updateStatus: { current: 'idle' } }));
+vi.mock('../../app/updateReload', () => ({
+  getUpdateReloadStatus: () => updateStatus.current,
+  subscribeUpdateReload: () => () => undefined,
+}));
 vi.mock('../../hooks/usePWA', () => ({
   usePWA: () => mockUsePWA(),
 }));
@@ -171,6 +176,31 @@ describe('PWAUpdateToast', () => {
     });
     render(<PWAUpdateToast />);
     expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it.each([
+    ['otherTab', 'pwa.updateOtherTab', 'false', 2],
+    ['updating', 'pwa.unstored.saving', 'true', 0],
+  ])('tells the user why the update has not started: %s', (status, text, waiting, waysToClose) => {
+    updateStatus.current = status;
+    mockUsePWA.mockReturnValueOnce({
+      isOffline: false,
+      isInstallable: false,
+      isUpdateAvailable: true,
+      installApp: mockInstallApp,
+      dismissInstall: mockDismissInstall,
+      applyUpdate: mockApplyUpdate,
+      dismissUpdate: mockDismissUpdate,
+    });
+    render(<PWAUpdateToast />);
+    updateStatus.current = 'idle';
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-disabled', waiting);
+    expect(screen.getByRole('alert')).toHaveAttribute('aria-busy', waiting);
+    // Nothing can be put off while the update is on its way.
+    expect(screen.queryAllByRole('button', { name: /later|closeNotification/ })).toHaveLength(
+      waysToClose,
+    );
   });
 
   it('calls applyUpdate when update button is clicked', () => {

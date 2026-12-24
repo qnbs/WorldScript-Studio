@@ -16,7 +16,7 @@ export const UnstoredEditsNotice: FC = () => {
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
 
-  if (status === 'idle') return null;
+  if (status !== 'blocked' && status !== 'saving') return null;
   const saving = status === 'saving';
 
   const saveAgain = async () => {
