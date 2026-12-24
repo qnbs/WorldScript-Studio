@@ -36,7 +36,7 @@ jobs:
           echo "DEB=$deb" >> "$GITHUB_ENV"
       - name: Install WebKitWebDriver, Xvfb and the app's runtime dependencies
         timeout-minutes: 15
-        run: bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
+        run: bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb dbus-x11 libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
       - name: Install the published .deb
         run: |
           set -euo pipefail
@@ -51,8 +51,9 @@ jobs:
           mkdir -p out
           Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
           export DISPLAY=:99 LC_ALL=C.UTF-8
-          tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
+          dbus-run-session -- tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status >/dev/null 2>&1 && break; sleep 1; done
+          # With a session bus like on a real desktop; without one GTK waits 25 seconds for it at every start.
           node scripts/evidence/tauri-typing.mjs /usr/bin/worldscript-studio out "Linux, WebKitGTK"
       - name: Upload Phase 0 evidence
         if: always()
