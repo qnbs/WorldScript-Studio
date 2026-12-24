@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
+
 ## [1.29.12] — 2026-12-24
 
 - **Release status:** 1.29.12 is a maintenance release after 1.29.11. It protects your text when the app is open in two tabs and while the app updates, reminds you of backups, and brings the new logo. The storage format of your projects does not change.
@@ -17,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Protection for your texts and a backup reminder:** the app asks the browser not to delete your texts when space runs out. If edits have gone without an export for two weeks, it reminds you at most every two weeks. The dashboard card for backups shows the last export (PR #1512).
 - **Note when the app is open in two tabs:** the second tab says so and explains that only the tab that saves first keeps saving. Both stay editable, and the note goes away when the other tab is closed (part of #480) (PR #1514).
-- **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517).
+- **New logo:** the W now has a pen nib in the middle, with a simpler drawing for very small sizes. Start screen, welcome page, offline page, About section, home-screen icons and link preview all use the same drawing (PR #1517, PR #1524).
 - **New logo in the desktop app:** the icons for Windows, macOS and Linux show the W with the pen nib (PR #1518).
 
 ### Changed

@@ -206,10 +206,14 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ onExit: exitPortal
 
   const renderMainView = () => (
     <div className="text-center">
-      {/* QNBS-v3: branding glyph is decorative beside the welcome heading. */}
-      <CustomIcon className="w-16 h-16 text-[var(--sc-accent)] mx-auto mb-4" aria-hidden="true">
-        {ICONS.WRITER}
-      </CustomIcon>
+      {/* QNBS-v3: the logo is decorative beside the welcome heading. */}
+      <img
+        src={`${import.meta.env.BASE_URL}favicon.svg`}
+        alt=""
+        width={64}
+        height={64}
+        className="mx-auto mb-4"
+      />
       <h1 className="text-4xl md:text-5xl font-bold text-[var(--sc-text-primary)]">
         {t('portal.welcome.title')}
       </h1>
