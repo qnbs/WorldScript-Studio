@@ -1,8 +1,10 @@
 // QNBS-v3 (#1525): real storage (fake-indexeddb), real encryption and the real import, so a backup is proven to come back, not only to decrypt.
+import { clearAllListeners } from '@reduxjs/toolkit';
 import { IDBFactory } from 'fake-indexeddb';
 import JSZip from 'jszip';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AppDispatch, type RootState, setupStore } from '../../app/store';
+import type { ProjectData } from '../../features/project/projectSlice';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
 import type { TauriApis } from '../../services/fs/fsCore';
 import { FsProjectStore } from '../../services/fs/projectFsStore';
@@ -19,9 +21,14 @@ import {
   OpenProjectNotKeptError,
   restoreLibraryProject,
 } from '../../services/libraryRestore';
+import {
+  assertCanonicalAutosaveSucceeded,
+  saveAutosaveSnapshotCanonical,
+} from '../../services/projectAutosaveCanonicalWriter';
 import * as egress from '../../services/projectCanonicalEgress';
 import * as safeSession from '../../services/startupSafeSession';
 import { _resetDbForTest } from '../../services/storage';
+import { IdbProjectCanonicalAuthority } from '../../services/storage/idbProjectCanonicalAuthority';
 import type { BinderAssetPayload } from '../../services/storageBackend';
 import { storageService } from '../../services/storageService';
 
@@ -78,6 +85,11 @@ function memoryFiles(files: Map<string, string>): TauriApis {
   } as unknown as TauriApis;
 }
 
+// QNBS-v3: the app has one store per window; here the automatic save of an earlier test's store would write into the next test's profile.
+beforeAll(() => {
+  newStore().dispatch(clearAllListeners());
+});
+
 function emptyProfile(): void {
   globalThis.indexedDB = new IDBFactory();
   _resetDbForTest();
@@ -107,10 +119,13 @@ async function seedProfile(): Promise<void> {
     importProjectThunk(new File([JSON.stringify(novel)], 'novel.json')),
   );
   if (!importProjectThunk.fulfilled.match(imported)) throw new Error('seed failed');
-  await storageService.saveProject(
-    { data: imported.payload },
-    { replacementRaw: JSON.stringify(novel) },
-  );
+  // QNBS-v3: the writer the app itself uses in the browser; `storageService.saveProject` drops fields this version does not know. The first save creates the project, the second puts the novel's own text in its place.
+  const writer = new IdbProjectCanonicalAuthority();
+  for (const options of [{}, { replacement: true, replacementRaw: JSON.stringify(novel) }]) {
+    assertCanonicalAutosaveSucceeded(
+      await saveAutosaveSnapshotCanonical(imported.payload as ProjectData, writer, options),
+    );
+  }
   await storageService.saveImage('c1', AVATAR, 'novel');
   await storageService.saveImage('w1', AMBIANCE, 'novel');
   await storageService.saveBinderAsset('novel', 'a1', new Uint8Array([1, 2, 250]).buffer, {
