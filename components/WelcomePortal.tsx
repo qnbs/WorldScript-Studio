@@ -401,9 +401,11 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ onExit: exitPortal
           clipped by the old fixed `flex items-center` shell. Fixes Mobile-Chrome E2E click
           timeouts where the bottom action buttons were unreachable. */}
       {/* QNBS-v3: stable, locale-independent selector for E2E readiness checks — the primary action button's label is translated, but this attribute is not. */}
-      {/* LanguageSelector now imported from ui/LanguageSelector.tsx with search functionality */}
-      <LanguageSelector value={language} onChange={setLanguage} />
-      <div className="flex min-h-full items-center justify-center p-4 pt-16 sm:pt-4">
+      <div className="absolute inset-x-4 top-4 z-10 sm:start-auto sm:w-64">
+        <LanguageSelector value={language} onChange={setLanguage} />
+      </div>
+      {/* QNBS-v3: the top padding keeps the content clear of the picker wherever both share the width. */}
+      <div className="flex min-h-full items-center justify-center p-4 pt-20 xl:pt-4">
         <div className="w-full max-w-3xl">{renderView()}</div>
       </div>
       <style>{`
