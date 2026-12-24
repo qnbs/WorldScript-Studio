@@ -330,3 +330,27 @@ test.describe('App update while an edit is not stored', () => {
     await expectWayOut(page);
   });
 });
+
+// QNBS-v3 (#485): an old version that starts after a newer one has updated the database must not offer to delete it.
+test('a database updated by a newer version is never offered for deletion', async ({ page }) => {
+  await page.goto('/');
+  await waitForSpaReady(page);
+  // A page without the app, so no open connection holds back the update.
+  await page.goto('/manifest.json');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('worldscript-state-db', 999);
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      }),
+  );
+
+  await page.goto('/');
+  await expect(page.locator('[data-startup-recovery]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /reload|neu laden/i })).toBeVisible();
+});

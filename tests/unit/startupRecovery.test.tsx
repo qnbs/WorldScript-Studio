@@ -113,6 +113,18 @@ describe('startup recovery rendering', () => {
     expect(renderedScreenProps().onReset).toEqual(expect.any(Function));
   });
 
+  // QNBS-v3 (#485): an old app version meets a database a newer one has updated; the texts in it are fine.
+  it('offers no reset when a newer app version has updated the database', async () => {
+    const newer = new DOMException('requested version is lower', 'VersionError');
+    await renderStorageInitializationFailure(mockRoot as never, newer);
+    expect(renderedScreenProps().onReset).toBeUndefined();
+
+    mockBackendKind.mockResolvedValue('indexeddb');
+    await renderProjectInitializationFailure(mockRoot as never, newer);
+    expect(renderedScreenProps().failureKind).toBe('storage');
+    expect(renderedScreenProps().onReset).toBeUndefined();
+  });
+
   // QNBS-v3 (#553 a8): the screen renders from the tagged failure and the resolved backend label — it never needs the failed storage itself — and offers retry only.
   it('renders a retry-only screen when desktop storage could not be opened', async () => {
     mockBackendKind.mockResolvedValue('filesystem');

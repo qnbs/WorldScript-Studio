@@ -148,7 +148,7 @@ async function bootApp(): Promise<void> {
   const initResult = await initializeStorage();
   if (!initResult.success) {
     logger.error('StorageBackend: initializeStorage failed:', initResult.error);
-    await renderStorageInitializationFailure(root);
+    await renderStorageInitializationFailure(root, initResult.cause);
     return;
   }
 

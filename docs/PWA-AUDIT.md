@@ -381,6 +381,8 @@ Each build has its own static and dynamic cache, named after the version and the
 
 The first open tab also holds a lock for as long as it lives (`app/otherTab.ts`), and every later tab waits for it. While a tab waits, it says once that the app is open elsewhere too. All tabs stay editable; a save from an outdated tab is refused (#480). Browsers without Web Locks show no such note.
 
+Database versions: a new version may only add stores or indexes (`services/dbConstants.ts`). Once it has raised `DB_VERSION`, the browser refuses the database to older versions. An older version that starts then offers only a reload, never the database reset, because nothing is wrong with the data. A download that breaks off leaves the running version and its files alone, and a complete one can start without a connection.
+
 Target update state model:
 
 ```text
