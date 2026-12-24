@@ -36,13 +36,25 @@ describe('backup reminder', () => {
 
   it('starts again after an export and stays quiet without new edits', () => {
     noteProjectEdited('p', START);
-    noteProjectExported('p', START + 20 * DAY);
+    noteProjectExported('p', START + 20 * DAY, START + 20 * DAY);
     expect(getBackupStatus('p', START + 400 * DAY)).toEqual({
       exportedAt: START + 20 * DAY,
       overdue: false,
     });
     noteProjectEdited('p', START + 30 * DAY);
     expect(getBackupStatus('p', START + 44 * DAY).overdue).toBe(true);
+  });
+
+  it('still counts an edit that was stored while the export was being made', () => {
+    noteProjectEdited('p', START);
+    const readAt = START + 5 * DAY;
+    noteProjectEdited('p', readAt + 1);
+    noteProjectExported('p', readAt, readAt + 2);
+    expect(getBackupStatus('p', readAt + BACKUP_INTERVAL_MS)).toEqual({
+      exportedAt: readAt + 2,
+      overdue: false,
+    });
+    expect(getBackupStatus('p', readAt + 1 + BACKUP_INTERVAL_MS).overdue).toBe(true);
   });
 
   it('reminds at most once every two weeks', () => {
@@ -58,7 +70,7 @@ describe('backup reminder', () => {
     (stored) => {
       localStorage.setItem(BACKUP_LOG_KEY, stored);
       expect(getBackupStatus('p', START)).toEqual({ exportedAt: null, overdue: false });
-      noteProjectExported('p', START);
+      noteProjectExported('p', START, START);
       expect(getBackupStatus('p', START).exportedAt).toBe(START);
     },
   );

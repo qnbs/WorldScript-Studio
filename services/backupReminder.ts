@@ -5,6 +5,7 @@ interface BackupEntry {
   exportedAt?: number;
   /** First stored edit that no export contains yet. */
   editedSince?: number;
+  lastEditedAt?: number;
   remindedAt?: number;
 }
 
@@ -56,12 +57,24 @@ function writeEntry(projectId: string, entry: BackupEntry): boolean {
 export function noteProjectEdited(projectId: string | undefined, now = Date.now()): void {
   if (!projectId) return;
   const entry = readEntry(projectId);
-  if (entry.editedSince === undefined) writeEntry(projectId, { ...entry, editedSince: now });
+  writeEntry(projectId, { ...entry, editedSince: entry.editedSince ?? now, lastEditedAt: now });
 }
 
-/** Call when a file with the whole project was handed to the user. */
-export function noteProjectExported(projectId: string | undefined, now = Date.now()): void {
-  if (projectId) writeEntry(projectId, { exportedAt: now });
+/**
+ * Call when a file with the whole project was handed to the user. `readAt` is when reading the project began: an edit stored after that may be missing in the file, so it still counts as not exported.
+ */
+export function noteProjectExported(
+  projectId: string | undefined,
+  readAt = Date.now(),
+  now = Date.now(),
+): void {
+  if (!projectId) return;
+  const { lastEditedAt } = readEntry(projectId);
+  const missed = lastEditedAt !== undefined && lastEditedAt > readAt;
+  writeEntry(projectId, {
+    exportedAt: now,
+    ...(missed ? { editedSince: lastEditedAt, lastEditedAt } : {}),
+  });
 }
 
 export function getBackupStatus(projectId: string | undefined, now = Date.now()): BackupStatus {

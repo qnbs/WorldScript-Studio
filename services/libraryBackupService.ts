@@ -250,6 +250,7 @@ export async function buildEncryptedLibraryZipBlob(
   passphrase: string,
   onProgress?: (phase: string, done: number, total: number) => void,
 ): Promise<Blob> {
+  const readAt = Date.now();
   const payload = await collectLibraryBackupPayload(onProgress);
   const innerZip = new JSZip();
   // QNBS-v3: Klartext-JSON als String — JSZip schreibt UTF-8 zuverlässiger als rohes Uint8Array in dieser Version.
@@ -281,7 +282,7 @@ export async function buildEncryptedLibraryZipBlob(
   });
   // QNBS-v3: an unreadable project is in the archive without its text, so it is not backed up.
   for (const { projectId, projectRaw } of payload.projects) {
-    if (projectRaw !== null) noteProjectExported(projectId);
+    if (projectRaw !== null) noteProjectExported(projectId, readAt);
   }
   return archive;
 }
