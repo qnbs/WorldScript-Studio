@@ -196,6 +196,7 @@ describe('PWAUpdateToast', () => {
     updateStatus.current = 'idle';
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-disabled', waiting);
+    expect(screen.getByRole('alert')).toHaveAttribute('aria-busy', waiting);
     // Nothing can be put off while the update is on its way.
     expect(screen.queryAllByRole('button', { name: /later|closeNotification/ })).toHaveLength(
       waysToClose,

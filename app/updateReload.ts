@@ -8,7 +8,7 @@ import {
 import type { RootState } from './store';
 import { samePersistedState, storedVerdict, subscribeStoredState } from './storedStateTracker';
 import { appStoreRef } from './storeRef';
-import { whenNoTabHasUnstoredEdits } from './unstoredEditsLock';
+import { whenNoOtherTabHasUnstoredEdits } from './unstoredEditsLock';
 
 /**
  * Starts an app update and reloads the page after it, but never while an edit is not stored (#518, #485).
@@ -165,7 +165,7 @@ function attempt(mode: 'save' | 'confirm'): Promise<void> {
 /** True when the new version has already taken over, so this page may go on to reload. */
 async function newVersionTookOver(start: () => Promise<void>): Promise<boolean> {
   let started = false;
-  const allTabsStored = await whenNoTabHasUnstoredEdits(async () => {
+  const allTabsStored = await whenNoOtherTabHasUnstoredEdits(async () => {
     started = await startsInTime(start);
   }, OTHER_TABS_MS);
   // The takeover may have been reported while this attempt was still active.

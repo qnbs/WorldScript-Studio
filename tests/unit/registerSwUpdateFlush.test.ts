@@ -1007,6 +1007,12 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
   });
 
+  /** Ends an attempt, which otherwise keeps the lock and could still change the status in the next test. */
+  async function finishUpdate(worker: FakeWorker): Promise<void> {
+    worker.moveTo('activated');
+    await flushMicrotasks();
+  }
+
   it('keeps an update from an earlier visit available and activates it only on request', async () => {
     const waiting = new FakeWorker('installed');
     await registerWith({ waiting });
@@ -1016,18 +1022,20 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     await vi.waitFor(() =>
       expect(waiting.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' }),
     );
-    // Ends the attempt, which otherwise keeps the lock for the next test.
-    waiting.moveTo('activating');
+    await finishUpdate(waiting);
   });
 
-  it('does not take a discarded worker for a started update', async () => {
+  it.each([
+    ['is discarded', ['redundant']],
+    ['fails while it starts', ['activating', 'redundant']],
+  ])('offers the update again when the new worker %s', async (_, states) => {
     vi.useFakeTimers();
     try {
       const waiting = new FakeWorker('installed');
       await registerWith({ waiting });
       window.worldScriptPWA.pendingUpdate?.();
       await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
-      waiting.moveTo('redundant');
+      for (const state of states) waiting.moveTo(state);
       await vi.advanceTimersByTimeAsync(9_000);
       expect(getUpdateReloadStatus()).toBe('updating');
       await vi.advanceTimersByTimeAsync(2_000);
@@ -1038,12 +1046,15 @@ describe('register-sw — a new version waits for the user (#485)', () => {
   });
 
   it('shows the message again when the update is started after it was closed', async () => {
-    await registerWith({ waiting: new FakeWorker('installed') });
+    const waiting = new FakeWorker('installed');
+    await registerWith({ waiting });
     const shown = vi.fn();
     window.addEventListener('sw-update-available', shown);
     window.worldScriptPWA.pendingUpdate?.();
     window.removeEventListener('sw-update-available', shown);
     expect(shown).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
+    await finishUpdate(waiting);
   });
 
   it('offers the update in a force-refreshed tab that no worker controls', async () => {
