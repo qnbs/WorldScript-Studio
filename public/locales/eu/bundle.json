@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Gorde atalaren argazkia",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — kontrol-puntua",
   "manuscript.sectionHistory.title": "Atalaren historia",
+  "manuscript.scenes.item": "{{number}}. eszena, guztira {{total}}",
+  "manuscript.scenes.label": "Kapitulu honetako eszenak",
   "manuscript.select": "Aukeratu kapitulu bat zerrendan idazten hasteko.",
   "manuscript.spellcheck.applyFix": "Aplikatu Konponketa",
   "manuscript.spellcheck.didYouMean": "Esan nahi zenuen?",

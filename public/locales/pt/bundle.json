@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Salvar section snapshot",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — ponto de verificação",
   "manuscript.sectionHistory.title": "Histórico da seção",
+  "manuscript.scenes.item": "Cena {{number}} de {{total}}",
+  "manuscript.scenes.label": "Cenas deste capítulo",
   "manuscript.select": "Escolha um capítulo na lista para começar a escrever.",
   "manuscript.spellcheck.applyFix": "Aplicar correção",
   "manuscript.spellcheck.didYouMean": "Você quis dizer?",

@@ -4,7 +4,7 @@
  *          title input, content textarea, spell-check popover, mention suggestions, word count.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +34,8 @@ const mockHandleContentChange = vi.fn();
 const mockHandleTitleChange = vi.fn();
 const mockHandleMentionSelect = vi.fn();
 
+// One field for all parts of the editor, as in the app.
+const mockEditorRef: { current: HTMLTextAreaElement | null } = { current: null };
 let mockActiveSection: {
   id: string;
   title: string;
@@ -56,7 +58,7 @@ vi.mock('../../../contexts/ManuscriptViewContext', () => ({
     mentions: mockMentions,
     handleMentionSelect: mockHandleMentionSelect,
     mentionPosition: mockMentionPosition,
-    editorRef: { current: null },
+    editorRef: mockEditorRef,
     activeSectionStats: { wordCount: 7 },
     characters: [{ id: 'c1', name: 'Alice' }],
     worlds: [{ id: 'w1', name: 'Westeros' }],
@@ -297,6 +299,37 @@ describe('ManuscriptEditor', () => {
       target: { value: 'Ebbe \n und Flut' },
     });
     expect(mockHandleTitleChange).toHaveBeenCalledWith('sec-1', 'Ebbe und Flut');
+  });
+
+  it('goes to a scene and marks it as the current one', () => {
+    const text = 'Erste Szene.\n\n***\n\nZweite Szene.';
+    const stored = text.replaceAll('\n', '\r\n');
+    mockActiveSection = { id: 'sec-1', title: 'Chapter One', content: stored };
+    render(<ManuscriptEditor isFocusMode={false} />);
+    const strip = screen.getByRole('navigation', { name: 'manuscript.scenes.label' });
+    const [first, second] = within(strip).getAllByRole('button');
+    expect(first).toHaveAttribute('aria-current', 'location');
+    fireEvent.click(second as HTMLElement);
+    const field = screen.getByTestId<HTMLTextAreaElement>('editor-textarea');
+    expect(field).toHaveFocus();
+    expect(field.selectionStart).toBe(text.indexOf('Zweite'));
+    fireEvent(document, new Event('selectionchange'));
+    expect(second).toHaveAttribute('aria-current', 'location');
+    expect(first).not.toHaveAttribute('aria-current');
+  });
+
+  it('goes to the right place while the strip is still behind the text', () => {
+    mockActiveSection = { id: 'sec-1', title: 'Chapter One', content: 'Eins\n***\nZwei' };
+    render(<ManuscriptEditor isFocusMode={false} />);
+    const field = screen.getByTestId<HTMLTextAreaElement>('editor-textarea');
+    field.value = 'Eins und mehr\n***\nZwei';
+    fireEvent.click(screen.getByRole('button', { name: /Zwei$/ }));
+    expect(field.selectionStart).toBe(field.value.indexOf('Zwei'));
+  });
+
+  it('shows no strip in a chapter without scene breaks', () => {
+    render(<ManuscriptEditor isFocusMode={false} />);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
   it('offers dictation for the title and for the text', () => {

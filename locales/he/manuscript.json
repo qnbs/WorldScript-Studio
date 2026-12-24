@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "שמירת תמונת מצב של הסעיף",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — נקודת ביקורת",
   "manuscript.sectionHistory.title": "היסטוריית הסעיף",
+  "manuscript.scenes.item": "סצנה {{number}} מתוך {{total}}",
+  "manuscript.scenes.label": "סצנות בפרק זה",
   "manuscript.select": "בחרו פרק מהרשימה כדי להתחיל לכתוב.",
   "manuscript.spellcheck.applyFix": "החלת תיקון",
   "manuscript.spellcheck.didYouMean": "האם התכוונתם?",

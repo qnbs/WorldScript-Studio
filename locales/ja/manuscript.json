@@ -53,6 +53,8 @@
   "manuscript.sectionHistory.saveSnapshot": "保存 section snapshot",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — チェックポイント",
   "manuscript.sectionHistory.title": "セクション履歴",
+  "manuscript.scenes.item": "シーン {{number}} / {{total}}",
+  "manuscript.scenes.label": "この章のシーン",
   "manuscript.select": "リストから章を選んで書き始めてください。",
   "manuscript.spellcheck.applyFix": "修正を適用する",
   "manuscript.spellcheck.didYouMean": "ということでしたか？",

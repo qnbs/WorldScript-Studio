@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "保存 section snapshot",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — 检查点",
   "manuscript.sectionHistory.title": "栏目历史",
+  "manuscript.scenes.item": "第 {{number}} 个场景，共 {{total}} 个",
+  "manuscript.scenes.label": "本章场景",
   "manuscript.select": "从列表中选择一个章节开始写作。",
   "manuscript.spellcheck.applyFix": "应用修复",
   "manuscript.spellcheck.didYouMean": "你的意思？",

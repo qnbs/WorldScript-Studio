@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "Abschnitts-Snapshot speichern",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — Checkpoint",
   "manuscript.sectionHistory.title": "Abschnitts-Verlauf",
+  "manuscript.scenes.item": "Szene {{number}} von {{total}}",
+  "manuscript.scenes.label": "Szenen in diesem Kapitel",
   "manuscript.select": "Wähle ein Kapitel aus der Liste, um zu schreiben.",
   "manuscript.spellcheck.applyFix": "Korrektur anwenden",
   "manuscript.spellcheck.didYouMean": "Meinten Sie?",

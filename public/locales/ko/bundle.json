@@ -1468,6 +1468,8 @@
   "manuscript.sectionHistory.saveSnapshot": "섹션 스냅샷 저장",
   "manuscript.sectionHistory.snapshotLabel": "{{title}} — 체크포인트",
   "manuscript.sectionHistory.title": "섹션 내역",
+  "manuscript.scenes.item": "장면 {{number}}/{{total}}",
+  "manuscript.scenes.label": "이 챕터의 장면",
   "manuscript.select": "목록에서 챕터를 선택해 글쓰기를 시작하세요.",
   "manuscript.spellcheck.applyFix": "수정 적용",
   "manuscript.spellcheck.didYouMean": "그런 뜻인가요?",
