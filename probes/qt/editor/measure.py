@@ -7,6 +7,7 @@ import platform
 import statistics
 import subprocess
 import sys
+import threading
 import time
 
 WORDS = 15_000
@@ -25,12 +26,48 @@ def chapter() -> str:
 def run(binary: str, text: pathlib.Path, picture: pathlib.Path) -> dict:
     started = time.monotonic()
     process = subprocess.Popen([binary, str(text), str(picture)], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    # Ends a probe that hangs, also one that never shows its first picture.
+    deadline = threading.Timer(180, process.kill)
+    deadline.start()
     first = process.stdout.readline().strip()
     start_ms = (time.monotonic() - started) * 1000
-    output, _ = process.communicate(timeout=180)
+    output, _ = process.communicate()
+    deadline.cancel()
     if first != "first-frame" or process.returncode != 0:
         sys.exit(f"The probe ended with code {process.returncode}: {first} {output}")
     return {**json.loads(output.strip().splitlines()[-1]), "startMs": start_ms}
+
+
+def middle(runs: list[dict], *path: str) -> float:
+    values = []
+    for value in runs:
+        for key in path:
+            value = value[key]
+        values.append(value)
+    return statistics.median(values)
+
+
+def table(runs: list[dict], is_exact: bool) -> str:
+    first = runs[0]
+    lines = [
+        f"### Qt text field with {first['words']:,} words: {platform.system()} {platform.machine()}, Qt {first['qt']}",
+        "",
+        "| Measured (middle of three runs) | Result |",
+        "| --- | --- |",
+        f"| Start until the chapter is visible | {middle(runs, 'startMs'):.0f} ms |",
+    ]
+    for place in ("start", "middle", "end"):
+        median, p95, worst = (middle(runs, "typingMs", place, key) for key in ("median", "p95", "max"))
+        lines.append(
+            f"| Key to finished picture, {place} of the chapter | {median:.1f} ms, 95 of 100 under {p95:.1f} ms, worst {worst:.1f} ms |"
+        )
+    empty, loaded, typed = (middle(runs, "memoryMb", key) for key in ("empty", "loaded", "typed"))
+    lines += [
+        f"| Memory: empty, with the chapter, after typing | {empty:.0f}, {loaded:.0f}, {typed:.0f} MB |",
+        f"| Text exact, with umlauts typed and composed | {'yes' if is_exact else 'NO'} |",
+        f"| Drawing | {first['platform']}, graphics interface {first['graphics']} (1 is software) |",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
@@ -41,38 +78,14 @@ def main() -> None:
     runs = [run(binary, text, folder / f"editor-{i + 1}.png") for i in range(3)]
     (folder / "result.json").write_text(json.dumps(runs, indent=2), encoding="utf-8")
 
-    def middle(*path: str) -> float:
-        values = []
-        for value in runs:
-            for key in path:
-                value = value[key]
-            values.append(value)
-        return statistics.median(values)
-
-    lines = [
-        f"### Qt text field with {runs[0]['words']:,} words: {platform.system()} {platform.machine()}, Qt {runs[0]['qt']}",
-        "",
-        "| Measured (middle of three runs) | Result |",
-        "| --- | --- |",
-        f"| Start until the chapter is visible | {middle('startMs'):.0f} ms |",
-    ]
-    for place in ("start", "middle", "end"):
-        times = [middle("typingMs", place, key) for key in ("median", "p95", "max")]
-        lines.append(
-            f"| Key to finished picture, {place} of the chapter | {times[0]:.1f} ms, 95 of 100 under {times[1]:.1f} ms, worst {times[2]:.1f} ms |"
-        )
-    lines += [
-        f"| Memory: empty, with the chapter, after typing | {middle('memoryMb', 'empty'):.0f}, {middle('memoryMb', 'loaded'):.0f}, {middle('memoryMb', 'typed'):.0f} MB |",
-        f"| Text exact, with umlauts typed and composed | {'yes' if all(r['textIsExact'] for r in runs) else 'NO'} |",
-        f"| Drawing | {runs[0]['platform']}, graphics interface {runs[0]['graphics']} (1 is software) |",
-    ]
-    table = "\n".join(lines) + "\n"
-    print(table)
+    is_exact = all(r["textIsExact"] for r in runs)
+    result = table(runs, is_exact)
+    print(result)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as target:
-            target.write(table)
-    if not all(r["textIsExact"] for r in runs):
+            target.write(result)
+    if not is_exact:
         sys.exit("The text in the field is not what was typed.")
 
 

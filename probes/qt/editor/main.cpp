@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 #if defined(Q_OS_WIN)
@@ -118,20 +119,62 @@ static int fail(const char *reason)
     return 1;
 }
 
+static std::optional<QString> readChapter(const QStringList &args)
+{
+    if (args.size() != 3)
+        return std::nullopt;
+    QFile file(args[1]);
+    if (!file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+    return QString::fromUtf8(file.readAll());
+}
+
+/// Types at three places of the chapter, with letters a German keyboard has as keys. Nothing if a letter never appeared.
+static std::optional<QJsonObject> typeInPlaces(QQuickWindow *window, QQuickItem *editor, FrameClock &frames, QString &expected)
+{
+    const QString keys = QStringLiteral("Größe über Äcker, süße Öfen ");
+    const double length = double(expected.size());
+    const std::pair<const char *, double> places[] = {{"end", 1.0}, {"middle", 0.5}, {"start", 0.0}};
+    QJsonObject typing;
+    for (const auto &[name, share] : places) {
+        int position = int(share * length);
+        editor->setProperty("cursorPosition", position);
+        settle(300);
+        std::vector<double> times;
+        for (int i = 0; i < 84; ++i) {
+            const QString letter = keys.mid(i % keys.size(), 1);
+            const double time = frames.measure([&] { typeKey(window, letter); });
+            if (time < 0)
+                return std::nullopt;
+            times.push_back(time);
+            expected.insert(position++, letter);
+            settle(25);
+        }
+        typing[name] = summary(times);
+    }
+    return typing;
+}
+
+static void composeLetters(QQuickItem *editor, QString &expected)
+{
+    for (const QString &letter : {QStringLiteral("ä"), QStringLiteral("Ü"), QStringLiteral("é"), QStringLiteral("ñ")}) {
+        const int position = editor->property("cursorPosition").toInt();
+        compose(editor, QStringLiteral("´"), letter);
+        expected.insert(position, letter);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     const QStringList args = app.arguments();
-    if (args.size() != 3)
-        return fail("usage: qt-editor-probe <chapter.txt> <picture.png>");
-    QFile file(args[1]);
-    if (!file.open(QIODevice::ReadOnly))
-        return fail("the chapter cannot be read");
-    const QString chapter = QString::fromUtf8(file.readAll());
+    const std::optional<QString> chapter = readChapter(args);
+    if (!chapter)
+        return fail("usage: qt-editor-probe <readable chapter.txt> <picture.png>");
     const double memoryEmpty = memoryMb();
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"chapter", chapter}});
+    engine.setInitialProperties({{"chapter", *chapter}});
     engine.load(QUrl("qrc:/Editor.qml"));
     if (engine.rootObjects().isEmpty())
         return fail("the window did not load");
@@ -150,33 +193,11 @@ int main(int argc, char *argv[])
     settle(1000);
     const double memoryLoaded = memoryMb();
 
-    // Three places in the chapter, with letters a German keyboard has as keys.
-    const QString keys = QStringLiteral("Größe über Äcker, süße Öfen ");
-    QJsonObject typing;
-    QString expected = chapter;
-    const std::pair<const char *, double> places[] = {{"end", 1.0}, {"middle", 0.5}, {"start", 0.0}};
-    for (const auto &[name, share] : places) {
-        int position = int(share * double(chapter.size()));
-        editor->setProperty("cursorPosition", position);
-        settle(300);
-        std::vector<double> times;
-        for (int i = 0; i < 84; ++i) {
-            const QString letter = keys.mid(i % keys.size(), 1);
-            const double time = frames.measure([&] { typeKey(window, letter); });
-            if (time < 0)
-                return fail("a typed character never appeared");
-            times.push_back(time);
-            expected.insert(position++, letter);
-            settle(25);
-        }
-        typing[name] = summary(times);
-    }
-
-    for (const QString &letter : {QStringLiteral("ä"), QStringLiteral("Ü"), QStringLiteral("é"), QStringLiteral("ñ")}) {
-        const int position = editor->property("cursorPosition").toInt();
-        compose(editor, QStringLiteral("´"), letter);
-        expected.insert(position, letter);
-    }
+    QString expected = *chapter;
+    const std::optional<QJsonObject> typing = typeInPlaces(window, editor, frames, expected);
+    if (!typing)
+        return fail("a typed character never appeared");
+    composeLetters(editor, expected);
     settle(300);
     const bool textIsExact = editor->property("text").toString() == expected;
     if (!window->grabWindow().save(args[2]))
@@ -185,8 +206,8 @@ int main(int argc, char *argv[])
     const QJsonObject result{{"qt", qVersion()},
                              {"platform", QGuiApplication::platformName()},
                              {"graphics", int(window->rendererInterface()->graphicsApi())},
-                             {"words", int(chapter.split(QChar(' '), Qt::SkipEmptyParts).size())},
-                             {"typingMs", typing},
+                             {"words", int(chapter->split(QChar(' '), Qt::SkipEmptyParts).size())},
+                             {"typingMs", *typing},
                              {"textIsExact", textIsExact},
                              {"memoryMb", QJsonObject{{"empty", memoryEmpty}, {"loaded", memoryLoaded}, {"typed", memoryMb()}}}};
     std::printf("%s\n", QJsonDocument(result).toJson(QJsonDocument::Compact).constData());
