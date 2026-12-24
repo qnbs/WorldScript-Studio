@@ -22,16 +22,22 @@ async function startDeployment(target: string): Promise<Deployment> {
   let released = false;
   const { hostname, port } = new URL(target);
   const server = http.createServer((request, response) => {
+    const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
+    const headers = { ...request.headers, 'accept-encoding': 'identity' };
+    if (isWorker) {
+      // Otherwise the app's server answers "not modified" without a body, and an empty worker would be delivered.
+      delete headers['if-none-match'];
+      delete headers['if-modified-since'];
+    }
     const upstream = http.request(
       {
         hostname,
         port,
         path: request.url,
         method: request.method,
-        headers: { ...request.headers, 'accept-encoding': 'identity' },
+        headers,
       },
       (reply) => {
-        const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
         if (!released || !isWorker) {
           response.writeHead(reply.statusCode ?? 502, reply.headers);
           reply.pipe(response);
@@ -47,13 +53,6 @@ async function startDeployment(target: string): Promise<Deployment> {
             'content-type': 'text/javascript',
             'cache-control': 'no-store',
           });
-          console.log(
-            'PROBE2 served',
-            Date.now(),
-            port,
-            body.match(/APP_VERSION\s+= '[^']+'/)?.[0],
-            body.length,
-          );
           response.end(body);
         });
       },
@@ -218,99 +217,29 @@ async function expectWayOut(page: Page): Promise<void> {
   await expect(notice(page)).toHaveCount(0);
 }
 
-type Row = Record<string, string | null | number>;
-const observe = (page: Page, sendAt: number[], total: number) =>
-  page.evaluate(
-    async ({ sendAt, total }) => {
-      const rows: Row[] = [];
-      const start = performance.now();
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) throw new Error('no registration');
-      const version = (w: ServiceWorker | null) =>
-        new Promise<string>((resolve) => {
-          if (!w) return resolve('none');
-          const on = (e: MessageEvent) => {
-            if (e.data?.type !== 'SW_VERSION') return;
-            navigator.serviceWorker.removeEventListener('message', on);
-            resolve(String(e.data.version));
-          };
-          navigator.serviceWorker.addEventListener('message', on);
-          w.postMessage({ type: 'GET_VERSION' });
-          setTimeout(() => resolve('no answer'), 700);
-        });
-      const now = () => Math.round(performance.now() - start);
-      navigator.serviceWorker.addEventListener('controllerchange', () =>
-        rows.push({ t: now(), event: 'controllerchange' }),
-      );
-      reg.addEventListener('updatefound', () => rows.push({ t: now(), event: 'updatefound' }));
-      const pending = [...sendAt];
-      let last = '';
-      while (performance.now() - start < total) {
-        const states = `i=${reg.installing?.state ?? '-'} w=${reg.waiting?.state ?? '-'} a=${reg.active?.state ?? '-'}`;
-        if (states !== last) {
-          last = states;
-          rows.push({ t: now(), states });
-        }
-        if (pending.length && now() >= (pending[0] ?? 0)) {
-          pending.shift();
-          rows.push({
-            t: now(),
-            waitingVersion: await version(reg.waiting),
-            activeVersion: await version(reg.active),
-          });
-          rows.push({ t: now(), sentTo: reg.waiting ? 'waiting' : 'nobody' });
-          reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
-        }
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      return rows;
-    },
-    { sendAt, total },
-  );
-
-for (const [name, settle, sendAt] of [
-  ['A at once', 0, [0, 9000]],
-  ['B settled, at once', 4000, [0, 9000]],
-  ['C settled, after 5s', 4000, [5000]],
+for (const [name, settle, wait] of [
+  ['click at once', 0, 0],
+  ['click after 5s', 0, 5000],
+  ['settled, click after 1s', 4000, 1000],
 ] as const) {
-  test(`probe ${name}`, async ({ page, context }, info) => {
-    test.setTimeout(90_000);
-    const id = `${name} | ${info.project.name}`;
-    let zero = Date.now();
-    const lines: string[] = [];
-    const note = (text: string) => lines.push(`${Date.now() - zero} ${text}`);
+  test(`probe ${name}`, async ({ page }, info) => {
     await startWithStoredText(page);
-    await breakStorage(page);
     await page.waitForTimeout(settle);
-    const cdp = await context.newCDPSession(page);
-    cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
-      for (const v of versions)
-        note(
-          `v${v.versionId} ${v.status}/${v.runningStatus} clients=${v.controlledClients?.length ?? 0}`,
-        );
-    });
-    cdp.on('ServiceWorker.workerErrorReported', ({ errorMessage }) =>
-      note(`ERROR ${errorMessage.versionId} ${errorMessage.errorMessage}`),
-    );
-    await cdp.send('ServiceWorker.enable');
-    context.on('console', (m) => {
-      if (m.text().includes('Service Worker')) note(`log ${m.text()}`);
-    });
-    page.on('request', (r) => note(`page request ${r.method()} ${r.url().slice(-70)}`));
-    page.on('requestfinished', (r) => note(`page done ${r.url().slice(-70)}`));
-    zero = Date.now();
-    deployment.release();
-    await page.evaluate(async () => {
-      await (await navigator.serviceWorker.getRegistration())?.update();
-    });
-    note('update() returned');
-    const rows = await observe(page, [...sendAt], 14_000).catch((e: Error) => [
-      { t: -1, event: e.message.slice(0, 80) },
-    ]);
-    console.log(
-      `PROBE2 ${id}\nPROBE2 rows ${JSON.stringify(rows)}\n${lines.map((l) => `PROBE2   ${l}`).join('\n')}`,
-    );
+    await deliverUpdate(page);
+    await editor(page).fill(STORED + UNSAVED);
+    const updateNow = page.getByRole('button', { name: 'Update now' });
+    await expect(updateNow).toBeVisible();
+    await page.waitForTimeout(wait);
+    const reloaded = page.waitForEvent('framenavigated', { timeout: 40_000 });
+    const start = Date.now();
+    await updateNow.click();
+    await reloaded.catch(() => undefined);
+    console.log('PROBE3', name, info.project.name, Date.now() - start, 'ms');
+    await waitForSpaReady(page);
+    expect(await sameDocument(page)).toBe(false);
+    await openManuscript(page);
+    await expect(editor(page)).toHaveValue(STORED + UNSAVED);
   });
 }
 
-void [setVisibility, deployUpdate, expectNoReload, expectWayOut, UNSAVED];
+void [setVisibility, deployUpdate, expectNoReload, expectWayOut, breakStorage];
