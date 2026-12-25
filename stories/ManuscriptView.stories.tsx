@@ -87,7 +87,7 @@ export const Default: Story = {
   render: () => (
     <Wrapper>
       <div className="min-h-screen bg-[var(--sc-surface-base)] text-[var(--sc-text-primary)]">
-        <ManuscriptView />
+        <ManuscriptView onNavigate={() => undefined} />
       </div>
     </Wrapper>
   ),
