@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **German texts:** the app says "du" everywhere now. "Zen-Modus" is called "Fokusmodus". Texts of the AI help that were still English are translated in German, Spanish, French and Italian, as well as the settings for local AI in German (part of #1484) (PR #1553).
+- **Phone:** the bar at the bottom is lower, so more of the text can be seen (PR #1553).
 - **Chapter list:** each chapter has one menu to move or delete it, also for the keyboard, and it no longer covers the title. Before a chapter with text is deleted, the app asks and says how many words go with it (PR #1551).
 - **Warnings about saving:** they appear in the language of the app instead of English, and the one about full storage appears once instead of with every save (PR #1551).
 - **Tests: manuscript view, updates and word counts:** the paths that Codecov reported as untested now have tests, such as names suggested while typing, a copy of the text that cannot be made, and the voice button. No change in the app (PR #1552).
