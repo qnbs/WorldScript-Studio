@@ -12,12 +12,13 @@ env:
   MODE: diagnose
 
 concurrency:
-  group: typing-evidence
+  group: typing-evidence-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build-linux:
     name: Build Linux
+    if: contains(github.event.head_commit.message, '[linux]')
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
@@ -103,6 +104,7 @@ jobs:
 
   build-windows:
     name: Build Windows
+    if: contains(github.event.head_commit.message, '[windows]')
     runs-on: windows-2025
     timeout-minutes: 70
     steps:

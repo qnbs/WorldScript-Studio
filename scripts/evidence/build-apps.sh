@@ -3,7 +3,7 @@
 set -euo pipefail
 ext=""; [ "${RUNNER_OS:-}" = Windows ] && ext=.exe
 mkdir -p apps
-cp scripts/evidence/apps.txt apps/list.txt
+tr -d '\r' < scripts/evidence/apps.txt > apps/list.txt
 start=$(git rev-parse HEAD)
 while read -r name ref; do
   # The interface comes from the ref; workflow and measuring scripts stay.
