@@ -28,6 +28,15 @@ function putCursor(field: HTMLTextAreaElement, mirror: HTMLElement | null, place
   if (top !== null) field.scrollTop = Math.max(0, top - field.clientHeight / 3);
 }
 
+function showPlace(
+  projectId: string,
+  field: HTMLTextAreaElement | null,
+  mirror: HTMLElement | null,
+): void {
+  const place = getWritingPlace(projectId);
+  if (place && field) putCursor(field, mirror, place.offset);
+}
+
 /** The last place, unless its chapter was deleted. */
 function knownPlace(projectId: string, sections: readonly StorySection[]): WritingPlace | null {
   const place = getWritingPlace(projectId);
@@ -86,8 +95,7 @@ function useWayBack({ shownContent, mirrorRef }: BackToWritingPlaceProps) {
 
   const arrive = useCallback(() => {
     goingTo.current = null;
-    const place = getWritingPlace(projectId);
-    if (place && editorRef.current) putCursor(editorRef.current, mirrorRef.current, place.offset);
+    showPlace(projectId, editorRef.current, mirrorRef.current);
     setIsAway(false);
   }, [projectId, editorRef, mirrorRef, setIsAway]);
 
