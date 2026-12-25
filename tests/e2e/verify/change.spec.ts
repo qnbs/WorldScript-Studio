@@ -47,10 +47,9 @@ test('back to the last writing place', async ({ page, walk, isMobile }) => {
   });
   await page.waitForTimeout(2500);
   // The note about the import would cover the button in the pictures.
-  await page
-    .getByRole('button', { name: walk.t('common.close'), exact: true })
-    .first()
-    .click();
+  await expect(page.getByText(walk.t('settings.data.importSuccess'))).toHaveCount(0, {
+    timeout: 20_000,
+  });
   await walk.open(page, 'sidebar.manuscript');
   const field = page.getByTestId('manuscript-editor-textarea').first();
   const back = page.getByTestId('back-to-writing-place');
