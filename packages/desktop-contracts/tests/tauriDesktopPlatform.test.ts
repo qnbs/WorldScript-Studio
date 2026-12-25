@@ -29,7 +29,12 @@ const h = vi.hoisted(() => {
     requestPermission: vi.fn(async (): Promise<'granted' | 'denied' | 'default'> => 'granted'),
     sendNotification: vi.fn(),
     updaterCheck: vi.fn(
-      async () => null as { version: string; downloadAndInstall: () => Promise<void> } | null,
+      async () =>
+        null as {
+          version: string;
+          download: () => Promise<void>;
+          install: () => Promise<void>;
+        } | null,
     ),
     relaunch: vi.fn(async () => {}),
     exit: vi.fn(async (_code: number) => {}),
@@ -374,12 +379,16 @@ describe('tauriDesktopPlatform', () => {
     it('check() returns null when up to date, wraps a pending update otherwise', async () => {
       await expect(tauriDesktopPlatform.updater.check()).resolves.toBeNull();
 
-      const downloadAndInstall = vi.fn(async () => {});
-      h.updaterCheck.mockResolvedValueOnce({ version: '2.0.0', downloadAndInstall });
+      const download = vi.fn(async () => {});
+      const install = vi.fn(async () => {});
+      h.updaterCheck.mockResolvedValueOnce({ version: '2.0.0', download, install });
       const pending = await tauriDesktopPlatform.updater.check();
       expect(pending?.version).toBe('2.0.0');
-      await pending?.downloadAndInstall();
-      expect(downloadAndInstall).toHaveBeenCalled();
+      await pending?.download();
+      expect(install).not.toHaveBeenCalled();
+      await pending?.install();
+      expect(download).toHaveBeenCalledOnce();
+      expect(install).toHaveBeenCalledOnce();
     });
 
     it('updater.getAppVersion and relaunch delegate to the plugin', async () => {

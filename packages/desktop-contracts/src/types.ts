@@ -139,7 +139,9 @@ export interface DesktopNotifications {
 
 export interface DesktopPendingUpdate {
   readonly version: string;
-  downloadAndInstall(): Promise<void>;
+  download(): Promise<void>;
+  /** Installs what `download` has fetched. On Windows this ends the app. */
+  install(): Promise<void>;
 }
 
 export interface DesktopUpdater {
