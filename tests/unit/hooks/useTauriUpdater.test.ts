@@ -201,12 +201,15 @@ describe('useTauriUpdater', () => {
     expect(result.current.installing).toBe(false);
   });
 
-  it('sets error when installUpdate throws', async () => {
+  it.each([
+    ['an error', new Error('Install fail')],
+    ['a plain text, as the desktop side sends it', 'Install fail'],
+  ])('sets error when installUpdate throws %s', async (_name, failure) => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
       download: mockDownload,
-      install: vi.fn().mockRejectedValueOnce(new Error('Install fail')),
+      install: vi.fn().mockRejectedValueOnce(failure),
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
@@ -263,6 +266,22 @@ describe('useTauriUpdater', () => {
       await second.result.current.quit();
     });
     expect(mockQuit).toHaveBeenCalledOnce();
+  });
+
+  it('checks again by itself after an installation that stopped at unsaved work', async () => {
+    mockIsTauri = true;
+    mockCheck.mockResolvedValue({ version: '2.0.0', download: mockDownload, install: mockInstall });
+    mockSave.mockRejectedValueOnce(new Error('disk full'));
+    const first = renderHook(() => useTauriUpdater());
+    await act(() => first.result.current.installUpdate());
+    first.unmount();
+    mockCheck.mockClear();
+
+    const { result } = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    await vi.waitFor(() => expect(result.current.update?.available).toBe(true));
+    expect(mockCheck).toHaveBeenCalledOnce();
+    expect(result.current.result).toBe('unsaved');
+    expect(mockInstall).not.toHaveBeenCalled();
   });
 
   it('does not call checkForUpdate on mount when autoCheck=false', () => {

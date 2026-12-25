@@ -63,6 +63,13 @@ async function failToSave() {
   await userEvent.click(screen.getByRole('button', { name: 'manuscript.save.again' }));
 }
 
+/** A save in the background that fails. */
+async function failOnce() {
+  const { flushPersistedState } = await import('../../../app/persistedStateFlush');
+  mocks.persist.mockRejectedValueOnce(new Error('disk full'));
+  await act(() => flushPersistedState(edited).catch(() => undefined));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.persist.mockResolvedValue(undefined);
@@ -93,11 +100,9 @@ describe('state of saving in the manuscript view', () => {
   });
 
   it('keeps saying "not saved" after a failure until a save succeeds, and offers the text', async () => {
-    const { flushPersistedState } = await import('../../../app/persistedStateFlush');
     noteHydratedState(stored);
     const { rerender } = show(edited);
-    mocks.persist.mockRejectedValueOnce(new Error('disk full'));
-    await act(() => flushPersistedState(edited).catch(() => undefined));
+    await failOnce();
     expect(word()).toHaveTextContent('manuscript.save.failed');
     expect(screen.getByRole('alert')).toHaveTextContent('manuscript.save.failedHint');
 
@@ -116,6 +121,33 @@ describe('state of saving in the manuscript view', () => {
     await userEvent.click(screen.getByRole('button', { name: 'manuscript.save.again' }));
     expect(word()).toHaveTextContent('manuscript.save.saved');
     expect(screen.queryByTestId('save-failed')).toBeNull();
+  });
+
+  it('says so when the copy of the text cannot be made', async () => {
+    noteHydratedState(stored);
+    show(edited);
+    await failOnce();
+    mocks.downloadText.mockImplementationOnce(() => {
+      throw new Error('blocked');
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'pwa.unstored.downloadText' }));
+    expect(screen.getByText('pwa.unstored.copyFailed')).toBeInTheDocument();
+  });
+
+  it('starts only one save however often the button is pressed', async () => {
+    noteHydratedState(stored);
+    show(edited);
+    await failOnce();
+    let finish: () => void = () => {};
+    mocks.persist.mockClear();
+    mocks.persist.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    await userEvent.click(screen.getByRole('button', { name: 'manuscript.save.again' }));
+    const busy = screen.getByRole('button', { name: 'manuscript.save.saving' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(busy);
+    await act(async () => finish());
+    expect(mocks.persist).toHaveBeenCalledTimes(1);
+    expect(word()).toHaveTextContent('manuscript.save.saved');
   });
 
   it('says "not saved" in an outdated tab and leaves the explanation to its own notice', () => {

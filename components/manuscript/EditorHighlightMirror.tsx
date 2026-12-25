@@ -1,4 +1,4 @@
-import type { FC, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { FC, ReactNode } from 'react';
 import { memo, useMemo, useRef } from 'react';
 import type { LanguageToolMatch } from '../../services/languageToolService';
 import {
@@ -10,19 +10,12 @@ import {
   NO_MATCHES,
 } from './mirrorParagraphs';
 
-export type SpellErrorHandler = (
-  event: MouseEvent,
-  word: string,
-  match?: LanguageToolMatch,
-) => void;
-
 interface HighlightRules {
   characterNames: ReadonlySet<string>;
   worldNames: ReadonlySet<string>;
   typos: Readonly<Record<string, string>>;
   /** With LanguageTool active its matches decide; otherwise the static typo list does. */
   languageToolActive: boolean;
-  onSpellError: SpellErrorHandler;
 }
 
 interface ParagraphProps extends HighlightRules {
@@ -34,31 +27,6 @@ interface ParagraphProps extends HighlightRules {
 }
 
 const TOKEN = /([@#][\w\s]+?)(?=[.,:;!?\s]|$)|(\b[\wÀ-ſ']+\b)/g;
-
-const SpellError: FC<{
-  word: string;
-  match: LanguageToolMatch | undefined;
-  onSpellError: SpellErrorHandler;
-}> = ({ word, match, onSpellError }) => {
-  // QNBS-v3: the keyboard path derives the popover position from the word itself, since a KeyboardEvent has no pointer position.
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const synthetic = { clientX: rect.left, clientY: rect.bottom, stopPropagation: () => {} };
-    onSpellError(synthetic as MouseEvent, word, match);
-  };
-  return (
-    <button
-      type="button"
-      className="spell-error bg-transparent border-0 p-0 font-[inherit] text-[inherit]"
-      onClick={(event) => onSpellError(event, word, match)}
-      onKeyDown={handleKeyDown}
-    >
-      {word}
-    </button>
-  );
-};
 
 function mentionClass(mention: string, rules: HighlightRules): string | null {
   const name = mention.substring(1).toLowerCase();
@@ -83,7 +51,11 @@ function highlight(token: RegExpExecArray, key: number, props: ParagraphProps): 
   const match = props.matches?.find((m) => m.offset === offset && m.matchedText === word);
   const isListedTypo = !props.languageToolActive && Object.hasOwn(props.typos, word.toLowerCase());
   if (!match && !isListedTypo) return null;
-  return <SpellError key={key} word={word} match={match} onSpellError={props.onSpellError} />;
+  return (
+    <span key={key} className="spell-error">
+      {word}
+    </span>
+  );
 }
 
 /** Only highlights become nodes; the text between them stays in single text nodes (#1348). */

@@ -17,7 +17,7 @@ export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTim
   const parts: string[] = [];
   if (editor?.wordCount ?? true) parts.push(`${format(wordCount)} ${t('common.words')}`);
   if (editor?.readingTime ?? true) {
-    parts.push(t('manuscript.inspector.readTimeValue', { time: format(readTime) }));
+    parts.push(t('manuscript.readTime', { time: format(readTime) }));
   }
   if (parts.length === 0 && !children) return null;
   return (
