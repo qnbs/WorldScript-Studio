@@ -1,0 +1,72 @@
+# Throwaway: published older versions are started on an encrypted trial folder (R-15, reduced). Never merged.
+name: older version on an encrypted folder
+on:
+  push:
+    branches: ['encryption-test/**']
+permissions:
+  contents: read
+jobs:
+  older:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [1.29.12, 1.29.7, 1.29.6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          toolchain: '1.99.1'
+      - name: Install
+        run: bash scripts/ci/apt-install.sh xvfb openbox xdotool imagemagick dbus-x11
+      - name: Install the published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v${{ matrix.version }}" --pattern '*_amd64.deb' --output old.deb
+          sudo apt-get install -y ./old.deb
+          dpkg -s "$(dpkg-deb -f old.deb Package)" | grep Version
+          dpkg -L "$(dpkg-deb -f old.deb Package)" | grep /bin/ > binary.txt; cat binary.txt
+      - name: Start it on a readable and on an encrypted folder
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          node -e '
+            const chapter = (i) => ({ id: `c${i}`, title: `Kapitel ${i}`, content: "Um drei Uhr hätte das Watt wieder unter Wasser stehen müssen." });
+            console.log(JSON.stringify({ id: "encryption-trial-1", title: "Das Haus am Siel", logline: "", author: "", characters: [], worlds: [], manuscript: [1, 2, 3].map(chapter) }));
+          ' > project.json
+          cargo build --locked --manifest-path crates/Cargo.toml -p worldscript-encryption-trial --example encrypt
+          cat > walk.sh <<'EOF'
+          set -uo pipefail
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          sleep 2; openbox > /dev/null 2>&1 &
+          data="$HOME/.local/share/com.worldscript.studio"
+          picture() { import -window root "out/$1.png"; }
+          list() { (cd "$data" && find . -path ./localstorage -prune -o -path ./databases -prune -o -path ./storage -prune -o \( -type f -printf '%p ' -exec sha256sum {} \; \) -o -printf '%p %y\n' | sed 's/ \{1,\}\.\/.*$//' | sort) > "out/$1.txt"; }
+          for form in readable encrypted; do
+            rm -rf "$data"
+            crates/target/debug/examples/encrypt "$data" project.json "$form" | tee "out/$form-steps.txt"
+            list "$form-before"
+            "$(head -1 binary.txt)" > "out/$form-app.log" 2>&1 &
+            app=$!
+            sleep 25; picture "$form-1-started"
+            # Try to write: whatever has the cursor gets it.
+            xdotool mousemove 640 400 click 1; sleep 2; xdotool key Return; sleep 3; xdotool type 'Neuer Text'; sleep 10; picture "$form-2-after-typing"
+            kill "$app"; sleep 3; kill -9 "$app" 2> /dev/null
+            list "$form-after"
+            echo "== $form: files before and after"; diff "out/$form-before.txt" "out/$form-after.txt" | tee "out/$form-diff.txt"
+          done
+          # Nothing that was there may be gone or different on the encrypted folder.
+          if grep '^<' out/encrypted-diff.txt; then echo 'CHANGED'; exit 1; fi
+          if ls -d "$data"/projects/* 2> /dev/null; then echo 'NEW PROJECT'; exit 1; fi
+          EOF
+          DISPLAY=:99 LANG=de_DE.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- bash walk.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: older-${{ matrix.version }}
+          path: out
