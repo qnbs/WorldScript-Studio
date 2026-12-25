@@ -41,8 +41,8 @@ const ChapterButton: FC<{ project: ProjectData; isOpen: boolean; onClick: () => 
           {activeSection?.title || t('manuscript.navigator.title')}
         </span>
         {index >= 0 && (
-          <span className="flex flex-wrap gap-x-2 text-xs text-[var(--sc-text-secondary)]">
-            <span>
+          <span className="flex gap-x-2 text-xs text-[var(--sc-text-secondary)]">
+            <span className="truncate">
               {t('manuscript.navigator.position', {
                 number: String(index + 1),
                 total: String(project.manuscript.length),
@@ -89,9 +89,9 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
       </header>
       <SaveNotice />
 
-      <main className="relative min-h-0 flex-grow overflow-hidden bg-[var(--sc-surface-raised)] md:hidden">
+      <div className="relative min-h-0 flex-grow overflow-hidden bg-[var(--sc-surface-raised)] md:hidden">
         <ManuscriptEditor isFocusMode={false} />
-      </main>
+      </div>
 
       <Drawer
         isOpen={isNavDrawerOpen}

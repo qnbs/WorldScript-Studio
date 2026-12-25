@@ -20,7 +20,11 @@ vi.mock('../../../contexts/ManuscriptViewContext', () => ({
 }));
 
 /** A field that shows ten lines of 20 pixels, and the text layer behind it. */
-const Editor: FC<{ start: string; isLate?: boolean }> = ({ start, isLate }) => {
+const Editor: FC<{ start: string; isLate?: boolean; hasNoLayer?: boolean }> = ({
+  start,
+  isLate,
+  hasNoLayer,
+}) => {
   const [active, setActive] = useState(start);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -48,7 +52,7 @@ const Editor: FC<{ start: string; isLate?: boolean }> = ({ start, isLate }) => {
         value={section.content}
         readOnly
       />
-      <div ref={mirrorRef}>
+      <div ref={hasNoLayer ? null : mirrorRef}>
         {section.content.split('\n').map((line, i) => (
           <p key={line} ref={(el) => size(el, 20, i * 20)}>
             {line}
@@ -126,6 +130,27 @@ describe('BackToWritingPlace', () => {
     pause();
     expect(field().value).toBe(sections[1]?.content);
     expect(field().selectionStart).toBe(0);
+  });
+
+  it('puts the cursor back even while there is no text layer to measure', () => {
+    const offset = offsetOf(1, 'Flut 80');
+    noteWritingPlace('p1', { sectionId: 's2', offset });
+    render(<Editor start="s1" hasNoLayer />);
+    pause();
+    fireEvent.click(button() as HTMLElement);
+    pause();
+    expect(field().selectionStart).toBe(offset);
+    expect(button()).toBeNull();
+  });
+
+  it('goes nowhere when the chapter was deleted in the meantime', () => {
+    noteWritingPlace('p1', { sectionId: 's2', offset: 4 });
+    render(<Editor start="s1" />);
+    pause();
+    noteWritingPlace('p1', { sectionId: 'deleted', offset: 4 });
+    fireEvent.click(button() as HTMLElement);
+    pause();
+    expect(field().value).toBe(sections[0]?.content);
   });
 
   it('stays away when the chapter no longer exists', () => {

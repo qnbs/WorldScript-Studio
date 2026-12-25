@@ -94,7 +94,7 @@ const BottomTabItem: React.FC<{
       type="button"
       onClick={onClick}
       data-tour={dataTour}
-      className={`relative flex flex-col items-center justify-center flex-1 min-h-[44px] py-2 transition-colors duration-200 touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] rounded-lg ${
+      className={`relative flex flex-col items-center flex-1 min-w-0 min-h-[44px] pt-2.5 transition-colors duration-200 touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] rounded-lg ${
         isActive ? 'text-[var(--nav-text-active)]' : 'text-[var(--sc-text-muted)]'
       }`}
       aria-current={isActive ? 'page' : undefined}
@@ -107,7 +107,7 @@ const BottomTabItem: React.FC<{
         {icon}
       </CustomIcon>
       <span
-        className={`text-[10px] mt-0.5 leading-tight ${isActive ? 'font-semibold' : 'font-medium'}`}
+        className={`text-[10px] mt-1 leading-tight text-center ${isActive ? 'font-semibold' : 'font-medium'}`}
       >
         {label}
       </span>
@@ -231,7 +231,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         data-tour="nav-mobile"
         // QNBS-v3 (#1397): popovers measure the usable viewport above this fixed bar (components/ui/selectPlacement.ts).
         data-viewport-obstruction="bottom"
-        className="md:hidden fixed bottom-0 start-0 end-0 z-40 bg-[var(--sc-surface-raised)]/95 backdrop-blur-xl border-t border-[var(--sc-border-subtle)] flex items-center safe-bottom"
+        className="md:hidden fixed bottom-0 start-0 end-0 z-40 bg-[var(--sc-surface-raised)]/95 backdrop-blur-xl border-t border-[var(--sc-border-subtle)] flex h-[var(--sc-mobile-tab-bar-height)] items-stretch safe-bottom"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         aria-label={t('sidebar.mobileNavigation')}
       >

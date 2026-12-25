@@ -116,7 +116,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   const backdropClasses = `fixed inset-0 bg-[var(--sc-backdrop-strong)] z-40 transition-opacity duration-sc-normal ${isOpen ? 'backdrop-blur-sm' : 'opacity-0 pointer-events-none'}`;
 
-  const drawerContainerClasses = `fixed bg-[var(--sc-surface-base)] z-50 shadow-2xl flex flex-col transition-transform duration-sc-normal ease-sc-standard border-[var(--sc-border-subtle)] ${PLACE[position]}`;
+  const drawerContainerClasses = `fixed bg-[var(--sc-surface-base)] z-50 ${isOpen ? 'shadow-2xl' : ''} flex flex-col transition-transform duration-sc-normal ease-sc-standard border-[var(--sc-border-subtle)] ${PLACE[position]}`;
 
   // QNBS-v3: a shift does not turn around by itself in Arabic, Hebrew and Persian; without rtl: a closed drawer would lie over the text.
   const transformClass = {

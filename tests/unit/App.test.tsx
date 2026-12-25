@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,8 @@ const {
     dispatch: (...args: unknown[]) => mockDispatch(...args),
   },
   selectorState: {
+    analytics: { duckDbStatus: 'idle' },
+    status: { notifications: [], saving: 'idle' },
     settings: {
       theme: 'light',
       appearancePreset: 'default',
@@ -53,6 +55,11 @@ const {
 vi.mock('../../components/ui/RecoveryNotice', () => ({
   RecoveryNotice: () => <p>unstored edits notice</p>,
 }));
+// The frame around the view has tests of its own.
+vi.mock('../../components/Header', () => ({ Header: () => null }));
+vi.mock('../../components/Sidebar', () => ({ Sidebar: () => null }));
+vi.mock('../../components/Dashboard', () => ({ Dashboard: () => <p>the dashboard</p> }));
+vi.mock('../../components/ManuscriptView', () => ({ ManuscriptView: () => <p>the text</p> }));
 vi.mock('react-redux', () => ({
   Provider: ({ children }: { children: ReactNode }) => children,
   useStore: () => mockStore,
@@ -230,6 +237,20 @@ describe('portal-active body class (Aurora/noise scope)', () => {
     render(<App isNewUser={false} allowInitialMetadataSeed={true} />);
     expect(document.body.textContent).toContain('unstored edits notice');
   });
+
+  it.each([
+    ['dashboard', 'the dashboard'],
+    ['manuscript', 'the text'],
+  ])(
+    'shows the view %s once everything is loaded',
+    async (currentView, text) => {
+      mockUseApp.mockReturnValue({ ...mockUseApp(), currentView, isInitialLoad: false });
+      render(<App isNewUser={false} allowInitialMetadataSeed={false} />);
+      // The first view loads its part of the app, which takes a while on a busy machine.
+      expect(await screen.findByText(text, {}, { timeout: 10_000 })).toBeInTheDocument();
+    },
+    15_000,
+  );
 
   it('never sets portal-active for an ordinary (non-portal) boot', () => {
     render(<App isNewUser={false} allowInitialMetadataSeed={false} />);

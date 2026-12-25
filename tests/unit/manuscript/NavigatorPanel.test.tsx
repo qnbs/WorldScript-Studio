@@ -4,7 +4,7 @@
  *          section list, add/delete/move/select, drag-sort, large-manuscript notice.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,6 +59,7 @@ vi.mock('../../../contexts/ManuscriptViewContext', () => ({
     setDraggingIndex: mockSetDraggingIndex,
     handleAddSection: mockHandleAddSection,
     handleDeleteSection: mockHandleDeleteSection,
+    language: 'en',
   }),
 }));
 
@@ -113,59 +114,91 @@ describe('StoryNavigator', () => {
     expect(mockSetActiveSectionId).toHaveBeenCalledWith('sec-1');
   });
 
-  it('renders move-up buttons for each section', () => {
-    render(<StoryNavigator />);
-    const moveUpBtns = screen.getAllByLabelText(/outline\.moveUp/);
-    expect(moveUpBtns.length).toBe(mockManuscript.length);
-  });
+  const menuOf = (title: string) =>
+    screen.getByRole('button', { name: new RegExp(`manuscript.chapterMenu.*${title}`) });
+  const item = (name: string) => screen.getByRole('menuitem', { name });
 
-  it('renders move-down buttons for each section', () => {
-    render(<StoryNavigator />);
-    const moveDownBtns = screen.getAllByLabelText(/outline\.moveDown/);
-    expect(moveDownBtns.length).toBe(mockManuscript.length);
-  });
-
-  it('disables move-up button for first section', () => {
-    render(<StoryNavigator />);
-    const moveUpBtns = screen.getAllByLabelText(/outline\.moveUp/);
-    expect(moveUpBtns[0]).toBeDisabled();
-  });
-
-  it('disables move-down button for last section', () => {
-    render(<StoryNavigator />);
-    const moveDownBtns = screen.getAllByLabelText(/outline\.moveDown/);
-    expect(moveDownBtns[moveDownBtns.length - 1]).toBeDisabled();
-  });
-
-  it('calls handleMoveSection up when move-up clicked', async () => {
+  it('moves a chapter from its menu, and only where it can go', async () => {
     const user = userEvent.setup();
     render(<StoryNavigator />);
-    // Second section's move-up button (not disabled)
-    const moveUpBtns = screen.getAllByLabelText(/outline\.moveUp/);
-    await user.click(moveUpBtns[1]!);
-    expect(mockHandleMoveSection).toHaveBeenCalledWith(1, 'up');
-  });
-
-  it('calls handleMoveSection down when move-down clicked', async () => {
-    const user = userEvent.setup();
-    render(<StoryNavigator />);
-    const moveDownBtns = screen.getAllByLabelText(/outline\.moveDown/);
-    await user.click(moveDownBtns[0]!);
+    await user.click(menuOf('Prologue'));
+    expect(item('common.moveUp')).toBeDisabled();
+    expect(item('common.moveDown')).toHaveFocus();
+    await user.click(item('common.moveDown'));
     expect(mockHandleMoveSection).toHaveBeenCalledWith(0, 'down');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await user.click(menuOf('Chapter Two'));
+    expect(item('common.moveDown')).toBeDisabled();
+    await user.click(item('common.moveUp'));
+    expect(mockHandleMoveSection).toHaveBeenLastCalledWith(2, 'up');
   });
 
-  it('renders delete buttons when there are multiple sections', () => {
-    render(<StoryNavigator />);
-    const deleteBtns = screen.getAllByLabelText('manuscript.deleteSection');
-    expect(deleteBtns.length).toBe(mockManuscript.length);
-  });
-
-  it('calls handleDeleteSection when delete button clicked', async () => {
+  it('can be used with the keyboard alone', async () => {
     const user = userEvent.setup();
     render(<StoryNavigator />);
-    const deleteBtns = screen.getAllByLabelText('manuscript.deleteSection');
-    await user.click(deleteBtns[0]!);
+    menuOf('Chapter One').focus();
+    await user.keyboard('{Enter}');
+    expect(item('common.moveUp')).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(item('manuscript.deleteSection')).toHaveFocus();
+    await user.keyboard('{Home}{ArrowDown}');
+    expect(item('common.moveDown')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(menuOf('Chapter One')).toHaveFocus();
+  });
+
+  it('stays open for any other key, and closes with Escape on its button', async () => {
+    const user = userEvent.setup();
+    render(<StoryNavigator />);
+    const trigger = menuOf('Prologue');
+    await user.click(trigger);
+    await user.keyboard('x');
+    expect(item('common.moveDown')).toHaveFocus();
+    act(() => trigger.focus());
+    await user.keyboard('x');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes when something outside is pressed', async () => {
+    const user = userEvent.setup();
+    render(<StoryNavigator />);
+    await user.click(menuOf('Prologue'));
+    await user.click(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('asks before a chapter with text goes, and names it', async () => {
+    const user = userEvent.setup();
+    render(<StoryNavigator />);
+    await user.click(menuOf('Prologue'));
+    await user.click(item('manuscript.deleteSection'));
+    const question = screen.getByRole('alertdialog', { name: /deleteQuestion.*Prologue/ });
+    expect(question).toHaveTextContent('"count":"3"');
+    await user.click(within(question).getByRole('button', { name: 'common.cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(mockHandleDeleteSection).not.toHaveBeenCalled();
+
+    await user.click(menuOf('Prologue'));
+    await user.click(item('manuscript.deleteSection'));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'manuscript.deleteSection',
+      }),
+    );
     expect(mockHandleDeleteSection).toHaveBeenCalledWith('sec-1');
+  });
+
+  it('deletes an empty chapter without asking', async () => {
+    const user = userEvent.setup();
+    render(<StoryNavigator />);
+    await user.click(menuOf('Chapter Two'));
+    await user.click(item('manuscript.deleteSection'));
+    expect(mockHandleDeleteSection).toHaveBeenCalledWith('sec-3');
   });
 
   it('calls onSectionSelect callback when section is clicked', async () => {
@@ -177,14 +210,13 @@ describe('StoryNavigator', () => {
   });
 
   // QNBS-v3: Regression test for nested-button DOM/a11y violation fix
-  it('names a row after its visible title and keeps move and delete out of that button', () => {
+  it('names a row after its visible title and keeps the menu out of that button', () => {
     render(<StoryNavigator />);
     const [row] = screen.getAllByLabelText(/outline\.selectSection/);
     expect(row?.textContent).toBe('Prologue');
     expect(row).toHaveAccessibleDescription(/common\.words/);
-    for (const name of [/outline\.moveUp/, /outline\.moveDown/, /manuscript\.deleteSection/])
-      for (const control of screen.getAllByLabelText(name))
-        expect(control.parentElement?.closest('button, [role="button"]')).toBeNull();
+    for (const control of screen.getAllByLabelText(/manuscript\.chapterMenu/))
+      expect(control.parentElement?.closest('button, [role="button"]')).toBeNull();
   });
 
   it('Enter and Space on the row trigger select', async () => {

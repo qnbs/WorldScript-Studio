@@ -460,6 +460,18 @@ describe('ManuscriptEditor', () => {
       expect(mirror.scrollTop).toBe(360);
     });
 
+    it('starts another chapter at the top, the field as well as the visible text (#344)', () => {
+      const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
+      const both = [
+        screen.getByTestId('editor-textarea'),
+        screen.getByTestId('manuscript-editor-mirror'),
+      ];
+      for (const element of both) element.scrollTop = 360;
+      mockActiveSection = { id: 'sec-2', title: 'Chapter Two', content: 'Another chapter' };
+      rerender(<ManuscriptEditor isFocusMode />);
+      expect(both.map(({ scrollTop }) => scrollTop)).toEqual([0, 0]);
+    });
+
     it('shows typed letters at once and at full strength, also while other parts still wait for the new text (#1348)', () => {
       const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
       mockActiveSection = {
