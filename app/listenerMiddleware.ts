@@ -196,6 +196,31 @@ async function runPostProjectSaveSideEffects(
 
 type NotifyDispatch = (action: ReturnType<typeof statusActions.addNotification>) => unknown;
 
+/** Shows an error in the language of the app; listeners run outside React, so `useTranslation` is out of reach. */
+async function notifyError(
+  dispatch: NotifyDispatch,
+  titleKey: string,
+  descriptionKey: string,
+): Promise<void> {
+  const { getStaticTranslation } = await import('../services/i18n/staticTranslate');
+  const [title, description] = await Promise.all([
+    getStaticTranslation(titleKey),
+    getStaticTranslation(descriptionKey),
+  ]);
+  dispatch(statusActions.addNotification({ type: 'error', title, description }));
+}
+
+let isStorageLowTold = false;
+
+/** Once is enough: this is checked before every save. Saving does not wait for the message. */
+function tellOnceStorageIsLow(dispatch: NotifyDispatch): void {
+  if (isStorageLowTold) return;
+  isStorageLowTold = true;
+  notifyError(dispatch, 'manuscript.save.storageLow', 'manuscript.save.storageLowHint').catch(
+    (error: unknown) => logger.warn('Storage warning could not be shown:', error),
+  );
+}
+
 // QNBS-v3: kept outside the autosave listener so its own control flow stays flat; each failure cause gets its own truthful message.
 async function notifyAutosaveProjectFailure(
   error: unknown,
@@ -207,25 +232,12 @@ async function notifyAutosaveProjectFailure(
     await notifyStaleWriterOnce(error, dispatch);
     return;
   }
-  // QNBS-v3 (#553): distinct, truthful notification for lock contention — never auto-deletes anything; the recovery instruction requires closing other instances first. Does not promise an automatic retry: nothing currently schedules one, so the copy instead names the two things that do retry today (another edit, or Ctrl/Cmd+S). Deliberately hardcoded, matching this listener's own pre-existing (non-i18n) notification convention rather than AGENTS.md's i18n-system requirement — proper localization was attempted and reverted: it requires the same new key in all 19 locale sources, which alone saturates this PR's absolute file-count ceiling (see PR discussion). Tracked as an explicit, disclosed follow-up, not a hidden gap.
+  // QNBS-v3 (#553): lock contention has its own message; nothing retries by itself, so it names what does: writing on, or a fresh start, which clears a lock left behind.
   if (error instanceof ProjectFileLockedError) {
-    dispatch(
-      statusActions.addNotification({
-        type: 'error',
-        title: 'Save Delayed',
-        description:
-          "Another WorldScript window seems to be saving this project right now. Keep editing, or press Ctrl/Cmd+S in a moment to retry. If this continues after closing any other WorldScript windows, the project's save lock may need to be removed manually.",
-      }),
-    );
+    await notifyError(dispatch, 'manuscript.save.delayed', 'manuscript.save.delayedHint');
     return;
   }
-  dispatch(
-    statusActions.addNotification({
-      type: 'error',
-      title: 'Auto-Save Failed',
-      description: 'Your changes could not be saved to the local database.',
-    }),
-  );
+  await notifyError(dispatch, 'manuscript.save.failed', 'manuscript.save.failedHint');
 }
 
 // --- 1a. Auto-Save: Project ---
@@ -240,15 +252,7 @@ async function notifyStaleWriterOnce(
 ): Promise<void> {
   if (staleWriterNotifiedProjects.has(error.projectId)) return;
   staleWriterNotifiedProjects.add(error.projectId);
-  const { getStaticTranslation, getCurrentLanguage } = await import(
-    '../services/i18n/staticTranslate'
-  );
-  const lang = getCurrentLanguage();
-  const [title, description] = await Promise.all([
-    getStaticTranslation('desktop.staleWriter.title', lang),
-    getStaticTranslation('desktop.staleWriter.description', lang),
-  ]);
-  dispatch(statusActions.addNotification({ type: 'error', title, description }));
+  await notifyError(dispatch, 'desktop.staleWriter.title', 'desktop.staleWriter.description');
 }
 // QNBS-v3: the state autosave writes; it arms the save and tells whether newer edits have overtaken one.
 const persistedFields = (state: RootState): unknown[] => [
@@ -275,13 +279,7 @@ addDebouncedListener(
     try {
       const health = await checkStorageHealth();
       if (!health.ok && health.warning) {
-        api.dispatch(
-          statusActions.addNotification({
-            type: 'error',
-            title: 'Storage Nearly Full',
-            description: health.warning,
-          }),
-        );
+        tellOnceStorageIsLow(api.dispatch);
       }
     } catch {
       /* non-critical — don't block save if health check itself fails */
@@ -357,13 +355,7 @@ addDebouncedListener(
     } catch (error) {
       logger.error('Auto-save (settings) failed:', error);
       // QNBS-v3: Mirror the project auto-save toast so the user knows settings weren't persisted.
-      api.dispatch(
-        statusActions.addNotification({
-          type: 'error',
-          title: 'Auto-Save Failed',
-          description: 'Settings could not be saved to the local database.',
-        }),
-      );
+      await notifyError(api.dispatch, 'manuscript.save.failed', 'manuscript.save.settingsHint');
     }
   },
 );

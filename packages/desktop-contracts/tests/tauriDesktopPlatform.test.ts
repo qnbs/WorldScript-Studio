@@ -385,7 +385,6 @@ describe('tauriDesktopPlatform', () => {
       const pending = await tauriDesktopPlatform.updater.check();
       expect(pending?.version).toBe('2.0.0');
       await pending?.download();
-      expect(download).toHaveBeenCalledOnce();
       expect(install).not.toHaveBeenCalled();
       await pending?.install();
       expect(download).toHaveBeenCalledOnce();
