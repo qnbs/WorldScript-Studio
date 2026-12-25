@@ -149,7 +149,8 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <SaveStatusIndicator />
+        {/* The manuscript view shows the state of saving beside the chapter itself. */}
+        {currentView !== 'manuscript' && <SaveStatusIndicator />}
 
         <div className="w-px h-6 bg-[var(--sc-border-subtle)] mx-1 hidden sm:block"></div>
 

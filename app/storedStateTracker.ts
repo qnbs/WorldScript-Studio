@@ -14,6 +14,13 @@ export type StoredVerdict = 'stored' | 'unstored' | 'unknown';
 
 let storedProject: ProjectSlices | null = null;
 let storedSettings: RootState['settings'] | null = null;
+/** What the interface shows about saving; a new object with every change, so it can serve as a React snapshot. */
+export interface ProjectStorage {
+  stored: ProjectSlices | null;
+  /** The last attempt failed and none has succeeded since. */
+  failed: boolean;
+}
+let projectStorage: ProjectStorage = { stored: null, failed: false };
 const listeners = new Set<() => void>();
 
 // QNBS-v3: exactly what the project save persists; versionControl also carries isPanelOpen (UI only), which must not count as an edit.
@@ -40,7 +47,26 @@ const announce = (): void => {
 /** Call inside the queued save operation, after the write: queued order is then the stored order. */
 export function noteProjectStored(state: RootState): void {
   storedProject = projectSlices(state);
+  projectStorage = { stored: storedProject, failed: false };
   announce();
+}
+
+/** Call when a queued project save did not reach storage. */
+export function noteProjectSaveFailed(): void {
+  projectStorage = { ...projectStorage, failed: true };
+  announce();
+}
+
+export const getProjectStorage = (): ProjectStorage => projectStorage;
+
+/** What can be said truthfully about the project in memory; `null` when no stored state is known. */
+export function projectSaveState(
+  state: RootState,
+  { stored, failed }: ProjectStorage,
+): 'saved' | 'saving' | 'failed' | null {
+  if (stored !== null && sameProject(stored, projectSlices(state))) return 'saved';
+  if (failed) return 'failed';
+  return stored === null ? null : 'saving';
 }
 
 export function noteSettingsStored(settings: RootState['settings']): void {
@@ -54,6 +80,7 @@ export const knownStoredSettings = (): RootState['settings'] | null => storedSet
 /** The state a page starts with came from storage (or is an empty first project). */
 export function noteHydratedState(state: RootState): void {
   storedProject = projectSlices(state);
+  projectStorage = { stored: storedProject, failed: false };
   storedSettings = state.settings;
 }
 
@@ -83,6 +110,7 @@ export function subscribeStoredState(listener: () => void): () => void {
 
 export function resetStoredStateForTests(): void {
   storedProject = null;
+  projectStorage = { stored: null, failed: false };
   storedSettings = null;
   listeners.clear();
 }

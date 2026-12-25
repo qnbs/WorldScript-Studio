@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon';
 import { ChapterPanel } from './ChapterPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { ManuscriptEditor } from './ManuscriptEditor';
+import { SaveNotice, SaveWord } from './SaveState';
 
 interface ManuscriptMobileLayoutProps {
   project: ProjectData;
@@ -37,11 +38,14 @@ const ChapterButton: FC<{ project: ProjectData; isOpen: boolean; onClick: () => 
           {activeSection?.title || t('manuscript.navigator.title')}
         </span>
         {index >= 0 && (
-          <span className="block truncate text-xs text-[var(--sc-text-secondary)]">
-            {t('manuscript.navigator.position', {
-              number: String(index + 1),
-              total: String(project.manuscript.length),
-            })}
+          <span className="flex flex-wrap gap-x-2 text-xs text-[var(--sc-text-secondary)]">
+            <span>
+              {t('manuscript.navigator.position', {
+                number: String(index + 1),
+                total: String(project.manuscript.length),
+              })}
+            </span>{' '}
+            <SaveWord />
           </span>
         )}
       </span>
@@ -77,6 +81,7 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
           <Icon name="info" size="lg" />
         </Button>
       </header>
+      <SaveNotice />
 
       <main className="relative min-h-0 flex-grow overflow-hidden bg-[var(--sc-surface-raised)] md:hidden">
         <ManuscriptEditor isFocusMode={false} />
