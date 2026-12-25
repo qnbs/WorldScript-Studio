@@ -42,7 +42,13 @@ function useInstall() {
   }, []);
 
   useEffect(() => {
-    if (isInstalling()) void run(installUpdate);
+    if (isInstalling()) {
+      void run(installUpdate);
+      return;
+    }
+    // It can also end between the first drawing and here.
+    setInstalling(false);
+    setResult(resultOfInstall());
   }, [run]);
 
   return {

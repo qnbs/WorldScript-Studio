@@ -74,7 +74,7 @@ function desktopSources() {
     .filter(({ text }) => /['"]@tauri-apps\/|load(Menu|Tray)Builder/.test(text));
 }
 
-const IMPORT = String.raw`import\(\s*'(@tauri-apps\/[^']+)'\s*\)`;
+const IMPORT = String.raw`import\(\s*['"\x60](@tauri-apps\/[^'"\x60]+)['"\x60]\s*\)`;
 const every = (pattern, text) => [...text.matchAll(new RegExp(pattern, 'g'))];
 /** `{ a, b: c }` takes a and b. */
 const namesIn = (pattern) =>
@@ -83,6 +83,18 @@ const namesIn = (pattern) =>
     .split(',')
     .filter(Boolean)
     .map((part) => part.split(':')[0]);
+/** The items between the commas of a list, but not those inside brackets. */
+function itemsOf(list) {
+  let depth = 0;
+  const items = [''];
+  for (const letter of list) {
+    if ('{[('.includes(letter)) depth += 1;
+    if ('}])'.includes(letter)) depth -= 1;
+    if (letter === ',' && depth === 0) items.push('');
+    else items[items.length - 1] += letter;
+  }
+  return items;
+}
 const importsAt = (match) => every(IMPORT, match[0]).map((found) => match.index + found.index);
 
 /** The forms of a dynamic import in use: each gives the places it covers and pairs of module and name. */
@@ -103,14 +115,16 @@ const FORMS = [
   (text) =>
     every(String.raw`const \[([^\]]*)\]\s*=\s*await Promise\.all\(\[([^\]]*)\]\)`, text).map(
       (match) => {
-        const patterns = match[1].match(/\{[^}]*\}/g) ?? [];
-        const modules = every(IMPORT, match[2]).map(([, specifier]) => specifier);
-        return {
-          places: importsAt(match),
-          names: modules.flatMap((specifier, i) =>
-            namesIn(patterns[i] ?? '').map((name) => [specifier, name]),
-          ),
-        };
+        const targets = itemsOf(match[1]).map((target) => target.trim());
+        const imports = itemsOf(match[2]).flatMap((item, i) =>
+          every(IMPORT, item).map(([, specifier]) => ({ specifier, target: targets[i] ?? '' })),
+        );
+        // A target other than { a, b } is left out here, so its import is reported as unreadable.
+        const places = importsAt(match).filter((_, i) => imports[i].target.startsWith('{'));
+        const names = imports
+          .filter(({ target }) => target.startsWith('{'))
+          .flatMap(({ specifier, target }) => namesIn(target).map((name) => [specifier, name]));
+        return { places, names };
       },
     ),
 ];
