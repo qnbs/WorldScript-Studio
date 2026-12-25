@@ -1,4 +1,5 @@
 {
+  "manuscript.backToWritingPlace": "Back to where you last wrote",
   "manuscript.navigator.position": "Chapter {{number}} of {{total}}",
   "manuscript.navigator.title": "Chapters",
   "manuscript.inspector.title": "Details",

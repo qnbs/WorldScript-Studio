@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "تدريب مُكيِّف جديد",
   "lora.wizard.training.inProgress": "التدريب جارٍ… قد يستغرق هذا 30–90 دقيقة.",
   "lora.wizard.training.ready": "انقر على «التالي» لبدء التدريب بالإعدادات المختارة.",
+  "manuscript.backToWritingPlace": "العودة إلى آخر موضع كتابة",
   "manuscript.addSection": "فصل جديد",
   "manuscript.binder.addFolder": "مجلد",
   "manuscript.binder.addLink": "إضافة رابط ويب",

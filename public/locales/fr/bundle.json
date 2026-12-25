@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Entraîner un nouvel adaptateur",
   "lora.wizard.training.inProgress": "Entraînement en cours… Cela peut prendre 30 à 90 minutes.",
   "lora.wizard.training.ready": "Cliquez sur Suivant pour commencer l'entraînement.",
+  "manuscript.backToWritingPlace": "Revenir au dernier passage écrit",
   "manuscript.addSection": "Nouveau chapitre",
   "manuscript.binder.addFolder": "Dossier",
   "manuscript.binder.addLink": "Ajouter un lien",

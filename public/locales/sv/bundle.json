@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Träna ny adapter",
   "lora.wizard.training.inProgress": "Utbildning pågår... Detta kan ta 30–90 minuter.",
   "lora.wizard.training.ready": "Klicka på Nästa för att börja träna med dina valda inställningar.",
+  "manuscript.backToWritingPlace": "Tillbaka till där du skrev senast",
   "manuscript.addSection": "Nytt kapitel",
   "manuscript.binder.addFolder": "Mapp",
   "manuscript.binder.addLink": "Lägg till webblänk",

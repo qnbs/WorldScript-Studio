@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "אימון מתאם חדש",
   "lora.wizard.training.inProgress": "האימון בתהליך… פעולה זו עשויה להימשך 30–90 דקות.",
   "lora.wizard.training.ready": "לחצו על «הבא» כדי להתחיל באימון עם ההגדרות שבחרתם.",
+  "manuscript.backToWritingPlace": "חזרה למקום הכתיבה האחרון",
   "manuscript.addSection": "פרק חדש",
   "manuscript.binder.addFolder": "תיקייה",
   "manuscript.binder.addLink": "הוספת קישור ווב",

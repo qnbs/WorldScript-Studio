@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Allena nuovo adattatore",
   "lora.wizard.training.inProgress": "Addestramento in corso… Potrebbe richiedere 30–90 minuti.",
   "lora.wizard.training.ready": "Clicca Avanti per iniziare l'addestramento.",
+  "manuscript.backToWritingPlace": "Torna a dove hai scritto l’ultima volta",
   "manuscript.addSection": "Nuovo capitolo",
   "manuscript.binder.addFolder": "Cartella",
   "manuscript.binder.addLink": "Aggiungi link web",

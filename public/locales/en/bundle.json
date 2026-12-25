@@ -1414,6 +1414,7 @@
   "lora.errors.insufficientVram": "Insufficient VRAM for this preset. This preset requires {{required}} GB.",
   "lora.errors.trainingFailed": "Training failed: {{message}}",
   "lora.errors.cloudBlocked": "Cloud-hosted models cannot be used for training. Select a local model.",
+  "manuscript.backToWritingPlace": "Back to where you last wrote",
   "manuscript.navigator.position": "Chapter {{number}} of {{total}}",
   "manuscript.navigator.title": "Chapters",
   "manuscript.inspector.title": "Details",

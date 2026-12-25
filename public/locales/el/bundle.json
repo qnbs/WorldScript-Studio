@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Τρένο νέο προσαρμογέα",
   "lora.wizard.training.inProgress": "Προπόνηση σε εξέλιξη… Αυτό μπορεί να διαρκέσει 30–90 λεπτά.",
   "lora.wizard.training.ready": "Click Επόμενο to begin training with your selected settings.",
+  "manuscript.backToWritingPlace": "Πίσω στο τελευταίο σημείο γραφής",
   "manuscript.addSection": "Νέο κεφάλαιο",
   "manuscript.binder.addFolder": "Ντοσιέ",
   "manuscript.binder.addLink": "Προσθήκη web link",
