@@ -8,12 +8,13 @@ import { Header } from '../../components/Header';
 // ---------------------------------------------------------------------------
 
 const mockDispatch = vi.fn();
+let mockChapters: object[] = [];
 
 vi.mock('../../app/hooks', () => ({
   useAppDispatch: () => mockDispatch,
   useAppSelector: vi.fn((selector: (s: unknown) => unknown) =>
     selector({
-      project: { past: [], future: [], present: { manuscript: [] } },
+      project: { past: [], future: [], present: { data: { manuscript: mockChapters } } },
       status: { saving: 'idle' },
       settings: {},
       featureFlags: { enableVoiceSupport: false },
@@ -37,6 +38,8 @@ vi.mock('../../hooks/useVoice', () => ({
 }));
 
 vi.mock('../../features/project/projectSelectors', () => ({
+  selectProjectData: (state: { project?: { present?: { data?: unknown } } }) =>
+    state.project?.present?.data ?? null,
   selectCanUndo: () => true,
   selectCanRedo: () => false,
 }));
@@ -85,6 +88,17 @@ beforeEach(() => {
 // Rendering
 // ---------------------------------------------------------------------------
 describe('Header', () => {
+  it.each([
+    ['manuscript', 1, 0],
+    ['manuscript', 0, 1],
+    ['dashboard', 1, 1],
+  ] as const)('in %s with %i chapters there are %i headers', (currentView, chapters, headers) => {
+    mockChapters = Array.from({ length: chapters }, () => ({}));
+    render(<Header {...defaultProps} currentView={currentView} />);
+    expect(screen.queryAllByRole('banner')).toHaveLength(headers);
+    mockChapters = [];
+  });
+
   it('renders without throwing', () => {
     expect(() => render(<Header {...defaultProps} />)).not.toThrow();
   });

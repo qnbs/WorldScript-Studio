@@ -1,4 +1,4 @@
-import type { ComponentProps, FC } from 'react';
+import type { ComponentProps, FC, ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector } from './app/hooks';
@@ -61,6 +61,7 @@ import {
 import { statusActions } from './features/status/statusSlice';
 import { useApp } from './hooks/useApp';
 import { useAppearanceBodyClasses } from './hooks/useAppearanceBodyClasses';
+import { useAppFrame } from './hooks/useAppFrame';
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts';
 import { useIdbUnlockStartupGuard } from './hooks/useIdbUnlockStartupGuard';
 import { useNativeNotifications } from './hooks/useNativeNotifications';
@@ -285,10 +286,29 @@ const WelcomeScreen: FC<WelcomeScreenProps> = ({ onExit, loadingLabel }) => (
 const countStoredWords = (store: { getState: () => unknown }): number =>
   approximateManuscriptWordCount(selectProjectData(store.getState() as RootState));
 
+/** The open view. An error in it stays in it and leads back to the dashboard. */
+const OpenView: FC<{ view: View; onLeave: (view: View) => void; children: ReactNode }> = ({
+  view,
+  onLeave,
+  children,
+}) => {
+  const { t } = useTranslation();
+  return (
+    <ErrorBoundary key={view} onReset={() => onLeave('dashboard')}>
+      <ViewErrorBoundary viewLabel={t(viewNavigationLabelKey(view))}>
+        <Suspense fallback={<ViewLoader />}>{children}</Suspense>
+      </ViewErrorBoundary>
+    </ErrorBoundary>
+  );
+};
+
+const openPalette = () => useTransientUiStore.getState().setCommandPaletteOpen(true);
+
 const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority }) => {
   const appState = useApp({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority });
   const { currentView, handleNavigate, isPortalActive, isInitialLoad, allowInitialMetadataSeed } =
     appState;
+  const frame = useAppFrame(currentView);
   const settings = useAppSelector((state) => state.settings);
   const project = useAppSelector(selectProjectData);
   const featureFlags = useAppSelector(selectFeatureFlags);
@@ -729,14 +749,15 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                 onNavigate={handleNavigate}
                 isSidebarOpen={appState.isSidebarOpen}
                 setIsSidebarOpen={appState.setIsSidebarOpen}
+                onOpenSearch={openPalette}
                 enableLora={featureFlags.enableLoraAdapters}
               />
-              <div className="app-column-mobile flex-1 flex flex-col h-full overflow-hidden pt-16 transition-all duration-300 ease-in-out md:ml-64">
+              <div className={frame.column}>
                 <Header
                   currentView={currentView}
                   setIsSidebarOpen={appState.setIsSidebarOpen}
                   isSidebarOpen={appState.isSidebarOpen}
-                  onOpenPalette={() => setCommandPaletteOpen(true)}
+                  onOpenPalette={openPalette}
                 />
                 <ErrorBoundary onReset={() => {}}>
                   <UpdateNotices />
@@ -746,13 +767,11 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   id="main-content"
                   tabIndex={-1}
                   aria-label={t('common.mainContent')}
-                  className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 scroll-smooth overscroll-none focus-visible:outline-none"
+                  className={frame.main}
                 >
-                  <ErrorBoundary key={currentView} onReset={() => handleNavigate('dashboard')}>
-                    <ViewErrorBoundary viewLabel={t(viewNavigationLabelKey(currentView))}>
-                      <Suspense fallback={<ViewLoader />}>{renderView()}</Suspense>
-                    </ViewErrorBoundary>
-                  </ErrorBoundary>
+                  <OpenView view={currentView} onLeave={handleNavigate}>
+                    {renderView()}
+                  </OpenView>
                 </main>
               </div>
               <ErrorBoundary onReset={() => setCommandPaletteOpen(false)}>

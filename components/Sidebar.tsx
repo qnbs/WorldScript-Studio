@@ -1,15 +1,19 @@
 import React, { useEffect } from 'react';
 import { ICONS } from '../constants';
 import { APP_SECTIONS } from '../constants/sections';
+import { useIsFocused, useIsWriting } from '../hooks/useAppFrame';
 import { useTranslation } from '../hooks/useTranslation';
 import type { View } from '../types';
 import { CustomIcon } from './ui/Icon';
+
+const SEARCH_PATH = 'm21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z';
 
 interface SidebarProps {
   currentView: View;
   onNavigate: (view: View) => void;
   isSidebarOpen: boolean;
   setIsSidebarOpen: (isOpen: boolean) => void;
+  onOpenSearch: () => void;
   /** QNBS-v3: v1.20 — show the LoRA Fine-Tuning nav entry only when the flag is on. */
   enableLora?: boolean;
 }
@@ -63,7 +67,8 @@ const NavItem: React.FC<{
             {icon}
           </CustomIcon>
         </div>
-        <span className="text-sm tracking-wide">{label}</span>
+        {/* The narrow bar ends before the name, so nothing moves when it opens. */}
+        <span className="whitespace-nowrap text-sm tracking-wide in-data-narrow:ps-3">{label}</span>
       </div>
     </button>
   );
@@ -114,6 +119,40 @@ const BottomTabItem: React.FC<{
 });
 BottomTabItem.displayName = 'BottomTabItem';
 
+const SearchItem: React.FC<{
+  closeMenu: (isOpen: false) => void;
+  onOpenSearch: () => void;
+}> = ({ closeMenu, onOpenSearch }) => {
+  const { t } = useTranslation();
+  return (
+    <NavItem
+      icon={<path strokeLinecap="round" strokeLinejoin="round" d={SEARCH_PATH} />}
+      label={t('common.search')}
+      isActive={false}
+      onClick={() => {
+        closeMenu(false);
+        onOpenSearch();
+      }}
+    />
+  );
+};
+
+/** What the bar on the desktop looks like in this view; a missing attribute is the wide bar. */
+function useBarStyle(view: View): { 'data-narrow'?: true; 'data-focused'?: true } {
+  const isNarrow = useIsWriting(view);
+  const isFocused = useIsFocused(view);
+  return { ...(isNarrow && { 'data-narrow': true }), ...(isFocused && { 'data-focused': true }) };
+}
+
+/** The narrow bar reaches to the top of the window, where the header has the logo otherwise. */
+const NarrowLogo: React.FC = () => (
+  <img
+    src={`${import.meta.env.BASE_URL}favicon.svg`}
+    alt=""
+    className="mb-3 ms-2.5 hidden size-8 flex-shrink-0 in-data-narrow:block"
+  />
+);
+
 // Close the mobile sidebar on Escape. Module-level so the Sidebar component itself stays small.
 function useCloseSidebarOnEscape(isOpen: boolean, setIsOpen: (open: boolean) => void) {
   useEffect(() => {
@@ -131,9 +170,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   isSidebarOpen,
   setIsSidebarOpen,
+  onOpenSearch,
   enableLora = false,
 }) => {
   const { t } = useTranslation();
+  const barStyle = useBarStyle(currentView);
 
   const handleNavigation = (view: View) => {
     onNavigate(view);
@@ -248,6 +289,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="w-10 h-1 rounded-full bg-[var(--sc-text-muted)]/40" />
         </button>
         <div className="overflow-y-auto overscroll-contain px-3 pb-4 space-y-1.5">
+          <SearchItem closeMenu={setIsSidebarOpen} onOpenSearch={onOpenSearch} />
           {allNavItems.map((item) => (
             <NavItem
               key={item.id}
@@ -262,20 +304,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </aside>
 
-      {/* ── Desktop sidebar (unchanged) ── */}
+      {/* ── Desktop sidebar ── */}
       <aside
         id="sidebar"
         data-tour="sidebar-desktop"
         aria-label={t('sidebar.mainAria')}
-        className={`
-        hidden md:flex
-        bg-transparent
-        w-64 fixed top-16 start-0 h-[calc(100vh-4rem)] z-40
-        flex-col justify-between
-        border-e border-[var(--sc-border-subtle)]
-        py-4 px-3
-      `}
+        {...barStyle}
+        className="hidden md:flex data-focused:hidden! w-64 fixed top-16 start-0 h-[calc(100vh-4rem)] z-40 flex-col justify-between overflow-hidden border-e border-[var(--sc-border-subtle)] py-4 px-3 transition-[width] duration-200 data-narrow:top-0 data-narrow:h-dvh data-narrow:w-19 data-narrow:bg-[var(--sc-surface-raised)] data-narrow:hover:w-64 data-narrow:hover:shadow-sc-xl data-narrow:hover:delay-300 data-narrow:has-[:focus-visible]:w-64 data-narrow:has-[:focus-visible]:shadow-sc-xl motion-reduce:transition-none"
       >
+        <NarrowLogo />
         <div className="flex-grow flex flex-col overflow-y-auto no-scrollbar space-y-6">
           <nav className="flex flex-col space-y-1.5" aria-label={t('sidebar.primaryNavAria')}>
             {desktopNavItems.map((item) => (

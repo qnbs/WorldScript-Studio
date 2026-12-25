@@ -76,6 +76,13 @@ const TYPOS_DE: Record<string, string> = {
 const COLUMN = 'px-[max(1rem,calc((100%-36rem)/2))] md:px-[max(3rem,calc((100%-36rem)/2))]';
 const FOCUS_COLUMN = 'px-[max(3rem,calc((100%-42rem)/2))] pt-12';
 
+/** On the phone the button is in the bar above, where it covers no text. */
+const FieldDictation: FC<{ targetRef: RefObject<HTMLTextAreaElement | null> }> = (props) => (
+  <div className="hidden md:block">
+    <DictationButton {...props} />
+  </div>
+);
+
 interface Scrollable {
   scrollTop: number;
   scrollLeft: number;
@@ -334,7 +341,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
         </div>
         <StartOptions className={column} />
         <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
-        <DictationButton targetRef={editorRef} />
+        <FieldDictation targetRef={editorRef} />
       </div>
       <EditorStatsBadge
         wordCount={activeSectionStats.wordCount}
