@@ -145,14 +145,13 @@ function useBarStyle(view: View): { 'data-narrow'?: true; 'data-focused'?: true 
 }
 
 /** The narrow bar reaches to the top of the window, where the header has the logo otherwise. */
-const NarrowLogo: React.FC<{ view: View }> = ({ view }) =>
-  useIsWriting(view) ? (
-    <img
-      src={`${import.meta.env.BASE_URL}favicon.svg`}
-      alt=""
-      className="mb-3 ms-2.5 size-8 flex-shrink-0"
-    />
-  ) : null;
+const NarrowLogo: React.FC = () => (
+  <img
+    src={`${import.meta.env.BASE_URL}favicon.svg`}
+    alt=""
+    className="mb-3 ms-2.5 hidden size-8 flex-shrink-0 in-data-narrow:block"
+  />
+);
 
 // Close the mobile sidebar on Escape. Module-level so the Sidebar component itself stays small.
 function useCloseSidebarOnEscape(isOpen: boolean, setIsOpen: (open: boolean) => void) {
@@ -313,7 +312,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {...barStyle}
         className="hidden md:flex data-focused:hidden! w-64 fixed top-16 start-0 h-[calc(100vh-4rem)] z-40 flex-col justify-between overflow-hidden border-e border-[var(--sc-border-subtle)] py-4 px-3 transition-[width] duration-200 data-narrow:top-0 data-narrow:h-dvh data-narrow:w-19 data-narrow:bg-[var(--sc-surface-raised)] data-narrow:hover:w-64 data-narrow:hover:shadow-sc-xl data-narrow:hover:delay-300 data-narrow:has-[:focus-visible]:w-64 data-narrow:has-[:focus-visible]:shadow-sc-xl motion-reduce:transition-none"
       >
-        <NarrowLogo view={currentView} />
+        <NarrowLogo />
         <div className="flex-grow flex flex-col overflow-y-auto no-scrollbar space-y-6">
           <nav className="flex flex-col space-y-1.5" aria-label={t('sidebar.primaryNavAria')}>
             {desktopNavItems.map((item) => (

@@ -1,4 +1,4 @@
-import type { ComponentProps, FC } from 'react';
+import type { ComponentProps, FC, ReactNode } from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector } from './app/hooks';
@@ -285,6 +285,22 @@ const WelcomeScreen: FC<WelcomeScreenProps> = ({ onExit, loadingLabel }) => (
 // QNBS-v3: keep boot project hydration authority separate from first-run portal semantics.
 const countStoredWords = (store: { getState: () => unknown }): number =>
   approximateManuscriptWordCount(selectProjectData(store.getState() as RootState));
+
+/** The open view. An error in it stays in it and leads back to the dashboard. */
+const OpenView: FC<{ view: View; onLeave: (view: View) => void; children: ReactNode }> = ({
+  view,
+  onLeave,
+  children,
+}) => {
+  const { t } = useTranslation();
+  return (
+    <ErrorBoundary key={view} onReset={() => onLeave('dashboard')}>
+      <ViewErrorBoundary viewLabel={t(viewNavigationLabelKey(view))}>
+        <Suspense fallback={<ViewLoader />}>{children}</Suspense>
+      </ViewErrorBoundary>
+    </ErrorBoundary>
+  );
+};
 
 const openPalette = () => useTransientUiStore.getState().setCommandPaletteOpen(true);
 
@@ -753,11 +769,9 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   aria-label={t('common.mainContent')}
                   className={frame.main}
                 >
-                  <ErrorBoundary key={currentView} onReset={() => handleNavigate('dashboard')}>
-                    <ViewErrorBoundary viewLabel={t(viewNavigationLabelKey(currentView))}>
-                      <Suspense fallback={<ViewLoader />}>{renderView()}</Suspense>
-                    </ViewErrorBoundary>
-                  </ErrorBoundary>
+                  <OpenView view={currentView} onLeave={handleNavigate}>
+                    {renderView()}
+                  </OpenView>
                 </main>
               </div>
               <ErrorBoundary onReset={() => setCommandPaletteOpen(false)}>
