@@ -1,10 +1,12 @@
 // QNBS-v3: the text is always there from tablet width up; chapters and details can be closed, and below 1024px they open as drawers.
 import type { ComponentProps, FC, ReactNode } from 'react';
 import { useTransientUiStore } from '../../app/transientUiStore';
+import { useCommandExecutor } from '../../contexts/CommandExecutorContext';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import type { ProjectData } from '../../features/project/projectState';
 import type { UseManuscriptLayoutReturn } from '../../hooks/useManuscriptLayout';
 import { ManuscriptResearchSplit } from '../ManuscriptResearchSplit';
+import { UndoRedo } from '../UndoRedo';
 import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icon';
@@ -48,7 +50,8 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({ icon, isOn, onClick, title, chi
 
 const ManuscriptToolbar: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }) => {
   const { t } = useManuscriptViewContext();
-  const { isFocusMode, setIsFocusMode, chapters, details } = layout;
+  const execute = useCommandExecutor();
+  const { isFocusMode, toggleFocusMode, chapters, details } = layout;
   return (
     <div
       role="toolbar"
@@ -60,12 +63,24 @@ const ManuscriptToolbar: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }
           {t('manuscript.navigator.title')}
         </ToolbarButton>
       )}
+      <UndoRedo />
+      <Button
+        variant="ghost"
+        size="sm"
+        data-tour="command-palette-trigger"
+        onClick={() => execute('global-open-command-palette')}
+        className="min-h-touch min-w-touch text-[var(--sc-text-secondary)]"
+        aria-label={t('common.search')}
+        title={`${t('common.search')} (Ctrl K)`}
+      >
+        <Icon name="search" size="md" aria-hidden />
+      </Button>
       <span className="flex-grow" />
       <SaveWord className="me-2 text-sm" withIcon />
       <ToolbarButton
         icon={isFocusMode ? 'fullscreen-exit' : 'fullscreen-enter'}
         isOn={isFocusMode}
-        onClick={() => setIsFocusMode((on) => !on)}
+        onClick={toggleFocusMode}
         title={t(isFocusMode ? 'manuscript.zenMode.exit' : 'manuscript.zenMode.enter')}
       >
         {t('manuscript.zenMode.label')}
