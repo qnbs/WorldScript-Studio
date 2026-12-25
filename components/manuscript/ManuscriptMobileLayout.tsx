@@ -3,9 +3,12 @@ import type { FC } from 'react';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import type { ProjectData } from '../../features/project/projectState';
 import type { UseManuscriptLayoutReturn } from '../../hooks/useManuscriptLayout';
+import { UndoRedo } from '../UndoRedo';
 import { Button } from '../ui/Button';
+import { DictationButton } from '../ui/DictationButton';
 import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icon';
+import { VoiceControlButton } from '../VoiceControlButton';
 import { ChapterPanel } from './ChapterPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { ManuscriptEditor } from './ManuscriptEditor';
@@ -59,7 +62,7 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
   layout,
   enableBinder,
 }) => {
-  const { t } = useManuscriptViewContext();
+  const { t, editorRef } = useManuscriptViewContext();
   const { isNavDrawerOpen, setIsNavDrawerOpen, isInspectorDrawerOpen, setIsInspectorDrawerOpen } =
     layout;
 
@@ -71,6 +74,9 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
           isOpen={isNavDrawerOpen}
           onClick={() => setIsNavDrawerOpen(true)}
         />
+        <UndoRedo isCompact />
+        <VoiceControlButton />
+        <DictationButton targetRef={editorRef} className="min-h-touch min-w-touch flex-shrink-0" />
         <Button
           variant="ghost"
           onClick={() => setIsInspectorDrawerOpen(true)}
@@ -105,7 +111,7 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
         isOpen={isInspectorDrawerOpen}
         onClose={() => setIsInspectorDrawerOpen(false)}
         title={t('manuscript.inspector.title')}
-        position="right"
+        position="bottom"
       >
         {isInspectorDrawerOpen && <InspectorPanel />}
       </Drawer>

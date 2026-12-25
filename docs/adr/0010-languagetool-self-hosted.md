@@ -37,7 +37,7 @@ editor's **existing overlay + popover** rather than a new rendering layer.
    `languageToolCode`; the feature is **hidden** for unsupported locales (`none`) — verified data, no
    fake promise (notably Turkish, Hebrew, Finnish, Hungarian, Icelandic, Basque, Korean are unsupported).
 4. **Reuse the editor overlay.** The editor already renders an aligned, font-matched overlay with
-   clickable spell-error spans + a suggestion popover. Live underlines map LanguageTool single-word
+   spell-error marks; the hint for the word at the cursor offers the corrections (#1491). Live underlines map LanguageTool single-word
    matches to their exact offset in that overlay; multi-word grammar findings are surfaced by the
    on-demand panel instead of inventing a measured-span overlay.
 

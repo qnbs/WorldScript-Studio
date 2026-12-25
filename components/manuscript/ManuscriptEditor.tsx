@@ -1,12 +1,11 @@
 import type { FC, RefObject } from 'react';
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import { useLanguageToolCheck } from '../../hooks/useLanguageToolCheck';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { resolveEditorFontFamily } from '../../services/editorTypography';
-import type { LanguageToolMatch } from '../../services/languageToolService';
 import type { Settings } from '../../types';
 import { InlineAnnotationLayer } from '../copilot/InlineAnnotationLayer';
 import { DictationButton } from '../ui/DictationButton';
@@ -14,8 +13,10 @@ import { Icon } from '../ui/Icon';
 import { Textarea } from '../ui/Textarea';
 import { BackToWritingPlace } from './BackToWritingPlace';
 import { ChapterTitle } from './ChapterTitle';
+import { CorrectionHint } from './CorrectionHint';
 import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
+import { typosOf } from './markedWord';
 import { SceneStrip } from './SceneStrip';
 import { StartOptions } from './StartOptions';
 
@@ -28,48 +29,6 @@ const MENTION_SHEET: React.CSSProperties = {
   maxHeight: '50vh',
   borderTop: '1px solid var(--sc-border-subtle)',
   borderRadius: '16px 16px 0 0',
-};
-
-// Mock Dictionary for simple spell check (English)
-const TYPOS_EN: Record<string, string> = {
-  teh: 'the',
-  recieve: 'receive',
-  seperate: 'separate',
-  occured: 'occurred',
-  definately: 'definitely',
-  wierd: 'weird',
-  accommodate: 'accommodate',
-  wich: 'which',
-  thier: 'their',
-  alot: 'a lot',
-  wont: "won't",
-  dont: "don't",
-  cant: "can't",
-  its: "it's",
-  your: "you're",
-  there: 'their',
-  // biome-ignore lint/suspicious/noThenProperty: typo dictionary entry, not a thenable
-  then: 'than',
-};
-
-// Mock Dictionary for simple spell check (German)
-const TYPOS_DE: Record<string, string> = {
-  dass: 'das',
-  das: 'dass',
-  warscheinlich: 'wahrscheinlich',
-  nähmlich: 'nämlich',
-  maschine: 'Maschine',
-  wieder: 'wider',
-  wider: 'wieder',
-  seit: 'seid',
-  seid: 'seit',
-  standart: 'Standard',
-  'im voraus': 'im Voraus',
-  vorraus: 'Voraus',
-  packet: 'Paket',
-  entgültig: 'endgültig',
-  rythmus: 'Rhythmus',
-  haken: 'Haken',
 };
 
 // QNBS-v3: a line of about 65 characters in the middle, while the scroll bar stays at the edge. From tablet width up the margin also has room for the scene strip. The writing field and its mirror share this, or the letters drift apart.
@@ -139,17 +98,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   } = useManuscriptViewContext();
   const settings = useAppSelector((state) => state.settings);
   const { language, dir } = useTranslation();
-  const [spellCheckPopover, setSpellCheckPopover] = useState<{
-    x: number;
-    y: number;
-    word: string;
-    // QNBS-v3: PR-C2 — `suggestion` is the legacy single fallback (TYPOS); when `match` is set the
-    // popover renders the real LanguageTool message + replacement chips (offset-safe apply).
-    suggestion?: string;
-    message?: string;
-    replacements?: string[];
-    match?: LanguageToolMatch;
-  } | null>(null);
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
 
   // QNBS-v3: Voice dictation — append transcript to active section content when dictation mode is on.
@@ -166,11 +114,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   const content = activeSection?.content ?? '';
   const deferredContent = useDeferredValue(content);
 
-  const currentTypos = language === 'de' ? TYPOS_DE : TYPOS_EN;
+  const currentTypos = typosOf(language);
 
   // QNBS-v3: PR-C2 — live LanguageTool spell/grammar check feeding the existing overlay. Active only
   // when the integration is enabled + the locale is LT-supported (lt.available); otherwise the overlay
-  // falls back to the static TYPOS map below. Debounced so typing stays smooth; the service caches by
+  // falls back to the static list of typos. Debounced so typing stays smooth; the service caches by
   // text hash + degrades silently offline.
   const lt = useLanguageToolCheck();
   const ltCheck = lt.check;
@@ -184,52 +132,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     }, 700);
     return () => clearTimeout(handle);
   }, [deferredContent, activeSectionId, ltAvailable, ltCheck]);
-
-  const handleSpellErrorClick = useCallback(
-    (e: React.MouseEvent, word: string, ltMatch?: LanguageToolMatch) => {
-      e.stopPropagation();
-      if (ltMatch) {
-        setSpellCheckPopover({
-          x: e.clientX,
-          y: e.clientY,
-          word,
-          message: ltMatch.message,
-          replacements: ltMatch.replacements,
-          match: ltMatch,
-        });
-        return;
-      }
-      const suggestion = currentTypos[word.toLowerCase()] || '';
-      if (suggestion) {
-        setSpellCheckPopover({ x: e.clientX, y: e.clientY, word, suggestion });
-      }
-    },
-    [currentTypos],
-  );
-
-  const applyCorrection = () => {
-    if (spellCheckPopover?.suggestion && activeSection) {
-      const regex = new RegExp(`\\b${spellCheckPopover.word}\\b`);
-      const newContent = activeSection.content.replace(regex, spellCheckPopover.suggestion);
-      handleContentChange(activeSection.id, newContent);
-      setSpellCheckPopover(null);
-    }
-  };
-
-  // QNBS-v3: PR-C2 — apply a LanguageTool suggestion offset-safe via the PR-C1 hook (anchor-checked,
-  // redux-undo-wrapped, then re-checks), so the inline popover and the panel share one apply path.
-  const applyLtReplacement = (replacement: string) => {
-    if (spellCheckPopover?.match && activeSectionId) {
-      lt.applySuggestion(activeSectionId, spellCheckPopover.match, replacement);
-      setSpellCheckPopover(null);
-    }
-  };
-
-  useEffect(() => {
-    const closePopover = () => setSpellCheckPopover(null);
-    window.addEventListener('click', closePopover);
-    return () => window.removeEventListener('click', closePopover);
-  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentions.length > 0 && mentionPosition) {
@@ -328,13 +230,24 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
               typos={currentTypos}
               languageToolActive={ltAvailable}
               matches={lt.matches}
-              onSpellError={handleSpellErrorClick}
             />
           )}
         </div>
+        <CorrectionHint
+          typos={currentTypos}
+          matches={lt.matches}
+          languageToolActive={ltAvailable}
+          mirrorRef={highlightRef}
+          onApplyMatch={(match, replacement) =>
+            lt.applySuggestion(activeSection.id, match, replacement)
+          }
+        />
         <StartOptions className={column} />
         <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
-        <DictationButton targetRef={editorRef} />
+        {/* On the phone the button is in the bar above, where it covers no text. */}
+        <div className="hidden md:block">
+          <DictationButton targetRef={editorRef} />
+        </div>
       </div>
       <EditorStatsBadge
         wordCount={activeSectionStats.wordCount}
@@ -400,60 +313,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
               ))}
             </ul>
           </div>
-        </div>
-      )}
-      {spellCheckPopover && (
-        <div
-          role="dialog"
-          className="absolute z-50 bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] shadow-xl rounded-md p-2 animate-in fade-in zoom-in-95"
-          style={{
-            // QNBS-v3: clamp left so popover stays on-screen on narrow mobile viewports.
-            top: Math.min(spellCheckPopover.y + 10, window.innerHeight - 100),
-            left: Math.max(8, Math.min(spellCheckPopover.x - 20, window.innerWidth - 180)),
-          }}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          {spellCheckPopover.match ? (
-            <>
-              {/* QNBS-v3: PR-C2 — real LanguageTool finding: message + replacement chips. */}
-              <p className="text-xs text-[var(--sc-text-secondary)] mb-1.5 px-2 max-w-[260px]">
-                {spellCheckPopover.message}
-              </p>
-              {spellCheckPopover.replacements && spellCheckPopover.replacements.length > 0 ? (
-                <ul className="space-y-0.5">
-                  {spellCheckPopover.replacements.slice(0, 5).map((replacement) => (
-                    <li key={replacement}>
-                      <button
-                        type="button"
-                        onClick={() => applyLtReplacement(replacement)}
-                        className="block w-full text-left px-3 py-2 min-h-[44px] rounded hover:bg-[var(--sc-accent)] hover:text-[var(--sc-text-on-accent)] text-[var(--sc-text-primary)] font-medium flex items-center"
-                      >
-                        {replacement}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-[var(--sc-text-muted)] italic px-2 py-1">
-                  {t('writer.grammar.noSuggestions')}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="text-xs text-[var(--sc-text-muted)] mb-1 uppercase tracking-wide px-2">
-                {t('manuscript.spellcheck.didYouMean')}
-              </p>
-              <button
-                type="button"
-                onClick={applyCorrection}
-                className="block w-full text-left px-3 py-2 min-h-[44px] rounded hover:bg-[var(--sc-accent)] hover:text-[var(--sc-text-on-accent)] text-[var(--sc-text-primary)] font-medium flex items-center"
-              >
-                {spellCheckPopover.suggestion}
-              </button>
-            </>
-          )}
         </div>
       )}
     </div>

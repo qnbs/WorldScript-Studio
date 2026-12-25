@@ -140,7 +140,9 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
   const [isLoglineModalOpen, setIsLoglineModalOpen] = useState(false);
   const [loglineSuggestions, setLoglineSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<'chapter' | 'ai' | 'project'>('chapter');
   const [isProofreading, setIsProofreading] = useState(false);
+  const [isProofread, setIsProofread] = useState(false);
   const [proofreadSuggestions, setProofreadSuggestions] = useState<
     { original: string; suggestion: string; explanation: string }[]
   >([]);
@@ -198,6 +200,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     proofreadTargetRef.current = { sectionId: resolvedActiveSectionId, projectIdentity };
     proofreadRequestRef.current += 1;
     setProofreadSuggestions([]);
+    setIsProofread(false);
     setIsProofreading(false);
   }, [resolvedActiveSectionId, projectIdentity]);
 
@@ -399,6 +402,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     const capturedProjectIdentity = captureActiveProjectIdentity();
     setIsProofreading(true);
     setProofreadSuggestions([]);
+    setIsProofread(false);
 
     const resultAction = await dispatch(
       proofreadTextThunk({ text: activeSection.content, lang: language }),
@@ -420,9 +424,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     if (proofreadTextThunk.fulfilled.match(resultAction)) {
       proofreadGeneratedForRef.current = requestTarget;
       setProofreadSuggestions(resultAction.payload);
-      if (resultAction.payload.length === 0) {
-        toast.success('No issues found!', 'Great job!');
-      }
+      setIsProofread(true);
     } else if (!isExpectedAiCancellationError(resultAction.error)) {
       toast.error(t('error.apiErrorTitle'));
     }
@@ -475,6 +477,9 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     }
   }, [activeSection, dispatch, language, project, t, toast]);
 
+  const dismissProofreadSuggestion = (index: number) =>
+    setProofreadSuggestions((prev) => prev.filter((_, i) => i !== index));
+
   const applyProofreadSuggestion = (index: number) => {
     if (!activeSection) return;
     // QNBS-v3: reject a stale suggestion independently of the array already having been cleared by the invalidation effect above -- a suggestion targets the section content it was generated from, so a section or project-incarnation change must never mutate a different section/project. Compares against the RESOLVED section id (not the raw stored activeSectionId), and live-captures identity, matching useOutlineGenerator's apply().
@@ -489,15 +494,21 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     }
     const suggestion = proofreadSuggestions[index];
     if (!suggestion) return;
-    // Simple string replacement (basic implementation, improved via real diffing in production)
-    const newContent = activeSection.content.replace(suggestion.original, suggestion.suggestion);
-    handleContentChange(activeSection.id, newContent);
-    setProofreadSuggestions((prev) => prev.filter((_, i) => i !== index));
+    const { content } = activeSection;
+    const at = content.indexOf(suggestion.original);
+    if (at < 0) {
+      toast.info(t('manuscript.ai.changedMeanwhile'));
+    } else {
+      const after = content.slice(at + suggestion.original.length);
+      handleContentChange(activeSection.id, content.slice(0, at) + suggestion.suggestion + after);
+    }
+    dismissProofreadSuggestion(index);
   };
 
   return {
     t,
     onNavigate,
+    language,
     project,
     manuscript,
     characters,
@@ -529,11 +540,15 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     mentionPosition,
     handleMentionSelect,
     editorRef,
+    detailsTab,
+    setDetailsTab,
     // Proofreading
     isProofreading,
     handleProofread,
     proofreadSuggestions,
+    isProofread,
     applyProofreadSuggestion,
+    dismissProofreadSuggestion,
     // Scene visualization (Gemini image)
     isSceneVisualizing,
     handleVisualizeScene,
