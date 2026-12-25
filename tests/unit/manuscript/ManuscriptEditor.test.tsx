@@ -61,7 +61,7 @@ vi.mock('../../../contexts/ManuscriptViewContext', () => ({
     handleMentionSelect: mockHandleMentionSelect,
     mentionPosition: mockMentionPosition,
     editorRef: mockEditorRef,
-    activeSectionStats: { wordCount: 7 },
+    activeSectionStats: { wordCount: 7, charCount: 31, readTime: 1 },
     characters: [{ id: 'c1', name: 'Alice' }],
     worlds: [{ id: 'w1', name: 'Westeros' }],
   }),

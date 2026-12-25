@@ -92,13 +92,15 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
         </div>
         <span
           id={wordsId}
-          className="hidden self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)] md:inline"
+          className="self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)]"
         >
           {formatCount(countWords(section))}
           <span className="sr-only"> {t('common.words')}</span>
         </span>
-        {/* QNBS-v3: Always visible on touch devices (no hover); hidden until hover on pointer devices. */}
-        <div className="relative z-10 flex-shrink-0 flex items-center opacity-100 transition-opacity md:pointer-fine:absolute md:pointer-fine:end-1 md:pointer-fine:top-1 md:pointer-fine:rounded-sc-md md:pointer-fine:bg-[var(--sc-surface-overlay)] md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100">
+        {/* QNBS-v3: without a mouse only the open chapter shows these, so that titles and word counts have room; with one they appear on hover. */}
+        <div
+          className={`relative z-10 flex-shrink-0 items-center opacity-100 ${isActive ? 'flex' : 'hidden md:pointer-fine:flex'} transition-opacity md:pointer-fine:absolute md:pointer-fine:end-1 md:pointer-fine:top-1 md:pointer-fine:rounded-sc-md md:pointer-fine:bg-[var(--sc-surface-overlay)] md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100`}
+        >
           <button
             type="button"
             onClick={() => onMoveUp(index)}

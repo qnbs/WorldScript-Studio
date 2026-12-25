@@ -13,12 +13,9 @@ export type UpdateResult = 'unsaved' | 'installed' | 'installedUnsaved';
 
 // Outlives the settings page: an installed update must not be offered again before the next start.
 let afterInstall: UpdateResult | null = null;
-// How the latest attempt ended, for a settings page that opens just then.
-let latest: UpdateResult | null = null;
-export const resultOfInstall = (): UpdateResult | null => afterInstall ?? latest;
+export const resultOfInstall = (): UpdateResult | null => afterInstall;
 export const forgetInstallForTests = (): void => {
   afterInstall = null;
-  latest = null;
 };
 
 const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -68,16 +65,9 @@ export const isInstalling = (): boolean => running !== null;
 
 /** Installs the pending update and restarts. Nothing is installed or restarted over unsaved work. */
 export function installUpdate(): Promise<UpdateResult | null> {
-  if (running) return running;
-  latest = null;
-  running = install()
-    .then((result) => {
-      latest = result;
-      return result;
-    })
-    .finally(() => {
-      running = null;
-    });
+  running ??= install().finally(() => {
+    running = null;
+  });
   return running;
 }
 

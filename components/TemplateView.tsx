@@ -22,9 +22,7 @@ const TemplateCard: FC<{ template: Template; animationIndex: number }> = React.m
     const { t, openPreviewModal } = useTemplateViewContext();
     return (
       <Card
-        as="button"
-        onClick={() => openPreviewModal(template)}
-        className="flex flex-col group text-left transition-all duration-200 hover:-translate-y-1 animate-in"
+        className="relative flex flex-col group text-left transition-all duration-200 hover:-translate-y-1 animate-in"
         style={{ '--index': animationIndex } as React.CSSProperties}
       >
         <CardHeader>
@@ -51,7 +49,14 @@ const TemplateCard: FC<{ template: Template; animationIndex: number }> = React.m
           </div>
         </CardContent>
         <div className="p-4 pt-0 mt-auto">
-          <Button className="w-full">{t('templates.previewAndRemix')}</Button>
+          {/* QNBS-v3: the one button of the card; before: stretches its click over the whole card without a button inside a button. */}
+          <Button
+            onClick={() => openPreviewModal(template)}
+            aria-label={`${t('templates.previewAndRemix')}: ${t(template.name)}`}
+            className="!static w-full !overflow-visible before:absolute before:inset-0 active:!scale-100"
+          >
+            {t('templates.previewAndRemix')}
+          </Button>
         </div>
       </Card>
     );

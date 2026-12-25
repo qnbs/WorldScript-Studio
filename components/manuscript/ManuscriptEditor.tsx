@@ -334,7 +334,10 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
         </div>
         <StartOptions className={column} />
         <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
-        <DictationButton targetRef={editorRef} />
+        {/* On the phone the button is in the bar above, where it covers no text. */}
+        <div className="hidden md:block">
+          <DictationButton targetRef={editorRef} />
+        </div>
       </div>
       <EditorStatsBadge
         wordCount={activeSectionStats.wordCount}
