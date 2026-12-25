@@ -8,6 +8,7 @@ import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import { countWords as countWordsOf } from '../../services/wordCount';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { ChapterMenu } from './ChapterMenu';
 
 interface WrittenSection {
   id: string;
@@ -34,32 +35,14 @@ interface NavigatorItemProps {
   index: number;
   isActive: boolean;
   isDragging: boolean;
-  isFirst: boolean;
-  isLast: boolean;
-  canDelete: boolean;
   onSelect: (id: string) => void;
-  onMoveUp: (index: number) => void;
-  onMoveDown: (index: number) => void;
-  onDelete: (id: string) => void;
   t: (key: string, params?: Record<string, string>) => string;
 }
 
 const NavigatorItem: FC<NavigatorItemProps> = React.memo(
-  ({
-    section,
-    index,
-    isActive,
-    isDragging,
-    isFirst,
-    isLast,
-    canDelete,
-    onSelect,
-    onMoveUp,
-    onMoveDown,
-    onDelete,
-    t,
-  }) => {
+  ({ section, index, isActive, isDragging, onSelect, t }) => {
     const wordsId = useId();
+    const words = countWords(section);
     // QNBS-v3: the row in StoryNavigator is the list item; a second <li> here broke the list for screen readers.
     return (
       <div
@@ -90,55 +73,23 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
         >
           <span className="min-w-0 break-words hyphens-auto">{section.title}</span>
         </div>
-        <span
-          id={wordsId}
-          className="self-start pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)]"
-        >
-          {formatCount(countWords(section))}
-          <span className="sr-only"> {t('common.words')}</span>
+        {/* QNBS-v3: with a mouse the menu takes the place of the word count, so neither ever covers the title. */}
+        <span className="flex flex-shrink-0 items-start self-start md:pointer-fine:relative">
+          <span
+            id={wordsId}
+            className="pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)] transition-opacity md:pointer-fine:group-hover:opacity-0 md:pointer-fine:group-focus-within:opacity-0 md:pointer-fine:group-has-aria-expanded:opacity-0"
+          >
+            {formatCount(words)}
+            <span className="sr-only"> {t('common.words')}</span>
+          </span>
+          <ChapterMenu
+            chapter={section}
+            index={index}
+            words={words}
+            t={t}
+            className="relative z-10 -my-2 -me-2 ms-1 md:pointer-fine:absolute md:pointer-fine:-end-1 md:pointer-fine:-top-1 md:pointer-fine:m-0 md:pointer-fine:opacity-0 md:pointer-fine:transition-opacity md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100 md:pointer-fine:group-has-aria-expanded:opacity-100"
+          />
         </span>
-        {/* QNBS-v3: without a mouse only the open chapter shows these, so that titles and word counts have room; with one they appear on hover. */}
-        <div
-          className={`relative z-10 flex-shrink-0 items-center opacity-100 ${isActive ? 'flex' : 'hidden md:pointer-fine:flex'} transition-opacity md:pointer-fine:absolute md:pointer-fine:end-1 md:pointer-fine:top-1 md:pointer-fine:rounded-sc-md md:pointer-fine:bg-[var(--sc-surface-overlay)] md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100`}
-        >
-          <button
-            type="button"
-            onClick={() => onMoveUp(index)}
-            disabled={isFirst}
-            className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-surface-raised)] disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
-            title={t('common.moveUp')}
-            aria-label={t('outline.moveUp', { title: section.title })}
-          >
-            <Icon name="chevron-up" size="sm" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onMoveDown(index)}
-            disabled={isLast}
-            className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-surface-raised)] disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
-            title={t('common.moveDown')}
-            aria-label={t('outline.moveDown', { title: section.title })}
-          >
-            <Icon name="chevron-down" size="sm" />
-          </button>
-          {canDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(section.id)}
-              className="p-2 md:p-1 rounded-md hover:bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] focus-visible:ring-2 focus-visible:ring-[var(--sc-danger-fg)]"
-              title={t('manuscript.deleteSection')}
-              aria-label={t('manuscript.deleteSection')}
-            >
-              <Icon name="trash" size="sm" />
-            </button>
-          )}
-          <div
-            aria-hidden="true"
-            className={`cursor-move p-1 ${isActive ? 'text-[var(--sc-accent)] group-hover:text-[var(--sc-text-primary)]' : 'text-[var(--sc-text-muted)] group-hover:text-[var(--sc-text-primary)]'}`}
-          >
-            <Icon name="grip-horizontal" size="sm" />
-          </div>
-        </div>
       </div>
     );
   },
@@ -155,11 +106,9 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
       draggedItem,
       dragOverItem,
       handleDragSort,
-      handleMoveSection,
       draggingIndex,
       setDraggingIndex,
       handleAddSection,
-      handleDeleteSection,
     } = useManuscriptViewContext();
 
     const handleSelect = useCallback(
@@ -189,20 +138,6 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
       handleDragSort();
       setDraggingIndex(null);
     }, [handleDragSort, setDraggingIndex]);
-
-    const handleMoveUp = useCallback(
-      (index: number) => {
-        handleMoveSection(index, 'up');
-      },
-      [handleMoveSection],
-    );
-
-    const handleMoveDown = useCallback(
-      (index: number) => {
-        handleMoveSection(index, 'down');
-      },
-      [handleMoveSection],
-    );
 
     // QNBS-v3: Virtual scrolling via @tanstack/react-virtual — renders only visible items; critical for manuscripts with 100+ sections.
     const sections = Array.isArray(manuscript) ? manuscript : [];
@@ -272,13 +207,7 @@ export const StoryNavigator: FC<{ onSectionSelect?: () => void }> = React.memo(
                   index={index}
                   isActive={activeSectionId === section.id}
                   isDragging={draggingIndex === index}
-                  isFirst={index === 0}
-                  isLast={index === sections.length - 1}
-                  canDelete={sections.length > 1}
                   onSelect={handleSelect}
-                  onMoveUp={handleMoveUp}
-                  onMoveDown={handleMoveDown}
-                  onDelete={handleDeleteSection}
                   t={t}
                 />
               </li>
