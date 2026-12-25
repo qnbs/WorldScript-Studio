@@ -8,7 +8,8 @@ test('import of a Word file', async ({ page, walk }) => {
     .getByRole('button', { name: walk.t('export.importProject') })
     .first()
     .click();
-  await page.getByLabel(walk.t('export.importFormat')).selectOption('docx');
+  await page.getByRole('dialog').locator('[aria-haspopup]').first().click();
+  await page.getByRole('option', { name: walk.t('export.format.docx') }).click();
   const doc = new Document({
     sections: [
       {
