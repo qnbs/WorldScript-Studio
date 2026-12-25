@@ -853,7 +853,7 @@
   "error.startup.resetWarning": "La reimpostazione del database eliminerà tutti i progetti e le impostazioni locali.",
   "error.startup.safeOpen": "Apri WorldScript Studio senza questo progetto",
   "error.startup.safeOpenNotice": "Questo progetto rimane sul disco esattamente com'è. Non verrà aperto né modificato in questa sessione, quindi una versione compatibile potrà ancora aprirlo più avanti.",
-  "copilot.annotationCount": "{{count}} osservazione su questo capitolo",
+  "copilot.annotationCount": "Osservazioni su questo capitolo: {{count}}",
   "copilot.announceClosed": "Copilota IA chiuso",
   "copilot.announceOpened": "Copilota IA aperto",
   "copilot.apply": "Applica al capitolo",

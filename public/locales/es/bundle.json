@@ -853,7 +853,7 @@
   "error.startup.resetWarning": "Restablecer la base de datos eliminará todos los proyectos y la configuración locales.",
   "error.startup.safeOpen": "Abrir WorldScript Studio sin este proyecto",
   "error.startup.safeOpenNotice": "Este proyecto permanece en el disco exactamente como está. No se abrirá ni se modificará en esta sesión, por lo que una versión compatible podrá abrirlo más adelante.",
-  "copilot.annotationCount": "{{count}} observación sobre este capítulo",
+  "copilot.annotationCount": "Observaciones sobre este capítulo: {{count}}",
   "copilot.announceClosed": "Copiloto IA cerrado",
   "copilot.announceOpened": "Copiloto IA abierto",
   "copilot.apply": "Aplicar al capítulo",

@@ -853,7 +853,7 @@
   "error.startup.resetWarning": "Das Zurücksetzen der Datenbank löscht alle lokalen Projekte und Einstellungen.",
   "error.startup.safeOpen": "WorldScript Studio ohne dieses Projekt öffnen",
   "error.startup.safeOpenNotice": "Dieses Projekt bleibt unverändert auf dem Datenträger. Es wird in dieser Sitzung weder geöffnet noch geändert, sodass es später mit einer kompatiblen Version geöffnet werden kann.",
-  "copilot.annotationCount": "{{count}} Hinweis zu diesem Kapitel",
+  "copilot.annotationCount": "Hinweise zu diesem Kapitel: {{count}}",
   "copilot.announceClosed": "KI-Copilot geschlossen",
   "copilot.announceOpened": "KI-Copilot geöffnet",
   "copilot.apply": "Ins Kapitel übernehmen",

@@ -1,5 +1,5 @@
 {
-  "copilot.annotationCount": "{{count}} osservazione su questo capitolo",
+  "copilot.annotationCount": "Osservazioni su questo capitolo: {{count}}",
   "copilot.announceClosed": "Copilota IA chiuso",
   "copilot.announceOpened": "Copilota IA aperto",
   "copilot.apply": "Applica al capitolo",

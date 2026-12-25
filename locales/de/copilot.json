@@ -1,5 +1,5 @@
 {
-  "copilot.annotationCount": "{{count}} Hinweis zu diesem Kapitel",
+  "copilot.annotationCount": "Hinweise zu diesem Kapitel: {{count}}",
   "copilot.announceClosed": "KI-Copilot geschlossen",
   "copilot.announceOpened": "KI-Copilot geöffnet",
   "copilot.apply": "Ins Kapitel übernehmen",
