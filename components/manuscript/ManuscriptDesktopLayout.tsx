@@ -118,15 +118,10 @@ const DetailsColumn: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }) =>
         value={rightPanelWidth}
       />
       <div
-        className="flex h-full min-w-72 flex-col overflow-hidden border-s border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]"
+        className="h-full min-w-72 overflow-hidden border-s border-[var(--sc-border-subtle)]"
         style={{ width: `${rightPanelWidth}%`, containerType: 'inline-size' }}
       >
-        <h2 className="flex min-h-[3.25rem] flex-shrink-0 items-center border-b border-[var(--sc-border-subtle)] px-4 text-sm font-semibold text-[var(--sc-text-primary)]">
-          {t('manuscript.inspector.title')}
-        </h2>
-        <div className="min-h-0 flex-grow overflow-y-auto">
-          <InspectorPanel />
-        </div>
+        <InspectorPanel layout={layout} />
       </div>
     </>
   );
@@ -154,7 +149,7 @@ const TabletDrawers: FC<Omit<ManuscriptDesktopLayoutProps, 'project'>> = (props)
         title={t('manuscript.inspector.title')}
         position="right"
       >
-        {isInspectorDrawerOpen && <InspectorPanel />}
+        {isInspectorDrawerOpen && <InspectorPanel layout={props.layout} />}
       </Drawer>
     </>
   );

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Manuscript view, details:** "Chapter", "AI help" and "Project" are now three tabs instead of one long row of cards, also on the phone, where they open from below. A suggestion can be discarded, and a check without findings says so in place. The tabs beside the text can be used with the arrow keys. The texts of this panel are corrected in all languages (part of #1434) (PR #1548).
 - **Word files can be imported again:** since a security update of a library every Word import had failed. Headings now become chapters, paragraphs stay apart, and the first line is no longer taken as the title of the project (PR #1544).
 - **Typed letters appear at once:** in long chapters a letter used to become visible one step after the key. Now it is in the very next picture, and only the changed part of the chapter is drawn again (PR #1543).
 - **Back to where you last wrote:** once that place is out of sight, or in another chapter, a button below the text leads back to it, also after a restart (PR #1542).

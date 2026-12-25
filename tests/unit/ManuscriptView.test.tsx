@@ -243,6 +243,7 @@ describe('ManuscriptView', () => {
     it('leaves the cursor in a field of the details drawer when the project changes', async () => {
       const view = renderAt(820);
       await userEvent.click(button('manuscript.inspector.title'));
+      await userEvent.click(screen.getByRole('tab', { name: 'manuscript.details.project' }));
       const field = screen
         .getAllByRole('dialog')
         .flatMap((drawer) => within(drawer).queryAllByRole('textbox'))[0];
