@@ -1,0 +1,30 @@
+[package]
+name = "worldscript-encryption-trial"
+version = "0.1.0"
+edition = "2021"
+# The same floor as the desktop app: `File::try_lock` must be the very lock `instance_lock.rs` takes.
+rust-version = "1.94"
+description = "R-15, reduced: the first encrypted project, with test data only (docs/native/R15-REDUCED-PAPER.md)"
+publish = false
+
+[lib]
+name = "worldscript_encryption_trial"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+worldscript-secure-storage = { path = "../worldscript-secure-storage" }
+zeroize = "~1.8"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["fs", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[features]
+# The real key store of the operating system.
+platform-keystore = ["worldscript-secure-storage/platform-keystore"]
+
+[dev-dependencies]
+worldscript-secure-storage = { path = "../worldscript-secure-storage", features = ["test-support"] }

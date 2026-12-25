@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.13 -->
 
+- **Encrypted test project (R-15, reduced), first step:** a new Rust crate encrypts a project with test data, closes it, opens it again and gets it back with the recovery key, also when the process is ended at any step. The app does not use it yet, and it refuses real projects. No change to the app (PR #1556).
+
 ## [1.29.13] — 2026-12-26
 
 - **Release status:** 1.29.13 follows 1.29.12. Writing feels immediate in long chapters, the manuscript view is new from top to bottom, and the desktop app restarts by itself after an update. The storage format of your projects does not change.

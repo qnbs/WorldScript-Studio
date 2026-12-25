@@ -84,6 +84,22 @@ One test project is stored, closed, opened and restored encrypted in the desktop
 refuses real projects. It is done when these are proven in CI on Linux, Windows and macOS: ending the process at each of the five
 steps, a missing key, the recovery key on a fresh profile, and 1.29.12 opened on the encrypted folder.
 
+### What exists of it
+
+`crates/worldscript-encryption-trial` converts a folder laid out like the app data and opens it again. It refuses any
+folder that does not carry its test marker. Two choices the paper had left open:
+
+- **How an older version is kept out.** From 1.29.7 on, the app does not start without the lock file `writers.lock`. Just
+  before the switch, a folder takes the place of that file, so these versions refuse with their own message and touch
+  nothing. After the switch, a file takes the place of `projects/`, `snapshots/` and `images/`. Even older versions can then
+  neither find nor create a project there. Tried with the published Linux packages
+  ([run 51832876384](https://github.com/qnbs/WorldScript-Studio/actions/runs/51832876384)): 1.29.12 and 1.29.7 say that the
+  project cannot be read and stop. 1.29.6 starts as if there were no project, and a new one begun there is not stored. All
+  three left every file of the encrypted folder as it was.
+- **What the encrypted folder shows without the key:** how many files there are and how large they are, but no names.
+
+If the file that names the current folder is lost after the switch, the app stops and removes nothing.
+
 ## Decided on 2026-12-24
 
 1. **Order:** the encrypted backup gets its way back into the app first (#1525). After that comes the trial, with test

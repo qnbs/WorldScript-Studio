@@ -1,0 +1,441 @@
+//! Store, close, open and restore one encrypted test project.
+
+mod common;
+
+use std::fs::{self, File};
+use std::path::Path;
+
+use common::{
+    copy_dir, decrypted_files, enough_space, names, readable_files, TempDir, PROJECT, TEXT,
+};
+use worldscript_encryption_trial::{
+    free_space, Conversion, EncryptedFolder, Form, Prepared, RecoveryKey, Step, TrialError,
+    TrialRoot, FOLDERS, WRITERS_LOCK_FILE,
+};
+use worldscript_secure_storage::secure_store::{MemorySecretStore, SecretStore};
+
+const PROJECT_FILE: &str = "projects/encryption-trial-1/project.json";
+
+/// Encrypts `dir` and returns the recovery key as shown.
+fn encrypt(dir: &Path, store: &MemorySecretStore) -> String {
+    let root = TrialRoot::open(dir, store).expect("the trial folder");
+    let prepared = Prepared::new().expect("keys");
+    let shown = prepared.recovery_key().in_groups().to_string();
+    let keys = prepared.confirm(&shown).expect("the right key");
+    let mut steps = Vec::new();
+    convert(&root, store, &keys, |step| steps.push(step)).expect("encrypted");
+    assert_eq!(steps, Step::ALL);
+    shown
+}
+
+fn convert(
+    root: &TrialRoot,
+    store: &MemorySecretStore,
+    keys: &worldscript_encryption_trial::Confirmed,
+    after: impl FnMut(Step),
+) -> Result<(), TrialError> {
+    let conversion = Conversion {
+        root,
+        store,
+        keys,
+        free_space: enough_space,
+    };
+    conversion.run(after)
+}
+
+fn code<T>(result: Result<T, TrialError>) -> &'static str {
+    result.err().map_or("ok", |error| error.code())
+}
+
+fn confirmed() -> worldscript_encryption_trial::Confirmed {
+    let prepared = Prepared::new().expect("keys");
+    let shown = prepared.recovery_key().in_groups();
+    prepared.confirm(&shown).expect("the right key")
+}
+
+#[test]
+fn a_project_is_stored_closed_and_opened_again() {
+    let dir = TempDir::with_test_data("open");
+    let before = readable_files(&dir.0);
+    let store = MemorySecretStore::new();
+    encrypt(&dir.0, &store);
+
+    let root = TrialRoot::open(&dir.0, &store).expect("open again");
+    let mut folder = EncryptedFolder::open(&root, &store).expect("the key is in the store");
+    assert_eq!(decrypted_files(&folder), before);
+
+    folder.write(PROJECT_FILE, b"geschrieben").expect("saved");
+    folder.write("images/new.bin", b"neu").expect("saved");
+    drop(folder);
+    drop(root);
+
+    let root = TrialRoot::open(&dir.0, &store).expect("open again");
+    let folder = EncryptedFolder::open(&root, &store).expect("open again");
+    let mut expected = before;
+    expected.insert(PROJECT_FILE.to_owned(), b"geschrieben".to_vec());
+    expected.insert("images/new.bin".to_owned(), b"neu".to_vec());
+    assert_eq!(decrypted_files(&folder), expected);
+}
+
+#[test]
+fn neither_text_nor_names_can_be_read_without_the_key() {
+    let dir = TempDir::with_test_data("unreadable");
+    let store = MemorySecretStore::new();
+    let shown = encrypt(&dir.0, &store);
+    TrialRoot::open(&dir.0, &store)
+        .and_then(|root| root.delete_readable_copy())
+        .expect("the readable copy goes when asked");
+
+    let mut everything = Vec::new();
+    let mut open = vec![dir.0.clone()];
+    while let Some(folder) = open.pop() {
+        for entry in fs::read_dir(folder).expect("folder") {
+            let path = entry.expect("entry").path();
+            everything.extend_from_slice(path.to_string_lossy().as_bytes());
+            if path.is_dir() {
+                open.push(path);
+            } else {
+                everything.extend(fs::read(path).expect("file"));
+            }
+        }
+    }
+    let plain_key = shown.replace('-', "");
+    for secret in [
+        "niemand",
+        "Notizen",
+        "cover.bin",
+        PROJECT,
+        "binder",
+        &shown,
+        &plain_key,
+    ] {
+        let found = everything
+            .windows(secret.len())
+            .any(|window| window == secret.as_bytes());
+        assert!(!found, "{secret} is readable");
+    }
+}
+
+#[test]
+fn the_recovery_key_opens_the_folder_on_a_new_computer() {
+    let dir = TempDir::with_test_data("restore");
+    let before = readable_files(&dir.0);
+    let shown = encrypt(&dir.0, &MemorySecretStore::new());
+
+    let elsewhere = TempDir::new("elsewhere");
+    copy_dir(&dir.0, &elsewhere.0);
+    let store = MemorySecretStore::new();
+    let root = TrialRoot::open(&elsewhere.0, &store).expect("open");
+    assert_eq!(code(EncryptedFolder::open(&root, &store)), "key-missing");
+
+    let typed = shown
+        .to_lowercase()
+        .replace('-', " ")
+        .replace('0', "o")
+        .replace('1', "l");
+    let folder = EncryptedFolder::restore(&root, &store, &typed).expect("restored");
+    assert_eq!(decrypted_files(&folder), before);
+    let folder = EncryptedFolder::open(&root, &store).expect("the key is back in the store");
+    assert_eq!(decrypted_files(&folder), before);
+}
+
+#[test]
+fn a_missing_key_and_a_wrong_one_change_nothing() {
+    let dir = TempDir::with_test_data("missing-key");
+    encrypt(&dir.0, &MemorySecretStore::new());
+    let empty = MemorySecretStore::new();
+    let root = TrialRoot::open(&dir.0, &empty).expect("open");
+    let before = names(&dir.0);
+
+    let other = Prepared::new().expect("keys").recovery_key().in_groups();
+    assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-missing");
+    for typed in [other.as_str(), "", "ABCD", "ÄÖÜ!"] {
+        let restored = EncryptedFolder::restore(&root, &empty, typed);
+        assert_eq!(code(restored), "wrong-recovery-key", "{typed}");
+    }
+    empty.set_unavailable(true);
+    assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-store");
+    empty.set_unavailable(false);
+    assert!(empty.accounts().is_empty());
+    assert_eq!(names(&dir.0), before);
+}
+
+#[test]
+fn nothing_starts_before_the_recovery_key_was_typed_back() {
+    let prepared = Prepared::new().expect("keys");
+    let other = Prepared::new().expect("keys");
+    let wrong = other.recovery_key().in_groups();
+    assert_eq!(code(prepared.confirm(&wrong)), "wrong-recovery-key");
+    assert_eq!(code(prepared.confirm("")), "wrong-recovery-key");
+    assert!(prepared
+        .confirm(&prepared.recovery_key().in_groups())
+        .is_ok());
+    assert!(!format!("{:?}", prepared.recovery_key()).contains(&*wrong));
+}
+
+#[test]
+fn the_recovery_key_forgives_what_paper_does_to_it() {
+    let shown = "0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ";
+    let typed = "o1 23 4567 89ab cdef ghjk mnpq rstv wxyz";
+    let read = |text: &str| {
+        RecoveryKey::parse(text)
+            .expect("a key")
+            .in_groups()
+            .to_string()
+    };
+    assert_eq!(read(typed), shown);
+    assert_eq!(
+        code(RecoveryKey::parse(&format!("{shown}0"))),
+        "wrong-recovery-key"
+    );
+    assert_eq!(
+        code(RecoveryKey::parse(&shown.replace('Z', "U"))),
+        "wrong-recovery-key"
+    );
+}
+
+#[test]
+fn real_projects_are_refused() {
+    let store = MemorySecretStore::new();
+    let real = TempDir::new("real");
+    fs::create_dir_all(real.0.join("projects/my-novel")).expect("folder");
+    assert_eq!(code(TrialRoot::open(&real.0, &store)), "not-test-data");
+    assert_eq!(
+        code(TrialRoot::create(&real.0, PROJECT, TEXT)),
+        "not-test-data"
+    );
+    assert_eq!(names(&real.0), ["projects"]);
+
+    let new = TempDir::new("real-name");
+    assert_eq!(
+        code(TrialRoot::create(&new.0, "my-novel", TEXT)),
+        "not-test-data"
+    );
+
+    let mixed = TempDir::with_test_data("mixed");
+    fs::create_dir(mixed.0.join("projects/my-novel")).expect("folder");
+    let root = TrialRoot::open(&mixed.0, &store).expect("the marker is there");
+    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    assert_eq!(code(refused), "not-test-data");
+    assert!(store.accounts().is_empty());
+}
+
+#[test]
+fn a_running_copy_of_any_version_keeps_the_folder() {
+    let dir = TempDir::with_test_data("running");
+    let store = MemorySecretStore::new();
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    assert_eq!(code(TrialRoot::open(&dir.0, &store)), "open-elsewhere");
+
+    // What versions since 1.29.7 hold for as long as they run.
+    let older = File::create(dir.0.join(WRITERS_LOCK_FILE)).expect("lock file");
+    older.lock_shared().expect("shared lock");
+    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    assert_eq!(code(refused), "open-elsewhere");
+    drop(older);
+    convert(&root, &store, &confirmed(), |_| ()).expect("alone now");
+    assert_eq!(
+        code(convert(&root, &store, &confirmed(), |_| ())),
+        "already-encrypted"
+    );
+}
+
+#[test]
+fn older_versions_find_no_lock_file_and_no_folder() {
+    let dir = TempDir::with_test_data("older");
+    encrypt(&dir.0, &MemorySecretStore::new());
+    // `instance_lock.rs` opens it like this, and without it the app refuses to start.
+    let mut options = fs::OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false);
+    assert!(options.open(dir.0.join(WRITERS_LOCK_FILE)).is_err());
+    for folder in FOLDERS {
+        assert!(fs::read_dir(dir.0.join(folder)).is_err());
+        assert!(fs::create_dir_all(dir.0.join(folder).join("new")).is_err());
+    }
+}
+
+#[test]
+fn a_full_disk_or_a_closed_key_store_leaves_everything_as_it_was() {
+    let dir = TempDir::with_test_data("full");
+    let before = readable_files(&dir.0);
+    let store = MemorySecretStore::new();
+    let keys = confirmed();
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let full = Conversion {
+        root: &root,
+        store: &store,
+        keys: &keys,
+        free_space: |_| Ok(1024),
+    };
+    assert_eq!(
+        code(full.run(|_| panic!("no step may run"))),
+        "not-enough-space"
+    );
+
+    store.set_read_only(true);
+    assert_eq!(code(convert(&root, &store, &keys, |_| ())), "key-store");
+    store.set_read_only(false);
+    drop(root);
+    let root = TrialRoot::open(&dir.0, &store).expect("open again");
+    assert_eq!(root.form().expect("form"), Form::Readable);
+    assert_eq!(readable_files(&dir.0), before);
+    assert!(!names(&dir.0)
+        .iter()
+        .any(|name| name.starts_with("encrypted-")));
+    assert!(free_space(&dir.0).expect("the real one") > 0);
+}
+
+/// Runs a conversion that changes the original after `at`, and expects it to be noticed.
+fn assert_change_is_noticed(at: Step, change: fn(&Path)) {
+    let dir = TempDir::with_test_data("changed");
+    let store = MemorySecretStore::new();
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let result = convert(&root, &store, &confirmed(), |step| {
+        if step == at {
+            change(&dir.0);
+        }
+    });
+    assert_eq!(code(result), "changed-meanwhile", "{at:?}");
+    drop(root);
+    let after = readable_files(&dir.0);
+    let root = TrialRoot::open(&dir.0, &store).expect("open again");
+    assert_eq!(root.form().expect("form"), Form::Readable);
+    assert_eq!(readable_files(&dir.0), after, "the newer original stays");
+    assert!(store.accounts().is_empty());
+    assert!(!dir.0.join(WRITERS_LOCK_FILE).is_dir());
+}
+
+#[test]
+fn a_change_from_outside_stops_the_conversion() {
+    for at in [Step::Copied, Step::Compared] {
+        assert_change_is_noticed(at, |dir| {
+            fs::write(dir.join(PROJECT_FILE), b"neuer").expect("write")
+        });
+        assert_change_is_noticed(at, |dir| {
+            fs::write(dir.join("images/late.bin"), b"spaet").expect("write")
+        });
+        assert_change_is_noticed(at, |dir| {
+            fs::remove_file(dir.join("images/cover.bin")).expect("remove")
+        });
+    }
+}
+
+#[test]
+fn damage_is_said_and_never_read_as_an_empty_project() {
+    let dir = TempDir::with_test_data("damaged");
+    let store = MemorySecretStore::new();
+    encrypt(&dir.0, &store);
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let Form::Encrypted { folder_id } = root.form().expect("form") else {
+        panic!("encrypted");
+    };
+    let encrypted = dir.0.join(format!("encrypted-{folder_id}"));
+    let folder = EncryptedFolder::open(&root, &store).expect("open");
+
+    let (first, second) = (encrypted.join("0.wsr"), encrypted.join("1.wsr"));
+    let original = fs::read(&first).expect("file");
+    fs::copy(&second, &first).expect("swap");
+    let results: Vec<_> = folder.files().map(|path| code(folder.read(path))).collect();
+    assert_eq!(results.iter().filter(|code| **code == "damaged").count(), 1);
+    fs::write(&first, &original[..original.len() - 1]).expect("cut");
+    let results: Vec<_> = folder.files().map(|path| code(folder.read(path))).collect();
+    assert_eq!(results.iter().filter(|code| **code == "damaged").count(), 1);
+
+    fs::remove_file(encrypted.join("index.wsr")).expect("remove");
+    assert_eq!(code(EncryptedFolder::open(&root, &store)), "damaged");
+}
+
+#[test]
+fn a_lost_or_newer_state_file_never_removes_the_encrypted_copy() {
+    let dir = TempDir::with_test_data("state");
+    let store = MemorySecretStore::new();
+    encrypt(&dir.0, &store);
+    let state = dir.0.join("encryption-state.json");
+    let original = fs::read(&state).expect("state");
+    let before = names(&dir.0);
+
+    fs::write(&state, br#"{"format":2,"something":"else"}"#).expect("write");
+    assert_eq!(code(TrialRoot::open(&dir.0, &store)), "newer-format");
+    fs::write(&state, br#"{"format":1,"folder_id":"../../elsewhere"}"#).expect("write");
+    assert_eq!(code(TrialRoot::open(&dir.0, &store)), "damaged");
+    assert_eq!(names(&dir.0), before);
+
+    fs::remove_file(&state).expect("remove");
+    assert_eq!(code(TrialRoot::open(&dir.0, &store)), "damaged");
+    fs::write(&state, original).expect("write");
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    assert!(EncryptedFolder::open(&root, &store).is_ok());
+    assert!(!store.accounts().is_empty());
+}
+
+#[test]
+fn the_readable_copy_is_shown_with_its_size_and_goes_only_when_asked() {
+    let dir = TempDir::with_test_data("aside");
+    let before = readable_files(&dir.0);
+    let store = MemorySecretStore::new();
+    encrypt(&dir.0, &store);
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let (aside, size) = root.readable_copy().expect("read").expect("there");
+    assert_eq!(readable_files(&aside), before);
+    assert_eq!(
+        size,
+        before.values().map(|file| file.len() as u64).sum::<u64>()
+    );
+    root.delete_readable_copy().expect("deleted");
+    assert!(root.readable_copy().expect("read").is_none());
+    let folder = EncryptedFolder::open(&root, &store).expect("open");
+    assert_eq!(decrypted_files(&folder), before);
+}
+
+#[test]
+fn the_key_can_be_forgotten_and_the_trial_removed() {
+    let dir = TempDir::with_test_data("removed");
+    let store = MemorySecretStore::new();
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    assert_eq!(code(root.forget_key(&store)), "not-encrypted");
+    drop(root);
+    let shown = encrypt(&dir.0, &store);
+
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    root.forget_key(&store).expect("forgotten");
+    assert_eq!(code(EncryptedFolder::open(&root, &store)), "key-missing");
+    EncryptedFolder::restore(&root, &store, &shown).expect("restored");
+    root.remove(&store).expect("removed");
+    assert!(!dir.0.exists());
+    assert!(store.accounts().is_empty());
+}
+
+#[test]
+fn paths_outside_the_three_folders_are_refused() {
+    let dir = TempDir::with_test_data("paths");
+    let store = MemorySecretStore::new();
+    encrypt(&dir.0, &store);
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let mut folder = EncryptedFolder::open(&root, &store).expect("open");
+    for path in [
+        "settings/a",
+        "projects",
+        "projects/",
+        "projects/../a",
+        "projects/a\\b",
+    ] {
+        assert_eq!(
+            code(folder.write(path, b"x")),
+            "not-a-regular-file",
+            "{path}"
+        );
+    }
+    assert_eq!(code(folder.read("projects/unknown")), "io");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_not_followed() {
+    let dir = TempDir::with_test_data("link");
+    let store = MemorySecretStore::new();
+    std::os::unix::fs::symlink("/etc/hostname", dir.0.join("images/link")).expect("link");
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    assert_eq!(code(refused), "not-a-regular-file");
+    assert!(store.get("anything").expect("reachable").is_none());
+}

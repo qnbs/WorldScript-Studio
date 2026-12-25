@@ -619,6 +619,18 @@ jobs:
         run: |
           dbus-run-session -- ../scripts/secret-service-session.sh \
             cargo test --locked -p worldscript-secure-storage --features platform-keystore --test platform_keystore_test -- --ignored full_lifecycle
+      # QNBS-v3: R-15, reduced (docs/native/R15-REDUCED-PAPER.md): one encrypted test project, the process killed at every step; Linux runs the headless part in core-rust.
+      - name: Encrypted test project on this OS (macOS / Windows)
+        if: runner.os != 'Linux'
+        run: |
+          cargo clippy --locked -p worldscript-encryption-trial --features platform-keystore --all-targets -- -D warnings
+          cargo test --locked -p worldscript-encryption-trial
+          cargo test --locked -p worldscript-encryption-trial --features platform-keystore --test platform_test -- --ignored
+      - name: Encrypted test project with the real key store (Linux, isolated session)
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- ../scripts/secret-service-session.sh \
+            cargo test --locked -p worldscript-encryption-trial --features platform-keystore --test platform_test -- --ignored
       - name: Fail-closed without a Secret Service (Linux)
         if: runner.os == 'Linux'
         run: |
