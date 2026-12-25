@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Typed letters appear at once:** in long chapters a letter used to become visible one step after the key. Now it is in the very next picture, and only the changed part of the chapter is drawn again (PR #1543).
 - **Tests: state of saving:** the browser tests read the state itself, not one English sentence. No change to the app (PR #1541).
 - **Faster typing in long chapters:** the text layer no longer fades on every key, and only the changed words are counted again (PR #1540).
 - **Docs: agent instructions:** the skills and the review guide match the merge and review rules in use. No change to the app (PR #1538).
