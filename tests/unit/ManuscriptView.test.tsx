@@ -41,6 +41,8 @@ const mockProjectData = {
 const mockDispatch = vi.fn();
 const mockAdvancedEditor = { zenMode: false };
 const details = { tab: 'chapter' };
+const flags = vi.hoisted(() => ({ enableBinderResearch: false }));
+const runCommand = vi.hoisted(() => vi.fn());
 
 const baseContextValue = {
   get detailsTab() {
@@ -106,7 +108,7 @@ vi.mock('../../app/hooks', () => ({
       featureFlags: {
         enableCompileWizard: false,
         enableManuscriptResearchSplit: false,
-        enableBinderResearch: false,
+        enableBinderResearch: flags.enableBinderResearch,
         enableVoiceSupport: false,
       },
       versionControl: { snapshots: [], currentBranchId: 'main', branches: [], isPanelOpen: false },
@@ -140,11 +142,10 @@ vi.mock('../../hooks/useTranslation', () => ({
   useTranslation: () => ({ t: (k: string) => k, language: 'en' }),
 }));
 
+vi.mock('../../components/BinderPanel', () => ({ BinderPanel: () => <p>research</p> }));
+
 vi.mock('../../contexts/CommandExecutorContext', () => ({
-  useCommandExecutor: vi.fn(() => ({
-    executeCommand: vi.fn(),
-    runCommandById: vi.fn(),
-  })),
+  useCommandExecutor: () => runCommand,
 }));
 
 // ---------------------------------------------------------------------------
@@ -228,6 +229,25 @@ describe('ManuscriptView', () => {
       await userEvent.click(button('manuscript.inspector.title'));
       expect(screen.getByText('manuscript.inspector.charCount')).toBeInTheDocument();
       expect(button('manuscript.inspector.title')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('opens the search from the bar above the text', async () => {
+      renderAt(1280);
+      await userEvent.click(button('common.search'));
+      expect(runCommand).toHaveBeenCalledWith('global-open-command-palette');
+    });
+
+    it('keeps chapters and research apart where research is switched on', async () => {
+      flags.enableBinderResearch = true;
+      try {
+        renderAt(1280);
+        expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('tab', { name: 'manuscript.binder.tab' }));
+        expect(screen.getByText('research')).toBeInTheDocument();
+        expect(screen.queryByText('Chapter 1')).toBeNull();
+      } finally {
+        flags.enableBinderResearch = false;
+      }
     });
 
     it('shows all three columns where there is room', () => {
