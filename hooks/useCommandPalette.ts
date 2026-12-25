@@ -10,6 +10,7 @@ import {
   selectAllWorlds,
   selectProjectData,
 } from '../features/project/projectSelectors';
+import type { ProjectData } from '../features/project/projectSlice';
 import { getLocalAiSuggestions } from '../services/commands/aiSuggestions';
 import { buildPaletteCommandModels } from '../services/commands/commandBuilder';
 import type { CommandCategory, PaletteCommandModel } from '../services/commands/commandTypes';
@@ -58,6 +59,11 @@ interface UseCommandPaletteArgs {
   currentView: View;
 }
 
+// QNBS-v3 (#1348): a closed palette shows nothing, and a new count would build all commands again on every word.
+function usePaletteWordCount(project: ProjectData, isOpen: boolean): number {
+  return useMemo(() => (isOpen ? approximateManuscriptWordCount(project) : 0), [isOpen, project]);
+}
+
 export function useCommandPalette({
   isOpen,
   onClose,
@@ -98,11 +104,7 @@ export function useCommandPalette({
   );
 
   const effectiveTheme = useMemo(() => getEffectiveTheme(settings.theme), [settings.theme]);
-  const wordCountApprox = useMemo(
-    // QNBS-v3 (#1348): a closed palette shows nothing, and a new count would build all commands again on every word.
-    () => (isOpen ? approximateManuscriptWordCount(project) : 0),
-    [isOpen, project],
-  );
+  const wordCountApprox = usePaletteWordCount(project, isOpen);
 
   const runtimeDeps = useMemo(
     () => ({
