@@ -459,7 +459,7 @@ describe('ManuscriptEditor', () => {
     });
 
     // QNBS-v3: A stale mirror must retain content and the WCAG-safe pending opacity during edits.
-    it('applies opacity-75 while retaining stale mirror content during deferred rendering', () => {
+    it('keeps the text layer at full strength while its content is still the previous one (#1348)', () => {
       const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
       mockActiveSection = {
         id: 'sec-1',
@@ -469,7 +469,7 @@ describe('ManuscriptEditor', () => {
       reactDeferredMock.forceStaleValue = true;
       rerender(<ManuscriptEditor isFocusMode />);
       const mirror = screen.getByTestId('manuscript-editor-mirror');
-      expect(mirror).toHaveClass('opacity-75');
+      expect(mirror.className).not.toMatch(/opacity|transition/);
       expect(mirror).toHaveTextContent('Hello world teh quick brown fox');
     });
   });

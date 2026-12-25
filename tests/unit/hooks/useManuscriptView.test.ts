@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectActions } from '../../../features/project/projectSlice';
-import { useManuscriptView } from '../../../hooks/useManuscriptView';
+import { mentionBefore, useManuscriptView } from '../../../hooks/useManuscriptView';
 import { usePlotBoardAi } from '../../../hooks/usePlotBoardAi';
 import type { StorySection } from '../../../types';
 
@@ -904,5 +904,26 @@ describe('usePlotBoardAi', () => {
       await secondRequest;
     });
     expect(result.current.isLoading).toBe(false);
+  });
+});
+
+describe('mentionBefore', () => {
+  const wholeSearch = (text: string) => text.match(/([@#])([\w\s]*)$/);
+
+  it.each([
+    '@An',
+    'Er traf @Anna Berg',
+    'In #Husum\nam Abend',
+    'a@b #c',
+    'mail@x.de und weiter',
+    '@',
+    '@Größe',
+    'kein Zeichen',
+    '',
+  ])('finds the same as a search through the whole text: %s', (text) => {
+    const found = mentionBefore(`${text}. Danach`, text.length);
+    expect(found?.index).toBe(wholeSearch(text)?.index);
+    expect(found?.[1]).toBe(wholeSearch(text)?.[1]);
+    expect(found?.[2]).toBe(wholeSearch(text)?.[2]);
   });
 });

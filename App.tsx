@@ -282,6 +282,9 @@ const WelcomeScreen: FC<WelcomeScreenProps> = ({ onExit, loadingLabel }) => (
 );
 
 // QNBS-v3: keep boot project hydration authority separate from first-run portal semantics.
+const countStoredWords = (store: { getState: () => unknown }): number =>
+  approximateManuscriptWordCount(selectProjectData(store.getState() as RootState));
+
 const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority }) => {
   const appState = useApp({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority });
   const { currentView, handleNavigate, isPortalActive, isInitialLoad, allowInitialMetadataSeed } =
@@ -456,8 +459,6 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
     return () => window.clearTimeout(id);
   }, [isNewUser, isInitialLoad, isPortalActive, t]);
 
-  const wordCountApprox = useMemo(() => approximateManuscriptWordCount(project), [project]);
-
   const togglePalette = useCallback(() => {
     const open = useTransientUiStore.getState().isCommandPaletteOpen;
     useTransientUiStore.getState().setCommandPaletteOpen(!open);
@@ -497,7 +498,8 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
         characters: characters.map((c) => ({ id: c.id, name: c.name })),
         worlds: worlds.map((w) => ({ id: w.id, name: w.name })),
         currentView,
-        wordCountApprox,
+        // Counted when a command runs, not on every key (#1348).
+        wordCountApprox: countStoredWords(store),
         featureFlags,
         aiMode: settings.aiMode ?? 'hybrid',
         openRouterEnabled: settings.openRouter?.enabled ?? false,
@@ -529,8 +531,8 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
       characters,
       worlds,
       currentView,
-      wordCountApprox,
       featureFlags,
+      store,
     ],
   );
 
