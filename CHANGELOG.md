@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Chapter list:** each chapter has one menu to move or delete it, also for the keyboard, and it no longer covers the title. Before a chapter with text is deleted, the app asks and says how many words go with it (PR #1551).
+- **Warnings about saving:** they appear in the language of the app instead of English, and the one about full storage appears once instead of with every save (PR #1551).
 - **Tests: manuscript view, updates and word counts:** the paths that Codecov reported as untested now have tests, such as names suggested while typing, a copy of the text that cannot be made, and the voice button. No change in the app (PR #1552).
 - **Manuscript view, more room for the text:** the navigation shows only its symbols and opens under the mouse or with Tab, and the wide bar at the top is gone; undo and search are in the bar above the text. Focus mode also hides the navigation and stays after a restart, and its switch in the settings works now. On the phone the chapter list shows words, "More" has the search, and the text is no longer covered by two microphones (PR #1550).
 - **Templates:** each card holds one button that says which template it opens (PR #1550).
