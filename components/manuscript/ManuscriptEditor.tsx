@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC, RefObject } from 'react';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
@@ -73,6 +73,42 @@ const TYPOS_DE: Record<string, string> = {
 // QNBS-v3: a line of about 65 characters in the middle, while the scroll bar stays at the edge. From tablet width up the margin also has room for the scene strip. The writing field and its mirror share this, or the letters drift apart.
 const COLUMN = 'px-[max(1rem,calc((100%-36rem)/2))] md:px-[max(3rem,calc((100%-36rem)/2))]';
 const FOCUS_COLUMN = 'px-[max(3rem,calc((100%-42rem)/2))] pt-12';
+
+interface Scrollable {
+  scrollTop: number;
+  scrollLeft: number;
+}
+
+function scrollTo(target: Scrollable | null, { scrollTop, scrollLeft }: Scrollable): void {
+  if (!target) return;
+  target.scrollTop = scrollTop;
+  target.scrollLeft = scrollLeft;
+}
+
+/** The field scrolls, and the visible text layer follows it (#341). */
+function useLayerFollowsField(
+  editorRef: RefObject<HTMLTextAreaElement | null>,
+  sectionId: string | undefined,
+  content: string,
+) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const shownSectionId = useRef(sectionId);
+
+  // QNBS-v3 (#344): another chapter starts at the top; with new text the place is taken over again, because the field can scroll before the layer has grown.
+  useEffect(() => {
+    if (shownSectionId.current !== sectionId) {
+      shownSectionId.current = sectionId;
+      scrollTo(editorRef.current, { scrollTop: 0, scrollLeft: 0 });
+      scrollTo(layerRef.current, { scrollTop: 0, scrollLeft: 0 });
+    } else if (content && editorRef.current) {
+      scrollTo(layerRef.current, editorRef.current);
+    }
+  }, [sectionId, content, editorRef]);
+
+  const handleScroll = (e: React.UIEvent<HTMLTextAreaElement>) =>
+    scrollTo(layerRef.current, e.currentTarget);
+  return { layerRef, handleScroll };
+}
 
 export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFocusMode }) => {
   const {
@@ -222,30 +258,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   );
   const worldNames = useMemo(() => new Set(worlds.map((w) => w.name.toLowerCase())), [worlds]);
 
-  // QNBS-v3 (#341): the real textarea and the visible highlight-overlay div below can scroll
-  // independently (overlay is pointer-events-none, so this is one-directional: textarea → overlay
-  // only). Declared before the early return below — hooks must run unconditionally.
-  const highlightRef = useRef<HTMLDivElement>(null);
-  const prevSectionIdRef = useRef(activeSection?.id);
-
-  // QNBS-v3 (#344): resets both layers to the top on a section switch (stale offset from the previous section); otherwise re-applies the textarea's current scrollTop, because the field can scroll before the layer has grown with the new text.
-  useEffect(() => {
-    const sectionChanged = prevSectionIdRef.current !== activeSection?.id;
-    prevSectionIdRef.current = activeSection?.id;
-    if (sectionChanged) {
-      if (editorRef.current) {
-        editorRef.current.scrollTop = 0;
-        editorRef.current.scrollLeft = 0;
-      }
-      if (highlightRef.current) {
-        highlightRef.current.scrollTop = 0;
-        highlightRef.current.scrollLeft = 0;
-      }
-    } else if (content && editorRef.current && highlightRef.current) {
-      highlightRef.current.scrollTop = editorRef.current.scrollTop;
-      highlightRef.current.scrollLeft = editorRef.current.scrollLeft;
-    }
-  }, [activeSection?.id, content, editorRef]);
+  const { layerRef: highlightRef, handleScroll } = useLayerFollowsField(
+    editorRef,
+    activeSection?.id,
+    content,
+  );
 
   if (!activeSection) {
     return (
@@ -260,15 +277,10 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     ? MENTION_SHEET
     : { top: mentionPosition?.top, left: mentionPosition?.left };
 
+  const column = isFocusMode ? FOCUS_COLUMN : COLUMN;
+
   const handleSelectionEvents = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
     handleContentChange(activeSection.id, e.currentTarget.value);
-  };
-
-  const handleTextareaScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
-    if (highlightRef.current) {
-      highlightRef.current.scrollTop = e.currentTarget.scrollTop;
-      highlightRef.current.scrollLeft = e.currentTarget.scrollLeft;
-    }
   };
 
   return (
@@ -289,8 +301,8 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           onKeyUp={handleSelectionEvents}
           onClick={handleSelectionEvents}
           onKeyDown={handleKeyDown}
-          onScroll={handleTextareaScroll}
-          className={`h-full w-full leading-relaxed resize-none pt-2 pb-24 bg-transparent !border-0 focus-visible:!ring-0 flex-grow caret-[var(--sc-accent)] text-transparent selection:bg-[var(--sc-accent)]/30 ${isFocusMode ? FOCUS_COLUMN : COLUMN} ${settings.advancedEditor?.nativeSpellCheck ? 'relative z-[5]' : ''}`}
+          onScroll={handleScroll}
+          className={`h-full w-full leading-relaxed resize-none pt-2 pb-24 bg-transparent !border-0 focus-visible:!ring-0 flex-grow caret-[var(--sc-accent)] text-transparent selection:bg-[var(--sc-accent)]/30 ${column} ${settings.advancedEditor?.nativeSpellCheck ? 'relative z-[5]' : ''}`}
           placeholder={
             activeSection.prompt ||
             t('manuscript.contentPlaceholder', { title: activeSection.title })
@@ -306,7 +318,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           ref={highlightRef}
           data-testid="manuscript-editor-mirror"
           dir={dir}
-          className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto ${isFocusMode ? FOCUS_COLUMN : COLUMN}`}
+          className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto ${column}`}
           style={editorStyles}
           aria-hidden="true"
         >
