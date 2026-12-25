@@ -1,7 +1,7 @@
 import type { FC, RefObject } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
-import { type Scene, sceneAt, splitScenes } from './scenes';
+import { sceneAt, splitScenes } from './scenes';
 
 /** The place of the cursor in the writing field. */
 function useCursorPlace(fieldRef: RefObject<HTMLTextAreaElement | null>): number {
@@ -35,67 +35,6 @@ export function topOfPlace(
   return block.offsetTop + block.offsetHeight * share;
 }
 
-/** The scene to mark: the one with the cursor, or, once that is scrolled out of sight, the one in the middle of the window. */
-function sceneInSight(
-  field: HTMLTextAreaElement,
-  mirror: HTMLElement,
-  firstLines: readonly number[],
-  written: number,
-): number {
-  const topOf = (index: number): number => {
-    const block = mirror.children[firstLines[index] ?? -1];
-    return block instanceof HTMLElement ? block.offsetTop : Number.POSITIVE_INFINITY;
-  };
-  const { scrollTop, clientHeight } = field;
-  const isInSight = topOf(written) < scrollTop + clientHeight && topOf(written + 1) > scrollTop;
-  if (isInSight) return written;
-  const middle = scrollTop + clientHeight / 2;
-  return Math.max(
-    0,
-    firstLines.findLastIndex((_, index) => topOf(index) <= middle),
-  );
-}
-
-/** Which scene the strip marks; follows the cursor and the scroll bar. */
-function useCurrentScene(
-  text: string,
-  scenes: readonly Scene[],
-  fieldRef: RefObject<HTMLTextAreaElement | null>,
-  mirrorRef: RefObject<HTMLDivElement | null>,
-): number {
-  const written = sceneAt(scenes, useCursorPlace(fieldRef));
-  const [current, setCurrent] = useState(written);
-  const firstLines = useMemo(() => {
-    let line = 0;
-    return scenes.map(({ start }, index) => {
-      line += text.slice(scenes[index - 1]?.start ?? 0, start).split('\n').length - 1;
-      return line;
-    });
-  }, [text, scenes]);
-
-  useEffect(() => {
-    setCurrent(written);
-    const field = fieldRef.current;
-    if (!field || firstLines.length < 2) return;
-    let frame = 0;
-    const look = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (mirrorRef.current) {
-          setCurrent(sceneInSight(field, mirrorRef.current, firstLines, written));
-        }
-      });
-    };
-    look();
-    field.addEventListener('scroll', look, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      field.removeEventListener('scroll', look);
-    };
-  }, [written, firstLines, fieldRef, mirrorRef]);
-  return current;
-}
-
 interface SceneStripProps {
   content: string;
   /** The visible text layer; it has one block per line of the chapter. */
@@ -106,9 +45,8 @@ interface SceneStripProps {
 export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
   const { t, editorRef } = useManuscriptViewContext();
   // A field counts every line break as one character, also in text that came with Windows line breaks.
-  const text = useMemo(() => content.replace(/\r\n?/g, '\n'), [content]);
-  const scenes = useMemo(() => splitScenes(text), [text]);
-  const current = useCurrentScene(text, scenes, editorRef, mirrorRef);
+  const scenes = useMemo(() => splitScenes(content.replace(/\r\n?/g, '\n')), [content]);
+  const current = sceneAt(scenes, useCursorPlace(editorRef));
   if (scenes.length < 2) return null;
 
   const goTo = (index: number) => {

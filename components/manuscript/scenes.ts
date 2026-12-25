@@ -47,7 +47,7 @@ export function splitScenes(content: string): Scene[] {
 }
 
 /** Index of the scene that holds this place in the text. */
-export function sceneAt(scenes: readonly Scene[], place: number): number {
+export function sceneAt(scenes: Scene[], place: number): number {
   return Math.max(
     0,
     scenes.findLastIndex((scene) => scene.start <= place),
