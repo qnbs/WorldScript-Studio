@@ -1,0 +1,163 @@
+# Throwaway evidence workflow for the v1.29.13 qualification (#1520). It lives only on an evidence branch and is never merged.
+name: Real project upgrade evidence
+on:
+  push:
+    branches: ['evidence/upgrade-paths-v1.29.13-*']
+permissions:
+  contents: read
+concurrency:
+  group: real-project-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Run id of the candidate packaging; empty reinstalls 1.29.12 and so only checks the test itself.
+  CANDIDATE_RUN: '51862578363'
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  linux:
+    name: Linux deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: 22 }
+      - run: mkdir -p out && npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/lz" lz-string@1.5.0 && mkdir -p node_modules && cp -r "$RUNNER_TEMP/lz/node_modules/lz-string" node_modules/
+      - name: Packages
+        run: |
+          set -euo pipefail
+          gh release download v1.29.12 --repo "$GITHUB_REPOSITORY" --pattern '*_1.29.12_amd64.deb' --dir old
+          want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.29.12" --jq '.assets[] | select(.name | endswith("_1.29.12_amd64.deb")) | .digest')"
+          test "sha256:$(sha256sum old/*.deb | cut -d' ' -f1)" = "$want"
+          if [ -n "$CANDIDATE_RUN" ]; then gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-ubuntu-22.04 --dir cand; cp "$(find cand -name '*_1.29.13_amd64.deb' -print -quit)" new.deb; else cp old/*.deb new.deb; fi
+          sha256sum new.deb
+          bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb openbox imagemagick dbus-x11 libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
+          sudo dpkg -i old/*.deb && dpkg -s world-script-studio | grep -x 'Version: 1.29.12'
+      - run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Display and driver
+        run: |
+          nohup Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
+          { echo DISPLAY=:99; echo LANG=en_US.UTF-8; echo "DATA=$HOME/.local/share/com.worldscript.studio"; } >> "$GITHUB_ENV"
+          sleep 2; DISPLAY=:99 nohup openbox > /dev/null 2>&1 &
+          DISPLAY=:99 LANG=en_US.UTF-8 nohup tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/driver.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status > /dev/null 2>&1 && break; sleep 1; done
+      - name: 1.29.12 stores the project, the typed text, settings and pictures
+        run: node scripts/evidence/real-project-upgrade.mjs old out "$DATA" /usr/bin/worldscript-studio && sleep 3 && node scripts/evidence/real-project-upgrade.mjs record out "$DATA"
+      - name: Install the new package over it, without starting it
+        run: |
+          set -euo pipefail
+          sudo dpkg -i new.deb; dpkg -s world-script-studio | grep '^Version'
+          node scripts/evidence/real-project-upgrade.mjs compare out "$DATA" "after installing"
+      - name: First start of the new version
+        run: code=0; node scripts/evidence/real-project-upgrade.mjs new out "$DATA" /usr/bin/worldscript-studio || code=$?; sleep 3; node scripts/evidence/real-project-upgrade.mjs compare out "$DATA" "after the first start" && exit $code
+      - name: Write on, end the web process by hand, start again
+        run: |
+          node scripts/evidence/real-project-upgrade.mjs edit out "$DATA" /usr/bin/worldscript-studio || exit 1
+          sleep 3; pkill -f /usr/bin/worldscript-studio || true; sleep 2
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          dbus-run-session -- /usr/bin/worldscript-studio > out/app.log 2>&1 &
+          sleep 40
+          web() { pgrep -f WebKitWebProcess | sort | tr '\n' ' ' || true; }
+          import -window root out/webend-1-before.png; before="$(web)"
+          [ -n "$before" ] || { echo "::error::no web process to end"; ps aux | grep -i -E 'worldscript|webkit'; exit 1; }
+          pkill -KILL -f WebKitWebProcess; sleep 30; import -window root out/webend-2-after.png; after="$(web)"
+          echo "RESULT web process before: $before after: $after app: $(pgrep -f '^/usr/bin/worldscript-studio' > /dev/null && echo alive || echo gone)"
+          grep -a '\[webview\]' out/app.log || echo "RESULT no [webview] line in the log"
+          [ -n "$after" ] && [ "$after" != "$before" ] || { echo "::error::the web process did not come back"; exit 1; }
+          pkill -f /usr/bin/worldscript-studio; sleep 4; unset WEBKIT_DISABLE_COMPOSITING_MODE
+          node scripts/evidence/real-project-upgrade.mjs restart out "$DATA" /usr/bin/worldscript-studio
+      - if: always()
+        run: find /usr/share/icons -name '*orld*cript*' -exec cp --parents {} out/ \; ; grep -h . /usr/share/applications/*orld*cript*.desktop
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: real-project-linux, path: out/, retention-days: 14 }
+
+  windows:
+    name: Windows NSIS
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix "$env:RUNNER_TEMP/lz" lz-string@1.5.0; New-Item -ItemType Directory -Force out, node_modules | Out-Null; Copy-Item -Recurse "$env:RUNNER_TEMP/lz/node_modules/lz-string" node_modules/
+      - name: Store in 1.29.12, upgrade, compare
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download v1.29.12 --repo $env:GITHUB_REPOSITORY --pattern '*x64-setup.exe' --dir old
+          $old = (Get-ChildItem old -Filter '*x64-setup.exe')[0].FullName; $new = $old
+          if ($env:CANDIDATE_RUN) { gh run download $env:CANDIDATE_RUN --repo $env:GITHUB_REPOSITORY --name tauri-bundle-windows-latest --dir cand; $new = (Get-ChildItem cand -Recurse -Filter '*_1.29.13_x64-setup.exe')[0].FullName }
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=9222 --remote-allow-origins=*'
+          }
+          $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').pv
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile driver.zip; Expand-Archive driver.zip -DestinationPath driver
+          Start-Process driver\msedgedriver.exe -ArgumentList '--port=4444' -RedirectStandardError out\driver.log -RedirectStandardOutput out\driver.out
+          $data = Join-Path $env:APPDATA 'com.worldscript.studio'
+          function Install($setup) {
+            $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "setup exit code $($p.ExitCode)" }
+            $e = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'WorldScript Studio*' }
+            Write-Host "RESULT installed $($e.DisplayVersion)"; $script:exe = Join-Path $e.InstallLocation.Trim('"') 'worldscript-studio.exe'
+          }
+          function Drive($mode) {
+            $p = Start-Process -FilePath $exe -PassThru
+            for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod http://127.0.0.1:9222/json/version | Out-Null; break } catch { Start-Sleep 1 } }
+            node scripts/evidence/real-project-upgrade.mjs $mode out $data $exe; $code = $LASTEXITCODE
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 5
+            if ($code -ne 0) { throw "$mode failed" }
+          }
+          function Check($what, $label) { node scripts/evidence/real-project-upgrade.mjs $what out $data $label; if ($LASTEXITCODE -ne 0) { throw "$what failed: $label" } }
+          Install $old; Drive old; Check record ''
+          Install $new; Check compare 'after installing'
+          Drive new; Check compare 'after the first start'
+          Drive edit; Drive restart
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: real-project-windows, path: out/, retention-days: 14 }
+
+  macos:
+    name: macOS dmg, data from the Linux run
+    needs: linux
+    if: always()
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/lz" lz-string@1.5.0 && mkdir -p node_modules out && cp -r "$RUNNER_TEMP/lz/node_modules/lz-string" node_modules/
+      - name: Start 1.29.12 on the project, upgrade, start again, compare
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name real-project-linux --dir seed
+          gh release download v1.29.12 --repo "$GITHUB_REPOSITORY" --pattern '*_aarch64.dmg' --dir old
+          old="$(ls old/*.dmg)"; new="$old"
+          if [ -n "$CANDIDATE_RUN" ]; then gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --name tauri-bundle-macos-latest --dir cand; new="$(find cand -name '*_1.29.13_aarch64.dmg' -print -quit)"; fi
+          APP="/Applications/WorldScript Studio.app"; DATA="$HOME/Library/Application Support/com.worldscript.studio"
+          mkdir -p "$DATA"; cp -R seed/saved/* "$DATA/"
+          put() { hdiutil attach "$1" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m" > /dev/null; rm -rf "$APP"; cp -R "$RUNNER_TEMP/m/WorldScript Studio.app" /Applications/; hdiutil detach "$RUNNER_TEMP/m" > /dev/null
+            echo "RESULT installed $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+            for k in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do echo "RESULT $k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$APP/Contents/Info.plist" 2>/dev/null || echo missing)"; done
+            echo "RESULT audio-input entitlement lines: $(codesign -d --entitlements - "$APP" 2>&1 | grep -c audio-input || true)"; }
+          start() { open "$APP"; sleep 30; screencapture -x "out/$1.png" || true; pgrep -f worldscript-studio > /dev/null && echo "RESULT $1 running" || echo "RESULT $1 NOT running"; osascript -e 'quit app "WorldScript Studio"' || pkill -f worldscript-studio; sleep 5; }
+          put "$old"; start old
+          cp -R "$DATA" out/after-old; node scripts/evidence/real-project-upgrade.mjs record out "$DATA"
+          put "$new"; node scripts/evidence/real-project-upgrade.mjs compare out "$DATA" "after installing"
+          start new; node scripts/evidence/real-project-upgrade.mjs compare out "$DATA" "after the first start"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: real-project-macos, path: out/, retention-days: 14 }
