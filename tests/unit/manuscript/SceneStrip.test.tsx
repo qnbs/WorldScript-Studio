@@ -28,7 +28,7 @@ function layer(): HTMLDivElement {
   return mirror;
 }
 
-function show(): HTMLTextAreaElement {
+function show(mirror: HTMLDivElement | null = layer()): HTMLTextAreaElement {
   render(
     <>
       <textarea
@@ -37,7 +37,7 @@ function show(): HTMLTextAreaElement {
         }}
         defaultValue={TEXT}
       />
-      <SceneStrip content={TEXT} mirrorRef={{ current: layer() }} />
+      <SceneStrip content={TEXT} mirrorRef={{ current: mirror }} />
     </>,
   );
   const field = editorRef.current as HTMLTextAreaElement;
@@ -85,6 +85,23 @@ describe('SceneStrip', () => {
       vi.runAllTimers();
     });
     expect(marked()).toBe('Scene 2: Ben stayed.');
+  });
+
+  it('keeps the last scene marked while the cursor is in it, and knows no end below it', () => {
+    const field = show();
+    fireEvent.click(screen.getByRole('button', { name: 'Scene 3: Night fell.' }));
+    act(() => {
+      document.dispatchEvent(new Event('selectionchange'));
+      vi.runAllTimers();
+    });
+    scrollTo(field, 5 * LINE - 100);
+    expect(marked()).toBe('Scene 3: Night fell.');
+  });
+
+  it('follows the cursor alone while there is no text layer', () => {
+    const field = show(null);
+    scrollTo(field, 5 * LINE);
+    expect(marked()).toBe('Scene 1: Anna went out.');
   });
 
   it('is not there for a chapter with one scene', () => {

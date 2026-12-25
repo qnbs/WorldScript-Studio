@@ -383,6 +383,39 @@ describe('ManuscriptEditor', () => {
     expect(textarea).toHaveAttribute('placeholder', 'Write about adventure');
   });
 
+  describe('suggestions for typos (#1491)', () => {
+    const restAt = (place: number) => {
+      // jsdom has no layout, so it does not know where a letter is.
+      Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 10, 20);
+      const field = screen.getByTestId('editor-textarea') as HTMLTextAreaElement;
+      field.focus();
+      field.setSelectionRange(place, place);
+      document.dispatchEvent(new Event('selectionchange'));
+    };
+
+    it('stores the corrected text of the chapter', async () => {
+      render(<ManuscriptEditor isFocusMode={false} />);
+      restAt(13);
+      await userEvent.click(await screen.findByRole('button', { name: 'the' }));
+      expect(mockHandleContentChange).toHaveBeenCalledWith(
+        'sec-1',
+        'Hello world the quick brown fox',
+      );
+    });
+
+    it('forgets a closed suggestion in another chapter', async () => {
+      const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
+      restAt(13);
+      await screen.findByTestId('correction-hint');
+      fireEvent.keyDown(screen.getByTestId('editor-textarea'), { key: 'Escape' });
+      expect(screen.queryByTestId('correction-hint')).toBeNull();
+      mockActiveSection = { id: 'sec-2', title: 'Two', content: 'Other words teh same place' };
+      rerender(<ManuscriptEditor isFocusMode />);
+      restAt(13);
+      expect(await screen.findByTestId('correction-hint')).toHaveTextContent('the');
+    });
+  });
+
   describe('PR-C2 live LanguageTool overlay', () => {
     // "Hello world teh quick brown fox" — "teh" starts at offset 12.
     const tehMatch = {

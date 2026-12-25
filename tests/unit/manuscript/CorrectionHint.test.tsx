@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { type FC, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CorrectionHint } from '../../../components/manuscript/CorrectionHint';
+import { useHintAtWord } from '../../../components/manuscript/useHintAtWord';
 import type { LanguageToolMatch } from '../../../services/languageToolService';
 
 const view = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -13,7 +14,10 @@ const onApplyMatch = vi.fn();
 const NONE: LanguageToolMatch[] = [];
 const TYPOS = { teh: 'the' };
 
-const Editor: FC<{ matches?: LanguageToolMatch[] }> = ({ matches }) => {
+const Editor: FC<{ matches?: LanguageToolMatch[]; hasLayer?: boolean }> = ({
+  matches,
+  hasLayer = true,
+}) => {
   const [content, setContent] = useState('one teh two teh');
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -25,7 +29,7 @@ const Editor: FC<{ matches?: LanguageToolMatch[] }> = ({ matches }) => {
     <>
       <textarea ref={editorRef} value={content} onChange={(e) => setContent(e.target.value)} />
       <input aria-label="elsewhere" />
-      <div ref={mirrorRef}>
+      <div ref={hasLayer ? mirrorRef : undefined}>
         <div>{content}</div>
       </div>
       <CorrectionHint
@@ -89,7 +93,14 @@ describe('CorrectionHint (#1491)', () => {
     pause();
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(field()).toHaveFocus();
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
     fireEvent.keyDown(field(), { key: 'Enter', altKey: true });
+    window.removeEventListener('keydown', behind);
+    // An open list of names must not take the same key.
+    expect(behind).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'the' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'the' }), { key: 'Home' });
     expect(screen.getByRole('button', { name: 'the' })).toHaveFocus();
     pause();
     expect(hint()).not.toBeNull();
@@ -136,6 +147,28 @@ describe('CorrectionHint (#1491)', () => {
     pause();
     expect(field()).toHaveFocus();
     expect(hint()).toBeNull();
+  });
+
+  it('can be used without a place as long as the text layer is missing', () => {
+    render(<Editor hasLayer={false} />);
+    putCursor(5);
+    pause();
+    expect(hint()?.style.top).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'the' }));
+    expect(field()).toHaveValue('one the two teh');
+  });
+
+  it.each([
+    { missing: 'field', field: null, box: document.createElement('div') },
+    { missing: 'box', field: document.createElement('textarea'), box: null },
+  ])('does not listen for keys while the $missing is not on the page', ({ field: from, box }) => {
+    view.current = { editorRef: { current: from } };
+    const onLeave = vi.fn();
+    const word = { word: 'teh', start: 0, end: 3, suggestions: ['the'] };
+    const parts = { hintRef: { current: box }, mirrorRef: { current: null }, onLeave };
+    renderHook(() => useHintAtWord(word, 'teh', parts));
+    fireEvent.keyDown(from ?? document.body, { key: 'Escape' });
+    expect(onLeave).not.toHaveBeenCalled();
   });
 
   it('stays away while text is selected or the focus is elsewhere', () => {

@@ -56,9 +56,13 @@ describe('what a file takes from the libraries', () => {
     ]);
   });
 
-  it('is not misled by commas and brackets inside a string', () => {
+  it.each([
+    ['a string', "'a, (b'"],
+    ['a template inside a template', `\`a\${\`(\`}, (b\``],
+    ['a template with a price', '`$5, (b`'],
+  ])('is not misled by commas and brackets inside %s', (_, label) => {
     const text = `const [label, { exit }, { relaunch }] = await Promise.all([
-      'a, (b', import('@tauri-apps/plugin-process'), import('@tauri-apps/plugin-os'),
+      ${label}, import('@tauri-apps/plugin-process'), import('@tauri-apps/plugin-os'),
     ]);`;
     expect(importedNames(text)).toEqual([
       ['@tauri-apps/plugin-process', 'exit'],

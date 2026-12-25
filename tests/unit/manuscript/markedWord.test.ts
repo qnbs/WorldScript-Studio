@@ -42,6 +42,7 @@ describe('markedWordAt', () => {
   it('keeps the capital letter of the word', () => {
     expect(markedWordAt('Teh end', 1, plain)?.suggestions).toEqual(['The']);
     expect(markedWordAt('teh end', 1, plain)?.suggestions).toEqual(['the']);
+    expect(markedWordAt('TEH END', 1, plain)?.suggestions).toEqual(['THE']);
   });
 
   it('never marks words that can be right (#1491)', () => {

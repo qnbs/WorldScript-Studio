@@ -7,6 +7,8 @@ const leadsIn = (event: KeyboardEvent) => event.key === 'Enter' && event.altKey;
 
 function goInto(hint: HTMLElement, event: KeyboardEvent): void {
   event.preventDefault();
+  // An open list of names would take Enter as well.
+  event.stopPropagation();
   hint.querySelector('button')?.focus();
 }
 

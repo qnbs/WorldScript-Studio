@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { boxOfLetter, placeBeside } from '../../../components/manuscript/hintPlace';
 
-/** A frame of 400 by 300 pixels at 100, 50 with a hint of 120 by 60 in it. */
-function hintInFrame() {
+/** A frame of 400 by 300 pixels at 100, 50 with a hint of 120 by 60 in it; over a phone keyboard it is lower. */
+function hintInFrame(height = 300) {
   const frame = document.createElement('div');
-  frame.getBoundingClientRect = () => new DOMRect(100, 50, 400, 300);
+  frame.getBoundingClientRect = () => new DOMRect(100, 50, 400, height);
   const hint = document.createElement('div');
   Object.defineProperties(hint, {
     offsetParent: { value: frame },
@@ -45,6 +45,15 @@ describe('placeBeside', () => {
     const hint = hintInFrame();
     placeBeside(hint, new DOMRect(x, y, 10, 20));
     expect(hint.style).toMatchObject(style);
+  });
+
+  it.each([
+    { height: 100, y: 90, top: '40px' },
+    { height: 50, y: 60, top: '0px' },
+  ])('stays inside a frame of $height pixels that has no room beside the word', (at) => {
+    const hint = hintInFrame(at.height);
+    placeBeside(hint, new DOMRect(150, at.y, 10, 20));
+    expect(hint.style.top).toBe(at.top);
   });
 
   it('leaves a hint alone that is not on the page', () => {

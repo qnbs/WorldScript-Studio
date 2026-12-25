@@ -28,10 +28,12 @@ const TYPOS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 export const typosOf = (language: string): Readonly<Record<string, string>> =>
   TYPOS[language] ?? {};
 
-const likeWritten = (word: string, suggestion: string) =>
-  word.charAt(0) === word.charAt(0).toLowerCase()
-    ? suggestion
-    : suggestion.charAt(0).toUpperCase() + suggestion.slice(1);
+function likeWritten(word: string, suggestion: string): string {
+  const first = word.charAt(0);
+  if (first === first.toLowerCase()) return suggestion;
+  if (word.length > 1 && word === word.toUpperCase()) return suggestion.toUpperCase();
+  return suggestion.charAt(0).toUpperCase() + suggestion.slice(1);
+}
 
 export interface MarkedWord {
   word: string;

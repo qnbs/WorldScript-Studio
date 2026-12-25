@@ -238,6 +238,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           )}
         </div>
         <CorrectionHint
+          key={activeSection.id}
           typos={currentTypos}
           matches={lt.matches}
           languageToolActive={ltAvailable}
