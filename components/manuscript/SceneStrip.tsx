@@ -18,6 +18,23 @@ function useCursorPlace(fieldRef: RefObject<HTMLTextAreaElement | null>): number
   return place;
 }
 
+/** How far down a place in the text is, in the visible text layer, which has one block for each line of the chapter. */
+export function topOfPlace(
+  mirror: HTMLElement | null,
+  text: string,
+  offset: number,
+): number | null {
+  const before = text.slice(0, offset);
+  const lineStart = before.lastIndexOf('\n') + 1;
+  const block = mirror?.children[before.split('\n').length - 1];
+  if (!(block instanceof HTMLElement)) return null;
+  const lineEnd = text.indexOf('\n', offset);
+  const length = (lineEnd < 0 ? text.length : lineEnd) - lineStart;
+  // A long paragraph can be taller than the window, so the place inside it counts as well.
+  const share = length > 0 ? (offset - lineStart) / length : 0;
+  return block.offsetTop + block.offsetHeight * share;
+}
+
 interface SceneStripProps {
   content: string;
   /** The visible text layer; it has one block per line of the chapter. */
@@ -37,11 +54,10 @@ export const SceneStrip: FC<SceneStripProps> = ({ content, mirrorRef }) => {
     // QNBS-v3: the strip follows a moment behind while typing, so the place comes from the text in the field.
     const scene = field && splitScenes(field.value)[index];
     if (!scene) return;
-    const line = field.value.slice(0, scene.start).split('\n').length - 1;
-    const block = mirrorRef.current?.children[line];
+    const top = topOfPlace(mirrorRef.current, field.value, scene.start);
     field.focus({ preventScroll: true });
     field.setSelectionRange(scene.start, scene.start);
-    if (block instanceof HTMLElement) field.scrollTop = Math.max(0, block.offsetTop - 24);
+    if (top !== null) field.scrollTop = Math.max(0, top - 24);
   };
 
   return (

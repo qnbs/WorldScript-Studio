@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Juna uusi sovitin",
   "lora.wizard.training.inProgress": "Harjoittelu käynnissä… Tämä voi kestää 30–90 minuuttia.",
   "lora.wizard.training.ready": "Napsauta Seuraava aloittaaksesi harjoittelun valitsemillasi asetuksilla.",
+  "manuscript.backToWritingPlace": "Takaisin viimeisimpään kirjoituskohtaan",
   "manuscript.addSection": "Uusi luku",
   "manuscript.binder.addFolder": "Kansio",
   "manuscript.binder.addLink": "Lisää verkkolinkki",

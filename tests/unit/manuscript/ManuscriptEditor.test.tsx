@@ -52,6 +52,8 @@ let mockMentionPosition: { top: number; left: number } | null = null;
 vi.mock('../../../contexts/ManuscriptViewContext', () => ({
   useManuscriptViewContext: () => ({
     t: (k: string, opts?: Record<string, string>) => (opts ? `${k}:${JSON.stringify(opts)}` : k),
+    project: { id: 'p1', manuscript: mockActiveSection ? [mockActiveSection] : [] },
+    setActiveSectionId: vi.fn(),
     activeSection: mockActiveSection,
     handleContentChange: mockHandleContentChange,
     handleTitleChange: mockHandleTitleChange,

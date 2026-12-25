@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "새 어댑터 훈련",
   "lora.wizard.training.inProgress": "교육 진행 중… 30~90분 정도 소요될 수 있습니다.",
   "lora.wizard.training.ready": "선택한 설정으로 훈련을 시작하려면 다음을 클릭하세요.",
+  "manuscript.backToWritingPlace": "마지막으로 쓴 곳으로 돌아가기",
   "manuscript.addSection": "새 챕터",
   "manuscript.binder.addFolder": "접는 사람",
   "manuscript.binder.addLink": "웹 링크 추가",

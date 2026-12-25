@@ -11,6 +11,7 @@ import { InlineAnnotationLayer } from '../copilot/InlineAnnotationLayer';
 import { DictationButton } from '../ui/DictationButton';
 import { Icon } from '../ui/Icon';
 import { Textarea } from '../ui/Textarea';
+import { BackToWritingPlace } from './BackToWritingPlace';
 import { ChapterTitle } from './ChapterTitle';
 import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
@@ -327,7 +328,9 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
       <EditorStatsBadge
         wordCount={activeSectionStats.wordCount}
         readTime={activeSectionStats.readTime}
-      />
+      >
+        <BackToWritingPlace shownContent={deferredContent} mirrorRef={highlightRef} />
+      </EditorStatsBadge>
       {mentions.length > 0 && (mentionPosition !== null || isMobile) && (
         <div
           className={`absolute z-20 bg-[var(--sc-surface-raised)] border border-[var(--sc-border-subtle)] shadow-2xl overflow-hidden flex flex-col ${!isMobile ? 'rounded-md w-64' : ''}`}
