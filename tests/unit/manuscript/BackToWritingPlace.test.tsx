@@ -12,6 +12,7 @@ const lines = (name: string) => Array.from({ length: 100 }, (_, i) => `${name} $
 const sections = [
   { id: 's1', content: lines('Ebbe') },
   { id: 's2', content: lines('Flut') },
+  { id: 's3', content: lines('Watt') },
 ];
 const view = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock('../../../contexts/ManuscriptViewContext', () => ({
@@ -19,7 +20,7 @@ vi.mock('../../../contexts/ManuscriptViewContext', () => ({
 }));
 
 /** A field that shows ten lines of 20 pixels, and the text layer behind it. */
-const Editor: FC<{ start: string }> = ({ start }) => {
+const Editor: FC<{ start: string; isLate?: boolean }> = ({ start, isLate }) => {
   const [active, setActive] = useState(start);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -54,7 +55,10 @@ const Editor: FC<{ start: string }> = ({ start }) => {
           </p>
         ))}
       </div>
-      <BackToWritingPlace shownContent={section.content} mirrorRef={mirrorRef} />
+      <BackToWritingPlace
+        shownContent={isLate ? 'the text before' : section.content}
+        mirrorRef={mirrorRef}
+      />
     </>
   );
 };
@@ -106,6 +110,22 @@ describe('BackToWritingPlace', () => {
     expect(field().selectionStart).toBe(offset);
     expect(field().scrollTop).toBeGreaterThan(1400);
     expect(button()).toBeNull();
+  });
+
+  it('forgets the way when another chapter is opened before the text is there', () => {
+    noteWritingPlace('p1', { sectionId: 's2', offset: offsetOf(1, 'Flut 80') });
+    const { rerender } = render(<Editor start="s1" isLate />);
+    pause();
+    fireEvent.click(button() as HTMLElement);
+    const open = (id: string) =>
+      act(() => (view.current['setActiveSectionId'] as (id: string) => void)(id));
+    open('s3');
+    rerender(<Editor start="s1" />);
+    open('s2');
+    field().setSelectionRange(0, 0);
+    pause();
+    expect(field().value).toBe(sections[1]?.content);
+    expect(field().selectionStart).toBe(0);
   });
 
   it('stays away when the chapter no longer exists', () => {

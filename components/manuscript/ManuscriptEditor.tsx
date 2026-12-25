@@ -114,8 +114,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
 
   // QNBS-v3: Defer highlight computation so keystroke → textarea updates stay synchronous even for long scenes.
   const deferredContent = useDeferredValue(activeSection?.content ?? '');
-  const isHighlightPending = deferredContent !== (activeSection?.content ?? '');
-  // QNBS-v3: Pending mirror opacity preserves WCAG contrast while retaining the deferred-state cue.
 
   // QNBS-v3 (#341): shared with components/ui/Textarea.tsx and ContextPanel.tsx — the raw enum
   // value (e.g. 'custom') is not a valid font-family, and the highlight overlay must render the
@@ -302,11 +300,12 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           }}
           spellCheck={settings.advancedEditor?.nativeSpellCheck ?? false}
         />
+        {/* QNBS-v3 (#1348): never fade this layer while typing. In WebKitGTK repainting it cost 64 of 156 ms per key at 100,000 words. */}
         <div
           ref={highlightRef}
           data-testid="manuscript-editor-mirror"
           dir={dir}
-          className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto transition-opacity duration-500 ${isFocusMode ? FOCUS_COLUMN : COLUMN} ${isHighlightPending ? 'opacity-75' : 'opacity-100'}`}
+          className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto ${isFocusMode ? FOCUS_COLUMN : COLUMN}`}
           style={editorStyles}
           aria-hidden="true"
         >
