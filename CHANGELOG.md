@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Updating the desktop app from 1.29.12 or older:** on Linux the old version cannot restart itself and shows "Command plugin:process|restart not allowed by ACL". The new version is installed all the same, and your projects stay as they are. Close the app and open it once yourself; from then on it restarts on its own. On Windows it already does. macOS was not tested: if the app does not come back there, do the same (part of #1217) (PR #1546).
+- **Tests: update of the desktop app:** GitHub Actions installs an old package, updates it inside the app and checks that the new version starts by itself with the same project, for deb, AppImage and Windows. No change to the app (PR #1546).
+- **Desktop app, messages about an update:** if the app cannot restart itself, it says that the update is installed and asks you to quit and open the app again. The button does not install a second time (PR #1546).
 - **Desktop app: restart after an update, research files:** the app was not allowed to restart itself, nor to read and write files of the research binder, so adding a picture or PDF there failed. Both work now, and a test compares every such call with the permissions. Everything is stored before an update is installed and before the restart; if that fails, nothing is installed (PR #1545).
 - **Desktop app, factory reset:** it deleted everything without waiting for the answer to the question. Now it waits (PR #1545).
 - **Word files can be imported again:** since a security update of a library every Word import had failed. Headings now become chapters, paragraphs stay apart, and the first line is no longer taken as the title of the project (PR #1544).
