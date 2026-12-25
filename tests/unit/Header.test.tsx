@@ -38,6 +38,8 @@ vi.mock('../../hooks/useVoice', () => ({
 }));
 
 vi.mock('../../features/project/projectSelectors', () => ({
+  selectProjectData: (state: { project?: { present?: { data?: unknown } } }) =>
+    state.project?.present?.data ?? null,
   selectCanUndo: () => true,
   selectCanRedo: () => false,
 }));
