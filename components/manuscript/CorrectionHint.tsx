@@ -40,23 +40,24 @@ export const CorrectionHint: FC<CorrectionHintProps> = ({
 }) => {
   const { t, editorRef } = useManuscriptViewContext();
   const hintRef = useRef<HTMLFieldSetElement>(null);
-  const [place, setPlace] = useRestingCursor(editorRef, hintRef);
+  const [place, leave] = useRestingCursor(editorRef, hintRef);
   const marked = useMemo(
     () =>
       place === null ? null : markedWordAt(text, place, { typos, matches, languageToolActive }),
     [text, place, typos, matches, languageToolActive],
   );
-  useHintAtWord(marked, text, hintRef, mirrorRef);
-
-  const backToField = (cursor: number) => {
-    setPlace(null);
-    putCursor(editorRef, cursor);
-  };
+  useHintAtWord(marked, text, { hintRef, mirrorRef, onLeave: leave });
 
   const apply = (word: MarkedWord, replacement: string) => {
     if (word.match) onApplyMatch(word.match, replacement);
     else onChangeText(withWord(text, word, replacement));
-    backToField(word.start + replacement.length);
+    leave(null);
+    putCursor(editorRef, word.start + replacement.length);
+  };
+
+  const goBack = (word: MarkedWord) => {
+    leave(word);
+    putCursor(editorRef, word.end);
   };
 
   const title = titleOf(marked, t);
@@ -73,7 +74,7 @@ export const CorrectionHint: FC<CorrectionHintProps> = ({
           suggestions={marked.suggestions}
           hintRef={hintRef}
           onChoose={(suggestion) => apply(marked, suggestion)}
-          onLeave={() => backToField(marked.end)}
+          onLeave={() => goBack(marked)}
         />
       )}
     </>

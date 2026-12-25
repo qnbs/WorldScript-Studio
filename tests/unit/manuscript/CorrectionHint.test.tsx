@@ -97,7 +97,45 @@ describe('CorrectionHint (#1491)', () => {
     expect(hint()).toBeNull();
     pause();
     expect(field()).toHaveFocus();
+    expect(field().selectionStart).toBe(7);
     expect(field()).toHaveValue('one teh two teh');
+  });
+
+  it('stays closed after Escape until the cursor has left the word', () => {
+    render(<Editor />);
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
+    putCursor(5);
+    pause();
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(hint()).toBeNull();
+    expect(behind).not.toHaveBeenCalled();
+    // Back in the field the cursor rests in the same word.
+    putCursor(7);
+    pause();
+    expect(hint()).toBeNull();
+    // Without a hint, Escape does what it always does.
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(behind).toHaveBeenCalledOnce();
+    window.removeEventListener('keydown', behind);
+    putCursor(9);
+    pause();
+    putCursor(5);
+    pause();
+    expect(hint()).not.toBeNull();
+  });
+
+  it('stays closed after Escape inside the suggestions', () => {
+    render(<Editor />);
+    putCursor(5);
+    pause();
+    fireEvent.keyDown(field(), { key: 'Enter', altKey: true });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'the' }), { key: 'Escape' });
+    pause(50);
+    fireEvent(document, new Event('selectionchange'));
+    pause();
+    expect(field()).toHaveFocus();
+    expect(hint()).toBeNull();
   });
 
   it('stays away while text is selected or the focus is elsewhere', () => {
