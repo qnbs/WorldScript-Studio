@@ -142,14 +142,11 @@ const DeleteQuestion: FC<Chapter & { onClose: () => void; onDelete: () => void }
   );
 };
 
-/** The button at the end of a row in the chapter list, and the menu it opens. */
-export const ChapterMenu = memo<ChapterMenuProps>(({ className, t, ...chapter }) => {
-  const { handleDeleteSection } = useManuscriptViewContext();
+/** Whether the menu is open; a click or the focus anywhere else closes it. */
+function useOpenMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  const [isAsking, setIsAsking] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!isOpen) return;
     const closeOutside = ({ target }: Event) => {
@@ -163,6 +160,14 @@ export const ChapterMenu = memo<ChapterMenuProps>(({ className, t, ...chapter })
       document.removeEventListener('focusin', closeOutside);
     };
   }, [isOpen]);
+  return { isOpen, setIsOpen, triggerRef, layerRef };
+}
+
+/** The button at the end of a row in the chapter list, and the menu it opens. */
+export const ChapterMenu = memo<ChapterMenuProps>(({ className, t, ...chapter }) => {
+  const { handleDeleteSection } = useManuscriptViewContext();
+  const { isOpen, setIsOpen, triggerRef, layerRef } = useOpenMenu();
+  const [isAsking, setIsAsking] = useState(false);
 
   const close = () => {
     setIsOpen(false);
