@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ManuscriptView } from '../../components/ManuscriptView';
+import { settingsActions } from '../../features/settings/settingsSlice';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -37,7 +38,18 @@ const mockProjectData = {
   sceneBoardLayout: {},
 };
 
+const mockDispatch = vi.fn();
+const mockAdvancedEditor = { zenMode: false };
+const details = { tab: 'chapter' };
+
 const baseContextValue = {
+  get detailsTab() {
+    return details.tab;
+  },
+  setDetailsTab: (tab: string) => {
+    details.tab = tab;
+  },
+  language: 'en',
   t: (k: string) => k,
   project: mockProjectData,
   manuscript: [{ id: 'm1', title: 'Chapter 1', content: 'Hello world.' }],
@@ -82,10 +94,15 @@ vi.mock('../../hooks/useManuscriptView', () => ({
 }));
 
 vi.mock('../../app/hooks', () => ({
-  useAppDispatch: vi.fn(() => vi.fn()),
+  useAppDispatch: vi.fn(() => mockDispatch),
   useAppSelector: vi.fn((selector: (s: unknown) => unknown) =>
     selector({
-      settings: { editorFont: 'serif', fontSize: 16, lineSpacing: 1.5 },
+      settings: {
+        editorFont: 'serif',
+        fontSize: 16,
+        lineSpacing: 1.5,
+        advancedEditor: mockAdvancedEditor,
+      },
       featureFlags: {
         enableCompileWizard: false,
         enableManuscriptResearchSplit: false,
@@ -148,7 +165,10 @@ describe('ManuscriptView', () => {
     return render(<ManuscriptView onNavigate={vi.fn()} />);
   }
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    details.tab = 'chapter';
+    vi.restoreAllMocks();
+  });
 
   it('renders without throwing', () => {
     expect(() => render(<ManuscriptView onNavigate={vi.fn()} />)).not.toThrow();
@@ -221,13 +241,17 @@ describe('ManuscriptView', () => {
       expect(screen.queryByText('Chapter 1')).toBeNull();
     });
 
-    it('leaves only the text and the way out in focus mode', async () => {
+    it('leaves only the text and the way out in focus mode, which is the switch in the settings', async () => {
+      mockAdvancedEditor.zenMode = true;
       renderAt(1600);
-      await userEvent.click(button('manuscript.zenMode.label'));
       expect(screen.queryByText('Chapter 1')).toBeNull();
       expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
+      expect(button('manuscript.zenMode.label')).toHaveAttribute('aria-pressed', 'true');
       await userEvent.click(button('manuscript.zenMode.label'));
-      expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+      expect(mockDispatch).toHaveBeenCalledWith(
+        settingsActions.setAdvancedEditor({ zenMode: false }),
+      );
+      mockAdvancedEditor.zenMode = false;
     });
 
     it('shows the details in place of the chapters where only two columns fit', async () => {
@@ -241,6 +265,7 @@ describe('ManuscriptView', () => {
     });
 
     it('leaves the cursor in a field of the details drawer when the project changes', async () => {
+      details.tab = 'project';
       const view = renderAt(820);
       await userEvent.click(button('manuscript.inspector.title'));
       const field = screen
