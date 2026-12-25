@@ -12,6 +12,7 @@ import { ChapterPanel } from './ChapterPanel';
 import { InspectorPanel } from './InspectorPanel';
 import { ManuscriptEditor } from './ManuscriptEditor';
 import { Resizer } from './ResizeHandle';
+import { SaveNotice, SaveWord } from './SaveState';
 
 interface ManuscriptDesktopLayoutProps {
   project: ProjectData;
@@ -60,6 +61,7 @@ const ManuscriptToolbar: FC<{ layout: UseManuscriptLayoutReturn }> = ({ layout }
         </ToolbarButton>
       )}
       <span className="flex-grow" />
+      <SaveWord className="me-2 text-sm" withIcon />
       <ToolbarButton
         icon={isFocusMode ? 'fullscreen-exit' : 'fullscreen-enter'}
         isOn={isFocusMode}
@@ -166,6 +168,7 @@ const WritingArea: FC<ManuscriptDesktopLayoutProps> = ({ project, layout, enable
       className={`flex h-full min-w-72 flex-1 flex-col bg-[var(--sc-surface-base)] ${isFocusMode ? 'manuscript-zen-active' : ''}`}
     >
       <ManuscriptToolbar layout={layout} />
+      <SaveNotice />
       <div className="flex min-h-0 w-full flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ManuscriptEditor isFocusMode={isFocusMode} />
