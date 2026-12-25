@@ -39,9 +39,19 @@ describe('what a file takes from the libraries', () => {
     ).toEqual([['@tauri-apps/plugin-process', 'exit']]);
   });
 
-  it('refuses an import it cannot follow', () => {
-    expect(() => importedNames("import('@tauri-apps/plugin-process').then(run);")).toThrow(
+  it.each([
+    "import('@tauri-apps/plugin-process').then(run);",
+    "import { exit } from '@tauri-apps/plugin-process';",
+    "import * as process from '@tauri-apps/plugin-process';",
+    "import '@tauri-apps/plugin-process';",
+    "export { exit } from '@tauri-apps/plugin-process';",
+  ])('refuses an import it cannot follow: %s', (text) => {
+    expect(() => importedNames(text)).toThrow(
       'Cannot read what is taken from @tauri-apps/plugin-process',
     );
+  });
+
+  it('passes over types', () => {
+    expect(importedNames("import type { Update } from '@tauri-apps/plugin-updater';")).toEqual([]);
   });
 });

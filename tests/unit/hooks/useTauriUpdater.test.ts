@@ -202,6 +202,27 @@ describe('useTauriUpdater', () => {
     expect(result.current.error).toBe('Install fail');
   });
 
+  it('joins an installation that is still running when the settings are opened again', async () => {
+    mockIsTauri = true;
+    let finish = () => {};
+    mockDownload.mockReturnValueOnce(
+      new Promise<void>((done) => {
+        finish = done;
+      }),
+    );
+    mockCheck.mockResolvedValue({ version: '2.0.0', download: mockDownload, install: mockInstall });
+    const first = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    act(() => void first.result.current.installUpdate());
+    first.unmount();
+    const second = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    expect(second.result.current.installing).toBe(true);
+    await vi.waitFor(() => expect(mockDownload).toHaveBeenCalled());
+    await act(async () => finish());
+    await vi.waitFor(() => expect(second.result.current.result).toBe('installed'));
+    expect(mockDownload).toHaveBeenCalledOnce();
+    expect(second.result.current.installing).toBe(false);
+  });
+
   it('keeps an installed update in mind when the settings are opened again', async () => {
     mockIsTauri = true;
     mockRelaunch.mockRejectedValueOnce('Command plugin:process|restart not allowed by ACL');

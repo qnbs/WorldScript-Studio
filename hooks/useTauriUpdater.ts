@@ -3,6 +3,7 @@ import { useAppSelector } from '../app/hooks';
 import { sendDesktopNotification } from '../services/desktop/desktopNotifications';
 import {
   installUpdate,
+  isInstalling,
   quitAfterUpdate,
   resultOfInstall,
   type UpdateResult,
@@ -21,11 +22,11 @@ const textOf = (error: unknown) => (error instanceof Error ? error.message : Str
 
 /** Installing an update and quitting after it; both end in a result that the settings page explains. */
 function useInstall() {
-  const [installing, setInstalling] = useState(false);
+  const [installing, setInstalling] = useState(isInstalling);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UpdateResult | null>(resultOfInstall);
 
-  const run = async (action: () => Promise<UpdateResult | null>) => {
+  const run = useCallback(async (action: () => Promise<UpdateResult | null>) => {
     if (!isTauriRuntime()) return;
     setInstalling(true);
     setError(null);
@@ -38,7 +39,11 @@ function useInstall() {
     } finally {
       setInstalling(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isInstalling()) void run(installUpdate);
+  }, [run]);
 
   return {
     installing,
@@ -104,8 +109,8 @@ export function useTauriUpdater(options?: { autoCheck?: boolean }) {
   }, [desktopNotificationsEnabled]);
 
   useEffect(() => {
-    const isWaitingForRestart = resultOfInstall() !== null;
-    if (autoCheck && !isWaitingForRestart) void checkForUpdate();
+    const isUnderway = isInstalling() || resultOfInstall() !== null;
+    if (autoCheck && !isUnderway) void checkForUpdate();
   }, [autoCheck, checkForUpdate]);
 
   return {
