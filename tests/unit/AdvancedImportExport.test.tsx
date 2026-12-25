@@ -222,6 +222,50 @@ describe('AdvancedImportExport', () => {
     expect(Packer.toBlob).not.toHaveBeenCalled();
   });
 
+  describe('import of a text file', () => {
+    async function importFile(file: File) {
+      const { useToast } = await import('../../components/ui/Toast');
+      const { useAppDispatch } = await import('../../app/hooks');
+      const toast = { success: vi.fn(), error: vi.fn() };
+      const dispatch = vi.fn();
+      vi.mocked(useToast).mockReturnValue(toast as never);
+      vi.mocked(useAppDispatch).mockReturnValue(dispatch as never);
+      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+        this: HTMLInputElement,
+      ) {
+        Object.defineProperty(this, 'files', { value: [file] });
+        this.dispatchEvent(new Event('change'));
+      });
+      const user = userEvent.setup();
+      render(<AdvancedImportExport />);
+      await user.click(screen.getByText('export.importProject'));
+      await user.selectOptions(screen.getByLabelText('export.importFormat'), 'markdown');
+      await user.click(screen.getByText('export.import'));
+      await waitFor(() =>
+        expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBe(1),
+      );
+      return { toast, dispatch };
+    }
+
+    it('turns headings into chapters', async () => {
+      const { toast, dispatch } = await importFile(
+        new File(['# Ebbe\nText\n# Flut\nEnde'], 'b.md'),
+      );
+      expect(toast.success).toHaveBeenCalled();
+      expect(dispatch.mock.calls[0]?.[0].payload).toMatchObject([
+        { title: 'Ebbe', content: 'Text' },
+        { title: 'Flut', content: 'Ende' },
+      ]);
+    });
+
+    it('keeps the text that is there, and says so, when the file is empty', async () => {
+      const { toast, dispatch } = await importFile(new File(['  '], 'b.md'));
+      expect(toast.error).toHaveBeenCalledWith('export.importFailed');
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+  });
+
   // QNBS-v3 (#553 a1): the JSON export is the canonical project egress, and only a completed download is reported.
   describe('JSON export', () => {
     async function exportJson() {

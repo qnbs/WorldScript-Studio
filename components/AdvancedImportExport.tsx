@@ -7,6 +7,7 @@ import { importProjectThunk } from '../features/project/thunks/projectManagement
 import { useTranslation } from '../hooks/useTranslation';
 import { logger } from '../services/logger';
 import { downloadCanonicalProjectExport } from '../services/projectCanonicalEgress';
+import { chaptersFromFile } from '../services/textImport';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
 import { Modal } from './ui/Modal';
@@ -39,27 +40,13 @@ export const AdvancedImportExport: React.FC = () => {
       if (!file) return;
       setIsProcessing(true);
       try {
-        if (importFormat === 'docx') {
-          await handleDocxImport(file);
-        } else if (importFormat === 'json') {
+        if (importFormat === 'json') {
           const resultAction = await dispatch(importProjectThunk(file));
           if (importProjectThunk.rejected.match(resultAction)) {
             throw new Error(resultAction.error.message ?? 'Import failed');
           }
         } else {
-          const text = await file.text();
-          // Markdown: split by '# ' headings
-          const sections = text
-            .split(/\n(?=# )/)
-            .filter(Boolean)
-            .map((chunk, i) => {
-              const firstNewline = chunk.indexOf('\n');
-              const rawTitle = firstNewline > 0 ? chunk.slice(0, firstNewline) : chunk;
-              const title = rawTitle.replace(/^# /, '').trim() || `Abschnitt ${i + 1}`;
-              const content = firstNewline > 0 ? chunk.slice(firstNewline + 1).trim() : '';
-              return { id: `import-${Date.now()}-${i}`, title, content };
-            });
-          if (sections.length > 0) dispatch(projectActions.setManuscript(sections));
+          await importChapters(file);
         }
         toast.success(t('export.importSuccess'), file.name);
         setIsImportModalOpen(false);
@@ -162,25 +149,19 @@ export const AdvancedImportExport: React.FC = () => {
     toast.success(t('export.pasteSection.copied'));
   };
 
-  const handleDocxImport = async (file: File) => {
-    try {
-      const mammoth = await import('mammoth');
-      const arrayBuffer = await file.arrayBuffer();
-      const result = await mammoth.extractRawText({ arrayBuffer });
-      const lines = result.value.split('\n').filter((l) => l.trim());
-      const title = lines[0]?.trim() || 'Imported from Word';
-      const content = lines.slice(1).join('\n').trim();
-      dispatch(projectActions.updateTitle(title));
-      dispatch(
-        projectActions.setManuscript([
-          { id: `docx-${Date.now()}`, title: t('initialProject.chapter1'), content },
-        ]),
-      );
-      toast.success(t('export.importSuccess'), title);
-    } catch (error) {
-      logger.error('DOCX import failed:', error);
-      toast.error(t('export.importFailed'));
-    }
+  const importChapters = async (file: File) => {
+    const chapters = await chaptersFromFile(file);
+    // An empty document must not take the place of the text that is there.
+    if (chapters.length === 0) throw new Error('No text in this file');
+    dispatch(
+      projectActions.setManuscript(
+        chapters.map(({ title, content }) => ({
+          id: crypto.randomUUID(),
+          title: title || t('initialProject.chapter1'),
+          content,
+        })),
+      ),
+    );
   };
 
   return (
