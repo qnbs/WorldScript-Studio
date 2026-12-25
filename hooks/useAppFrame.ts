@@ -1,10 +1,11 @@
 import { useAppSelector } from '../app/hooks';
+import { selectProjectData } from '../features/project/projectSelectors';
 import type { View } from '../types';
 
 /** In the manuscript the text comes first: a bar of its own takes the place of the header, and the navigation shows only symbols. */
 export function useIsWriting(view: View): boolean {
   const hasChapters = useAppSelector((state) =>
-    Boolean(state.project.present?.data?.manuscript?.length),
+    Boolean(selectProjectData(state)?.manuscript?.length),
   );
   return view === 'manuscript' && hasChapters;
 }
