@@ -107,7 +107,7 @@ const BottomTabItem: React.FC<{
         {icon}
       </CustomIcon>
       <span
-        className={`line-clamp-2 max-w-full break-words text-[10px] mt-1 leading-tight text-center ${isActive ? 'font-semibold' : 'font-medium'}`}
+        className={`line-clamp-2 max-w-full break-words text-[10px] max-[359px]:tracking-tighter mt-1 leading-tight text-center ${isActive ? 'font-semibold' : 'font-medium'}`}
       >
         {label}
       </span>
