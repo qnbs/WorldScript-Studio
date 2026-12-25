@@ -520,7 +520,7 @@ describe('handleProofread', () => {
       await result.current.handleProofread();
     });
 
-    await waitFor(() => expect(result.current.proofreadSuggestions).toEqual(suggestions));
+    await waitFor(() => expect(result.current.proofreadSuggestions).toMatchObject(suggestions));
     expect(result.current.isProofreading).toBe(false);
   });
 
@@ -645,6 +645,39 @@ describe('applyProofreadSuggestion', () => {
     expect(result.current.proofreadSuggestions).toEqual([]);
   });
 
+  it('changes the passage that was meant when the same words stand in several places', async () => {
+    const twice = [
+      { original: 'big', suggestion: 'large', explanation: '' },
+      { original: 'big', suggestion: 'huge', explanation: '' },
+    ];
+    mockDispatch.mockResolvedValue({ type: 'project/proofreadText/fulfilled', payload: twice });
+    mockProofreadMatch.mockReturnValue(true);
+    setManuscript([makeSection('s1', 'Ch1', 'a big cat, a big dog')]);
+    const { result, rerender } = renderHook(() => useManuscriptView({ onNavigate }));
+    await act(async () => {
+      await result.current.handleProofread();
+    });
+    const written = (content: string) =>
+      expect(mockDispatch).toHaveBeenLastCalledWith(
+        projectActions.updateManuscriptSection({ id: 's1', changes: { content } }),
+      );
+    act(() => result.current.applyProofreadSuggestion(1));
+    written('a big cat, a huge dog');
+    setManuscript([makeSection('s1', 'Ch1', 'a big cat, a huge dog')]);
+    rerender();
+    act(() => result.current.applyProofreadSuggestion(0));
+    written('a large cat, a huge dog');
+  });
+
+  it('does not guess between equal passages after the text has moved', async () => {
+    const result = await checked('a big cat, a big dog', 'big', 'large');
+    setManuscript([makeSection('s1', 'Ch1', 'So: a big cat, a big dog')]);
+    act(() => result.current.dismissProofreadSuggestion(5));
+    act(() => result.current.applyProofreadSuggestion(0));
+    expect(mockToast.info).toHaveBeenCalledWith('manuscript.ai.changedMeanwhile');
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
   it('discards a suggestion without touching the text', async () => {
     const result = await checked('teh cat', 'teh', 'the');
     act(() => result.current.dismissProofreadSuggestion(0));
@@ -710,7 +743,7 @@ describe('applyProofreadSuggestion', () => {
     await act(async () => {
       await result.current.handleProofread();
     });
-    expect(result.current.proofreadSuggestions).toEqual(suggestions);
+    expect(result.current.proofreadSuggestions).toMatchObject(suggestions);
 
     // Simulate an external deletion of the active section ('s1') without going through
     // this hook's setActiveSectionId -- activeSectionId in local state still says 's1'.

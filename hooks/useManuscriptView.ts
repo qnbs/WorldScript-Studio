@@ -86,6 +86,34 @@ const withoutMentions = (current: Mention[]): Mention[] => (current.length === 0
 
 const LONGEST_NAME = 100;
 
+interface ProofreadSuggestion {
+  original: string;
+  suggestion: string;
+  explanation: string;
+}
+interface PlacedSuggestion extends ProofreadSuggestion {
+  /** Where the passage was in the checked text; -1 if the answer quotes something that is not there. */
+  at: number;
+}
+
+/** An answer only quotes the passages, in reading order; the same words can stand in several places. */
+function placeSuggestions(text: string, found: readonly ProofreadSuggestion[]): PlacedSuggestion[] {
+  let from = 0;
+  return found.map((suggestion) => {
+    const next = text.indexOf(suggestion.original, from);
+    const at = next < 0 ? text.indexOf(suggestion.original) : next;
+    if (next >= 0) from = next + suggestion.original.length;
+    return { ...suggestion, at };
+  });
+}
+
+/** The passage at its place, or wherever it moved to as long as there is only one like it. */
+function placeOfSuggestion(text: string, { original, at }: PlacedSuggestion): number {
+  if (at >= 0 && text.startsWith(original, at)) return at;
+  const first = text.indexOf(original);
+  return first === text.lastIndexOf(original) ? first : -1;
+}
+
 /** The "@name" or "#place" that ends at the cursor. Only the last few letters are read, not the whole chapter. */
 export function mentionBefore(text: string, cursor: number): RegExpMatchArray | null {
   let start = cursor;
@@ -147,9 +175,7 @@ export const useManuscriptView = ({
   const [detailsTab, setDetailsTab] = useState<'chapter' | 'ai' | 'project'>('chapter');
   const [isProofreading, setIsProofreading] = useState(false);
   const [isProofread, setIsProofread] = useState(false);
-  const [proofreadSuggestions, setProofreadSuggestions] = useState<
-    { original: string; suggestion: string; explanation: string }[]
-  >([]);
+  const [proofreadSuggestions, setProofreadSuggestions] = useState<PlacedSuggestion[]>([]);
   const [isSceneVisualizing, setIsSceneVisualizing] = useState(false);
   const [sceneImagePreviewUrl, setSceneImagePreviewUrl] = useState<string | null>(null);
   const loglineRequestRef = useRef(0);
@@ -427,7 +453,7 @@ export const useManuscriptView = ({
 
     if (proofreadTextThunk.fulfilled.match(resultAction)) {
       proofreadGeneratedForRef.current = requestTarget;
-      setProofreadSuggestions(resultAction.payload);
+      setProofreadSuggestions(placeSuggestions(activeSection.content, resultAction.payload));
       setIsProofread(true);
     } else if (!isExpectedAiCancellationError(resultAction.error)) {
       toast.error(t('error.apiErrorTitle'));
@@ -499,12 +525,16 @@ export const useManuscriptView = ({
     const suggestion = proofreadSuggestions[index];
     if (!suggestion) return;
     const { content } = activeSection;
-    const at = content.indexOf(suggestion.original);
+    const at = placeOfSuggestion(content, suggestion);
     if (at < 0) {
       toast.info(t('manuscript.ai.changedMeanwhile'));
     } else {
       const after = content.slice(at + suggestion.original.length);
       handleContentChange(activeSection.id, content.slice(0, at) + suggestion.suggestion + after);
+      const moved = suggestion.suggestion.length - suggestion.original.length;
+      setProofreadSuggestions((prev) =>
+        prev.map((other) => (other.at > at ? { ...other, at: other.at + moved } : other)),
+      );
     }
     dismissProofreadSuggestion(index);
   };
