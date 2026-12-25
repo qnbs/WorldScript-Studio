@@ -401,14 +401,18 @@ describe('ManuscriptEditor', () => {
     it('underlines a LanguageTool-flagged word and applies its replacement offset-safe', async () => {
       ltMock.available = true;
       ltMock.matches = [tehMatch];
-      // The overlay is aria-hidden, so query the spell-error button by class via the container.
+      // The layer with the marks is hidden from screen readers, so the mark is found by its class.
       const { container } = render(<ManuscriptEditor isFocusMode={false} />);
 
       const flagged = container.querySelector('.spell-error');
       expect(flagged?.textContent).toBe('teh');
-      await userEvent.click(flagged as Element);
 
-      // Popover (role=dialog, not hidden) shows the LanguageTool message + the replacement chip.
+      // jsdom has no layout, so it does not know where a letter is.
+      Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 10, 20);
+      const field = screen.getByTestId('editor-textarea') as HTMLTextAreaElement;
+      field.focus();
+      field.setSelectionRange(13, 13);
+      document.dispatchEvent(new Event('selectionchange'));
       expect(await screen.findByText('Possible spelling mistake')).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: 'the' }));
 
@@ -458,6 +462,18 @@ describe('ManuscriptEditor', () => {
         currentTarget: { scrollTop: 360, scrollLeft: 0 },
       } as unknown as React.UIEvent<HTMLTextAreaElement>);
       expect(mirror.scrollTop).toBe(360);
+    });
+
+    it('starts another chapter at the top, the field as well as the visible text (#344)', () => {
+      const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
+      const both = [
+        screen.getByTestId('editor-textarea'),
+        screen.getByTestId('manuscript-editor-mirror'),
+      ];
+      for (const element of both) element.scrollTop = 360;
+      mockActiveSection = { id: 'sec-2', title: 'Chapter Two', content: 'Another chapter' };
+      rerender(<ManuscriptEditor isFocusMode />);
+      expect(both.map(({ scrollTop }) => scrollTop)).toEqual([0, 0]);
     });
 
     it('shows typed letters at once and at full strength, also while other parts still wait for the new text (#1348)', () => {

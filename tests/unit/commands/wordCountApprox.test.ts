@@ -15,6 +15,10 @@ describe('approximateManuscriptWordCount', () => {
     expect(approximateManuscriptWordCount({ manuscript: [] } as never)).toBe(0);
   });
 
+  it('takes a chapter without any text as empty', () => {
+    expect(approximateManuscriptWordCount({ manuscript: [{ id: 's1' }] } as never)).toBe(0);
+  });
+
   it('counts words in plain text sections', () => {
     const data = {
       manuscript: [{ content: 'Hello world foo', id: 's1' }],

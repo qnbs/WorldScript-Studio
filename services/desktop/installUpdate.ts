@@ -16,6 +16,8 @@ let afterInstall: UpdateResult | null = null;
 // How the latest attempt ended, for a settings page that opens just then.
 let latest: UpdateResult | null = null;
 export const resultOfInstall = (): UpdateResult | null => afterInstall ?? latest;
+/** Whether an update waits for the next start; there is nothing left to check for until then. */
+export const isInstalled = (): boolean => afterInstall !== null;
 export const forgetInstallForTests = (): void => {
   afterInstall = null;
   latest = null;
@@ -65,6 +67,8 @@ async function install(): Promise<UpdateResult | null> {
 // Goes on when the settings page is left; opened again, the page joins it instead of starting a second one.
 let running: Promise<UpdateResult | null> | null = null;
 export const isInstalling = (): boolean => running !== null;
+/** From the start of the installation on there is nothing more to look for. */
+export const isUpdateHandled = (): boolean => isInstalling() || isInstalled();
 
 /** Installs the pending update and restarts. Nothing is installed or restarted over unsaved work. */
 export function installUpdate(): Promise<UpdateResult | null> {

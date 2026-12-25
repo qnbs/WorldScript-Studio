@@ -1,7 +1,6 @@
 import { render } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { EditorHighlightMirror } from '../../../components/manuscript/EditorHighlightMirror';
 import {
   type KeyedParagraph,
@@ -19,7 +18,6 @@ const base: Props = {
   typos: { teh: 'the' },
   languageToolActive: false,
   matches: [],
-  onSpellError: vi.fn(),
 };
 
 const matchAt = (content: string, word: string, from = 0): LanguageToolMatch => ({
@@ -109,21 +107,17 @@ describe('EditorHighlightMirror (#1348)', () => {
     expect(container.querySelector('.mention-pill-character')?.textContent).toBe('@Alice');
   });
 
-  it('places LanguageTool matches by their offset in the whole chapter', async () => {
+  it('places LanguageTool matches by their offset in the whole chapter', () => {
     const content = 'word one\n\nword two word';
     const second = matchAt(content, 'word', 12);
-    const onSpellError = vi.fn();
     const { container, paragraphs } = mount({
       content,
       languageToolActive: true,
       matches: [second],
-      onSpellError,
     });
     const marked = container.querySelectorAll('.spell-error');
     expect(marked).toHaveLength(1);
     expect(paragraphs()[2]?.lastElementChild).toBe(marked[0]);
-    await userEvent.click(marked[0] as Element);
-    expect(onSpellError).toHaveBeenCalledWith(expect.anything(), 'word', second);
   });
 
   it('ignores the typo list and outdated matches while LanguageTool is active', () => {
@@ -136,17 +130,10 @@ describe('EditorHighlightMirror (#1348)', () => {
     expect(container.querySelector('.spell-error')).toBeNull();
   });
 
-  it('opens the correction from the keyboard at the word', async () => {
-    const onSpellError = vi.fn();
-    const { container } = mount({ content: 'teh end', onSpellError });
-    (container.querySelector('.spell-error') as HTMLElement).focus();
-    await userEvent.keyboard('x{Enter} ');
-    expect(onSpellError).toHaveBeenCalledTimes(2);
-    expect(onSpellError).toHaveBeenCalledWith(
-      expect.objectContaining({ clientX: 0, clientY: 0 }),
-      'teh',
-      undefined,
-    );
+  it('holds nothing that can take the focus, because the layer is hidden from screen readers (#1491)', () => {
+    const { container } = mount({ content: 'teh @Alice end' });
+    expect(container.querySelector('.spell-error')).not.toBeNull();
+    expect(container.querySelectorAll('button, a, input, [tabindex]')).toHaveLength(0);
   });
 });
 

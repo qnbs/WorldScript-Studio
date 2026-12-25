@@ -151,6 +151,17 @@ describe('TauriUpdaterBanner', () => {
     expect(mockQuit).toHaveBeenCalledOnce();
   });
 
+  it('says that it is installing and cannot be pressed twice', () => {
+    mockUpdaterState = {
+      ...mockUpdaterState,
+      isDesktop: true,
+      update: available,
+      installing: true,
+    };
+    render(<TauriUpdaterBanner />);
+    expect(screen.getByRole('button', { name: 'settings.tauri.installing' })).toBeDisabled();
+  });
+
   it('says when saving failed and offers the update again', () => {
     mockUpdaterState = {
       ...mockUpdaterState,
