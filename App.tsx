@@ -64,7 +64,7 @@ import { useAppearanceBodyClasses } from './hooks/useAppearanceBodyClasses';
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts';
 import { useIdbUnlockStartupGuard } from './hooks/useIdbUnlockStartupGuard';
 import { useNativeNotifications } from './hooks/useNativeNotifications';
-import { useProjectBootstrapEffect } from './hooks/useProjectBootstrapEffect';
+import { ProjectBootstrap } from './hooks/useProjectBootstrapEffect';
 import { usePushToTalk } from './hooks/usePushToTalk';
 import { useTranslation } from './hooks/useTranslation';
 import { runCommandById } from './services/commands/commandBuilder';
@@ -287,10 +287,10 @@ const countStoredWords = (store: { getState: () => unknown }): number =>
 
 const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority }) => {
   const appState = useApp({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority });
-  const { currentView, handleNavigate, isPortalActive, isInitialLoad, allowInitialMetadataSeed } =
-    appState;
+  const { currentView, handleNavigate, isPortalActive, isInitialLoad } = appState;
   const settings = useAppSelector((state) => state.settings);
-  const project = useAppSelector(selectProjectData);
+  const projectId = useAppSelector((state) => selectProjectData(state)?.id);
+  const hasSeededProject = useRef(false);
   const featureFlags = useAppSelector(selectFeatureFlags);
   const dispatch = useAppDispatch();
   const store = useStore();
@@ -427,16 +427,6 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
     );
     requestAnimationFrame(() => mainRef.current?.focus());
   }, [currentView, announce, t, isInitialLoad, isPortalActive]);
-
-  // QNBS-v3: gates on isInitialLoad too (not just isPortalActive) so a same-commit stale read can't auto-seed a project before the welcome portal shows.
-  useProjectBootstrapEffect({
-    project,
-    allowInitialMetadataSeed,
-    isInitialLoad,
-    isPortalActive,
-    isI18nReady,
-    t,
-  });
 
   // QNBS-v3: PR3 — auto-launch the product tour once for first-run installs, after the welcome
   // portal closes and the nav has rendered. Returning users (or anyone who already finished/closed
@@ -712,6 +702,13 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
 
   return (
     <FeatureFlagsProvider value={featureFlags}>
+      {/* QNBS-v3: gates on isInitialLoad too (not just isPortalActive) so a same-commit stale read can't auto-seed a project before the welcome portal shows. */}
+      <ProjectBootstrap
+        app={appState}
+        isI18nReady={isI18nReady}
+        hasSeeded={hasSeededProject}
+        t={t}
+      />
       <AnalyticsBootstrap />
       <CommandExecutorProvider execute={executeCommand}>
         <ToastProvider>
@@ -771,7 +768,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   <CollaborationPanel
                     isOpen={isCollabPanelOpen}
                     onClose={() => setIsCollabPanelOpen(false)}
-                    projectId={project?.id ?? 'default'}
+                    projectId={projectId ?? 'default'}
                   />
                 </Suspense>
               </ErrorBoundary>

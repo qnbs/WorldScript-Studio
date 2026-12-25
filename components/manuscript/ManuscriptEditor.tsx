@@ -196,10 +196,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     return () => window.removeEventListener('click', closePopover);
   }, []);
 
-  useEffect(() => {
-    setSelectedMentionIndex(0);
-  }, []);
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentions.length > 0 && mentionPosition) {
       if (e.key === 'ArrowDown') {

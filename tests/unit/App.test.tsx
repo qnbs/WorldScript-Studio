@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockUseApp,
-  mockProjectBootstrapEffect,
+  mockProjectBootstrap,
   mockDispatch,
   mockStore,
   mockFlushPersistedState,
@@ -12,7 +12,7 @@ const {
   project,
 } = vi.hoisted(() => ({
   mockUseApp: vi.fn(),
-  mockProjectBootstrapEffect: vi.fn(),
+  mockProjectBootstrap: vi.fn((_props: unknown) => null),
   mockDispatch: vi.fn(),
   mockFlushPersistedState: vi.fn().mockResolvedValue(undefined),
   mockStore: {
@@ -97,8 +97,11 @@ vi.mock('../../features/featureFlags/featureFlagsSlice', async (importOriginal) 
 });
 
 vi.mock('../../hooks/useApp', () => ({ useApp: mockUseApp }));
+vi.mock('../../components/AnalyticsBootstrap', () => ({ AnalyticsBootstrap: () => null }));
+// The shell inside is not part of these tests; it needs the real store.
+vi.mock('../../components/ui/Toast', () => ({ ToastProvider: () => null, useToast: vi.fn() }));
 vi.mock('../../hooks/useProjectBootstrapEffect', () => ({
-  useProjectBootstrapEffect: mockProjectBootstrapEffect,
+  ProjectBootstrap: mockProjectBootstrap,
 }));
 vi.mock('../../hooks/useGlobalKeyboardShortcuts', () => ({
   useGlobalKeyboardShortcuts: vi.fn(),
@@ -187,18 +190,16 @@ beforeEach(() => {
 describe('App seed-authority wiring', () => {
   // QNBS-v3: protects the boot authority boundary so synthetic-project seeding cannot drift from the hydrated runtime decision.
   it('forwards boot authority into useApp and runtime authority into project bootstrap', () => {
+    mockUseApp.mockReturnValue({ ...mockUseApp(), isInitialLoad: false });
     render(<App isNewUser={false} allowInitialMetadataSeed={false} />);
 
     expect(mockUseApp).toHaveBeenCalledWith({
       isNewUser: false,
       allowInitialMetadataSeed: false,
     });
-    expect(mockProjectBootstrapEffect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        project,
-        allowInitialMetadataSeed: true,
-      }),
-    );
+    expect(mockProjectBootstrap.mock.lastCall?.[0]).toMatchObject({
+      app: { allowInitialMetadataSeed: true, isInitialLoad: false },
+    });
   });
 });
 
