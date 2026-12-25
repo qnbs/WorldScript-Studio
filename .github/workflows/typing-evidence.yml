@@ -1,0 +1,206 @@
+# Evidence branch only (#1348), never merged: the desktop app built from this branch, measured like docs/native/QT-OR-TAURI.md.
+name: Typing in long chapters (evidence)
+
+on:
+  push:
+    branches: [evidence/typing-1348]
+
+permissions:
+  contents: read
+
+env:
+  MODE: diagnose
+
+concurrency:
+  group: typing-evidence
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
+        with:
+          workspaces: src-tauri
+          cache-all-crates: true
+          prefix-key: "typing-v1"
+          cache-on-failure: true
+      - name: Install the build and window packages
+        timeout-minutes: 15
+        run: bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Build the app
+        shell: bash
+        env:
+          READABLE: "1"
+        run: bash scripts/evidence/build-apps.sh
+      - name: Install tauri-driver 2.1.0
+        run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Put the programs and the driver together
+        shell: bash
+        run: cp "$(command -v tauri-driver)" apps/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apps-linux
+          path: apps/
+          retention-days: 7
+
+  measure-linux:
+    name: Measure Linux (${{ matrix.words }} words)
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        words: [15000, 100000]
+    env:
+      WORDS: ${{ matrix.words }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: apps-linux
+          path: apps
+      - name: Put the driver on the path
+        shell: bash
+        run: |
+          chmod +x apps/tauri-driver* apps/*/worldscript-studio*
+          echo "$GITHUB_WORKSPACE/apps" >> "$GITHUB_PATH"
+      - name: Install the window packages
+        timeout-minutes: 15
+        run: bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-0 libayatana-appindicator3-1 webkit2gtk-driver xvfb openbox dbus-x11 fonts-dejavu-core
+      - name: Measure
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          dpkg -s libwebkit2gtk-4.1-0 | grep Version
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          export DISPLAY=:99 LC_ALL=C.UTF-8
+          sleep 2; openbox >/dev/null 2>&1 & sleep 3
+          dbus-run-session -- tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/tauri-driver.log 2>&1 &
+          timeout 30 bash -c 'until curl -fsS http://127.0.0.1:4444/status >/dev/null 2>&1; do sleep 1; done' || true
+          bash scripts/evidence/measure-apps.sh "Linux, WebKitGTK"
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typing-linux-${{ matrix.words }}
+          path: out/
+          retention-days: 30
+
+  build-windows:
+    name: Build Windows
+    runs-on: windows-2025
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
+        with:
+          workspaces: src-tauri
+          cache-all-crates: true
+          prefix-key: "typing-v1"
+          cache-on-failure: true
+      - name: Build the app
+        shell: bash
+        env:
+          READABLE: "1"
+        run: bash scripts/evidence/build-apps.sh
+      - name: Install tauri-driver 2.1.0
+        run: cargo install tauri-driver --locked --version 2.1.0
+      - name: Put the programs and the driver together
+        shell: bash
+        run: cp "$(command -v tauri-driver)" apps/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apps-windows
+          path: apps/
+          retention-days: 7
+
+  measure-windows:
+    name: Measure Windows (${{ matrix.words }} words)
+    needs: build-windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        words: [15000, 100000]
+    env:
+      WORDS: ${{ matrix.words }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: apps-windows
+          path: apps
+      - name: Put the driver on the path
+        shell: bash
+        run: |
+          chmod +x apps/tauri-driver* apps/*/worldscript-studio*
+          echo "$GITHUB_WORKSPACE/apps" >> "$GITHUB_PATH"
+      - name: Fetch the msedgedriver that matches the installed WebView2 runtime
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $pv = (Get-ItemProperty -Path $key -Name pv -ErrorAction Stop).pv
+          Write-Output "WebView2 runtime $pv"
+          New-Item -ItemType Directory -Force -Path driver | Out-Null
+          Invoke-WebRequest -Uri "https://msedgedriver.microsoft.com/$pv/edgedriver_win64.zip" -OutFile driver\edgedriver.zip
+          Expand-Archive driver\edgedriver.zip -DestinationPath driver -Force
+          & driver\msedgedriver.exe --version
+          "EDGE_DRIVER=$((Resolve-Path driver\msedgedriver.exe).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      # Phase 0b finding: wry always sets AdditionalBrowserArguments, and the WebView2 process never got msedgedriver's
+      # --remote-debugging-port. The WebView2 policy override is runner configuration only; the installed app is unchanged.
+      - name: Let WebView2 accept the driver's remote-debugging port for this app only
+        shell: pwsh
+        run: |
+          foreach ($hive in 'HKLM:', 'HKCU:') {
+            $k = "$hive\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $k -Force | Out-Null
+            New-ItemProperty -Path $k -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
+            Get-ItemProperty -Path $k | Select-Object 'worldscript-studio.exe' | Format-List
+          }
+      - name: Attach a WebDriver session to the installed app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $driver = Start-Process tauri-driver -ArgumentList '--native-driver', "`"$env:EDGE_DRIVER`"" -RedirectStandardOutput out\tauri-driver.log -RedirectStandardError out\tauri-driver.err.log -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+            try { Invoke-WebRequest -Uri http://127.0.0.1:4444/status -UseBasicParsing | Out-Null; $ready = $true } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ready) { Write-Error 'tauri-driver did not answer on port 4444'; exit 1 }
+          & "C:\Program Files\Git\bin\bash.exe" scripts/evidence/measure-apps.sh "Windows, WebView2"
+          $code = $LASTEXITCODE
+          Stop-Process -Id $driver.Id -Force -ErrorAction SilentlyContinue
+          exit $code
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typing-windows-${{ matrix.words }}
+          path: out/
+          retention-days: 30
