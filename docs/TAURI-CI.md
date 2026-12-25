@@ -111,6 +111,14 @@ exit `3221226505`) — an environment/infra issue, not Rust.
 - Updater plugin is wired in Rust + `tauri.conf.json`; full operational steps (keys, `latest.json`, CI secrets) are in [`docs/TAURI-UPDATER.md`](TAURI-UPDATER.md).
 - The **Tauri desktop build** workflow passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` when configured in repository secrets (optional — omit until keys exist).
 
+### Checking the update itself
+
+`desktop-update.yml` builds two versions with a key made for that run, installs the old one, updates it from inside the
+app and checks that the new version starts by itself with the same project (deb, AppImage, Windows). It also checks that
+nothing is installed while saving fails (Linux only). It takes about an hour and is not a merge gate: run it by hand
+before a release, or push a branch named `update-test/<topic>` after a change to the updater, its permissions or the
+start of the app. macOS is not covered.
+
 ## First-release checklist
 
 Complete these steps once before pushing the first signed release tag:

@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCheckForUpdate = vi.fn().mockResolvedValue(undefined);
 const mockInstallUpdate = vi.fn().mockResolvedValue(undefined);
+const mockQuit = vi.fn().mockResolvedValue(undefined);
 
 let mockUpdaterState = {
   isDesktop: false,
@@ -20,8 +21,10 @@ let mockUpdaterState = {
   checking: false,
   installing: false,
   error: null as string | null,
+  result: null as UpdateResult | null,
   checkForUpdate: mockCheckForUpdate,
   installUpdate: mockInstallUpdate,
+  quit: mockQuit,
 };
 
 vi.mock('../../hooks/useTauriUpdater', () => ({
@@ -39,6 +42,7 @@ vi.mock('../../hooks/useTranslation', () => ({
 // ---------------------------------------------------------------------------
 
 import { TauriUpdaterBanner } from '../../components/settings/TauriUpdaterBanner';
+import type { UpdateResult } from '../../services/desktop/installUpdate';
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -53,8 +57,10 @@ describe('TauriUpdaterBanner', () => {
       checking: false,
       installing: false,
       error: null,
+      result: null,
       checkForUpdate: mockCheckForUpdate,
       installUpdate: mockInstallUpdate,
+      quit: mockQuit,
     };
   });
 
@@ -72,7 +78,7 @@ describe('TauriUpdaterBanner', () => {
   it('shows spinner when checking', () => {
     mockUpdaterState = { ...mockUpdaterState, isDesktop: true, checking: true };
     render(<TauriUpdaterBanner />);
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(2);
   });
 
   it('shows error message when error is set', () => {
@@ -129,5 +135,31 @@ describe('TauriUpdaterBanner', () => {
     render(<TauriUpdaterBanner />);
     await user.click(screen.getByText('settings.tauri.install'));
     expect(mockInstallUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  const available = { version: '2.0.0', currentVersion: '1.0.0', available: true };
+
+  it.each([
+    ['installed', 'status'],
+    ['installedUnsaved', 'alert'],
+  ] as const)('after %s it says so and only offers to quit', async (result, role) => {
+    mockUpdaterState = { ...mockUpdaterState, isDesktop: true, update: available, result };
+    render(<TauriUpdaterBanner />);
+    expect(screen.getByRole(role)).toHaveTextContent(`settings.tauri.${result}`);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'desktop.tray.quit' }));
+    expect(mockQuit).toHaveBeenCalledOnce();
+  });
+
+  it('says when saving failed and offers the update again', () => {
+    mockUpdaterState = {
+      ...mockUpdaterState,
+      isDesktop: true,
+      update: available,
+      result: 'unsaved',
+    };
+    render(<TauriUpdaterBanner />);
+    expect(screen.getByRole('alert')).toHaveTextContent('settings.tauri.unsaved');
+    expect(screen.getByRole('button', { name: 'settings.tauri.install' })).toBeEnabled();
   });
 });
