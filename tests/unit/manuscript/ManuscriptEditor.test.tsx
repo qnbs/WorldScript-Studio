@@ -460,8 +460,7 @@ describe('ManuscriptEditor', () => {
       expect(mirror.scrollTop).toBe(360);
     });
 
-    // QNBS-v3: A stale mirror must retain content and the WCAG-safe pending opacity during edits.
-    it('keeps the text layer at full strength while its content is still the previous one (#1348)', () => {
+    it('shows typed letters at once and at full strength, also while other parts still wait for the new text (#1348)', () => {
       const { rerender } = render(<ManuscriptEditor isFocusMode={false} />);
       mockActiveSection = {
         id: 'sec-1',
@@ -472,7 +471,7 @@ describe('ManuscriptEditor', () => {
       rerender(<ManuscriptEditor isFocusMode />);
       const mirror = screen.getByTestId('manuscript-editor-mirror');
       expect(mirror.className).not.toMatch(/opacity|transition/);
-      expect(mirror).toHaveTextContent('Hello world teh quick brown fox');
+      expect(mirror).toHaveTextContent('Updated content while the edit settles');
     });
   });
 });

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- release-candidate: v1.29.12 -->
 
 - **Word files can be imported again:** since a security update of a library every Word import had failed. Headings now become chapters, paragraphs stay apart, and the first line is no longer taken as the title of the project (PR #1544).
+- **Typed letters appear at once:** in long chapters a letter used to become visible one step after the key. Now it is in the very next picture, and only the changed part of the chapter is drawn again (PR #1543).
 - **Back to where you last wrote:** once that place is out of sight, or in another chapter, a button below the text leads back to it, also after a restart (PR #1542).
 - **Manuscript view, saving:** it now says "Saved", "Saving" or "Not saved", on wide screens above the text and on the phone below the chapter name. After a failed save it stays "Not saved" until your text is really stored, and you can download the text or save again (part of #1434) (PR #1539).
 - **Tests: state of saving:** the browser tests read the state itself, not one English sentence. No change to the app (PR #1541).

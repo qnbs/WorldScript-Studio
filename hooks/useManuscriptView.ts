@@ -84,10 +84,13 @@ type Mention = (Character & { type: 'character' }) | (World & { type: 'world' })
 // QNBS-v3 (#1348): keeps the empty list as it is, because a new one would render the whole view again on every key.
 const withoutMentions = (current: Mention[]): Mention[] => (current.length === 0 ? current : []);
 
+const LONGEST_NAME = 100;
+
 /** The "@name" or "#place" that ends at the cursor. Only the last few letters are read, not the whole chapter. */
 export function mentionBefore(text: string, cursor: number): RegExpMatchArray | null {
   let start = cursor;
-  while (start > 0 && /[\w\s]/.test(text[start - 1] ?? '')) start -= 1;
+  const first = Math.max(0, cursor - LONGEST_NAME);
+  while (start > first && /[\w\s]/.test(text[start - 1] ?? '')) start -= 1;
   if (start === 0) return null;
   const match = text.slice(start - 1, cursor).match(/^([@#])([\w\s]*)$/);
   if (match) match.index = start - 1;

@@ -926,4 +926,11 @@ describe('mentionBefore', () => {
     expect(found?.[1]).toBe(wholeSearch(text)?.[1]);
     expect(found?.[2]).toBe(wholeSearch(text)?.[2]);
   });
+
+  it('looks back only as far as a name can be long', () => {
+    const near = `@Anna ${'x'.repeat(90)}`;
+    expect(mentionBefore(near, near.length)?.index).toBe(0);
+    const far = `@Anna ${'x'.repeat(100_000)}`;
+    expect(mentionBefore(far, far.length)).toBeNull();
+  });
 });

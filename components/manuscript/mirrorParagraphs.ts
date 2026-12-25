@@ -27,6 +27,20 @@ export function keyParagraphs(
   return [...previous.slice(0, head), ...changed, ...previous.slice(previous.length - tail)];
 }
 
+export type MatchedParagraphs = ReadonlyMap<
+  number,
+  { start: number; matches: LanguageToolMatch[] }
+>;
+export const NO_MATCHES: MatchedParagraphs = new Map();
+
+/** The matches for a block, and always the same empty list for a block without any, so that it is not drawn again. */
+export function matchesInBlock(
+  block: readonly KeyedParagraph[],
+  matched: MatchedParagraphs,
+): MatchedParagraphs {
+  return block.some(({ key }) => matched.has(key)) ? matched : NO_MATCHES;
+}
+
 /** Groups LanguageTool matches by the paragraph they start in, with that paragraph's offset in the chapter. */
 export function matchesByParagraph(
   paragraphs: readonly KeyedParagraph[],
