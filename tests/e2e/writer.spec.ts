@@ -5,6 +5,7 @@ import {
   clickNavItem,
   ensureBlankProject,
   flushWriterDebounce,
+  savedMark,
   selectEnglish,
   selectFirstEnabledWriterSection,
   waitForSpaReady,
@@ -152,7 +153,7 @@ test.describe('AI Writer Flow (CI-only)', () => {
       await selectEnglish(page);
       await ensureBlankProject(page);
       // The autosave must finish first, or the reload shows the welcome page again.
-      await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 10_000 });
+      await expect(savedMark(page)).toBeVisible({ timeout: 10_000 });
       await page.evaluate((lang) => localStorage.setItem('worldscript-language', lang), language);
       await page.reload();
       await waitForSpaReady(page);
