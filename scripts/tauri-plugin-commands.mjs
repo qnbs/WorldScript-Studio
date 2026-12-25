@@ -83,15 +83,17 @@ const namesIn = (pattern) =>
     .split(',')
     .filter(Boolean)
     .map((part) => part.split(':')[0]);
-/** The items between the commas of a list, but not those inside brackets. */
+/** A whole string, or else a single letter. */
+const PIECES = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|[\s\S]/g;
+/** The items between the commas of a list, but not those inside brackets or strings. */
 function itemsOf(list) {
   let depth = 0;
   const items = [''];
-  for (const letter of list) {
-    if ('{[('.includes(letter)) depth += 1;
-    if ('}])'.includes(letter)) depth -= 1;
-    if (letter === ',' && depth === 0) items.push('');
-    else items[items.length - 1] += letter;
+  for (const piece of list.match(PIECES) ?? []) {
+    if ('{[('.includes(piece)) depth += 1;
+    if ('}])'.includes(piece)) depth -= 1;
+    if (piece === ',' && depth === 0) items.push('');
+    else items[items.length - 1] += piece;
   }
   return items;
 }

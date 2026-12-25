@@ -836,12 +836,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .spell-error {
   text-decoration: underline wavy #ef4444;
   text-decoration-thickness: 1.5px;
-  cursor: pointer;
-  transition: background-color 0.2s;
   text-underline-offset: 3px;
-}
-.spell-error:hover {
-  background-color: rgba(239, 68, 68, 0.15);
 }
 
 /* ── Select Dropdown ───────────────────────────────────── */
@@ -898,7 +893,7 @@ select option {
 
 /* ── Mobile bottom tab bar clearance ── */
 :root {
-  --sc-mobile-tab-bar-height: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  --sc-mobile-tab-bar-height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {

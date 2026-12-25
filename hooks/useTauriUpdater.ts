@@ -4,6 +4,7 @@ import { sendDesktopNotification } from '../services/desktop/desktopNotification
 import {
   installUpdate,
   isInstalling,
+  isUpdateHandled,
   quitAfterUpdate,
   resultOfInstall,
   type UpdateResult,
@@ -115,8 +116,7 @@ export function useTauriUpdater(options?: { autoCheck?: boolean }) {
   }, [desktopNotificationsEnabled]);
 
   useEffect(() => {
-    const isUnderway = isInstalling() || resultOfInstall() !== null;
-    if (autoCheck && !isUnderway) void checkForUpdate();
+    if (autoCheck && !isUpdateHandled()) void checkForUpdate();
   }, [autoCheck, checkForUpdate]);
 
   return {

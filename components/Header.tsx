@@ -81,7 +81,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
               aria-hidden="true"
             />
             <span className="flex-grow text-left group-hover:text-[var(--sc-text-secondary)] transition-colors">
-              {t('palette.placeholder')}...
+              {t('palette.placeholder')}
             </span>
             <div className="flex gap-1 items-center">
               <kbd className="hidden md:inline-flex items-center h-5 px-2 text-[10px] font-mono font-bold text-[var(--sc-text-muted)] bg-[var(--sc-surface-base)] rounded border border-[var(--sc-border-subtle)] shadow-sm group-hover:border-[var(--sc-border-strong)] transition-colors">
