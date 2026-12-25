@@ -1478,6 +1478,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "worldscript-encryption-trial"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "windows-sys 0.52.0",
+ "worldscript-secure-storage",
+ "zeroize",
+]
+
+[[package]]
 name = "worldscript-project"
 version = "0.1.0"
 dependencies = [
