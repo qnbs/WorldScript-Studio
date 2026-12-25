@@ -154,7 +154,7 @@ describe('ManuscriptView', () => {
           removeEventListener: vi.fn(),
         }) as unknown as MediaQueryList,
     );
-    return render(<ManuscriptView />);
+    return render(<ManuscriptView onNavigate={vi.fn()} />);
   }
 
   afterEach(() => {
@@ -163,7 +163,7 @@ describe('ManuscriptView', () => {
   });
 
   it('renders without throwing', () => {
-    expect(() => render(<ManuscriptView />)).not.toThrow();
+    expect(() => render(<ManuscriptView onNavigate={vi.fn()} />)).not.toThrow();
   });
 
   it('shows add section button', () => {
@@ -179,7 +179,7 @@ describe('ManuscriptView', () => {
   });
 
   it('shows empty editor prompt when no active section', () => {
-    render(<ManuscriptView />);
+    render(<ManuscriptView onNavigate={vi.fn()} />);
     const items = screen.getAllByText('manuscript.select');
     expect(items.length).toBeGreaterThan(0);
   });
@@ -192,7 +192,7 @@ describe('ManuscriptView', () => {
       activeSection: { id: 'm1', title: 'Chapter 1', content: 'Hello world.' },
       activeSectionStats: { wordCount: 2, charCount: 11, readTime: 0 },
     } as never);
-    render(<ManuscriptView />);
+    render(<ManuscriptView onNavigate={vi.fn()} />);
     // Title field shows active section title
     const titleInputs = screen.getAllByDisplayValue('Chapter 1');
     expect(titleInputs.length).toBeGreaterThan(0);
@@ -261,7 +261,7 @@ describe('ManuscriptView', () => {
         .flatMap((drawer) => within(drawer).queryAllByRole('textbox'))[0];
       if (!field) throw new Error('no field');
       field.focus();
-      view.rerender(<ManuscriptView />);
+      view.rerender(<ManuscriptView onNavigate={vi.fn()} />);
       expect(field).toHaveFocus();
     });
 
