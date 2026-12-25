@@ -1,3 +1,4 @@
+import { waitForMainChrome } from '../helpers';
 import { expect, test } from './verify';
 
 const TEXT = [
@@ -129,6 +130,7 @@ test('no letter is lost while typing in a long chapter', async ({
   // Everything is still there after a reload.
   await page.waitForTimeout(6000);
   await page.reload();
+  await waitForMainChrome(page);
   await walk.open(page, 'sidebar.manuscript');
   await expect(field).toHaveValue(text);
   await walk.look(page, '1-after-reload');
