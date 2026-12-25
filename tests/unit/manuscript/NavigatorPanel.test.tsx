@@ -4,7 +4,7 @@
  *          section list, add/delete/move/select, drag-sort, large-manuscript notice.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,6 +147,21 @@ describe('StoryNavigator', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(menuOf('Chapter One')).toHaveFocus();
+  });
+
+  it('stays open for any other key, and closes with Escape on its button', async () => {
+    const user = userEvent.setup();
+    render(<StoryNavigator />);
+    const trigger = menuOf('Prologue');
+    await user.click(trigger);
+    await user.keyboard('x');
+    expect(item('common.moveDown')).toHaveFocus();
+    act(() => trigger.focus());
+    await user.keyboard('x');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it('closes when something outside is pressed', async () => {

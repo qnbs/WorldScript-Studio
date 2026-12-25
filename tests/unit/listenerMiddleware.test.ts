@@ -555,6 +555,27 @@ describe('auto-save project listener', () => {
     expect(errorNote?.description).toBe('manuscript.save.delayedHint');
   });
 
+  it('warns once that storage is running out, and saves all the same', async () => {
+    mockCheckStorageHealth.mockResolvedValueOnce({ ok: false, warning: 'low' });
+    mockCheckStorageHealth.mockResolvedValueOnce({ ok: false, warning: 'low' });
+    const store = makeFullStore();
+    for (const title of ['One', 'Two']) {
+      store.dispatch(projectActions.updateTitle(title));
+      await vi.advanceTimersByTimeAsync(1500);
+    }
+    const errors = store.getState().status.notifications.filter((n) => n.type === 'error');
+    expect(errors).toEqual([
+      expect.objectContaining({
+        title: 'manuscript.save.storageLow',
+        description: 'manuscript.save.storageLowHint',
+      }),
+    ]);
+    expect(mockPersistProjectAutosaveSnapshot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Two' }),
+      expect.anything(),
+    );
+  });
+
   // QNBS-v3 (#553): a stale-writer refusal needs its own localized explanation, and — since it persists until reload — must not re-notify on every later debounce.
   it('notifies a stale-writer refusal once per project with its own localized copy', async () => {
     mockPersistProjectAutosaveSnapshot
@@ -760,6 +781,21 @@ describe('auto-save settings listener', () => {
     await vi.advanceTimersByTimeAsync(2000);
     // Either saveSettings was called (debounce fired) or it wasn't yet (if somehow still pending)
     // The important thing is no error was thrown
+  });
+
+  it('says so when the settings could not be stored', async () => {
+    mockSaveSettings.mockRejectedValueOnce(new Error('Disk full'));
+    const store = makeFullStore();
+    const { theme } = store.getState().settings;
+    store.dispatch(settingsActions.setTheme(theme === 'dark' ? 'light' : 'dark'));
+    await vi.advanceTimersByTimeAsync(1500);
+    const errors = store.getState().status.notifications.filter((n) => n.type === 'error');
+    expect(errors).toEqual([
+      expect.objectContaining({
+        title: 'manuscript.save.failed',
+        description: 'manuscript.save.settingsHint',
+      }),
+    ]);
   });
 
   it('settings state updates synchronously when setTheme is dispatched', async () => {
