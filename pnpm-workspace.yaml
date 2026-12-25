@@ -28,7 +28,8 @@ minimumReleaseAgeExclude:
 # - serialize-javascript: CVE-2024-XXXX - prototype pollution fix
 # - chrome-launcher: CVE-2024-XXXX - command injection fix
 # - tmp: GHSA-7c78-jf6q-g5cm - type-confusion _assertPath bypass (fixed 0.2.7)
-# - @xmldom/xmldom: GHSA-6gmq-8vp8-gcm6 - XML fragment injection via invalid EntityReference.nodeName (fixed 0.9.12)
+# - @xmldom/xmldom: GHSA-6gmq-8vp8-gcm6 - XML fragment injection via invalid EntityReference.nodeName (fixed 0.8.15 and 0.9.12);
+#     stays on 0.8, because mammoth cannot read Word files with 0.9 (parseFromString needs a mimeType there)
 # - protobufjs: GHSA-wcpc-wj8m-hjx6 - DoS via unbounded Any expansion in JSON conversion (fixed 8.4.1);
 #     raised to >=8.6.6 for GHSA-j3f2-48v5-ccww / GHSA-jfj6-75fj-8934 (2026-07)
 # - axios: CVE-2024-XXXX - SSRF fix
@@ -87,7 +88,7 @@ overrides:
   serialize-javascript: ">=7.1.3 <8"
   chrome-launcher: "^1.2.1"
   tmp: ">=0.2.7"
-  "@xmldom/xmldom": ">=0.9.12"
+  "@xmldom/xmldom": ">=0.8.15 <0.9"
   protobufjs: ">=8.6.6"
   axios: ">=1.21.0 <2" # GHSA-542g-h47m-68v8 (fixed 1.20.0), CVE-2026-139876, CVE-2026-149493 and others (fixed 1.21.0); dev-only via wait-on
   follow-redirects: ">=1.16.2 <2"
