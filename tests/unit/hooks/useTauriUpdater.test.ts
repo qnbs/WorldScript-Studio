@@ -268,6 +268,22 @@ describe('useTauriUpdater', () => {
     expect(mockQuit).toHaveBeenCalledOnce();
   });
 
+  it('checks again by itself after an installation that stopped at unsaved work', async () => {
+    mockIsTauri = true;
+    mockCheck.mockResolvedValue({ version: '2.0.0', download: mockDownload, install: mockInstall });
+    mockSave.mockRejectedValueOnce(new Error('disk full'));
+    const first = renderHook(() => useTauriUpdater());
+    await act(() => first.result.current.installUpdate());
+    first.unmount();
+    mockCheck.mockClear();
+
+    const { result } = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    await vi.waitFor(() => expect(result.current.update?.available).toBe(true));
+    expect(mockCheck).toHaveBeenCalledOnce();
+    expect(result.current.result).toBe('unsaved');
+    expect(mockInstall).not.toHaveBeenCalled();
+  });
+
   it('does not call checkForUpdate on mount when autoCheck=false', () => {
     mockIsTauri = true;
     renderHook(() => useTauriUpdater({ autoCheck: false }));

@@ -401,14 +401,18 @@ describe('ManuscriptEditor', () => {
     it('underlines a LanguageTool-flagged word and applies its replacement offset-safe', async () => {
       ltMock.available = true;
       ltMock.matches = [tehMatch];
-      // The overlay is aria-hidden, so query the spell-error button by class via the container.
+      // The layer with the marks is hidden from screen readers, so the mark is found by its class.
       const { container } = render(<ManuscriptEditor isFocusMode={false} />);
 
       const flagged = container.querySelector('.spell-error');
       expect(flagged?.textContent).toBe('teh');
-      await userEvent.click(flagged as Element);
 
-      // Popover (role=dialog, not hidden) shows the LanguageTool message + the replacement chip.
+      // jsdom has no layout, so it does not know where a letter is.
+      Range.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 10, 20);
+      const field = screen.getByTestId('editor-textarea') as HTMLTextAreaElement;
+      field.focus();
+      field.setSelectionRange(13, 13);
+      document.dispatchEvent(new Event('selectionchange'));
       expect(await screen.findByText('Possible spelling mistake')).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: 'the' }));
 
