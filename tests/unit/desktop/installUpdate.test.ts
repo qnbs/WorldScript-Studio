@@ -28,6 +28,7 @@ vi.mock('../../../services/desktopPlatform', () => ({
 import {
   forgetInstallForTests,
   installUpdate,
+  isInstalling,
   quitAfterUpdate,
   resultOfInstall,
 } from '../../../services/desktop/installUpdate';
@@ -83,6 +84,18 @@ describe('installing an update', () => {
     await expect(installUpdate()).resolves.toBe('installed');
     expect(mocks.install).toHaveBeenCalledOnce();
     expect(resultOfInstall()).toBe('installed');
+  });
+
+  it('joins an installation that is still running', async () => {
+    const first = installUpdate();
+    expect(isInstalling()).toBe(true);
+    await expect(Promise.all([first, installUpdate()])).resolves.toEqual([
+      'installed',
+      'installed',
+    ]);
+    expect(mocks.steps.filter((step) => step === 'download')).toHaveLength(1);
+    expect(mocks.install).toHaveBeenCalledOnce();
+    expect(isInstalling()).toBe(false);
   });
 
   it('passes on a failed installation and can be tried again', async () => {
