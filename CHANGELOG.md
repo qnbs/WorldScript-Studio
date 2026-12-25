@@ -7,43 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!-- release-candidate: v1.29.12 -->
+<!-- release-candidate: v1.29.13 -->
 
-- **Suggestions for typos can be reached:** rest the cursor in a marked word, by mouse, finger or keyboard, and the correction appears below it. Alt+Enter leads into it, Escape back. It changes exactly this word. Correct words such as "das", "seit", "its" or "there" are no longer marked (part of #1491) (PR #1554).
-- **Scenes:** the strip beside the text marks the scene you are looking at, also when you only scroll (PR #1554).
-- **German texts:** the app says "du" everywhere now. "Zen-Modus" is called "Fokusmodus". Texts of the AI help that were still English are translated in German, Spanish, French and Italian, as well as the settings for local AI in German (part of #1484) (PR #1553).
-- **Phone:** the bar at the bottom is lower, so more of the text can be seen (PR #1553).
-- **Chapter list:** each chapter has one menu to move or delete it, also for the keyboard, and it no longer covers the title. Before a chapter with text is deleted, the app asks and says how many words go with it (PR #1551).
-- **Warnings about saving:** they appear in the language of the app instead of English, and the one about full storage appears once instead of with every save (PR #1551).
-- **Tests: manuscript view, updates and word counts:** the paths that Codecov reported as untested now have tests, such as names suggested while typing, a copy of the text that cannot be made, and the voice button. No change in the app (PR #1552).
-- **Manuscript view, more room for the text:** the navigation shows only its symbols and opens under the mouse or with Tab, and the wide bar at the top is gone; undo and search are in the bar above the text. Focus mode also hides the navigation and stays after a restart, and its switch in the settings works now. On the phone the chapter list shows words, "More" has the search, and the text is no longer covered by two microphones (PR #1550).
-- **Templates:** each card holds one button that says which template it opens (PR #1550).
-- **Tests: permissions of the desktop app:** the test also reads imports with double quotation marks and refuses lists of imports it cannot follow. The settings page shows how an update ended even if that happens while the page opens (PR #1549).
-- **Manuscript view, empty project:** below the first line it now offers two ways to begin: bring your text from Word, Markdown or the clipboard, where every main heading becomes a chapter, or start with a template. Both disappear with the first letter (part of #1434) (PR #1547).
-- **Updating the desktop app from 1.29.12 or older:** on Linux the old version cannot restart itself and shows "Command plugin:process|restart not allowed by ACL". The new version is installed all the same, and your projects stay as they are. Close the app and open it once yourself; from then on it restarts on its own. On Windows it already does. macOS was not tested: if the app does not come back there, do the same (part of #1217) (PR #1546).
-- **Tests: update of the desktop app:** GitHub Actions installs an old package, updates it inside the app and checks that the new version starts by itself with the same project, for deb, AppImage and Windows. No change to the app (PR #1546).
-- **Desktop app, messages about an update:** if the app cannot restart itself, it says that the update is installed and asks you to quit and open the app again. The button does not install a second time (PR #1546).
-- **Desktop app: restart after an update, research files:** the app was not allowed to restart itself, nor to read and write files of the research binder, so adding a picture or PDF there failed. Both work now, and a test compares every such call with the permissions. Everything is stored before an update is installed and again before the restart. If the first one fails, nothing is installed; if the second one fails, the app stays open (PR #1545).
-- **Desktop app, factory reset:** it deleted everything without waiting for the answer to the question. Now it waits (PR #1545).
-- **Manuscript view, details:** "Chapter", "AI help" and "Project" are now three tabs instead of one long row of cards, also on the phone, where they open from below. A suggestion can be discarded, and a check without findings says so in place. The tabs beside the text can be used with the arrow keys. The texts of this panel are corrected in all languages (part of #1434) (PR #1548).
-- **Word files can be imported again:** since a security update of a library every Word import had failed. Headings now become chapters, paragraphs stay apart, and the first line is no longer taken as the title of the project (PR #1544).
-- **Typed letters appear at once:** in long chapters a letter used to become visible one step after the key. Now it is in the very next picture, and only the changed part of the chapter is drawn again (PR #1543).
+## [1.29.13] — 2026-12-26
+
+- **Release status:** 1.29.13 follows 1.29.12. Writing feels immediate in long chapters, the manuscript view is new from top to bottom, and the desktop app restarts by itself after an update. The storage format of your projects does not change.
+- **If you update the desktop app from 1.29.12 or older:** on Linux the old version cannot restart itself and shows "Command plugin:process|restart not allowed by ACL". The new version is installed all the same, and your projects stay as they are. Close the app and open it once yourself; from then on it restarts on its own. On Windows it already does. macOS was not tested: if the app does not come back there, do the same (part of #1217) (PR #1546).
+
+### Added
+
+- **Manuscript view, new layout:** chapters on the left, the text in a column of comfortable width, details on the right. Both sides can be closed, open over the text on a tablet and from below on the phone. The chapter list shows numbers, full titles and words. The navigation shows only its symbols until you need it (part of #1434) (PR #1530, PR #1533, PR #1537, PR #1550).
+- **"Saved", "Saving" or "Not saved":** the word stands above the text, on the phone below the chapter name. After a failed save it stays "Not saved" until your text is really stored, and you can download the text or save again (PR #1539).
 - **Back to where you last wrote:** once that place is out of sight, or in another chapter, a button below the text leads back to it, also after a restart (PR #1542).
-- **Manuscript view, saving:** it now says "Saved", "Saving" or "Not saved", on wide screens above the text and on the phone below the chapter name. After a failed save it stays "Not saved" until your text is really stored, and you can download the text or save again (part of #1434) (PR #1539).
-- **Tests: state of saving:** the browser tests read the state itself, not one English sentence. No change to the app (PR #1541).
-- **Faster typing in long chapters:** the text layer no longer fades on every key, and only the changed words are counted again (PR #1540).
-- **Docs: agent instructions:** the skills and the review guide match the merge and review rules in use. No change to the app (PR #1538).
-- **Hint for a missing logline:** the dashboard now names the place where you add one, "Details" in the manuscript, instead of the old name "inspector" (PR #1536).
-- **Manuscript view on the phone:** the name of the chapter opens the chapter list from below and shows which chapter it is. The short labels "TOC" and "Res" are gone, and the word count no longer covers the text (PR #1537).
-- **Manuscript view, third step:** a chapter with several scenes shows a strip at the edge on wide screens. It tells where you are, shows how long each scene is, and a click goes there. A line with only `***`, `---` or `#` separates two scenes (PR #1534).
-- **Docs: Qt or Tauri:** one page compares a Qt text field with the published app and leaves the decision to the maintainer. No change to the app (PR #1535).
-- **Manuscript view, second step:** the text stands in a column of comfortable width, a long chapter title wraps instead of being cut off, and on wide screens the word count no longer covers the text. A side panel no longer jumps when you start to drag its edge, also in right-to-left languages. The help uses the new names (part of #1434) (PR #1533).
-- **Import into an empty app keeps everything:** a project from a newer version can hold data this version does not know. If nothing was stored yet, the first save dropped it (PR #1531).
+- **Scenes at the edge of the text:** a chapter with several scenes shows a strip on wide screens. It tells where you are and how long each scene is, and a click goes there. A line with only `***`, `---` or `#` separates two scenes (PR #1534).
+- **A start for an empty project:** bring your text from Word, Markdown or the clipboard, where every main heading becomes a chapter, or begin with a template (PR #1547).
+- **AI help has its own tab:** "Chapter", "AI help" and "Project" are three tabs. A suggestion can be discarded, and a check without findings says so (PR #1548).
+- **Encrypted library backup can be restored:** Settings, Data & Backups opens such a backup and brings back one of its projects with text, versions, research files and pictures. Nothing already stored is overwritten. New backups also contain the pictures of characters and worlds (PR #1528).
+- **Corrections for typos, by mouse, finger and keyboard:** rest the cursor in a marked word and the correction appears below it. `Alt+Enter` leads into it, `Escape` leads back. It changes exactly this word, and the cursor stays free (part of #1491) (PR #1554).
+- **One menu per chapter:** the three dots in the chapter list move or delete it, also with the keyboard. Before a chapter with text is deleted, the app says how many words go with it (PR #1551).
+
+### Changed
+
+- **Typing in long chapters:** a letter now appears in the very next picture instead of one step later, and only the changed part of the chapter is drawn and counted again (part of #1348) (PR #1540, PR #1543).
+- **Clear names:** "Navigator" is now "Chapters", "Inspector" is "Details" and "Zen mode" is "Focus". Focus mode also hides the navigation, stays after a restart, and its switch in the settings works (PR #1530, PR #1550).
+- **Phone:** tapping the chapter name opens the chapter list from below, "More" has the search, nothing covers the text any more, and the lower bar takes less room (PR #1537, PR #1550, PR #1553).
+- **Templates:** each card holds one button that says which template it opens (PR #1550).
 - **Language picker on the welcome page:** on wide screens it sits in the corner instead of stretching over the whole window (PR #1531).
-- **Manuscript view, first step:** the chapter list shows numbers, full titles and words, and chapters and details can be closed. On a tablet both open over the text. "Navigator" is now called "Chapters", "Inspector" "Details", "Zen mode" "Focus", and no label is cut off at 1280 pixels any more (part of #1434) (PR #1530).
-- **Docs: v1.29.12 release record:** the evidence record states what was checked before and after publication, and names the known limit of the encrypted library backup. No change to the app (PR #1529).
-- **Encrypted library backup can be restored:** Settings, Data & Backups now opens such a backup and brings back one of its projects with text, versions, research files and pictures. The project gets its own place, so nothing already stored is overwritten, and the text of the open project is kept as a version. New backups also contain the pictures of characters and worlds; until now they were left out without a word (PR #1528).
-- **Logo on the welcome page:** it shows the W with the pen nib instead of the old pencil. This is part of 1.29.12 and listed there (PR #1524).
+- **German says "du" everywhere:** the older texts with "Sie" are changed. Texts of the AI help that were still English are translated into German, Spanish, French and Italian (part of #1484) (PR #1553).
+- **Fewer false marks:** correct words such as "das", "wieder" or "there" are no longer marked as typos (PR #1554).
+
+### Fixed
+
+- **Desktop app, updates:** the app restarts by itself after an update. Everything is stored before the installation and again before the restart; if storing fails, it does not restart and says so. If only the restart fails, it asks you to open the app again, and the button does not install twice (PR #1545, PR #1546, PR #1549).
+- **Desktop app, research files:** adding a picture or PDF to the research binder failed. It works now (PR #1545).
+- **Desktop app, factory reset:** it deleted everything without waiting for the answer to the question. Now it waits (PR #1545).
+- **Word files can be imported again:** every Word import had failed. Headings become chapters, and paragraphs stay apart (PR #1544).
+- **Import into an empty app keeps everything:** a project from a newer version can hold data this version does not know; the first save dropped it (PR #1531).
+- **Hint for a missing logline:** the dashboard names the right place to add one, "Details" in the manuscript (PR #1536).
+- **Messages about saving:** they appear in the language of the app instead of English, and the one about full storage appears once instead of with every save (PR #1551).
+
+### Internal engineering (no change to the app)
+
+- **Update test with real packages:** an older published version updates itself inside the app on Linux and Windows and keeps the project. Another test compares every plugin call of the app with its permissions (PR #1545, PR #1546).
+- **Tests:** the paths that Codecov reported as untested have tests, and the browser tests read the state of saving instead of an English sentence (PR #1541, PR #1552).
+- **Docs:** agent instructions, the comparison of Qt and Tauri, and the record of the 1.29.12 release (PR #1529, PR #1535, PR #1538).
+- **Release preparation:** version numbers, this list and the evidence record for v1.29.13 (PR #1555).
 
 ## [1.29.12] — 2026-12-24
 
