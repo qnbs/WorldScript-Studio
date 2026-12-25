@@ -323,7 +323,11 @@ const updater: DesktopUpdater = {
     const { check } = await import('@tauri-apps/plugin-updater');
     const result = await check();
     if (!result) return null;
-    return { version: result.version, downloadAndInstall: () => result.downloadAndInstall() };
+    return {
+      version: result.version,
+      download: () => result.download(),
+      install: () => result.install(),
+    };
   },
   relaunch: async () => {
     const { relaunch } = await import('@tauri-apps/plugin-process');

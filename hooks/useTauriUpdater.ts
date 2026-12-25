@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppSelector } from '../app/hooks';
 import { sendDesktopNotification } from '../services/desktop/desktopNotifications';
+import {
+  installUpdate,
+  quitAfterUpdate,
+  resultOfInstall,
+  type UpdateResult,
+} from '../services/desktop/installUpdate';
 import { desktopPlatform } from '../services/desktopPlatform';
 import { isTauriRuntime } from '../services/tauriRuntime';
 import { useTranslation } from './useTranslation';
@@ -10,6 +16,38 @@ export type TauriUpdateInfo = {
   currentVersion: string;
   available: boolean;
 };
+
+const textOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Installing an update and quitting after it; both end in a result that the settings page explains. */
+function useInstall() {
+  const [installing, setInstalling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<UpdateResult | null>(resultOfInstall);
+
+  const run = async (action: () => Promise<UpdateResult | null>) => {
+    if (!isTauriRuntime()) return;
+    setInstalling(true);
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await action());
+    } catch (e) {
+      setResult(resultOfInstall());
+      setError(textOf(e));
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return {
+    installing,
+    error,
+    result,
+    installUpdate: () => run(installUpdate),
+    quit: () => run(quitAfterUpdate),
+  };
+}
 
 export function useTauriUpdater(options?: { autoCheck?: boolean }) {
   const autoCheck = options?.autoCheck ?? false;
@@ -26,15 +64,15 @@ export function useTauriUpdater(options?: { autoCheck?: boolean }) {
   );
   const [update, setUpdate] = useState<TauriUpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const install = useInstall();
   // QNBS-v3: last version a notification was sent for, so repeated checks don't re-notify.
   const lastNotifiedVersionRef = useRef<string | null>(null);
 
   const checkForUpdate = useCallback(async () => {
     if (!isTauriRuntime()) return;
     setChecking(true);
-    setError(null);
+    setCheckError(null);
     try {
       // QNBS-v3: routes through desktopPlatform.updater instead of the direct @tauri-apps/plugin-updater/api-app imports it replaced
       const currentVersion = (await desktopPlatform.updater.getAppVersion()) ?? '';
@@ -57,7 +95,7 @@ export function useTauriUpdater(options?: { autoCheck?: boolean }) {
         setUpdate({ version: currentVersion, currentVersion, available: false });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setCheckError(textOf(e));
       setUpdate(null);
     } finally {
       setChecking(false);
@@ -65,33 +103,17 @@ export function useTauriUpdater(options?: { autoCheck?: boolean }) {
     // QNBS-v3: re-check notification-dedup state when the notification preference changes.
   }, [desktopNotificationsEnabled]);
 
-  const installUpdate = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    setInstalling(true);
-    setError(null);
-    try {
-      const pending = await desktopPlatform.updater.check();
-      if (!pending) return;
-      await pending.downloadAndInstall();
-      await desktopPlatform.updater.relaunch();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setInstalling(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (autoCheck && isTauriRuntime()) void checkForUpdate();
+    const isWaitingForRestart = resultOfInstall() !== null;
+    if (autoCheck && !isWaitingForRestart) void checkForUpdate();
   }, [autoCheck, checkForUpdate]);
 
   return {
     isDesktop: isTauriRuntime(),
     update,
     checking,
-    installing,
-    error,
     checkForUpdate,
-    installUpdate,
+    ...install,
+    error: install.error ?? checkError,
   };
 }

@@ -48,6 +48,22 @@
       ]
     },
     {
+      "identifier": "fs:allow-read-file",
+      "allow": [
+        {
+          "path": "$APPDATA/projects/*/binder/*"
+        }
+      ]
+    },
+    {
+      "identifier": "fs:allow-write-file",
+      "allow": [
+        {
+          "path": "$APPDATA/projects/*/binder/*"
+        }
+      ]
+    },
+    {
       "identifier": "fs:allow-mkdir",
       "allow": [
         {
@@ -149,6 +165,7 @@
     "updater:default",
     "notification:default",
     "process:allow-exit",
+    "process:allow-restart",
     "core:tray:default",
     "core:app:allow-default-window-icon",
     "core:window:allow-show",

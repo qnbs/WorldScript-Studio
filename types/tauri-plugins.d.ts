@@ -3,7 +3,8 @@
 declare module '@tauri-apps/plugin-updater' {
   export type Update = {
     version: string;
-    downloadAndInstall(): Promise<void>;
+    download(): Promise<void>;
+    install(): Promise<void>;
   };
   export function check(): Promise<Update | null>;
 }

@@ -39,8 +39,14 @@ vi.mock('../../../services/desktop/desktopNotifications', () => ({
 
 const mockGetVersion = vi.fn().mockResolvedValue('1.0.0');
 const mockCheck = vi.fn();
-const mockDownloadAndInstall = vi.fn().mockResolvedValue(undefined);
+const mockDownload = vi.fn().mockResolvedValue(undefined);
+const mockInstall = vi.fn().mockResolvedValue(undefined);
 const mockRelaunch = vi.fn().mockResolvedValue(undefined);
+const mockQuit = vi.fn().mockResolvedValue(undefined);
+const mockSave = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('../../../app/persistedStateFlush', () => ({ flushPersistedState: () => mockSave() }));
+vi.mock('../../../app/storeRef', () => ({ appStoreRef: { current: { getState: () => ({}) } } }));
 
 vi.mock('../../../services/desktopPlatform', () => ({
   desktopPlatform: {
@@ -49,6 +55,7 @@ vi.mock('../../../services/desktopPlatform', () => ({
       check: (...args: unknown[]) => mockCheck(...args),
       relaunch: (...args: unknown[]) => mockRelaunch(...args),
     },
+    lifecycle: { quit: () => mockQuit() },
   },
 }));
 
@@ -57,6 +64,7 @@ vi.mock('../../../services/desktopPlatform', () => ({
 // ---------------------------------------------------------------------------
 
 import { useTauriUpdater } from '../../../hooks/useTauriUpdater';
+import { forgetInstallForTests } from '../../../services/desktop/installUpdate';
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -65,6 +73,7 @@ import { useTauriUpdater } from '../../../hooks/useTauriUpdater';
 describe('useTauriUpdater', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetInstallForTests();
     mockGetVersion.mockResolvedValue('1.0.0');
     mockIsTauri = false;
     mockDesktopNotificationsEnabled = false;
@@ -103,7 +112,8 @@ describe('useTauriUpdater', () => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
-      downloadAndInstall: mockDownloadAndInstall,
+      download: mockDownload,
+      install: mockInstall,
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
@@ -152,13 +162,15 @@ describe('useTauriUpdater', () => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
-      downloadAndInstall: mockDownloadAndInstall,
+      download: mockDownload,
+      install: mockInstall,
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
       await result.current.installUpdate();
     });
-    expect(mockDownloadAndInstall).toHaveBeenCalled();
+    expect(mockInstall).toHaveBeenCalled();
+    expect(result.current.result).toBe('installed');
     expect(mockRelaunch).toHaveBeenCalled();
   });
 
@@ -166,7 +178,8 @@ describe('useTauriUpdater', () => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
-      downloadAndInstall: mockDownloadAndInstall,
+      download: mockDownload,
+      install: mockInstall,
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
@@ -179,13 +192,34 @@ describe('useTauriUpdater', () => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
-      downloadAndInstall: vi.fn().mockRejectedValueOnce(new Error('Install fail')),
+      download: mockDownload,
+      install: vi.fn().mockRejectedValueOnce(new Error('Install fail')),
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
       await result.current.installUpdate();
     });
     expect(result.current.error).toBe('Install fail');
+  });
+
+  it('keeps an installed update in mind when the settings are opened again', async () => {
+    mockIsTauri = true;
+    mockRelaunch.mockRejectedValueOnce('Command plugin:process|restart not allowed by ACL');
+    mockCheck.mockResolvedValue({ version: '2.0.0', download: mockDownload, install: mockInstall });
+    const first = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    await act(async () => {
+      await first.result.current.installUpdate();
+    });
+    expect(first.result.current.error).toBeNull();
+    first.unmount();
+    mockCheck.mockClear();
+    const second = renderHook(() => useTauriUpdater({ autoCheck: true }));
+    expect(second.result.current.result).toBe('installed');
+    expect(mockCheck).not.toHaveBeenCalled();
+    await act(async () => {
+      await second.result.current.quit();
+    });
+    expect(mockQuit).toHaveBeenCalledOnce();
   });
 
   it('does not call checkForUpdate on mount when autoCheck=false', () => {
@@ -210,7 +244,8 @@ describe('useTauriUpdater', () => {
       mockDesktopNotificationsEnabled = true;
       mockCheck.mockResolvedValueOnce({
         version: '2.0.0',
-        downloadAndInstall: mockDownloadAndInstall,
+        download: mockDownload,
+        install: mockInstall,
       });
       const { result } = renderHook(() => useTauriUpdater());
       await act(async () => {
@@ -232,7 +267,8 @@ describe('useTauriUpdater', () => {
       mockDesktopNotificationsEnabled = true;
       mockCheck.mockResolvedValue({
         version: '2.0.0',
-        downloadAndInstall: mockDownloadAndInstall,
+        download: mockDownload,
+        install: mockInstall,
       });
       const { result } = renderHook(() => useTauriUpdater());
       await act(async () => {
@@ -249,7 +285,8 @@ describe('useTauriUpdater', () => {
       mockDesktopNotificationsEnabled = false;
       mockCheck.mockResolvedValueOnce({
         version: '2.0.0',
-        downloadAndInstall: mockDownloadAndInstall,
+        download: mockDownload,
+        install: mockInstall,
       });
       const { result } = renderHook(() => useTauriUpdater());
       await act(async () => {
