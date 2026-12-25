@@ -4,7 +4,7 @@
  *          stats, proofread, visualize, snapshot history, logline modal.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,24 +106,42 @@ vi.mock('../../../components/ui/DebouncedInput', () => ({
   DebouncedInput: ({
     id,
     value,
+    onDebouncedChange,
     placeholder,
   }: {
     id: string;
     value: string;
+    onDebouncedChange: (value: string) => void;
     placeholder?: string;
-  }) => <input id={id} defaultValue={value} placeholder={placeholder} />,
+  }) => (
+    <input
+      id={id}
+      defaultValue={value}
+      placeholder={placeholder}
+      onChange={(event) => onDebouncedChange(event.target.value)}
+    />
+  ),
 }));
 
 vi.mock('../../../components/ui/DebouncedTextarea', () => ({
   DebouncedTextarea: ({
     id,
     value,
+    onDebouncedChange,
     placeholder,
   }: {
     id: string;
     value: string;
+    onDebouncedChange: (value: string) => void;
     placeholder?: string;
-  }) => <textarea id={id} defaultValue={value} placeholder={placeholder} />,
+  }) => (
+    <textarea
+      id={id}
+      defaultValue={value}
+      placeholder={placeholder}
+      onChange={(event) => onDebouncedChange(event.target.value)}
+    />
+  ),
 }));
 
 // ---------------------------------------------------------------------------
@@ -131,6 +149,7 @@ vi.mock('../../../components/ui/DebouncedTextarea', () => ({
 // ---------------------------------------------------------------------------
 
 import { InspectorPanel } from '../../../components/manuscript/InspectorPanel';
+import { decompressManuscript } from '../../../features/versionControl/versionControlSlice';
 
 function Panel({ start = 'chapter' }: { start?: DetailsTab }) {
   const [detailsTab, setDetailsTab] = useState(start);
@@ -192,6 +211,7 @@ describe('InspectorPanel', () => {
         ['{ArrowRight}', 'chapter'],
         ['{ArrowLeft}', 'project'],
         ['{Home}', 'chapter'],
+        ['x', 'chapter'],
       ] as const) {
         await user.keyboard(key);
         expect(tab(name)).toHaveFocus();
@@ -238,6 +258,17 @@ describe('InspectorPanel', () => {
       });
     });
 
+    it('changes nothing when a version holds no chapter', async () => {
+      vi.mocked(decompressManuscript).mockReturnValueOnce([]);
+      mockActiveSection = CHAPTER;
+      mockVersions = [
+        { id: 'v1', sectionId: 'sec-1', label: 'Empty', timestamp: 0, manuscriptSnapshot: 'x' },
+      ];
+      render(<Panel />);
+      await userEvent.click(screen.getByText('manuscript.sectionHistory.restore'));
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
     it('lists only versions of this chapter and brings one back', async () => {
       const version = { timestamp: Date.UTC(2026, 11, 18), manuscriptSnapshot: 'packed' };
       mockActiveSection = CHAPTER;
@@ -253,6 +284,19 @@ describe('InspectorPanel', () => {
         type: 'project/updateManuscriptSection',
         payload: { id: 'sec-1', changes: { content: 'as it was' } },
       });
+    });
+  });
+
+  it('stores the title and the logline of the book', () => {
+    render(<Panel start="project" />);
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type('dashboard.details.projectTitle', 'Watt');
+    expect(mockDispatch).toHaveBeenLastCalledWith({ type: 'project/updateTitle', payload: 'Watt' });
+    type('dashboard.details.logline', 'Die Flut kommt.');
+    expect(mockDispatch).toHaveBeenLastCalledWith({
+      type: 'project/updateLogline',
+      payload: 'Die Flut kommt.',
     });
   });
 
@@ -318,6 +362,13 @@ describe('InspectorPanel', () => {
       render(<Panel start="ai" />);
       await userEvent.click(screen.getByText('The end is near.'));
       expect(mockSelectLogline).toHaveBeenCalledWith('The end is near.');
+    });
+
+    it('closes the loglines with Escape', () => {
+      mockIsLoglineModalOpen = true;
+      render(<Panel start="ai" />);
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(mockSetIsLoglineModalOpen).toHaveBeenCalledWith(false);
     });
 
     it('says when no logline came back', () => {

@@ -42,6 +42,18 @@ describe('counting words after an edit', () => {
     }
   });
 
+  it('agrees with a full count at both ends and in the middle of a long chapter', () => {
+    const line = 'Um drei Uhr hätte das Watt wieder unter Wasser stehen müssen.\n';
+    const long = line.repeat(400);
+    for (const at of [0, 3, 4096, 12_000, long.length - 4096, long.length]) {
+      const count = createWordCounter();
+      count(long);
+      const edited = `${long.slice(0, at)}Flut und ${long.slice(at)}`;
+      expect(count(edited)).toBe(plain(edited));
+      expect(count(long)).toBe(plain(long));
+    }
+  });
+
   it.each([
     ['joins two words', 'eins zwei', 'einszwei', 1],
     ['splits a word', 'einszwei', 'eins zwei', 2],

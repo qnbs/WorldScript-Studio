@@ -17,7 +17,8 @@ const mocks = vi.hoisted(() => {
   };
 });
 vi.mock('../../../app/persistedStateFlush', () => ({ flushPersistedState: mocks.save }));
-vi.mock('../../../app/storeRef', () => ({ appStoreRef: { current: { getState: () => ({}) } } }));
+const store = vi.hoisted(() => ({ current: { getState: () => ({}) } as object | null }));
+vi.mock('../../../app/storeRef', () => ({ appStoreRef: store }));
 vi.mock('../../../services/desktopPlatform', () => ({
   desktopPlatform: {
     updater: { check: mocks.check, relaunch: mocks.relaunch },
@@ -106,6 +107,17 @@ describe('installing an update', () => {
     mocks.install.mockRejectedValueOnce(new Error('cancelled'));
     await expect(installUpdate()).rejects.toThrow('cancelled');
     await expect(installUpdate()).resolves.toBe('installed');
+  });
+
+  it('installs nothing while there is no project to store', async () => {
+    const { current } = store;
+    store.current = null;
+    try {
+      await expect(installUpdate()).resolves.toBe('unsaved');
+    } finally {
+      store.current = current;
+    }
+    expect(mocks.steps).toEqual([]);
   });
 
   it('does nothing without an update', async () => {

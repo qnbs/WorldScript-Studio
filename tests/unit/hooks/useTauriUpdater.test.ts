@@ -201,12 +201,15 @@ describe('useTauriUpdater', () => {
     expect(result.current.installing).toBe(false);
   });
 
-  it('sets error when installUpdate throws', async () => {
+  it.each([
+    ['an error', new Error('Install fail')],
+    ['a plain text, as the desktop side sends it', 'Install fail'],
+  ])('sets error when installUpdate throws %s', async (_name, failure) => {
     mockIsTauri = true;
     mockCheck.mockResolvedValueOnce({
       version: '2.0.0',
       download: mockDownload,
-      install: vi.fn().mockRejectedValueOnce(new Error('Install fail')),
+      install: vi.fn().mockRejectedValueOnce(failure),
     });
     const { result } = renderHook(() => useTauriUpdater());
     await act(async () => {
