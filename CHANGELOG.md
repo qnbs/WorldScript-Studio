@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Docs: agent instructions:** the skills and the review guide match the merge and review rules in use. No change to the app (PR #1538).
 - **Hint for a missing logline:** the dashboard now names the place where you add one, "Details" in the manuscript, instead of the old name "inspector" (PR #1536).
 - **Manuscript view on the phone:** the name of the chapter opens the chapter list from below and shows which chapter it is. The short labels "TOC" and "Res" are gone, and the word count no longer covers the text (PR #1537).
 - **Manuscript view, third step:** a chapter with several scenes shows a strip at the edge on wide screens. It tells where you are, shows how long each scene is, and a click goes there. A line with only `***`, `---` or `#` separates two scenes (PR #1534).
