@@ -1,6 +1,7 @@
 import type React from 'react';
 import { ActionCreators as UndoAction } from 'redux-undo';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
+import type { RootState } from '../app/store';
 import { ICONS } from '../constants';
 import { selectEnableVoiceSupport } from '../features/featureFlags/featureFlagsSlice';
 import { selectCanRedo, selectCanUndo } from '../features/project/projectSelectors';
@@ -13,6 +14,14 @@ import { CustomIcon, Icon } from './ui/Icon';
 import { SaveStatusIndicator } from './ui/SaveStatusIndicator';
 import { SectionIcon } from './ui/SectionIcon';
 import { Tooltip } from './ui/Tooltip';
+
+/** The manuscript view shows the state of saving beside the chapter, but only when there is a chapter. */
+export function viewShowsSaving(state: RootState, view: View): boolean {
+  return view === 'manuscript' && Boolean(state.project.present?.data?.manuscript?.length);
+}
+
+const SavingNote: React.FC<{ view: View }> = ({ view }) =>
+  useAppSelector((state) => viewShowsSaving(state, view)) ? null : <SaveStatusIndicator />;
 
 interface HeaderProps {
   currentView: View;
@@ -149,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <SaveStatusIndicator />
+        <SavingNote view={currentView} />
 
         <div className="w-px h-6 bg-[var(--sc-border-subtle)] mx-1 hidden sm:block"></div>
 
