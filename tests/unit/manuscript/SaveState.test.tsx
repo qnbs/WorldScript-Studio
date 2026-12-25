@@ -7,6 +7,7 @@ import {
   noteProjectStored,
   resetStoredStateForTests,
 } from '../../../app/storedStateTracker';
+import { viewShowsSaving } from '../../../components/Header';
 import { SaveNotice, SaveWord } from '../../../components/manuscript/SaveState';
 import { noteLoadedProject, noteOutdatedProject } from '../../../services/browserProjectBaseline';
 
@@ -70,6 +71,21 @@ beforeEach(() => {
   noteLoadedProject(null);
 });
 afterEach(() => noteLoadedProject(null));
+
+describe('the note in the header', () => {
+  const withChapters = (count: number) =>
+    ({
+      project: { present: { data: { manuscript: Array.from({ length: count }, () => ({})) } } },
+    }) as unknown as RootState;
+
+  it.each([
+    ['manuscript', 1, true],
+    ['manuscript', 0, false],
+    ['dashboard', 1, false],
+  ] as const)('gives way in %s with %i chapters: %s', (view, chapters, expected) => {
+    expect(viewShowsSaving(withChapters(chapters), view)).toBe(expected);
+  });
+});
 
 describe('state of saving in the manuscript view', () => {
   it('claims nothing while no stored state is known', () => {
