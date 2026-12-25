@@ -96,6 +96,24 @@ const inApp = {
     done({ median: q(0.5), p95: q(0.95), max: times.at(-1), keys: count, sync: mid(sync), shown: mid(shown) });
   })().catch((e) => done('error: ' + e));`,
   style: `const [css] = arguments; let el = document.getElementById('evidence-css'); if (!el) { el = document.createElement('style'); el.id = 'evidence-css'; document.head.append(el); } el.textContent = css; return CSS.supports('content-visibility', 'auto');`,
+  // What single reads cost right after a key, before the next picture.
+  costs: `const [count, done] = arguments; (async () => {
+    const f = document.querySelector('[data-testid=manuscript-editor-textarea]'); const mirror = document.querySelector('[data-testid=manuscript-editor-mirror]');
+    const c = document.createElement('textarea'); c.value = f.value; c.style.cssText = getComputedStyle(f).cssText + ';position:fixed;left:0;top:0;width:' + f.clientWidth + 'px;height:' + f.clientHeight + 'px';
+    document.body.append(c); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const mid = (v) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+    const run = async (el, inApp) => { el.focus(); const at = Math.round(el.value.length / 2); el.setSelectionRange(at, at); await wait(1500); const all = {};
+      const take = (name, work) => { const s = performance.now(); work(); (all[name] ??= []).push(performance.now() - s); };
+      let react = 0; const early = () => { react = performance.now(); }; el.addEventListener('beforeinput', early);
+      let input = 0; const note = () => { input = performance.now(); }; window.addEventListener('input', note, true);
+      for (let i = 0; i < count; i++) { const s = performance.now(); document.execCommand('insertText', false, 'e'); const e = performance.now();
+        (all['command until input event'] ??= []).push(input - s); (all['input event until return'] ??= []).push(e - input);
+        take('read value', () => el.value.length); take('read selection', () => el.selectionStart); take('lay out field', () => el.scrollHeight);
+        if (inApp) { take('read layer text', () => mirror.textContent.length); take('lay out layer', () => mirror.scrollHeight); }
+        await wait(120); }
+      el.removeEventListener('beforeinput', early); window.removeEventListener('input', note, true);
+      return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, mid(v)])); };
+    const app = await run(f, true); const plain = await run(c, false); c.remove(); done({ app, plain });
+  })().catch((e) => done('error: ' + e));`,
   // A plain field with the same text and size, no app code: the floor of this web view.
   bare: `const [count, done] = arguments; (async () => {
     const f = document.querySelector('[data-testid=manuscript-editor-textarea]'); const c = document.createElement('textarea');
@@ -127,6 +145,7 @@ async function diagnose(js, jsLater, sessionId) {
     rows.push({ name, ...(await jsLater(inApp.type, 0.5, 'Größe über Äcker ', 28)) });
   }
   await js(inApp.style, '');
+  console.log('```json\n' + JSON.stringify(await jsLater(inApp.costs, 28), null, 1) + '\n```');
   rows.push({ name: 'plain field, no app', ...(await jsLater(inApp.bare, 28)) });
   const cdp = (cmd, params = {}) =>
     call('POST', `/session/${sessionId}/ms/cdp/execute`, { cmd, params });
