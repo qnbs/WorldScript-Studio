@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from '../../components/Sidebar';
@@ -9,6 +9,15 @@ import { Sidebar } from '../../components/Sidebar';
 
 vi.mock('../../hooks/useTranslation', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
+}));
+
+let zenMode = false;
+vi.mock('../../app/hooks', () => ({
+  useAppSelector: (selector: (s: unknown) => unknown) =>
+    selector({
+      project: { present: { data: { manuscript: [{}] } } },
+      settings: { advancedEditor: { zenMode } },
+    }),
 }));
 
 vi.mock('../../constants', () => ({
@@ -38,6 +47,7 @@ const defaultProps = {
   onNavigate: vi.fn(),
   isSidebarOpen: true,
   setIsSidebarOpen: vi.fn(),
+  onOpenSearch: vi.fn(),
 };
 
 beforeEach(() => {
@@ -51,6 +61,35 @@ beforeEach(() => {
 describe('Sidebar', () => {
   it('renders without throwing', () => {
     expect(() => render(<Sidebar {...defaultProps} />)).not.toThrow();
+  });
+
+  it('is narrow only in the manuscript, and every entry keeps its name', () => {
+    const { container, rerender } = render(<Sidebar {...defaultProps} />);
+    const bar = () => container.querySelector('#sidebar') as HTMLElement;
+    expect(bar()).not.toHaveAttribute('data-narrow');
+    rerender(<Sidebar {...defaultProps} currentView="manuscript" />);
+    expect(bar()).toHaveAttribute('data-narrow');
+    for (const name of ['sidebar.dashboard', 'sidebar.manuscript', 'sidebar.settings']) {
+      expect(within(bar()).getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('is gone in focus mode, but only in the manuscript', () => {
+    zenMode = true;
+    const { container, rerender } = render(<Sidebar {...defaultProps} currentView="manuscript" />);
+    const bar = () => container.querySelector('#sidebar') as HTMLElement;
+    expect(bar()).toHaveAttribute('data-focused');
+    rerender(<Sidebar {...defaultProps} />);
+    expect(bar()).not.toHaveAttribute('data-focused');
+    zenMode = false;
+  });
+
+  it('offers the search in the menu of the phone and closes the menu', () => {
+    const { container } = render(<Sidebar {...defaultProps} />);
+    const menu = within(container.querySelector('#sidebar-mobile') as HTMLElement);
+    fireEvent.click(menu.getByRole('button', { name: 'common.search' }));
+    expect(defaultProps.onOpenSearch).toHaveBeenCalledOnce();
+    expect(defaultProps.setIsSidebarOpen).toHaveBeenCalledWith(false);
   });
 
   it('renders navigation items', () => {

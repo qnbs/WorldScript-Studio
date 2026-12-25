@@ -538,7 +538,7 @@ describe('auto-save project listener', () => {
     const errorNote = notifications.find((n) => n.type === 'error');
     expect(errorNote).toBeTruthy();
     // QNBS-v3 (#553): the generic path's own title must stay unchanged by the new lock-specific branch.
-    expect(errorNote?.title).toBe('Auto-Save Failed');
+    expect(errorNote?.title).toBe('manuscript.save.failed');
   });
 
   // QNBS-v3 (#553): a distinct, truthful notification for lock contention — not the generic "could not be saved to the local database" message, which would falsely suggest a permanent failure rather than another WorldScript instance currently holding the save lock.
@@ -551,9 +551,8 @@ describe('auto-save project listener', () => {
     await vi.advanceTimersByTimeAsync(1500);
     const notifications = store.getState().status.notifications;
     const errorNote = notifications.find((n) => n.type === 'error');
-    expect(errorNote?.title).toBe('Save Delayed');
-    expect(errorNote?.description).toMatch(/another worldscript window/i);
-    expect(errorNote?.description).not.toMatch(/local database/i);
+    expect(errorNote?.title).toBe('manuscript.save.delayed');
+    expect(errorNote?.description).toBe('manuscript.save.delayedHint');
   });
 
   // QNBS-v3 (#553): a stale-writer refusal needs its own localized explanation, and — since it persists until reload — must not re-notify on every later debounce.

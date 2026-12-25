@@ -49,6 +49,7 @@ const ManuscriptViewUI: FC = () => {
 
   return (
     <div className="h-full flex flex-col">
+      <h1 className="sr-only">{t('sidebar.manuscript')}</h1>
       {/* QNBS-v3: render only the layout matching the breakpoint — mounting both ran two
           ManuscriptEditor trees (duplicate voice/window effects) and could leave a mobile drawer
           open over the desktop layout on resize. `md` = 768px, matching the layouts' own CSS. */}
