@@ -61,6 +61,7 @@ import {
 import { statusActions } from './features/status/statusSlice';
 import { useApp } from './hooks/useApp';
 import { useAppearanceBodyClasses } from './hooks/useAppearanceBodyClasses';
+import { useAppFrame } from './hooks/useAppFrame';
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts';
 import { useIdbUnlockStartupGuard } from './hooks/useIdbUnlockStartupGuard';
 import { useNativeNotifications } from './hooks/useNativeNotifications';
@@ -289,6 +290,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
   const appState = useApp({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority });
   const { currentView, handleNavigate, isPortalActive, isInitialLoad, allowInitialMetadataSeed } =
     appState;
+  const frame = useAppFrame(currentView);
   const settings = useAppSelector((state) => state.settings);
   const project = useAppSelector(selectProjectData);
   const featureFlags = useAppSelector(selectFeatureFlags);
@@ -729,9 +731,12 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                 onNavigate={handleNavigate}
                 isSidebarOpen={appState.isSidebarOpen}
                 setIsSidebarOpen={appState.setIsSidebarOpen}
+                onOpenSearch={() => setCommandPaletteOpen(true)}
                 enableLora={featureFlags.enableLoraAdapters}
               />
-              <div className="app-column-mobile flex-1 flex flex-col h-full overflow-hidden pt-16 transition-all duration-300 ease-in-out md:ml-64">
+              <div
+                className={`app-column-mobile flex-1 flex flex-col h-full overflow-hidden transition-all duration-200 ease-in-out ${frame.column}`}
+              >
                 <Header
                   currentView={currentView}
                   setIsSidebarOpen={appState.setIsSidebarOpen}
@@ -746,7 +751,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
                   id="main-content"
                   tabIndex={-1}
                   aria-label={t('common.mainContent')}
-                  className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 scroll-smooth overscroll-none focus-visible:outline-none"
+                  className={`flex-1 overflow-y-auto scroll-smooth overscroll-none focus-visible:outline-none ${frame.main}`}
                 >
                   <ErrorBoundary key={currentView} onReset={() => handleNavigate('dashboard')}>
                     <ViewErrorBoundary viewLabel={t(viewNavigationLabelKey(currentView))}>
