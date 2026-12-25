@@ -23,7 +23,7 @@ const Option: FC<{
   <button
     type="button"
     onClick={onClick}
-    className="pointer-events-auto flex min-h-touch w-full items-start gap-3 rounded-sc-md py-2 text-start hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
+    className="pointer-events-auto flex min-h-touch max-w-full items-start gap-3 rounded-sc-md py-2 text-start hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
   >
     <Icon name={icon} size="md" className="mt-0.5 flex-shrink-0" aria-hidden />
     <span>
