@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { ensureBlankProject, ensureWelcomePortalEntry, waitForMainChrome } from './helpers';
+import {
+  ensureBlankProject,
+  ensureWelcomePortalEntry,
+  savedMark,
+  waitForMainChrome,
+} from './helpers';
 
 const isCI = process.env['CI'] === 'true';
 
@@ -31,9 +36,7 @@ test.describe('WelcomePortal entry precondition (CI-only)', () => {
     await page.goto('/');
     await ensureBlankProject(page);
     // QNBS-v3: waits for the debounced autosave to land so this scenario specifically exercises the full Settings/Factory Reset fallback, which does normalize to English as an implementation detail.
-    await expect(page.getByText(/All changes saved|Alle Änderungen gespeichert/i)).toBeVisible({
-      timeout: 10000,
-    });
+    await expect(savedMark(page)).toBeVisible({ timeout: 10000 });
     await page.reload();
     // QNBS-v3: proves the reload landed in the main shell, not a fresh WelcomePortal, or the assertion below would be vacuous.
     await waitForMainChrome(page);
@@ -48,7 +51,7 @@ test.describe('WelcomePortal entry precondition (CI-only)', () => {
     // QNBS-v3 (cubic): a persisted project reloads straight into the main shell (not the portal), so ensureWelcomePortalEntry below must drive the real Settings -> Factory Reset recovery flow in the applied non-English locale -- on Mobile Chrome (Pixel 5) that flow clicks the [data-tour='nav-more'] mobile "More" button, so this is exactly the scenario that exercises it, not one that skips it.
     await page.goto('/');
     await ensureBlankProject(page);
-    await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 10000 });
+    await expect(savedMark(page)).toBeVisible({ timeout: 10000 });
     await page.addInitScript(() => localStorage.setItem('worldscript-language', 'es'));
     await page.reload();
     await waitForMainChrome(page);
