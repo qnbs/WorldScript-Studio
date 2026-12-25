@@ -639,7 +639,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
       case 'dashboard':
         return <Dashboard onNavigate={handleNavigate} />;
       case 'manuscript':
-        return <ManuscriptView />;
+        return <ManuscriptView onNavigate={handleNavigate} />;
       case 'writer':
         return <WriterView />;
       case 'templates':

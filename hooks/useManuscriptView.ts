@@ -116,11 +116,7 @@ function isProofreadResultStale(
   return stale;
 }
 
-export const useManuscriptView = ({
-  onNavigate: _onNavigate,
-}: {
-  onNavigate: (view: View) => void;
-}) => {
+export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => void }) => {
   const { t, language } = useTranslation();
   const dispatch = useAppDispatch();
   const project = useAppSelector(selectProjectData);
@@ -501,6 +497,7 @@ export const useManuscriptView = ({
 
   return {
     t,
+    onNavigate,
     project,
     manuscript,
     characters,
