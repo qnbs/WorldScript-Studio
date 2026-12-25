@@ -1,0 +1,70 @@
+# Throwaway evidence (#1520), never merged: the update between two published releases, as users have it now.
+name: Published update evidence
+on:
+  push:
+    branches: ['update-test/**']
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  FROM: 1.29.11
+  TO: 1.29.12
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: bash scripts/ci/apt-install.sh webkit2gtk-driver xvfb openbox xdotool imagemagick dbus-x11 libfuse2 libayatana-appindicator3-1 libwebkit2gtk-4.1-0 libgtk-3-0
+      - run: cargo install tauri-driver --locked --version 2.1.0
+      - run: |
+          set -euo pipefail
+          mkdir -p out
+          for v in "$FROM" "$TO"; do gh release download "v$v" --pattern '*_amd64.deb' --pattern '*_amd64.AppImage' --dir "p/$v"; done
+          cat > "$RUNNER_TEMP/walk.sh" <<'EOF'
+          Xvfb :99 -screen 0 1440x900x24 > /dev/null 2>&1 &
+          sleep 2; openbox > /dev/null 2>&1 &
+          tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/driver.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status > /dev/null 2>&1 && break; sleep 1; done
+          failed=0
+          for kind in deb appimage; do
+            case "$kind" in deb) s=_amd64.deb ;; appimage) s=_amd64.AppImage ;; esac
+            rm -rf "$HOME/.local/share/com.worldscript.studio"
+            node scripts/ci/desktop-update/run.mjs --kind "$kind" --expect refused --from "$FROM" --to "$TO" --old "$(ls p/$FROM/*$s)" --new "$(ls p/$TO/*$s)" || failed=1
+            pkill -f worldscript-studio || true
+          done
+          exit "$failed"
+          EOF
+          DISPLAY=:99 LANG=en_US.UTF-8 dbus-run-session -- bash "$RUNNER_TEMP/walk.sh"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: published-linux, path: out/, retention-days: 14 }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($v in $env:FROM, $env:TO) { gh release download "v$v" --pattern '*x64-setup.exe' --dir "p/$v" }
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=9222 --remote-allow-origins=*'
+          }
+          $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').pv
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile driver.zip
+          Expand-Archive driver.zip -DestinationPath driver
+      # Whether the installer brings the app back by itself is the question here.
+      - shell: bash
+        run: |
+          mkdir -p out; ./driver/msedgedriver.exe --port=4444 > out/driver.log 2>&1 &
+          sleep 2; node scripts/ci/desktop-update/run.mjs --kind nsis --expect restart --from "$FROM" --to "$TO" --old "$(ls p/$FROM/*-setup.exe)" --new "$(ls p/$TO/*-setup.exe)"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: published-windows, path: out/, retention-days: 14 }
