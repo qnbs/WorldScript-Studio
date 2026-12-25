@@ -111,8 +111,9 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
     },
   );
 
-  // QNBS-v3: Defer highlight computation so keystroke → textarea updates stay synchronous even for long scenes.
-  const deferredContent = useDeferredValue(activeSection?.content ?? '');
+  // QNBS-v3 (#1348): the visible letters follow in the same frame as the key; only what is computed from the text may come a moment later.
+  const content = activeSection?.content ?? '';
+  const deferredContent = useDeferredValue(content);
 
   // QNBS-v3 (#341): shared with components/ui/Textarea.tsx and ContextPanel.tsx — the raw enum
   // value (e.g. 'custom') is not a valid font-family, and the highlight overlay must render the
@@ -230,7 +231,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   const highlightRef = useRef<HTMLDivElement>(null);
   const prevSectionIdRef = useRef(activeSection?.id);
 
-  // QNBS-v3 (#344): resets both layers to the top on a section switch (stale offset from the previous section); otherwise re-applies the textarea's current scrollTop once deferredContent catches up, since a scroll during the useDeferredValue lag window can clamp the overlay's scrollTop against its then-shorter content.
+  // QNBS-v3 (#344): resets both layers to the top on a section switch (stale offset from the previous section); otherwise re-applies the textarea's current scrollTop, because the field can scroll before the layer has grown with the new text.
   useEffect(() => {
     const sectionChanged = prevSectionIdRef.current !== activeSection?.id;
     prevSectionIdRef.current = activeSection?.id;
@@ -243,11 +244,11 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
         highlightRef.current.scrollTop = 0;
         highlightRef.current.scrollLeft = 0;
       }
-    } else if (deferredContent && editorRef.current && highlightRef.current) {
+    } else if (content && editorRef.current && highlightRef.current) {
       highlightRef.current.scrollTop = editorRef.current.scrollTop;
       highlightRef.current.scrollLeft = editorRef.current.scrollLeft;
     }
-  }, [activeSection?.id, deferredContent, editorRef]);
+  }, [activeSection?.id, content, editorRef]);
 
   if (!activeSection) {
     return (
@@ -312,9 +313,9 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           style={editorStyles}
           aria-hidden="true"
         >
-          {deferredContent && (
+          {content && (
             <EditorHighlightMirror
-              content={deferredContent}
+              content={content}
               characterNames={characterNames}
               worldNames={worldNames}
               typos={currentTypos}

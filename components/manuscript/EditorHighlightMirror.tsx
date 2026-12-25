@@ -124,6 +124,57 @@ function useKeyedParagraphs(content: string): KeyedParagraph[] {
   }, [content]);
 }
 
+type MatchedParagraphs = ReturnType<typeof matchesByParagraph>;
+const NO_MATCHES: MatchedParagraphs = new Map();
+const BLOCK_SIZE = 64;
+
+const isSameList = (a: readonly KeyedParagraph[], b: readonly KeyedParagraph[]) =>
+  a.length === b.length && b.every((paragraph, index) => paragraph === a[index]);
+
+interface Block {
+  number: number;
+  paragraphs: readonly KeyedParagraph[];
+}
+
+/** Cuts the chapter into blocks and keeps every block that did not change as the same object. */
+function useBlocks(paragraphs: readonly KeyedParagraph[]): Block[] {
+  const known = useRef<Block[]>([]);
+  return useMemo(() => {
+    known.current = Array.from(
+      { length: Math.ceil(paragraphs.length / BLOCK_SIZE) },
+      (_, number) => {
+        const part = paragraphs.slice(number * BLOCK_SIZE, (number + 1) * BLOCK_SIZE);
+        const before = known.current[number];
+        return before && isSameList(before.paragraphs, part)
+          ? before
+          : { number, paragraphs: part };
+      },
+    );
+    return known.current;
+  }, [paragraphs]);
+}
+
+interface BlockProps extends HighlightRules {
+  paragraphs: readonly KeyedParagraph[];
+  isLast: boolean;
+  matched: MatchedParagraphs;
+}
+
+/** Only for React: the paragraphs of all blocks stay direct neighbours in the document. */
+const MirrorBlock: FC<BlockProps> = memo(({ paragraphs, isLast, matched, ...rules }) =>
+  paragraphs.map(({ key, text }, index) => (
+    <MirrorParagraph
+      key={key}
+      {...rules}
+      text={text}
+      isLast={isLast && index === paragraphs.length - 1}
+      start={matched.get(key)?.start ?? 0}
+      matches={matched.get(key)?.matches}
+    />
+  )),
+);
+MirrorBlock.displayName = 'MirrorBlock';
+
 interface EditorHighlightMirrorProps extends HighlightRules {
   content: string;
   matches: readonly LanguageToolMatch[];
@@ -136,18 +187,19 @@ interface EditorHighlightMirrorProps extends HighlightRules {
 export const EditorHighlightMirror: FC<EditorHighlightMirrorProps> = memo(
   ({ content, matches, ...rules }) => {
     const paragraphs = useKeyedParagraphs(content);
+    const blocks = useBlocks(paragraphs);
+    const hasMatches = rules.languageToolActive && matches.length > 0;
     const matched = useMemo(
-      () => matchesByParagraph(paragraphs, rules.languageToolActive ? matches : []),
-      [paragraphs, matches, rules.languageToolActive],
+      () => (hasMatches ? matchesByParagraph(paragraphs, matches) : NO_MATCHES),
+      [paragraphs, matches, hasMatches],
     );
-    return paragraphs.map(({ key, text }, index) => (
-      <MirrorParagraph
-        key={key}
+    return blocks.map(({ number, paragraphs: part }) => (
+      <MirrorBlock
+        key={number}
         {...rules}
-        text={text}
-        isLast={index === paragraphs.length - 1}
-        start={matched.get(key)?.start ?? 0}
-        matches={matched.get(key)?.matches}
+        paragraphs={part}
+        isLast={number === blocks.length - 1}
+        matched={matched}
       />
     ));
   },
