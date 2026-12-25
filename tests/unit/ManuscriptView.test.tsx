@@ -37,7 +37,16 @@ const mockProjectData = {
   sceneBoardLayout: {},
 };
 
+const details = { tab: 'chapter' };
+
 const baseContextValue = {
+  get detailsTab() {
+    return details.tab;
+  },
+  setDetailsTab: (tab: string) => {
+    details.tab = tab;
+  },
+  language: 'en',
   t: (k: string) => k,
   project: mockProjectData,
   manuscript: [{ id: 'm1', title: 'Chapter 1', content: 'Hello world.' }],
@@ -148,7 +157,10 @@ describe('ManuscriptView', () => {
     return render(<ManuscriptView onNavigate={vi.fn()} />);
   }
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    details.tab = 'chapter';
+    vi.restoreAllMocks();
+  });
 
   it('renders without throwing', () => {
     expect(() => render(<ManuscriptView onNavigate={vi.fn()} />)).not.toThrow();
@@ -241,6 +253,7 @@ describe('ManuscriptView', () => {
     });
 
     it('leaves the cursor in a field of the details drawer when the project changes', async () => {
+      details.tab = 'project';
       const view = renderAt(820);
       await userEvent.click(button('manuscript.inspector.title'));
       const field = screen
