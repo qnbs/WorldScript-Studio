@@ -15,7 +15,12 @@ import {
 } from './persistenceCoordinator';
 import { saveSettingsOfThisTab } from './settingsSave';
 import type { RootState } from './store';
-import { isProjectEdited, needsNoProjectWrite, noteProjectStored } from './storedStateTracker';
+import {
+  isProjectEdited,
+  needsNoProjectWrite,
+  noteProjectSaveFailed,
+  noteProjectStored,
+} from './storedStateTracker';
 
 /** One queued project save of autosave and flush; `state` is what `enriched` was built from. */
 export async function persistUnlessUnedited(
@@ -26,7 +31,12 @@ export async function persistUnlessUnedited(
   if (needsNoProjectWrite(state)) return;
   // QNBS-v3: the desktop app also writes unedited projects, and those must not start the backup clock.
   const edited = isProjectEdited(state);
-  await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+  try {
+    await persistProjectAutosaveSnapshot(enriched, editorEpoch);
+  } catch (error) {
+    noteProjectSaveFailed();
+    throw error;
+  }
   noteProjectStored(state);
   if (edited) {
     noteProjectEdited(enriched.id);
