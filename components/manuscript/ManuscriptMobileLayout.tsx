@@ -40,8 +40,9 @@ const ChapterButton: FC<{ project: ProjectData; isOpen: boolean; onClick: () => 
         <span className="block truncate text-base font-semibold text-[var(--sc-text-primary)]">
           {activeSection?.title || t('manuscript.navigator.title')}
         </span>
+        {/* One row, so that nothing jumps while saving; two on a narrow phone or after a failure, where both have to stay readable. */}
         {index >= 0 && (
-          <span className="flex gap-x-2 text-xs text-[var(--sc-text-secondary)]">
+          <span className="flex gap-x-2 text-xs text-[var(--sc-text-secondary)] max-[379px]:flex-col has-[[data-state=failed]]:flex-col">
             <span className="truncate">
               {t('manuscript.navigator.position', {
                 number: String(index + 1),
