@@ -37,7 +37,7 @@ editor's **existing overlay + popover** rather than a new rendering layer.
    `languageToolCode`; the feature is **hidden** for unsupported locales (`none`) — verified data, no
    fake promise (notably Turkish, Hebrew, Finnish, Hungarian, Icelandic, Basque, Korean are unsupported).
 4. **Reuse the editor overlay.** The editor already renders an aligned, font-matched overlay with
-   clickable spell-error spans + a suggestion popover. Live underlines map LanguageTool single-word
+   spell-error marks; the hint for the word at the cursor offers the corrections (#1491). Live underlines map LanguageTool single-word
    matches to their exact offset in that overlay; multi-word grammar findings are surfaced by the
    on-demand panel instead of inventing a measured-span overlay.
 
@@ -47,7 +47,7 @@ editor's **existing overlay + popover** rather than a new rendering layer.
   violates the privacy model, adds cost and a network dependency.
 - **Bundle a WASM/JS grammar engine** — rejected for now: large download, narrower language coverage
   than LanguageTool's server, and duplicates the heavy-model concerns we already manage for voice/RAG.
-- **Keep using the AI `grammarCheck` prompt for everything** — rejected as the *primary* path:
+- **Keep using the AI `grammarCheck` prompt for everything** — rejected as the _primary_ path:
   non-deterministic, token-costly, and not a real per-token diagnostics layer (it stays available as a
   separate creative tool).
 - **A new offset-driven underline overlay (full phrase underlines)** — deferred: a larger, riskier

@@ -1,11 +1,10 @@
 {
-  "total": 39,
+  "total": 38,
   "byRule": {
     "lint/suspicious/noExplicitAny": 23,
     "lint/correctness/useExhaustiveDependencies": 5,
     "lint/a11y/useSemanticElements": 5,
     "lint/security/noDangerouslySetInnerHtml": 2,
-    "lint/suspicious/noThenProperty": 1,
     "lint/a11y/useAriaPropsSupportedByRole": 1,
     "lint/correctness/noEmptyPattern": 1,
     "lint/correctness/noConstructorReturn": 1

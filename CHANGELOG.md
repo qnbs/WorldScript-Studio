@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Suggestions for typos can be reached:** rest the cursor in a marked word, by mouse, finger or keyboard, and the correction appears below it. Alt+Enter leads into it, Escape back. It changes exactly this word. Correct words such as "das", "seit", "its" or "there" are no longer marked (part of #1491) (PR #1554).
+- **Scenes:** the strip beside the text marks the scene you are looking at, also when you only scroll (PR #1554).
 - **German texts:** the app says "du" everywhere now. "Zen-Modus" is called "Fokusmodus". Texts of the AI help that were still English are translated in German, Spanish, French and Italian, as well as the settings for local AI in German (part of #1484) (PR #1553).
 - **Phone:** the bar at the bottom is lower, so more of the text can be seen (PR #1553).
 - **Chapter list:** each chapter has one menu to move or delete it, also for the keyboard, and it no longer covers the title. Before a chapter with text is deleted, the app asks and says how many words go with it (PR #1551).

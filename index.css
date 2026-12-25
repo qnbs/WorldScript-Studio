@@ -836,12 +836,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .spell-error {
   text-decoration: underline wavy #ef4444;
   text-decoration-thickness: 1.5px;
-  cursor: pointer;
-  transition: background-color 0.2s;
   text-underline-offset: 3px;
-}
-.spell-error:hover {
-  background-color: rgba(239, 68, 68, 0.15);
 }
 
 /* ── Select Dropdown ───────────────────────────────────── */
