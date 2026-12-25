@@ -200,13 +200,13 @@ export const ManuscriptDesktopLayout: FC<ManuscriptDesktopLayoutProps> = (props)
   const hasColumns = isWide && !isFocusMode;
   return (
     <>
-      <main className="relative flex min-h-0 flex-grow flex-row">
+      <div className="relative flex min-h-0 flex-grow flex-row">
         {hasColumns && chapters.isOpen && (
           <ChapterColumn layout={props.layout} enableBinder={props.enableBinder} />
         )}
         <WritingArea {...props} />
         {hasColumns && details.isOpen && <DetailsColumn layout={props.layout} />}
-      </main>
+      </div>
       {!isWide && <TabletDrawers layout={props.layout} enableBinder={props.enableBinder} />}
     </>
   );

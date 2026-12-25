@@ -898,7 +898,7 @@ select option {
 
 /* ── Mobile bottom tab bar clearance ── */
 :root {
-  --sc-mobile-tab-bar-height: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  --sc-mobile-tab-bar-height: calc(4.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {
