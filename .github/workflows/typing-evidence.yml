@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  MODE: diagnose
+  MODE: ""
 
 concurrency:
   group: typing-evidence-${{ github.run_id }}
@@ -39,8 +39,6 @@ jobs:
         run: bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - name: Build the app
         shell: bash
-        env:
-          READABLE: "1"
         run: bash scripts/evidence/build-apps.sh
       - name: Install tauri-driver 2.1.0
         run: cargo install tauri-driver --locked --version 2.1.0
@@ -122,8 +120,6 @@ jobs:
           cache-on-failure: true
       - name: Build the app
         shell: bash
-        env:
-          READABLE: "1"
         run: bash scripts/evidence/build-apps.sh
       - name: Install tauri-driver 2.1.0
         run: cargo install tauri-driver --locked --version 2.1.0
