@@ -98,7 +98,11 @@ export function useCommandPalette({
   );
 
   const effectiveTheme = useMemo(() => getEffectiveTheme(settings.theme), [settings.theme]);
-  const wordCountApprox = useMemo(() => approximateManuscriptWordCount(project), [project]);
+  const wordCountApprox = useMemo(
+    // QNBS-v3 (#1348): a closed palette shows nothing, and a new count would build all commands again on every word.
+    () => (isOpen ? approximateManuscriptWordCount(project) : 0),
+    [isOpen, project],
+  );
 
   const runtimeDeps = useMemo(
     () => ({
