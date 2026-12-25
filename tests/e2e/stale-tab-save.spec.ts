@@ -2,14 +2,19 @@
  * QNBS-v3 (#480): the browser build has one project slot, shared by all tabs. A tab that loaded an older version must not write over a newer one.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
+import {
+  clickNavItem,
+  ensureBlankProject,
+  savedMark,
+  selectEnglish,
+  waitForSpaReady,
+} from './helpers';
 
 const FIRST = 'Both tabs loaded this sentence.';
 const NEWER = `${FIRST} The first tab added this one.`;
 const OUTDATED = `${FIRST} The second tab does not know the other sentence.`;
 
 const editor = (page: Page) => page.getByTestId('manuscript-editor-textarea').first();
-const saved = (page: Page) => page.getByText(/All changes saved/i);
 
 async function openManuscript(page: Page): Promise<void> {
   await waitForSpaReady(page);
@@ -18,10 +23,12 @@ async function openManuscript(page: Page): Promise<void> {
 }
 
 async function writeAndSave(page: Page, text: string): Promise<void> {
-  // The label of an earlier save stays for two seconds.
-  await expect(saved(page)).toHaveCount(0, { timeout: 15_000 });
+  // The note in the header stays for two seconds after an earlier save. The word beside the chapter changes with the first letter.
+  if ((await page.getByTestId('save-word').count()) === 0) {
+    await expect(savedMark(page)).toHaveCount(0, { timeout: 15_000 });
+  }
   await editor(page).fill(text);
-  await expect(saved(page)).toBeVisible({ timeout: 15_000 });
+  await expect(savedMark(page)).toBeVisible({ timeout: 15_000 });
 }
 
 /** Hiding a tab makes the app store pending edits; Playwright keeps every page visible, so it is simulated. */

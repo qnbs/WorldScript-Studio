@@ -4,7 +4,13 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, type Page, test } from '@playwright/test';
-import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from './helpers';
+import {
+  clickNavItem,
+  ensureBlankProject,
+  savedMark,
+  selectEnglish,
+  waitForSpaReady,
+} from './helpers';
 
 const STORED = 'This sentence is stored.';
 const UNSAVED = ' This one is not stored yet.';
@@ -96,7 +102,7 @@ async function startWithStoredText(page: Page): Promise<void> {
   await openManuscript(page);
   await editor(page).fill(STORED);
   // The reload then proves that the sentence is stored.
-  await expect(page.getByText(/All changes saved/i)).toBeVisible({ timeout: 15_000 });
+  await expect(savedMark(page)).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await waitForSpaReady(page);
   await openManuscript(page);
@@ -282,7 +288,7 @@ test.describe('App update with a second tab', () => {
     });
     await other.bringToFront();
     await editor(other).fill(`${STORED}${UNSAVED} Now it is.`);
-    await expect(other.getByText(/All changes saved/i)).toBeVisible({ timeout: 15_000 });
+    await expect(savedMark(other)).toBeVisible({ timeout: 15_000 });
 
     await page.bringToFront();
     const reloaded = page.waitForEvent('framenavigated', { timeout: 30_000 });
