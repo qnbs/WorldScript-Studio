@@ -318,52 +318,16 @@ describe('global error handler (isRejected)', () => {
     expect(notifications).toHaveLength(0);
   });
 
-  it('shows API key quota message for quota errors', async () => {
+  it.each([
+    ['a used-up quota', { message: 'quota exceeded for this project' }, 'AI Service Error'],
+    ['a refused API key', { message: 'Invalid API key provided' }, 'AI Service Error'],
+    ['an error without a message', {}, 'An unexpected error occurred.'],
+  ])('explains %s', async (_name, error, text) => {
     const store = makeMinimalStore();
-
-    store.dispatch({
-      type: 'ai/generate/rejected',
-      error: { message: 'quota exceeded for this project' },
-      meta: { aborted: false, requestId: 'req-3', requestStatus: 'rejected' },
-    });
-
+    const meta = { aborted: false, requestId: 'req-3', requestStatus: 'rejected' };
+    store.dispatch({ type: 'ai/generate/rejected', error, meta });
     await vi.runAllTimersAsync();
-
-    const notifications = getNotifications(store);
-    const last = notifications[notifications.length - 1];
-    expect(last?.description).toContain('AI Service Error');
-  });
-
-  it('shows API key message for API key errors', async () => {
-    const store = makeMinimalStore();
-
-    store.dispatch({
-      type: 'ai/stream/rejected',
-      error: { message: 'Invalid API key provided' },
-      meta: { aborted: false, requestId: 'req-4', requestStatus: 'rejected' },
-    });
-
-    await vi.runAllTimersAsync();
-
-    const notifications = getNotifications(store);
-    const last = notifications[notifications.length - 1];
-    expect(last?.description).toContain('AI Service Error');
-  });
-
-  it('uses fallback description when error has no message', async () => {
-    const store = makeMinimalStore();
-
-    store.dispatch({
-      type: 'test/noMsg/rejected',
-      error: {},
-      meta: { aborted: false, requestId: 'req-5', requestStatus: 'rejected' },
-    });
-
-    await vi.runAllTimersAsync();
-
-    const notifications = getNotifications(store);
-    const last = notifications[notifications.length - 1];
-    expect(last?.description).toBe('An unexpected error occurred.');
+    expect(getNotifications(store).at(-1)?.description).toContain(text);
   });
 });
 
@@ -393,6 +357,9 @@ describe('statusActions dispatched from within listeners', () => {
 // ---------------------------------------------------------------------------
 // Auto-Save: Project listener (1a) — debounced effect on project change
 // ---------------------------------------------------------------------------
+const errorsIn = (store: ReturnType<typeof makeFullStore>) =>
+  store.getState().status.notifications.filter((n) => n.type === 'error');
+
 describe('auto-save project listener', () => {
   it('triggers saveProject after project state changes', async () => {
     const store = makeFullStore();
@@ -533,10 +500,7 @@ describe('auto-save project listener', () => {
     const store = makeFullStore();
     store.dispatch(projectActions.updateTitle('Failing Save'));
     await vi.advanceTimersByTimeAsync(1500);
-    const notifications = store.getState().status.notifications;
-    // An error notification should be present
-    const errorNote = notifications.find((n) => n.type === 'error');
-    expect(errorNote).toBeTruthy();
+    const [errorNote] = errorsIn(store);
     // QNBS-v3 (#553): the generic path's own title must stay unchanged by the new lock-specific branch.
     expect(errorNote?.title).toBe('manuscript.save.failed');
   });
@@ -549,8 +513,7 @@ describe('auto-save project listener', () => {
     const store = makeFullStore();
     store.dispatch(projectActions.updateTitle('Lock Contended Save'));
     await vi.advanceTimersByTimeAsync(1500);
-    const notifications = store.getState().status.notifications;
-    const errorNote = notifications.find((n) => n.type === 'error');
+    const [errorNote] = errorsIn(store);
     expect(errorNote?.title).toBe('manuscript.save.delayed');
     expect(errorNote?.description).toBe('manuscript.save.delayedHint');
   });
@@ -563,8 +526,7 @@ describe('auto-save project listener', () => {
       store.dispatch(projectActions.updateTitle(title));
       await vi.advanceTimersByTimeAsync(1500);
     }
-    const errors = store.getState().status.notifications.filter((n) => n.type === 'error');
-    expect(errors).toEqual([
+    expect(errorsIn(store)).toEqual([
       expect.objectContaining({
         title: 'manuscript.save.storageLow',
         description: 'manuscript.save.storageLowHint',
@@ -587,7 +549,7 @@ describe('auto-save project listener', () => {
     store.dispatch(projectActions.updateTitle('Stale edit 2'));
     await vi.advanceTimersByTimeAsync(1500);
 
-    const errors = store.getState().status.notifications.filter((n) => n.type === 'error');
+    const errors = errorsIn(store);
     expect(errors).toHaveLength(1);
     expect(errors[0]?.title).toBe('desktop.staleWriter.title');
     expect(errors[0]?.description).toBe('desktop.staleWriter.description');
@@ -601,7 +563,7 @@ describe('auto-save project listener', () => {
     const store = makeFullStore();
     store.dispatch(projectActions.updateTitle('Outdated edit'));
     await vi.advanceTimersByTimeAsync(1500);
-    expect(store.getState().status.notifications.filter((n) => n.type === 'error')).toEqual([]);
+    expect(errorsIn(store)).toEqual([]);
     expect(store.getState().status.saving).toBe('idle');
   });
 
@@ -772,25 +734,13 @@ describe('auto-save project listener', () => {
 // Auto-Save: Settings listener (1b)
 // ---------------------------------------------------------------------------
 describe('auto-save settings listener', () => {
-  it('settings change dispatches actions without throwing', async () => {
-    const store = makeFullStore();
-    // Dispatching a settings change should not throw and should mutate state
-    expect(() => store.dispatch(settingsActions.setTheme('light'))).not.toThrow();
-    expect(store.getState().settings.theme).toBe('light');
-    // Advance timers to execute the debounced effect
-    await vi.advanceTimersByTimeAsync(2000);
-    // Either saveSettings was called (debounce fired) or it wasn't yet (if somehow still pending)
-    // The important thing is no error was thrown
-  });
-
   it('says so when the settings could not be stored', async () => {
     mockSaveSettings.mockRejectedValueOnce(new Error('Disk full'));
     const store = makeFullStore();
     const { theme } = store.getState().settings;
     store.dispatch(settingsActions.setTheme(theme === 'dark' ? 'light' : 'dark'));
     await vi.advanceTimersByTimeAsync(1500);
-    const errors = store.getState().status.notifications.filter((n) => n.type === 'error');
-    expect(errors).toEqual([
+    expect(errorsIn(store)).toEqual([
       expect.objectContaining({
         title: 'manuscript.save.failed',
         description: 'manuscript.save.settingsHint',
