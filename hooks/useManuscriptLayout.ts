@@ -1,6 +1,8 @@
 // QNBS-v3: local layout state of ManuscriptView (tabs, drawers, side panels, focus mode, panel widths), shared by the desktop and phone layouts.
 import { useCallback, useEffect, useState } from 'react';
+import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { useTransientUiStore } from '../app/transientUiStore';
+import { settingsActions } from '../features/settings/settingsSlice';
 import { useMediaQuery } from './useMediaQuery';
 import { useResizablePanels } from './useResizablePanels';
 
@@ -24,6 +26,15 @@ function useSideColumns() {
   };
 }
 
+/** Focus mode is the switch in Settings → Advanced Editor and the command of the same name, so it also stays after a restart. */
+function useFocusMode() {
+  const dispatch = useAppDispatch();
+  const isFocusMode = useAppSelector((state) => state.settings.advancedEditor?.zenMode ?? false);
+  const toggleFocusMode = () =>
+    dispatch(settingsActions.setAdvancedEditor({ zenMode: !isFocusMode }));
+  return { isFocusMode, toggleFocusMode };
+}
+
 export function useManuscriptLayout() {
   const manuscriptResearchSplitOpen = useTransientUiStore((s) => s.manuscriptResearchSplitOpen);
   const setManuscriptResearchSplitOpen = useTransientUiStore(
@@ -33,7 +44,6 @@ export function useManuscriptLayout() {
   const [leftNavTab, setLeftNavTab] = useState<'chapters' | 'binder'>('chapters');
   const [isNavDrawerOpen, setNavDrawerOpen] = useState(false);
   const [isInspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
-  const [isFocusMode, setIsFocusMode] = useState(false);
 
   // QNBS-v3 (#179): the two mobile drawers are mutually exclusive — opening one closes the other.
   // The shared Drawer applies global side effects (body overflow lock + focus restore), so two open at
@@ -88,8 +98,7 @@ export function useManuscriptLayout() {
     setIsNavDrawerOpen,
     isInspectorDrawerOpen,
     setIsInspectorDrawerOpen,
-    isFocusMode,
-    setIsFocusMode,
+    ...useFocusMode(),
     manuscriptResearchSplitOpen,
     setManuscriptResearchSplitOpen,
     ...panels,

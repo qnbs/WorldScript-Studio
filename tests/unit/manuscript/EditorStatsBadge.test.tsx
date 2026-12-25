@@ -13,6 +13,7 @@ vi.mock('../../../app/hooks', () => ({
 
 vi.mock('../../../hooks/useTranslation', () => ({
   useTranslation: () => ({
+    language: 'de',
     t: (key: string, params?: Record<string, string>) =>
       params?.['time'] ? `${key}:${params['time']}` : key,
   }),
@@ -27,6 +28,13 @@ describe('EditorStatsBadge (#818)', () => {
     render(<EditorStatsBadge wordCount={450} readTime={2} />);
     expect(
       screen.getByText('450 common.words · manuscript.inspector.readTimeValue:2'),
+    ).toBeInTheDocument();
+  });
+
+  it('writes large numbers as usual in the language', () => {
+    render(<EditorStatsBadge wordCount={123456} readTime={1050} />);
+    expect(
+      screen.getByText('123.456 common.words · manuscript.inspector.readTimeValue:1.050'),
     ).toBeInTheDocument();
   });
 

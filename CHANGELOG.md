@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Manuscript view, more room for the text:** the navigation shows only its symbols and opens under the mouse or with Tab, and the wide bar at the top is gone; undo and search are in the bar above the text. Focus mode also hides the navigation and stays after a restart, and its switch in the settings works now. On the phone the chapter list shows words, "More" has the search, and the text is no longer covered by two microphones (PR #1550).
+- **Templates:** each card holds one button that says which template it opens (PR #1550).
 - **Manuscript view, empty project:** below the first line it now offers two ways to begin: bring your text from Word, Markdown or the clipboard, where every main heading becomes a chapter, or start with a template. Both disappear with the first letter (part of #1434) (PR #1547).
 - **Updating the desktop app from 1.29.12 or older:** on Linux the old version cannot restart itself and shows "Command plugin:process|restart not allowed by ACL". The new version is installed all the same, and your projects stay as they are. Close the app and open it once yourself; from then on it restarts on its own. On Windows it already does. macOS was not tested: if the app does not come back there, do the same (part of #1217) (PR #1546).
 - **Tests: update of the desktop app:** GitHub Actions installs an old package, updates it inside the app and checks that the new version starts by itself with the same project, for deb, AppImage and Windows. No change to the app (PR #1546).

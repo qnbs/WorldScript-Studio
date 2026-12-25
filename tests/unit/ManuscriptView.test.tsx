@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ManuscriptView } from '../../components/ManuscriptView';
+import { settingsActions } from '../../features/settings/settingsSlice';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -37,6 +38,8 @@ const mockProjectData = {
   sceneBoardLayout: {},
 };
 
+const mockDispatch = vi.fn();
+const mockAdvancedEditor = { zenMode: false };
 const details = { tab: 'chapter' };
 
 const baseContextValue = {
@@ -91,10 +94,15 @@ vi.mock('../../hooks/useManuscriptView', () => ({
 }));
 
 vi.mock('../../app/hooks', () => ({
-  useAppDispatch: vi.fn(() => vi.fn()),
+  useAppDispatch: vi.fn(() => mockDispatch),
   useAppSelector: vi.fn((selector: (s: unknown) => unknown) =>
     selector({
-      settings: { editorFont: 'serif', fontSize: 16, lineSpacing: 1.5 },
+      settings: {
+        editorFont: 'serif',
+        fontSize: 16,
+        lineSpacing: 1.5,
+        advancedEditor: mockAdvancedEditor,
+      },
       featureFlags: {
         enableCompileWizard: false,
         enableManuscriptResearchSplit: false,
@@ -233,13 +241,17 @@ describe('ManuscriptView', () => {
       expect(screen.queryByText('Chapter 1')).toBeNull();
     });
 
-    it('leaves only the text and the way out in focus mode', async () => {
+    it('leaves only the text and the way out in focus mode, which is the switch in the settings', async () => {
+      mockAdvancedEditor.zenMode = true;
       renderAt(1600);
-      await userEvent.click(button('manuscript.zenMode.label'));
       expect(screen.queryByText('Chapter 1')).toBeNull();
       expect(screen.queryByText('manuscript.inspector.charCount')).toBeNull();
+      expect(button('manuscript.zenMode.label')).toHaveAttribute('aria-pressed', 'true');
       await userEvent.click(button('manuscript.zenMode.label'));
-      expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+      expect(mockDispatch).toHaveBeenCalledWith(
+        settingsActions.setAdvancedEditor({ zenMode: false }),
+      );
+      mockAdvancedEditor.zenMode = false;
     });
 
     it('shows the details in place of the chapters where only two columns fit', async () => {
