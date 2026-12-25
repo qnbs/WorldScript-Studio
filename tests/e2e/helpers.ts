@@ -1,6 +1,13 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { FeatureFlagsState } from '../../features/featureFlags/featureFlagsSlice';
+
+/** The sign that everything is stored: the word beside the chapter in the manuscript view, or the note in the header elsewhere. */
+export function savedMark(page: Page): Locator {
+  return page
+    .locator('[data-testid="save-word"][data-state="saved"]')
+    .or(page.getByTestId('save-status').getByRole('status').filter({ hasText: /\S/ }));
+}
 
 // QNBS-v3: clickNavItem — sidebar(page) targets #sidebar which is hidden md:flex; fails on Mobile Chrome (Pixel 5)
 /**
