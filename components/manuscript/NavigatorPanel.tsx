@@ -5,6 +5,7 @@ import React, { useCallback, useId, useRef, useState } from 'react';
 const LARGE_MANUSCRIPT_THRESHOLD = 500;
 
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
+import { countWords as countWordsOf } from '../../services/wordCount';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 
@@ -20,7 +21,7 @@ const wordCounts = new WeakMap<WrittenSection, number>();
 function countWords(section: WrittenSection): number {
   const known = wordCounts.get(section);
   if (known !== undefined) return known;
-  const words = section.content?.match(/\S+/g)?.length ?? 0;
+  const words = countWordsOf(section.content ?? '');
   wordCounts.set(section, words);
   return words;
 }
