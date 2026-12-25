@@ -53,13 +53,15 @@ export function stored(data) {
     .filter((project) => project.title === TITLE);
   if (projects.length !== 1)
     throw new Error(`expected one stored project, found ${projects.length}`);
+  const settings = path.join(data, 'config', 'settings.json');
   const pictures = files(path.join(data, 'images')).map((file) => [
     path.relative(data, file),
     digest(file),
   ]);
   return {
     project: projects[0],
-    settings: JSON.parse(readFileSync(path.join(data, 'config', 'settings.json'), 'utf8')),
+    // The app writes this file only once a setting differs from its default.
+    settings: existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {},
     pictures: Object.fromEntries(pictures),
   };
 }

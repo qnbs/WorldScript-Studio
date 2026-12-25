@@ -71,7 +71,7 @@ function desktopSources() {
   ];
   return files
     .map((file) => ({ file, text: withoutComments(readFileSync(file, 'utf8')) }))
-    .filter(({ text }) => /import\(\s*'@tauri-apps\/|load(Menu|Tray)Builder/.test(text));
+    .filter(({ text }) => /['"]@tauri-apps\/|load(Menu|Tray)Builder/.test(text));
 }
 
 const IMPORT = String.raw`import\(\s*'(@tauri-apps\/[^']+)'\s*\)`;
@@ -115,17 +115,24 @@ const FORMS = [
     ),
 ];
 
+/** Loads the library at once, also in the browser; `import type` only names a type. */
+const STATIC_IMPORT =
+  /^\s*(?:import|export)\s+(?!type\b)(?:[^'";]*?\bfrom\s+)?['"](@tauri-apps\/[^'"]+)['"]/m;
+const unreadable = (specifier) =>
+  new Error(
+    `Cannot read what is taken from ${specifier}: write it as "const { name } = await import(...)".`,
+  );
+
 /** What a file takes from the Tauri libraries, as pairs of module and exported name. */
 export function importedNames(text) {
+  const fixed = STATIC_IMPORT.exec(text);
+  if (fixed) throw unreadable(fixed[1]);
   const found = FORMS.flatMap((form) => form(text));
   const read = new Set(found.flatMap(({ places }) => places));
   const unread = every(IMPORT, text).find(
     (match) => !read.has(match.index) && !text.slice(0, match.index).endsWith('typeof '),
   );
-  if (unread)
-    throw new Error(
-      `Cannot read what is taken from ${unread[1]}: write it as "const { name } = await import(...)".`,
-    );
+  if (unread) throw unreadable(unread[1]);
   return found.flatMap(({ names }) => names);
 }
 

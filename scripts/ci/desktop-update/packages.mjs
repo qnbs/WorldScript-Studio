@@ -47,7 +47,7 @@ const windowsExe = () =>
 
 function windowsProcesses() {
   const list = powershell(
-    'Get-Process worldscript-studio -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.MainModule.FileVersionInfo.ProductVersion)" }',
+    'Get-Process worldscript-studio -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.MainModule.FileVersionInfo.ProductVersion)" }; exit 0',
   );
   return new Map(
     list

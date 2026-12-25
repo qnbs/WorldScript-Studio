@@ -41,8 +41,7 @@ async function end(what: string, action: () => Promise<void>): Promise<void> {
   }
 }
 
-/** Installs the pending update and restarts. Nothing is installed or restarted over unsaved work. */
-export async function installUpdate(): Promise<UpdateResult | null> {
+async function install(): Promise<UpdateResult | null> {
   if (afterInstall) return afterInstall;
   const pending = await desktopPlatform.updater.check();
   if (!pending) return null;
@@ -58,6 +57,18 @@ export async function installUpdate(): Promise<UpdateResult | null> {
   }
   await end('restart', desktopPlatform.updater.relaunch);
   return afterInstall;
+}
+
+// Goes on when the settings page is left; opened again, the page joins it instead of starting a second one.
+let running: Promise<UpdateResult | null> | null = null;
+export const isInstalling = (): boolean => running !== null;
+
+/** Installs the pending update and restarts. Nothing is installed or restarted over unsaved work. */
+export function installUpdate(): Promise<UpdateResult | null> {
+  running ??= install().finally(() => {
+    running = null;
+  });
+  return running;
 }
 
 /** Ends the app after an update, once everything is stored. */

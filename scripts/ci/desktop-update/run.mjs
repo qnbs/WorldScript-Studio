@@ -225,6 +225,7 @@ async function main() {
     await sameProject(await update(page));
   } catch (error) {
     await picture(page, '9-failed').catch(() => {});
+    await page.close();
     throw error;
   }
   report('ok');
