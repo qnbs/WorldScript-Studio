@@ -84,6 +84,26 @@ describe('StartOptions', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('asks for a file, and changes nothing when none is chosen', () => {
+    render(<StartOptions />);
+    openDialog();
+    const input = screen.getByTestId('bring-text-file');
+    const ask = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'manuscript.start.chooseFile' }));
+    expect(ask).toHaveBeenCalledOnce();
+    fireEvent.change(input, { target: { files: [] } });
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('closes with Escape and leaves the project as it is', () => {
+    render(<StartOptions />);
+    openDialog();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('says so when a file cannot be read, and changes nothing', async () => {
     render(<StartOptions />);
     openDialog();

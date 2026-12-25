@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Tests: manuscript view, updates and word counts:** the paths that Codecov reported as untested now have tests, such as names suggested while typing, a copy of the text that cannot be made, and the voice button. No change in the app (PR #1552).
 - **Manuscript view, more room for the text:** the navigation shows only its symbols and opens under the mouse or with Tab, and the wide bar at the top is gone; undo and search are in the bar above the text. Focus mode also hides the navigation and stays after a restart, and its switch in the settings works now. On the phone the chapter list shows words, "More" has the search, and the text is no longer covered by two microphones (PR #1550).
 - **Templates:** each card holds one button that says which template it opens (PR #1550).
 - **Tests: permissions of the desktop app:** the test also reads imports with double quotation marks and refuses lists of imports it cannot follow. The settings page shows how an update ended even if that happens while the page opens (PR #1549).

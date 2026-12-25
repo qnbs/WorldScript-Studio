@@ -173,6 +173,71 @@ describe('handleContentChange', () => {
   });
 });
 
+describe('names suggested while typing', () => {
+  /** The text field as the browser leaves it after typing. */
+  function typed({ text }: { text: string }) {
+    mockState.characters = [
+      { id: 'c1', name: 'Anna' },
+      { id: 'c2', name: 'Bert' },
+    ];
+    mockState.worlds = [{ id: 'w1', name: 'Amrum' }];
+    setManuscript([makeSection('s1', 'Chapter 1', text)]);
+    const { result } = renderHook(() => useManuscriptView({ onNavigate }));
+    const field = document.createElement('textarea');
+    const type = (now: { text: string }) => {
+      field.value = now.text;
+      field.setSelectionRange(now.text.length, now.text.length);
+      act(() => result.current.handleContentChange('s1', now.text));
+    };
+    result.current.editorRef.current = field;
+    type({ text });
+    return { result, field, type };
+  }
+  const names = (result: ReturnType<typeof typed>['result']) =>
+    result.current.mentions.map(({ name, type }) => `${type} ${name}`);
+
+  it('offers characters after @ and places after #', () => {
+    const { result, type } = typed({ text: 'Dort stand @a' });
+    expect(names(result)).toEqual(['character Anna']);
+    expect(result.current.mentionPosition).not.toBeNull();
+    type({ text: 'Dort stand #a' });
+    expect(names(result)).toEqual(['world Amrum']);
+  });
+
+  it.each([
+    { once: 'nobody has that name', text: 'Dort stand @x' },
+    { once: 'only the sign is left', text: 'Dort stand @' },
+    { once: 'the sign is gone', text: 'Dort stand' },
+  ])('offers nothing once $once', ({ text }) => {
+    const { result, type } = typed({ text: 'Dort stand @a' });
+    type({ text });
+    expect(names(result)).toEqual([]);
+  });
+
+  it('puts the chosen name into the text and the cursor behind it', () => {
+    vi.useFakeTimers();
+    try {
+      const { result, field } = typed({ text: 'Dort stand @a' });
+      act(() => result.current.handleMentionSelect({ id: 'c1', name: 'Anna' }));
+      const content = 'Dort stand @Anna ';
+      expect(mockDispatch).toHaveBeenLastCalledWith(
+        projectActions.updateManuscriptSection({ id: 's1', changes: { content } }),
+      );
+      field.value = content;
+      act(() => vi.runAllTimers());
+      expect(field.selectionStart).toBe(content.length);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('changes nothing without a text field', () => {
+    const { result } = renderHook(() => useManuscriptView({ onNavigate }));
+    act(() => result.current.handleMentionSelect({ id: 'c1', name: 'Anna' }));
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // handleTitleChange
 // ---------------------------------------------------------------------------
@@ -217,6 +282,13 @@ describe('handleDeleteSection', () => {
     const { result } = renderHook(() => useManuscriptView({ onNavigate }));
     act(() => result.current.handleDeleteSection('s2'));
     expect(mockDispatch).toHaveBeenCalledWith(projectActions.deleteManuscriptSection('s2'));
+  });
+
+  it('leaves the book alone when the chapter is already gone', () => {
+    setManuscript([makeSection('s1', 'Chapter 1', 'foo'), makeSection('s2', 'Chapter 2', 'bar')]);
+    const { result } = renderHook(() => useManuscriptView({ onNavigate }));
+    act(() => result.current.handleDeleteSection('gone'));
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('moves active section to a neighbour when the active section is deleted', () => {
