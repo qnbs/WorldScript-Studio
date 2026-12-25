@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- release-candidate: v1.29.12 -->
 
 - **Manuscript view, saving:** it now says "Saved", "Saving" or "Not saved", on wide screens above the text and on the phone below the chapter name. After a failed save it stays "Not saved" until your text is really stored, and you can download the text or save again (part of #1434) (PR #1539).
+- **Faster typing in long chapters:** the text layer no longer fades on every key, and only the changed words are counted again (PR #1540).
 - **Docs: agent instructions:** the skills and the review guide match the merge and review rules in use. No change to the app (PR #1538).
 - **Hint for a missing logline:** the dashboard now names the place where you add one, "Details" in the manuscript, instead of the old name "inspector" (PR #1536).
 - **Manuscript view on the phone:** the name of the chapter opens the chapter list from below and shows which chapter it is. The short labels "TOC" and "Res" are gone, and the word count no longer covers the text (PR #1537).
