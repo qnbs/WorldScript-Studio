@@ -62,7 +62,8 @@ themselves (a "wave"). Each wave is handled exactly like the first.
 > only when the finding does not touch runtime correctness, security, privacy, data integrity,
 > migrations, release truth, a governance contract or a required check, and the PR stays truthful
 > without it. Judge the substance, not the severity label. Write the deferred change down in the
-> follow-up, say so in the thread, then resolve the thread.
+> follow-up, say so in the thread, then resolve the thread. A finding deferred this way no longer
+> counts as actionable, in the termination condition above and in the LOW-RISK conditions alike.
 
 ```text
         ┌─────────────────────────────────────────────┐

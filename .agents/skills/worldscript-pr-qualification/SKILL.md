@@ -64,6 +64,8 @@ T=$(gh pr view N --json title --jq .title)
 gh pr merge N --squash --match-head-commit "$H" --subject "$T (#N)"
 ```
 
+With exactly one commit in the PR, make its subject and the PR title identical first: the merge-admission check proves the commit subject in that case.
+
 The repository uses strict up-to-date merges. After each merge, merge `origin/main` into the remaining PRs: keep both CHANGELOG entries, and regenerate README metrics.
 
 ## After the merge (evidence, not assumption)
