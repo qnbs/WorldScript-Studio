@@ -20,6 +20,7 @@ import {
   generateSceneImageThunk,
   proofreadTextThunk,
 } from '../features/project/thunks/writingThunks';
+import { countWords } from '../services/wordCount';
 import type { Character, View, World } from '../types';
 import { useTranslation } from './useTranslation';
 
@@ -77,6 +78,21 @@ const getCursorXY = (input: HTMLTextAreaElement, selectionPoint: number) => {
     height: markerRect.height,
   };
 };
+
+type Mention = (Character & { type: 'character' }) | (World & { type: 'world' });
+
+// QNBS-v3 (#1348): keeps the empty list as it is, because a new one would render the whole view again on every key.
+const withoutMentions = (current: Mention[]): Mention[] => (current.length === 0 ? current : []);
+
+/** The "@name" or "#place" that ends at the cursor. Only the last few letters are read, not the whole chapter. */
+export function mentionBefore(text: string, cursor: number): RegExpMatchArray | null {
+  let start = cursor;
+  while (start > 0 && /[\w\s]/.test(text[start - 1] ?? '')) start -= 1;
+  if (start === 0) return null;
+  const match = text.slice(start - 1, cursor).match(/^([@#])([\w\s]*)$/);
+  if (match) match.index = start - 1;
+  return match;
+}
 
 type ProofreadTarget = { sectionId: string | null; projectIdentity: string | null };
 
@@ -156,9 +172,7 @@ export const useManuscriptView = ({
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
 
   // Mention state
-  const [mentions, setMentions] = useState<
-    ((Character & { type: 'character' }) | (World & { type: 'world' }))[]
-  >([]);
+  const [mentions, setMentions] = useState<Mention[]>([]);
   const [mentionPosition, setMentionPosition] = useState<{ top: number; left: number } | null>(
     null,
   );
@@ -201,7 +215,7 @@ export const useManuscriptView = ({
   const activeSectionStats = useMemo(() => {
     if (!activeSection) return { wordCount: 0, charCount: 0, readTime: 0 };
     const content = activeSection.content || '';
-    const wordCount = content.match(/\S+/g)?.length || 0;
+    const wordCount = countWords(content);
     const charCount = content.length;
     const readTime = Math.ceil(wordCount / 225); // Average reading speed 225 wpm
     return { wordCount, charCount, readTime };
@@ -214,19 +228,18 @@ export const useManuscriptView = ({
       // Mention logic
       if (editorRef.current) {
         const cursor = editorRef.current.selectionStart;
-        const textBeforeCursor = content.substring(0, cursor);
-        const mentionMatch = textBeforeCursor.match(/([@#])([\w\s]*)$/);
+        const mentionMatch = mentionBefore(content, cursor);
 
         if (mentionMatch) {
           const [_, symbol, query] = mentionMatch;
           const queryText = query ?? '';
           if (!queryText) {
-            setMentions([]);
+            setMentions(withoutMentions);
             return;
           }
           const normalizedQuery = queryText.toLowerCase();
 
-          const suggestions: ((Character & { type: 'character' }) | (World & { type: 'world' }))[] =
+          const suggestions: Mention[] =
             symbol === '@'
               ? characters
                   .filter((c) => c.name.toLowerCase().startsWith(normalizedQuery))
@@ -240,10 +253,10 @@ export const useManuscriptView = ({
             const { top, left, height } = getCursorXY(editorRef.current, cursor);
             setMentionPosition({ top: top + height, left: left });
           } else {
-            setMentions([]);
+            setMentions(withoutMentions);
           }
         } else {
-          setMentions([]);
+          setMentions(withoutMentions);
         }
       }
     },
@@ -287,7 +300,7 @@ export const useManuscriptView = ({
     const textBeforeCursor = content.substring(0, cursor);
     const textAfterCursor = content.substring(cursor);
 
-    const mentionMatch = textBeforeCursor.match(/([@#])([\w\s]*)$/);
+    const mentionMatch = mentionBefore(content, cursor);
     if (mentionMatch) {
       const startIndex = mentionMatch.index || 0;
       const newText =
@@ -304,7 +317,7 @@ export const useManuscriptView = ({
         }
       }, 0);
     }
-    setMentions([]);
+    setMentions(withoutMentions);
   };
 
   const handleDragSort = useCallback(() => {
