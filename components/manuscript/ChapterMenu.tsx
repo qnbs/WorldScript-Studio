@@ -188,7 +188,7 @@ export const ChapterMenu = memo<ChapterMenuProps>(({ className, t, ...chapter })
         onKeyDown={(event) => {
           if (isOpen && closesMenu(event)) close();
         }}
-        className="flex size-11 items-center justify-center rounded-sc-md text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-overlay)] hover:text-[var(--sc-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] md:pointer-fine:size-7"
+        className="flex min-h-touch min-w-touch items-center justify-center rounded-sc-md text-[var(--sc-text-secondary)] hover:bg-[var(--sc-surface-overlay)] hover:text-[var(--sc-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)]"
       >
         <Icon name="ellipsis-horizontal" size="sm" aria-hidden />
       </button>

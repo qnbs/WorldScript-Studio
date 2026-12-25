@@ -212,12 +212,15 @@ async function notifyError(
 
 let isStorageLowTold = false;
 
-/** Once is enough: this is checked before every save. Saving does not wait for the message. */
+/** Shown once is enough: this is checked before every save. Saving does not wait for the message. */
 function tellOnceStorageIsLow(dispatch: NotifyDispatch): void {
   if (isStorageLowTold) return;
   isStorageLowTold = true;
   notifyError(dispatch, 'manuscript.save.storageLow', 'manuscript.save.storageLowHint').catch(
-    (error: unknown) => logger.warn('Storage warning could not be shown:', error),
+    (error: unknown) => {
+      isStorageLowTold = false;
+      logger.warn('Storage warning could not be shown:', error);
+    },
   );
 }
 

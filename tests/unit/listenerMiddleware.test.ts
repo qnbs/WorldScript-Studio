@@ -194,9 +194,11 @@ vi.mock('../../services/desktop/desktopNotifications', () => ({
 }));
 
 // QNBS-v3: the middleware-safe static i18n accessor is also dynamically imported by the same listener; mocked with deterministic English strings since jsdom has no network access.
+const translations = vi.hoisted(() => ({ canBeLoaded: true }));
 vi.mock('../../services/i18n/staticTranslate', () => ({
   getCurrentLanguage: () => 'en',
   getStaticTranslation: (key: string, _lang: string, replacements?: Record<string, string>) => {
+    if (!translations.canBeLoaded) return Promise.reject(new Error('offline'));
     if (key === 'desktop.notify.proforgeStageReadyTitle')
       return Promise.resolve('ProForge Pipeline');
     if (key === 'desktop.notify.proforgeStageReadyBody') {
@@ -519,10 +521,11 @@ describe('auto-save project listener', () => {
   });
 
   it('warns once that storage is running out, and saves all the same', async () => {
-    mockCheckStorageHealth.mockResolvedValueOnce({ ok: false, warning: 'low' });
-    mockCheckStorageHealth.mockResolvedValueOnce({ ok: false, warning: 'low' });
     const store = makeFullStore();
-    for (const title of ['One', 'Two']) {
+    // The first warning cannot be shown, so the next save tries again.
+    for (const title of ['One', 'Two', 'Three']) {
+      translations.canBeLoaded = title !== 'One';
+      mockCheckStorageHealth.mockResolvedValueOnce({ ok: false, warning: 'low' });
       store.dispatch(projectActions.updateTitle(title));
       await vi.advanceTimersByTimeAsync(1500);
     }
@@ -533,7 +536,7 @@ describe('auto-save project listener', () => {
       }),
     ]);
     expect(mockPersistProjectAutosaveSnapshot).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: 'Two' }),
+      expect.objectContaining({ title: 'Three' }),
       expect.anything(),
     );
   });

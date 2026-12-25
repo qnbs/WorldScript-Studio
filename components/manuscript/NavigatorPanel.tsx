@@ -74,7 +74,7 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
           <span className="min-w-0 break-words hyphens-auto">{section.title}</span>
         </div>
         {/* QNBS-v3: with a mouse the menu takes the place of the word count, so neither ever covers the title. */}
-        <span className="flex flex-shrink-0 items-start self-start md:pointer-fine:relative">
+        <span className="flex flex-shrink-0 items-start self-start md:pointer-fine:relative md:pointer-fine:min-w-7 md:pointer-fine:justify-end">
           <span
             id={wordsId}
             className="pt-0.5 text-xs tabular-nums text-[var(--sc-text-muted)] transition-opacity md:pointer-fine:group-hover:opacity-0 md:pointer-fine:group-focus-within:opacity-0 md:pointer-fine:group-has-aria-expanded:opacity-0"
@@ -87,7 +87,7 @@ const NavigatorItem: FC<NavigatorItemProps> = React.memo(
             index={index}
             words={words}
             t={t}
-            className="relative z-10 -my-2 -me-2 ms-1 md:pointer-fine:absolute md:pointer-fine:-end-1 md:pointer-fine:-top-1 md:pointer-fine:m-0 md:pointer-fine:opacity-0 md:pointer-fine:transition-opacity md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100 md:pointer-fine:group-has-aria-expanded:opacity-100"
+            className="relative z-10 -my-2 -me-2 ms-1 md:pointer-fine:absolute md:pointer-fine:-end-2.5 md:pointer-fine:-top-2 md:pointer-fine:m-0 md:pointer-fine:opacity-0 md:pointer-fine:transition-opacity md:pointer-fine:group-hover:opacity-100 md:pointer-fine:group-focus-within:opacity-100 md:pointer-fine:group-has-aria-expanded:opacity-100"
           />
         </span>
       </div>
