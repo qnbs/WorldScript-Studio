@@ -1,27 +1,16 @@
 import type React from 'react';
-import { ActionCreators as UndoAction } from 'redux-undo';
-import { useAppDispatch, useAppSelector } from '../app/hooks';
-import type { RootState } from '../app/store';
 import { ICONS } from '../constants';
-import { selectEnableVoiceSupport } from '../features/featureFlags/featureFlagsSlice';
-import { selectCanRedo, selectCanUndo } from '../features/project/projectSelectors';
+import { useIsWriting } from '../hooks/useAppFrame';
 import { useTranslation } from '../hooks/useTranslation';
-import { useVoice } from '../hooks/useVoice';
 import { viewNavigationLabelKey } from '../services/viewNavigationLabels';
 import type { View } from '../types';
+import { UndoRedo } from './UndoRedo';
 // QNBS-v3: the shared icon wrapper keeps action glyphs decorative and ref-safe.
 import { CustomIcon, Icon } from './ui/Icon';
 import { SaveStatusIndicator } from './ui/SaveStatusIndicator';
 import { SectionIcon } from './ui/SectionIcon';
 import { Tooltip } from './ui/Tooltip';
-
-/** The manuscript view shows the state of saving beside the chapter, but only when there is a chapter. */
-export function viewShowsSaving(state: RootState, view: View): boolean {
-  return view === 'manuscript' && Boolean(state.project.present?.data?.manuscript?.length);
-}
-
-const SavingNote: React.FC<{ view: View }> = ({ view }) =>
-  useAppSelector((state) => viewShowsSaving(state, view)) ? null : <SaveStatusIndicator />;
+import { VoiceControlButton } from './VoiceControlButton';
 
 interface HeaderProps {
   currentView: View;
@@ -30,31 +19,13 @@ interface HeaderProps {
   onOpenPalette: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+const HeaderBar: React.FC<HeaderProps> = ({
   currentView,
   setIsSidebarOpen,
   isSidebarOpen,
   onOpenPalette,
 }) => {
   const { t } = useTranslation();
-  const dispatch = useAppDispatch();
-  const canUndo = useAppSelector(selectCanUndo);
-  const canRedo = useAppSelector(selectCanRedo);
-  const voiceEnabled = useAppSelector(selectEnableVoiceSupport);
-  const { startListening, stopListening, isListening } = useVoice();
-
-  const handleUndo = () => {
-    if (canUndo) {
-      dispatch(UndoAction.undo());
-    }
-  };
-
-  const handleRedo = () => {
-    if (canRedo) {
-      dispatch(UndoAction.redo());
-    }
-  };
-
   const pageTitle = t(viewNavigationLabelKey(currentView));
 
   return (
@@ -131,66 +102,18 @@ export const Header: React.FC<HeaderProps> = ({
           <Icon name="search" size="lg" aria-hidden="true" />
         </button>
 
-        {/* Voice Control Button — only shown when voice is enabled in feature flags */}
-        {voiceEnabled && (
-          <button
-            type="button"
-            id="voice-control-button"
-            className={`sm:hidden p-2 ${isListening ? 'text-[var(--sc-danger-fg)]' : 'text-[var(--sc-text-secondary)]'} hover:text-[var(--sc-text-primary)]`}
-            aria-label={t('voice.control')}
-            aria-pressed={isListening}
-            onClick={() => {
-              if (isListening) {
-                stopListening();
-              } else {
-                startListening();
-              }
-            }}
-          >
-            <CustomIcon className="w-6 h-6" aria-hidden="true">
-              {/* QNBS-v3: Heroicons microphone icon — replaces incorrect bookmark-shaped placeholder */}
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"
-              />
-            </CustomIcon>
-          </button>
-        )}
+        <VoiceControlButton />
 
-        <SavingNote view={currentView} />
+        <SaveStatusIndicator />
 
         <div className="w-px h-6 bg-[var(--sc-border-subtle)] mx-1 hidden sm:block"></div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={!canUndo}
-            className="p-2 rounded-lg text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            aria-label={t('common.undo')}
-            title={t('common.undo')}
-          >
-            {/* QNBS-v3: the undo button's accessible name comes from its label, not its glyph. */}
-            <CustomIcon className="w-5 h-5" aria-hidden="true">
-              {ICONS.UNDO}
-            </CustomIcon>
-          </button>
-          <button
-            type="button"
-            onClick={handleRedo}
-            disabled={!canRedo}
-            className="p-2 rounded-lg text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)] disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            aria-label={t('common.redo')}
-            title={t('common.redo')}
-          >
-            {/* QNBS-v3: the redo button's accessible name comes from its label, not its glyph. */}
-            <CustomIcon className="w-5 h-5" aria-hidden="true">
-              {ICONS.REDO}
-            </CustomIcon>
-          </button>
-        </div>
+        <UndoRedo />
       </div>
     </header>
   );
 };
+
+/** The bar at the top of the app. The manuscript has a bar of its own. */
+export const Header: React.FC<HeaderProps> = (props) =>
+  useIsWriting(props.currentView) ? null : <HeaderBar {...props} />;
