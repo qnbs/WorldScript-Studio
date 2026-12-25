@@ -6,6 +6,7 @@ import { EditorHighlightMirror } from '../../../components/manuscript/EditorHigh
 import {
   type KeyedParagraph,
   keyParagraphs,
+  matchesInBlock,
 } from '../../../components/manuscript/mirrorParagraphs';
 import type { LanguageToolMatch } from '../../../services/languageToolService';
 
@@ -177,6 +178,14 @@ describe('keyParagraphs', () => {
       expect(paragraphs.map(({ text }) => text)).toEqual(texts);
       expect(new Set(keys(paragraphs)).size).toBe(texts.length);
     }
+  });
+
+  it('leaves blocks without a match alone while matches exist elsewhere', () => {
+    const [first, second] = [[{ key: 1, text: 'teh' }], [{ key: 2, text: 'end' }]];
+    const matched = new Map([[1, { start: 0, matches: [] }]]);
+    expect(matchesInBlock(first, matched)).toBe(matched);
+    expect(matchesInBlock(second, matched)).toBe(matchesInBlock(second, new Map(matched)));
+    expect(matchesInBlock(second, matched).size).toBe(0);
   });
 
   it('shows exactly the text of a long chapter after edits at the borders of its blocks', () => {

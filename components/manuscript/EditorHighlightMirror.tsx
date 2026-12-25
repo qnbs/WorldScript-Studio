@@ -1,7 +1,14 @@
 import type { FC, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { memo, useMemo, useRef } from 'react';
 import type { LanguageToolMatch } from '../../services/languageToolService';
-import { type KeyedParagraph, keyParagraphs, matchesByParagraph } from './mirrorParagraphs';
+import {
+  type KeyedParagraph,
+  keyParagraphs,
+  type MatchedParagraphs,
+  matchesByParagraph,
+  matchesInBlock,
+  NO_MATCHES,
+} from './mirrorParagraphs';
 
 export type SpellErrorHandler = (
   event: MouseEvent,
@@ -124,8 +131,6 @@ function useKeyedParagraphs(content: string): KeyedParagraph[] {
   }, [content]);
 }
 
-type MatchedParagraphs = ReturnType<typeof matchesByParagraph>;
-const NO_MATCHES: MatchedParagraphs = new Map();
 const BLOCK_SIZE = 64;
 
 const isSameList = (a: readonly KeyedParagraph[], b: readonly KeyedParagraph[]) =>
@@ -199,7 +204,7 @@ export const EditorHighlightMirror: FC<EditorHighlightMirrorProps> = memo(
         {...rules}
         paragraphs={part}
         isLast={number === blocks.length - 1}
-        matched={matched}
+        matched={matchesInBlock(part, matched)}
       />
     ));
   },
