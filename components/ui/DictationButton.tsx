@@ -6,10 +6,15 @@ import { Icon } from './Icon';
 
 interface DictationButtonProps {
   targetRef: RefObject<HTMLTextAreaElement | null>;
+  /** Where the button is; without it, it floats in the lower corner of the field. */
+  className?: string;
 }
 
 // QNBS-v3 (#341/#344): extracted from Textarea.tsx's default-variant mic button so overlay consumers (ContextPanel, ManuscriptEditor) can render it as a sibling instead of losing dictation entirely.
-export const DictationButton: FC<DictationButtonProps> = ({ targetRef }) => {
+const FLOATING =
+  'absolute right-3 bottom-3 z-20 rounded-full shadow-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]/80';
+
+export const DictationButton: FC<DictationButtonProps> = ({ targetRef, className = FLOATING }) => {
   const { isSupported, isListening, transcript, toggleListening, setTranscript } =
     useSpeechRecognition();
   const { t } = useTranslation();
@@ -40,10 +45,10 @@ export const DictationButton: FC<DictationButtonProps> = ({ targetRef }) => {
     <button
       type="button"
       onClick={toggleListening}
-      className={`absolute right-3 bottom-3 p-2 rounded-full transition-all duration-sc-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--sc-ring-focus)] z-20 ${
+      className={`inline-flex items-center justify-center p-2 transition-all duration-sc-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--sc-ring-focus)] ${className} ${
         isListening
-          ? 'text-[var(--sc-danger-fg)] bg-[var(--sc-danger-bg)] animate-pulse shadow-[0_0_0_4px_var(--sc-danger-fg)] scale-110'
-          : 'text-[var(--sc-text-muted)] bg-[var(--sc-surface-raised)]/80 hover:text-[var(--sc-text-primary)] hover:bg-[var(--glass-bg-hover)] shadow-sm border border-[var(--sc-border-subtle)]'
+          ? 'text-[var(--sc-danger-fg)] bg-[var(--sc-danger-bg)] animate-pulse shadow-[0_0_0_4px_var(--sc-danger-fg)] scale-110 rounded-full'
+          : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] hover:bg-[var(--glass-bg-hover)]'
       }`}
       title={t('common.dictation.title')}
       aria-label={isListening ? t('common.dictation.stop') : t('common.dictation.start')}
