@@ -7,6 +7,7 @@ import { projectActions } from '../features/project/projectSlice';
 import { useManuscriptLayout } from '../hooks/useManuscriptLayout';
 import { useManuscriptView } from '../hooks/useManuscriptView';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import type { View } from '../types';
 import { ManuscriptDesktopLayout } from './manuscript/ManuscriptDesktopLayout';
 import { ManuscriptMobileLayout } from './manuscript/ManuscriptMobileLayout';
 import { EmptyState } from './ui/EmptyState';
@@ -60,9 +61,8 @@ const ManuscriptViewUI: FC = () => {
   );
 };
 
-export const ManuscriptView: React.FC = () => {
-  // The useManuscriptView hook requires an onNavigate prop. Since this view does not navigate, passing an empty function.
-  const contextValue = useManuscriptView({ onNavigate: () => {} });
+export const ManuscriptView: React.FC<{ onNavigate: (view: View) => void }> = ({ onNavigate }) => {
+  const contextValue = useManuscriptView({ onNavigate });
   return (
     <ManuscriptViewContext.Provider value={contextValue}>
       <ManuscriptViewUI />

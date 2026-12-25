@@ -16,6 +16,7 @@ import { ChapterTitle } from './ChapterTitle';
 import { EditorHighlightMirror } from './EditorHighlightMirror';
 import { EditorStatsBadge } from './EditorStatsBadge';
 import { SceneStrip } from './SceneStrip';
+import { StartOptions } from './StartOptions';
 
 /** On the phone the names open as a sheet at the bottom. */
 const MENTION_SHEET: React.CSSProperties = {
@@ -334,6 +335,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
             />
           )}
         </div>
+        {activeSectionStats.wordCount === 0 && <StartOptions className={column} />}
         <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
         <DictationButton targetRef={editorRef} />
       </div>

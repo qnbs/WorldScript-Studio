@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Manuscript view, empty project:** below the first line it now offers two ways to begin: bring your text from Word, Markdown or the clipboard, where every main heading becomes a chapter, or start with a template. Both disappear with the first letter (part of #1434) (PR #1547).
 - **Desktop app: restart after an update, research files:** the app was not allowed to restart itself, nor to read and write files of the research binder, so adding a picture or PDF there failed. Both work now, and a test compares every such call with the permissions. Everything is stored before an update is installed and before the restart; if that fails, nothing is installed (PR #1545).
 - **Desktop app, factory reset:** it deleted everything without waiting for the answer to the question. Now it waits (PR #1545).
 - **Word files can be imported again:** since a security update of a library every Word import had failed. Headings now become chapters, paragraphs stay apart, and the first line is no longer taken as the title of the project (PR #1544).
