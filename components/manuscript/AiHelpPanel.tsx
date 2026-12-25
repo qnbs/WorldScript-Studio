@@ -23,7 +23,9 @@ const Help: FC<{
       className="flex min-h-touch w-full items-start gap-3 rounded-sc-md px-3 py-2.5 text-start transition-colors hover:bg-[var(--sc-surface-overlay)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] disabled:cursor-not-allowed disabled:hover:bg-transparent"
     >
       {isBusy ? (
-        <Spinner className="mt-0.5 size-5 flex-shrink-0" />
+        <span aria-hidden="true" className="mt-0.5 flex-shrink-0">
+          <Spinner className="size-5" />
+        </span>
       ) : (
         <Icon
           name={icon}
@@ -100,7 +102,7 @@ const LoglineDialog: FC = () => {
     >
       {isAiLoading && (
         <div className="flex min-h-[200px] flex-col items-center justify-center">
-          <Spinner className="w-8 h-8" />
+          <Spinner className="w-8 h-8" label={t('dashboard.loglineModal.loading')} />
           <p className="mt-4 text-[var(--sc-text-secondary)]">
             {t('dashboard.loglineModal.loading')}
           </p>

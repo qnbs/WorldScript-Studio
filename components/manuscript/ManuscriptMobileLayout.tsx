@@ -1,4 +1,4 @@
-// QNBS-v3: the phone layout: the chapter name opens the list from below, and the details do too. From tablet width up see ManuscriptDesktopLayout.
+// QNBS-v3: the phone layout: the chapter name opens the list from below, details open from the side. From tablet width up see ManuscriptDesktopLayout.
 import type { FC } from 'react';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import type { ProjectData } from '../../features/project/projectState';
@@ -105,9 +105,9 @@ export const ManuscriptMobileLayout: FC<ManuscriptMobileLayoutProps> = ({
         isOpen={isInspectorDrawerOpen}
         onClose={() => setIsInspectorDrawerOpen(false)}
         title={t('manuscript.inspector.title')}
-        position="bottom"
+        position="right"
       >
-        {isInspectorDrawerOpen && <InspectorPanel layout={layout} />}
+        {isInspectorDrawerOpen && <InspectorPanel />}
       </Drawer>
     </>
   );

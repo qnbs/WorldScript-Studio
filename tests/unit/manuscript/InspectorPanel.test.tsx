@@ -6,7 +6,7 @@
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -68,9 +68,16 @@ let mockProofreadSuggestions: Array<{ original: string; suggestion: string; expl
   [];
 let mockSceneImagePreviewUrl: string | null = null;
 
+type DetailsTab = 'chapter' | 'ai' | 'project';
+const DetailsTabContext = createContext<{
+  detailsTab: DetailsTab;
+  setDetailsTab: (tab: DetailsTab) => void;
+}>({ detailsTab: 'chapter', setDetailsTab: () => {} });
+
 vi.mock('../../../contexts/ManuscriptViewContext', () => ({
   useManuscriptViewContext: () => ({
     t: (k: string, args?: Record<string, string>) => (args ? `${k}:${JSON.stringify(args)}` : k),
+    ...useContext(DetailsTabContext),
     language: 'de',
     project: { title: 'My Novel', logline: 'A great story.' },
     manuscript: [{ id: 'sec-1', title: 'Chapter 1', content: 'content' }],
@@ -125,11 +132,13 @@ vi.mock('../../../components/ui/DebouncedTextarea', () => ({
 
 import { InspectorPanel } from '../../../components/manuscript/InspectorPanel';
 
-type DetailsTab = 'chapter' | 'ai' | 'project';
-
 function Panel({ start = 'chapter' }: { start?: DetailsTab }) {
   const [detailsTab, setDetailsTab] = useState(start);
-  return <InspectorPanel layout={{ detailsTab, setDetailsTab }} />;
+  return (
+    <DetailsTabContext value={{ detailsTab, setDetailsTab }}>
+      <InspectorPanel />
+    </DetailsTabContext>
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -144,6 +144,7 @@ export const useManuscriptView = ({
   const [isLoglineModalOpen, setIsLoglineModalOpen] = useState(false);
   const [loglineSuggestions, setLoglineSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<'chapter' | 'ai' | 'project'>('chapter');
   const [isProofreading, setIsProofreading] = useState(false);
   const [isProofread, setIsProofread] = useState(false);
   const [proofreadSuggestions, setProofreadSuggestions] = useState<
@@ -542,6 +543,8 @@ export const useManuscriptView = ({
     mentionPosition,
     handleMentionSelect,
     editorRef,
+    detailsTab,
+    setDetailsTab,
     // Proofreading
     isProofreading,
     handleProofread,

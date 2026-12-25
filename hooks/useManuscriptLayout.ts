@@ -31,7 +31,6 @@ export function useManuscriptLayout() {
   );
 
   const [leftNavTab, setLeftNavTab] = useState<'chapters' | 'binder'>('chapters');
-  const [detailsTab, setDetailsTab] = useState<'chapter' | 'ai' | 'project'>('chapter');
   const [isNavDrawerOpen, setNavDrawerOpen] = useState(false);
   const [isInspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState(false);
@@ -85,8 +84,6 @@ export function useManuscriptLayout() {
     details,
     leftNavTab,
     setLeftNavTab,
-    detailsTab,
-    setDetailsTab,
     isNavDrawerOpen,
     setIsNavDrawerOpen,
     isInspectorDrawerOpen,

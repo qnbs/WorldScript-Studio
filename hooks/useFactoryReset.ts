@@ -14,7 +14,8 @@ interface Options {
  */
 export function useFactoryReset({ t, setBusy, setError }: Options): () => Promise<void> {
   return useCallback(async () => {
-    if (!window.confirm(t('settings.data.dangerZone.factoryReset.modalWarning'))) return;
+    // QNBS-v3: in the desktop app confirm() answers with a promise; without await, everything was deleted before the answer.
+    if (!(await window.confirm(t('settings.data.dangerZone.factoryReset.modalWarning')))) return;
     setBusy(true);
     setError('');
     try {
