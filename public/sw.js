@@ -6,7 +6,7 @@
 // ============================================================
 
 // QNBS-v3: version bump auto-synced from package.json by scripts/sync-sw-version.mjs — every cache name below contains it, so this alone invalidates all prior caches on next activate.
-const APP_VERSION   = '1.29.12';
+const APP_VERSION   = '1.29.13';
 
 // VitePWA (injectManifest) replaces self.__WB_MANIFEST at build time with the full hashed asset
 // list. In dev / standalone mode the array is empty and only the minimal shell URLs are precached.

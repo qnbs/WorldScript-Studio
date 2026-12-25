@@ -1,6 +1,6 @@
 [package]
 name = "worldscript-studio"
-version = "1.29.12"
+version = "1.29.13"
 description = "AI-powered creative writing and world-building application"
 authors = ["QNBS"]
 license = "MIT"
