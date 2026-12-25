@@ -69,7 +69,11 @@ describe('installing an update', () => {
     failSave(time);
     await expect(installUpdate()).resolves.toBe('unsaved');
     expect(mocks.steps).toEqual(steps);
+    // A settings page that opens just now can still say why nothing was installed.
+    expect(resultOfInstall()).toBe('unsaved');
+    const next = installUpdate();
     expect(resultOfInstall()).toBeNull();
+    await expect(next).resolves.toBe('installed');
   });
 
   it('does not restart when saving fails after installing', async () => {

@@ -48,6 +48,15 @@ const mockSave = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../../app/persistedStateFlush', () => ({ flushPersistedState: () => mockSave() }));
 vi.mock('../../../app/storeRef', () => ({ appStoreRef: { current: { getState: () => ({}) } } }));
 
+vi.mock('../../../services/desktop/installUpdate', async (original) => {
+  const real = await original<typeof import('../../../services/desktop/installUpdate')>();
+  return {
+    ...real,
+    isInstalling: vi.fn(real.isInstalling),
+    resultOfInstall: vi.fn(real.resultOfInstall),
+  };
+});
+
 vi.mock('../../../services/desktopPlatform', () => ({
   desktopPlatform: {
     updater: {
@@ -64,7 +73,11 @@ vi.mock('../../../services/desktopPlatform', () => ({
 // ---------------------------------------------------------------------------
 
 import { useTauriUpdater } from '../../../hooks/useTauriUpdater';
-import { forgetInstallForTests } from '../../../services/desktop/installUpdate';
+import {
+  forgetInstallForTests,
+  isInstalling,
+  resultOfInstall,
+} from '../../../services/desktop/installUpdate';
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -221,6 +234,15 @@ describe('useTauriUpdater', () => {
     await vi.waitFor(() => expect(second.result.current.result).toBe('installed'));
     expect(mockDownload).toHaveBeenCalledOnce();
     expect(second.result.current.installing).toBe(false);
+  });
+
+  it('shows the result of an installation that ends while the settings are opening', () => {
+    mockIsTauri = true;
+    vi.mocked(isInstalling).mockReturnValueOnce(true);
+    vi.mocked(resultOfInstall).mockReturnValueOnce(null).mockReturnValueOnce('installed');
+    const { result } = renderHook(() => useTauriUpdater());
+    expect(result.current.installing).toBe(false);
+    expect(result.current.result).toBe('installed');
   });
 
   it('keeps an installed update in mind when the settings are opened again', async () => {
