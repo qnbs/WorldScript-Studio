@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "Þjálfa nýtt millistykki",
   "lora.wizard.training.inProgress": "Þjálfun í gangi... Þetta getur tekið 30–90 mínútur.",
   "lora.wizard.training.ready": "Smelltu á Next til að hefja þjálfun með völdum stillingum.",
+  "manuscript.backToWritingPlace": "Aftur þangað sem þú skrifaðir síðast",
   "manuscript.addSection": "Nýr kafli",
   "manuscript.binder.addFolder": "Mappa",
   "manuscript.binder.addLink": "Bæta við veftengli",

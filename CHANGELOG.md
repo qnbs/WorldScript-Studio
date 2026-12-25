@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.12 -->
 
+- **Back to where you last wrote:** once that place is out of sight, or in another chapter, a button below the text leads back to it, also after a restart (PR #1542).
 - **Manuscript view, saving:** it now says "Saved", "Saving" or "Not saved", on wide screens above the text and on the phone below the chapter name. After a failed save it stays "Not saved" until your text is really stored, and you can download the text or save again (part of #1434) (PR #1539).
 - **Tests: state of saving:** the browser tests read the state itself, not one English sentence. No change to the app (PR #1541).
 - **Faster typing in long chapters:** the text layer no longer fades on every key, and only the changed words are counted again (PR #1540).

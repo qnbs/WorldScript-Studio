@@ -1414,6 +1414,7 @@
   "lora.wizard.trainNew": "新しいアダプターをトレーニングする",
   "lora.wizard.training.inProgress": "トレーニングが進行中です…これには 30 ～ 90 分かかる場合があります。",
   "lora.wizard.training.ready": "Click 次へ to begin training with your selected settings.",
+  "manuscript.backToWritingPlace": "最後に書いた場所に戻る",
   "manuscript.addSection": "新しい章",
   "manuscript.binder.addFolder": "フォルダ",
   "manuscript.binder.addLink": "追加 web link",

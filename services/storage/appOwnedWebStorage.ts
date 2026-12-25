@@ -4,6 +4,7 @@ const APP_OWNED_LOCAL_STORAGE_KEYS = new Set([
   'worldscript-theme',
   'worldscript-language',
   'worldscript-last-view',
+  'worldscript-writing-places',
   'worldscript-dashboard-onboarding-dismissed',
   'worldscript-book-preview-prefs',
   'worldscript-lora',

@@ -1,14 +1,16 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { useTranslation } from '../../hooks/useTranslation';
 
 interface EditorStatsBadgeProps {
   wordCount: number;
   readTime: number;
+  /** Shown next to the numbers. */
+  children?: ReactNode;
 }
 
 /** Word count and reading time in a line below the text; each part follows its Settings → Advanced Editor toggle (#818). */
-export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTime }) => {
+export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTime, children }) => {
   const { t } = useTranslation();
   const editor = useAppSelector((state) => state.settings.advancedEditor);
   const parts: string[] = [];
@@ -16,10 +18,11 @@ export const EditorStatsBadge: FC<EditorStatsBadgeProps> = ({ wordCount, readTim
   if (editor?.readingTime ?? true) {
     parts.push(t('manuscript.inspector.readTimeValue', { time: String(readTime) }));
   }
-  if (parts.length === 0) return null;
+  if (parts.length === 0 && !children) return null;
   return (
-    <div className="flex-shrink-0 border-t border-[var(--sc-border-subtle)] px-3 py-2 text-center text-xs tabular-nums text-[var(--sc-text-secondary)] md:py-2.5">
-      {parts.join(' · ')}
+    <div className="flex flex-shrink-0 flex-wrap items-center justify-center gap-x-4 border-t border-[var(--sc-border-subtle)] px-3 text-xs tabular-nums text-[var(--sc-text-secondary)] empty:hidden">
+      {parts.length > 0 && <span className="py-2 md:py-2.5">{parts.join(' · ')}</span>}
+      {children}
     </div>
   );
 };

@@ -1414,6 +1414,7 @@
   "lora.errors.insufficientVram": "Không đủ VRAM cho preset này. Preset này yêu cầu {{required}} GB.",
   "lora.errors.trainingFailed": "Huấn luyện thất bại: {{message}}",
   "lora.errors.cloudBlocked": "Các mô hình lưu trữ đám mây không thể được sử dụng để huấn luyện. Chọn một mô hình cục bộ.",
+  "manuscript.backToWritingPlace": "Quay lại chỗ viết gần nhất",
   "manuscript.navigator.position": "Chương {{number}} trên {{total}}",
   "manuscript.navigator.title": "Chương",
   "manuscript.inspector.title": "Chi tiết",

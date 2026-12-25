@@ -19,8 +19,8 @@
   <img src="https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite&logoColor=white" alt="Vite 8">
   <img src="https://img.shields.io/badge/TypeScript-tsgo_native_preview-3178C6?logo=typescript&logoColor=white" alt="TypeScript native preview (tsgo)">
   <img src="https://img.shields.io/badge/Desktop-Tauri_2-FFC131?logo=tauri&logoColor=black" alt="Tauri 2">
-  <img src="https://img.shields.io/badge/i18n-20_locales_%2F_3049_keys-0EA5E9" alt="20 locales — 3049 keys">
-  <img src="https://img.shields.io/badge/Tests-9786%2B_%2F_743_files-22C55E" alt="9786+ tests / 743 files">
+  <img src="https://img.shields.io/badge/i18n-20_locales_%2F_3050_keys-0EA5E9" alt="20 locales — 3050 keys">
+  <img src="https://img.shields.io/badge/Tests-9797%2B_%2F_744_files-22C55E" alt="9797+ tests / 744 files">
   <img src="https://img.shields.io/codecov/c/github/qnbs/WorldScript-Studio?logo=codecov&label=Coverage" alt="Codecov Coverage">
   <img src="https://img.shields.io/github/actions/workflow/status/qnbs/WorldScript-Studio/.github/workflows/ci.yml?branch=main&logo=github&label=CI" alt="CI status">
   <img src="https://img.shields.io/badge/License-MIT-22C55E" alt="MIT License">
@@ -698,7 +698,7 @@ Signaling endpoints are configurable; self-hosting guidance is documented in the
 
 ## Internationalization
 
-Shipped UI locales with **3049 i18n keys** across **20 locales**:
+Shipped UI locales with **3050 i18n keys** across **20 locales**:
 
 - German (`de`)
 - English (`en`)
@@ -853,8 +853,8 @@ The normal web PR pipeline is not the complete native release qualification surf
 | PDF                  | jsPDF                                                    | PDF generation                                                 |
 | DOCX                 | `docx` + JSZip                                           | Word-compatible export                                         |
 | PWA                  | Service Worker + Web App Manifest                        | Offline shell/installability                                   |
-| i18n                 | Custom React i18n context                                | 3049 keys × 20 locales                                         |
-| Testing              | Vitest 5.x (9786+ tests / 743 files) + Playwright        | Unit/integration/E2E                                           |
+| i18n                 | Custom React i18n context                                | 3050 keys × 20 locales                                         |
+| Testing              | Vitest 5.x (9797+ tests / 744 files) + Playwright        | Unit/integration/E2E                                           |
 | Quality              | Biome + tsgo + CodeQL/security tooling                   | Static and CI gates                                            |
 | Desktop              | Tauri 2                                                  | Current native shell                                           |
 
@@ -932,7 +932,7 @@ WorldScript-Studio/
 ├── locales/                 # Source locale trees
 ├── public/                  # PWA assets, manifest, SW, runtime locale bundles
 ├── tests/
-│   ├── unit/                # Vitest unit tests (the 9786+ total also includes components/ and packages/*/tests; tests/e2e is excluded)
+│   ├── unit/                # Vitest unit tests (the 9797+ total also includes components/ and packages/*/tests; tests/e2e is excluded)
 │   └── e2e/                 # Playwright
 ├── docs/                    # Canonical product/engineering documentation + ADRs
 ├── src-tauri/               # Tauri v2 desktop shell / Rust
@@ -1080,8 +1080,8 @@ Raw bundle-budget ceilings (KB per uncompressed asset): entry **2500 KB**, vendo
 
 Current source-synchronized README metrics:
 
-- **9786+ unit tests** across **743 test files**
-- i18n: **3049 keys × 20 locales**
+- **9797+ unit tests** across **744 test files**
+- i18n: **3050 keys × 20 locales**
 
 CI remains authoritative for actual pass/fail and live coverage.
 
