@@ -7,6 +7,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { useVoiceDictation } from '../../hooks/useVoiceDictation';
 import { resolveEditorFontFamily } from '../../services/editorTypography';
 import type { LanguageToolMatch } from '../../services/languageToolService';
+import type { Settings } from '../../types';
 import { InlineAnnotationLayer } from '../copilot/InlineAnnotationLayer';
 import { DictationButton } from '../ui/DictationButton';
 import { Icon } from '../ui/Icon';
@@ -111,6 +112,18 @@ function useLayerFollowsField(
   return { layerRef, handleScroll };
 }
 
+/** The visible letters need exactly the font of the field below them, as in ui/Textarea.tsx (#341). */
+function layerStyle(settings: Settings, dir: 'ltr' | 'rtl'): React.CSSProperties {
+  const { editorFont, customFont, fontSize, lineSpacing } = settings;
+  return {
+    fontFamily: resolveEditorFontFamily(editorFont, dir, customFont?.name),
+    fontSize: `${fontSize}px`,
+    lineHeight: lineSpacing,
+    whiteSpace: 'pre-wrap',
+    wordWrap: 'break-word',
+  };
+}
+
 export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFocusMode }) => {
   const {
     t,
@@ -152,22 +165,6 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
   // QNBS-v3 (#1348): the visible letters follow in the same frame as the key; only what is computed from the text may come a moment later.
   const content = activeSection?.content ?? '';
   const deferredContent = useDeferredValue(content);
-
-  // QNBS-v3 (#341): shared with components/ui/Textarea.tsx and ContextPanel.tsx — the raw enum
-  // value (e.g. 'custom') is not a valid font-family, and the highlight overlay must render the
-  // exact same stack as the textarea so glyphs stay aligned.
-  const editorFontFamily = resolveEditorFontFamily(
-    settings.editorFont,
-    dir,
-    settings.customFont?.name,
-  );
-  const editorStyles: React.CSSProperties = {
-    fontFamily: editorFontFamily,
-    fontSize: `${settings.fontSize}px`,
-    lineHeight: settings.lineSpacing,
-    whiteSpace: 'pre-wrap',
-    wordWrap: 'break-word',
-  };
 
   const currentTypos = language === 'de' ? TYPOS_DE : TYPOS_EN;
 
@@ -320,7 +317,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
           data-testid="manuscript-editor-mirror"
           dir={dir}
           className={`absolute inset-0 pt-2 pb-24 leading-relaxed pointer-events-none overflow-auto ${column}`}
-          style={editorStyles}
+          style={layerStyle(settings, dir)}
           aria-hidden="true"
         >
           {content && (
@@ -335,7 +332,7 @@ export const ManuscriptEditor: FC<{ isFocusMode: boolean }> = React.memo(({ isFo
             />
           )}
         </div>
-        {activeSectionStats.wordCount === 0 && <StartOptions className={column} />}
+        <StartOptions className={column} />
         <SceneStrip content={deferredContent} mirrorRef={highlightRef} />
         <DictationButton targetRef={editorRef} />
       </div>
