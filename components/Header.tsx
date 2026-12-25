@@ -20,6 +20,9 @@ export function viewShowsSaving(state: RootState, view: View): boolean {
   return view === 'manuscript' && Boolean(state.project.present?.data?.manuscript?.length);
 }
 
+const SavingNote: React.FC<{ view: View }> = ({ view }) =>
+  useAppSelector((state) => viewShowsSaving(state, view)) ? null : <SaveStatusIndicator />;
+
 interface HeaderProps {
   currentView: View;
   setIsSidebarOpen: (isOpen: boolean) => void;
@@ -37,7 +40,6 @@ export const Header: React.FC<HeaderProps> = ({
   const dispatch = useAppDispatch();
   const canUndo = useAppSelector(selectCanUndo);
   const canRedo = useAppSelector(selectCanRedo);
-  const showsSavingItself = useAppSelector((state) => viewShowsSaving(state, currentView));
   const voiceEnabled = useAppSelector(selectEnableVoiceSupport);
   const { startListening, stopListening, isListening } = useVoice();
 
@@ -156,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        {!showsSavingItself && <SaveStatusIndicator />}
+        <SavingNote view={currentView} />
 
         <div className="w-px h-6 bg-[var(--sc-border-subtle)] mx-1 hidden sm:block"></div>
 

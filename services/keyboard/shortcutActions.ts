@@ -113,6 +113,17 @@ function notifyManualSaveFailed(dispatch: AppDispatch, translate: I18nTranslate)
   );
 }
 
+/** Stores, and remembers how it ended, so that the manuscript view can say so. */
+async function storeAndNote(state: RootState, store: () => Promise<unknown>): Promise<void> {
+  try {
+    await store();
+  } catch (error) {
+    noteProjectSaveFailed();
+    throw error;
+  }
+  noteProjectStored(state);
+}
+
 async function flushProjectSave(
   dispatch: AppDispatch,
   getState: () => RootState,
@@ -146,15 +157,9 @@ async function flushProjectSave(
       },
     };
     // QNBS-v3 (#553): manual saves share the same generation-fenced authority as autosave, so a delayed shortcut cannot bypass canonical admission or race a newer snapshot; superseded flushes still clear their transient UI state.
-    const result = await projectPersistenceCoordinator.enqueue(async () => {
-      try {
-        await persistProjectAutosaveSnapshot(enriched, editorEpoch);
-      } catch (error) {
-        noteProjectSaveFailed();
-        throw error;
-      }
-      noteProjectStored(state);
-    });
+    const result = await projectPersistenceCoordinator.enqueue(() =>
+      storeAndNote(state, () => persistProjectAutosaveSnapshot(enriched, editorEpoch)),
+    );
     if (result.superseded) {
       dispatch(statusActions.setSavingStatus('idle'));
       return;
