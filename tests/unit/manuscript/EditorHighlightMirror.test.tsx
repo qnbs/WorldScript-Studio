@@ -178,4 +178,24 @@ describe('keyParagraphs', () => {
       expect(new Set(keys(paragraphs)).size).toBe(texts.length);
     }
   });
+
+  it('shows exactly the text of a long chapter after edits at the borders of its blocks', () => {
+    let lines = Array.from({ length: 200 }, (_, i) => `Absatz ${i}`);
+    const view = mount({ content: lines.join('\n') });
+    const edits: ((current: string[]) => string[])[] = [
+      (l) => l.with(63, 'Größe am Ende des ersten Blocks'),
+      (l) => l.with(64, 'Größe am Anfang des zweiten'),
+      (l) => l.toSpliced(64, 0, '', 'neu', ''),
+      (l) => l.toSpliced(0, 70),
+      (l) => l.toSpliced(l.length, 0, ...Array.from({ length: 130 }, (_, i) => `Anhang ${i}`)),
+      (l) => l.slice(0, 64),
+      () => ['nur noch eine Zeile'],
+    ];
+    for (const edit of edits) {
+      lines = edit(lines);
+      view.update({ content: lines.join('\n') });
+      expect(view.paragraphs().map((p) => p.textContent?.replace(/\n$/, ''))).toEqual(lines);
+      expect(view.container.textContent).toBe(lines.join('\n'));
+    }
+  });
 });

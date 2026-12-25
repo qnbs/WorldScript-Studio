@@ -5,10 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const dispatch = vi.fn();
 vi.mock('../../app/hooks', () => ({
   useAppDispatch: () => dispatch,
+  useAppSelector: (select: (state: unknown) => unknown) => select({}),
+}));
+
+vi.mock('../../features/project/projectSelectors', () => ({
+  selectProjectData: () => blankProject,
 }));
 
 import { projectActions } from '../../features/project/projectSlice';
 import {
+  ProjectBootstrap,
   shouldRunProjectBootstrap,
   useProjectBootstrapEffect,
 } from '../../hooks/useProjectBootstrapEffect';
@@ -16,7 +22,10 @@ import {
 const blankProject = { title: '', logline: '', manuscript: [] };
 const t = (key: string) => key;
 
+let hasSeeded = { current: false };
+
 beforeEach(() => {
+  hasSeeded = { current: false };
   dispatch.mockClear();
 });
 
@@ -90,6 +99,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: true,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -104,6 +114,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -125,6 +136,7 @@ describe('useProjectBootstrapEffect', () => {
           isInitialLoad: false,
           isPortalActive: false,
           isI18nReady: true,
+          hasSeeded,
           t,
         }),
       { initialProps: { project: blankProject } },
@@ -136,6 +148,21 @@ describe('useProjectBootstrapEffect', () => {
     rerender({ project: { ...blankProject } });
     expect(dispatch).not.toHaveBeenCalledWith(projectActions.updateTitle(expect.anything()));
     expect(dispatch).not.toHaveBeenCalledWith(projectActions.updateLogline(expect.anything()));
+  });
+
+  it('does not fill a project again after the welcome portal was open in between (#1348)', () => {
+    const props = {
+      app: { allowInitialMetadataSeed: true, isInitialLoad: false, isPortalActive: false },
+      isI18nReady: true,
+      hasSeeded,
+      t,
+    };
+    renderHook(() => ProjectBootstrap(props)).unmount();
+    expect(dispatch).toHaveBeenCalledWith(projectActions.updateTitle('initialProject.title'));
+
+    dispatch.mockClear();
+    renderHook(() => ProjectBootstrap(props));
+    expect(dispatch).not.toHaveBeenCalledWith(projectActions.updateTitle(expect.anything()));
   });
 
   it('dispatches nothing for a project that already has real content', () => {
@@ -150,6 +177,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -164,6 +192,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: true,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -178,6 +207,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -196,6 +226,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );
@@ -217,6 +248,7 @@ describe('useProjectBootstrapEffect', () => {
         isInitialLoad: false,
         isPortalActive: false,
         isI18nReady: true,
+        hasSeeded,
         t,
       }),
     );

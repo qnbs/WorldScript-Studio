@@ -18,7 +18,7 @@ function opening(text: string): string {
   return `${line.slice(0, line.lastIndexOf(' ', OPENING_LENGTH) + 1 || OPENING_LENGTH).trimEnd()}…`;
 }
 
-// QNBS-v3 (#1348): one counter for each place in the order, so that typing in one scene does not count the others again.
+// QNBS-v3 (#1348): one counter for each part between two breaks, so that typing in one scene does not count the others again.
 const counters: ReturnType<typeof createWordCounter>[] = [];
 
 function wordsOf(text: string, place: number): number {
@@ -29,9 +29,11 @@ function wordsOf(text: string, place: number): number {
 /** The scenes of a chapter, in order. Parts without a word are left out. */
 export function splitScenes(content: string): Scene[] {
   const scenes: Scene[] = [];
+  let part = 0;
   const add = (from: number, to: number) => {
     const text = content.slice(from, to);
-    const words = wordsOf(text, scenes.length);
+    const words = wordsOf(text, part);
+    part += 1;
     if (words === 0) return;
     scenes.push({ start: from + text.search(/\S/), words, opening: opening(text) });
   };
