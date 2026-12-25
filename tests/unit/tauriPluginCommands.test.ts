@@ -61,6 +61,7 @@ describe('what a file takes from the libraries', () => {
     'import("@tauri-apps/plugin-process").then(run);',
     "const [process] = await Promise.all([import('@tauri-apps/plugin-process')]);",
     "const [{ a }] = await Promise.all([import('./own'), import('@tauri-apps/plugin-process')]);",
+    "const [{ exit }] = await Promise.all([a ? import('@tauri-apps/plugin-process') : import('@tauri-apps/plugin-os')]);",
     "import { exit } from '@tauri-apps/plugin-process';",
     "import * as process from '@tauri-apps/plugin-process';",
     "import '@tauri-apps/plugin-process';",

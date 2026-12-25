@@ -116,8 +116,12 @@ const FORMS = [
     every(String.raw`const \[([^\]]*)\]\s*=\s*await Promise\.all\(\[([^\]]*)\]\)`, text).map(
       (match) => {
         const targets = itemsOf(match[1]).map((target) => target.trim());
+        // One item with several imports, such as a choice between two, has no target of its own for each.
         const imports = itemsOf(match[2]).flatMap((item, i) =>
-          every(IMPORT, item).map(([, specifier]) => ({ specifier, target: targets[i] ?? '' })),
+          every(IMPORT, item).map(([, specifier], _, { length }) => ({
+            specifier,
+            target: (length === 1 && targets[i]) || '',
+          })),
         );
         // A target other than { a, b } is left out here, so its import is reported as unreadable.
         const places = importsAt(match).filter((_, i) => imports[i].target.startsWith('{'));
