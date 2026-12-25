@@ -5,12 +5,64 @@ import { Button } from '../ui/Button';
 import { Card, CardContent } from '../ui/Card';
 import { Spinner } from '../ui/Spinner';
 
+type Updater = ReturnType<typeof useTauriUpdater>;
+
+/** Which version is there, as long as none is waiting for the next start. */
+const VersionLine: FC<Pick<Updater, 'update' | 'checking'>> = ({ update, checking }) => {
+  const { t } = useTranslation();
+  if (update?.available) {
+    return (
+      <p className="text-sm text-[var(--sc-text-secondary)]">
+        {t('settings.tauri.updateAvailable', {
+          current: update.currentVersion,
+          next: update.version,
+        })}
+      </p>
+    );
+  }
+  if (checking || !update) return null;
+  return <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.tauri.upToDate')}</p>;
+};
+
+const UpdateButtons: FC<{ updater: Updater }> = ({ updater }) => {
+  const { t } = useTranslation();
+  const { update, checking, installing, checkForUpdate, installUpdate } = updater;
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={checking || installing}
+        onClick={() => void checkForUpdate()}
+      >
+        {t('settings.tauri.checkAgain')}
+      </Button>
+      {update?.available && (
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          disabled={installing}
+          onClick={() => void installUpdate()}
+        >
+          {t(installing ? 'settings.tauri.installing' : 'settings.tauri.install')}
+        </Button>
+      )}
+    </>
+  );
+};
+
 export const TauriUpdaterBanner: FC = () => {
   const { t } = useTranslation();
-  const { isDesktop, update, checking, installing, error, checkForUpdate, installUpdate } =
-    useTauriUpdater({ autoCheck: true });
+  const updater = useTauriUpdater({ autoCheck: true });
+  const { isDesktop, checking, installing, error, result, quit } = updater;
 
   if (!isDesktop) return null;
+
+  const isInstalled = result === 'installed' || result === 'installedUnsaved';
+  const notSaved = result === 'unsaved' || result === 'installedUnsaved';
+  const problem = notSaved ? t(`settings.tauri.${result}`) : error;
 
   return (
     <Card className="border-[var(--sc-border-strong)]">
@@ -25,39 +77,25 @@ export const TauriUpdaterBanner: FC = () => {
           className="text-xs text-[var(--sc-danger-fg)]"
           style={{ minHeight: '1rem' }}
         >
-          {error ?? ''}
+          {problem}
         </p>
-        {update?.available && (
-          <p className="text-sm text-[var(--sc-text-secondary)]">
-            {t('settings.tauri.updateAvailable', {
-              current: update.currentVersion,
-              next: update.version,
-            })}
-          </p>
-        )}
-        {!checking && update && !update.available && (
-          <p className="text-xs text-[var(--sc-text-muted)]">{t('settings.tauri.upToDate')}</p>
-        )}
+        <p role="status" className="text-sm text-[var(--sc-text-primary)]">
+          {result === 'installed' && t('settings.tauri.installed')}
+        </p>
+        {!isInstalled && <VersionLine {...updater} />}
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={checking}
-            onClick={() => void checkForUpdate()}
-          >
-            {t('settings.tauri.checkAgain')}
-          </Button>
-          {update?.available && (
+          {isInstalled ? (
             <Button
               type="button"
               variant="primary"
               size="sm"
               disabled={installing}
-              onClick={() => void installUpdate()}
+              onClick={() => void quit()}
             >
-              {installing ? t('settings.tauri.installing') : t('settings.tauri.install')}
+              {t('desktop.tray.quit')}
             </Button>
+          ) : (
+            <UpdateButtons updater={updater} />
           )}
         </div>
       </CardContent>
