@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- release-candidate: v1.29.13 -->
 
+- **Release verification only (Refs #1520):** This evidence branch checks the published 1.29.13 downloads, container and upgrades from 1.29.12, including the in-app updater. It will never merge or ship.
+
 ## [1.29.13] — 2026-12-26
 
 - **Release status:** 1.29.13 follows 1.29.12. Writing feels immediate in long chapters, the manuscript view is new from top to bottom, and the desktop app restarts by itself after an update. The storage format of your projects does not change.
