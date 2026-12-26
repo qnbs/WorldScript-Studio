@@ -113,6 +113,22 @@ fn recovery_distinguishes_unsupported_and_corrupt_packages_from_input_errors() {
 }
 
 #[test]
+fn the_same_key_under_another_folder_id_cannot_open_the_record() {
+    let store = MemorySecretStore::new();
+    let source = confirmed();
+    source.save(&store).unwrap();
+    let raw = store.get(&store.accounts()[0]).unwrap().unwrap();
+    let other = confirmed();
+    let id = other.folder_id();
+    assert_ne!(id, source.folder_id());
+    store.set(&format!("folder-{id}"), &raw).unwrap();
+    let same_key = TrialKey::load(&store, id).unwrap();
+    let bytes = source.key().seal(FILE, 1, b"test").unwrap();
+    assert!(source.key().open(FILE, 1, &bytes).is_ok());
+    assert_eq!(code(same_key.open(FILE, 1, &bytes)), "damaged");
+}
+
+#[test]
 fn a_record_is_bound_to_its_path_folder_and_expected_generation() {
     let key = confirmed().key();
     let other = confirmed().key();

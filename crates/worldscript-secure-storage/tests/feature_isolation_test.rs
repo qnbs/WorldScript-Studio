@@ -134,18 +134,24 @@ impl Lockfile {
             .collect()
     }
 
+    fn has_one_local_package(&self, name: &str) -> bool {
+        let mut found = self.packages.iter().filter(|p| p.name == name);
+        found.next().is_some_and(|p| p.local) && found.next().is_none()
+    }
+
     fn is_isolated(&self, core: bool) -> bool {
-        let trials: Vec<_> = self.packages.iter().filter(|p| p.name == TRIAL).collect();
-        let consumers = self.dependents_of_the_crate();
-        if !core {
-            return trials.is_empty()
-                && consumers.is_empty()
-                && !self.lists_the_crate()
-                && !self.consumes_trial();
+        if self.consumes_trial() {
+            return false;
         }
-        matches!(trials.as_slice(), [trial] if trial.local)
-            && consumers == [TRIAL]
-            && !self.consumes_trial()
+        let consumers = self.dependents_of_the_crate();
+        if core {
+            return consumers == [TRIAL]
+                && self.has_one_local_package(TRIAL)
+                && self.has_one_local_package(CRATE);
+        }
+        consumers.is_empty()
+            && !self.lists_the_crate()
+            && !self.packages.iter().any(|p| p.name == TRIAL)
     }
 
     fn consumes_trial(&self) -> bool {
@@ -231,8 +237,15 @@ dependencies = ["{name} 0.1.0"]
         );
         assert!(!Lockfile::parse(&format!("{trial}{consumer}")).is_isolated(true));
     }
-    let external = trial.replace("dependencies =", "source = \"external\"\ndependencies =");
-    assert!(!Lockfile::parse(&external).is_isolated(true));
+    for name in [CRATE, TRIAL] {
+        let local = format!("name = \"{name}\"");
+        let external = trial.replace(&local, &format!("{local}\nsource = \"registry+external\""));
+        assert!(!Lockfile::parse(&external).is_isolated(true));
+        let duplicate = format!("{trial}\n[[package]]\n{local}\n");
+        assert!(!Lockfile::parse(&duplicate).is_isolated(true));
+        let missing = trial.replace(&local, "name = \"unrelated\"");
+        assert!(!Lockfile::parse(&missing).is_isolated(true));
+    }
 }
 
 #[test]
