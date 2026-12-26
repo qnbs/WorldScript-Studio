@@ -1,0 +1,21 @@
+[package]
+name = "worldscript-encryption-trial"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+description = "R-15, reduced: the first encrypted project, with test data only (docs/native/R15-REDUCED-PAPER.md)"
+publish = false
+
+[lib]
+name = "worldscript_encryption_trial"
+
+[dependencies]
+worldscript-secure-storage = { path = "../worldscript-secure-storage" }
+zeroize = "~1.8"
+
+[features]
+# The real key store of the operating system.
+platform-keystore = ["worldscript-secure-storage/platform-keystore"]
+
+[dev-dependencies]
+worldscript-secure-storage = { path = "../worldscript-secure-storage", features = ["test-support"] }

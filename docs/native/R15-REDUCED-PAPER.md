@@ -3,8 +3,7 @@
 **Decided by the maintainer on 2026-12-24, see the end. Nothing is enabled.** Point B of #1520; it would replace gates 4 to 7 of the
 [full contract](R15-SECURE-STORAGE-CONTRACT.md).
 
-**Recommendation:** first give the encrypted library backup a way back into the app, then build the first encrypted
-project with test data only. Decide about users after that. The reason is under "What speaks against it".
+The encrypted library backup can be restored as of 1.29.13 (#1528). The next step uses synthetic data only.
 
 ## What it would do
 
@@ -71,10 +70,6 @@ would not notice. The full contract detects this. For a novel I consider that ac
    would have to say so, or it promises too much. On an SSD, deleting the old copy does not guarantee that it is gone.
 4. **The key store is no wall inside the account.** On Linux, an unlocked Secret Service answers every program of the user.
 5. **It costs permanently.** Every later storage change, also #836 and a possible Qt app, must handle both forms.
-6. **The nearest need has a cheaper answer that is unfinished.** The app already exports an encrypted library backup. It
-   covers USB sticks, cloud folders and a stolen backup without touching the live project. But the app has **no import for it**
-   (`decryptLibraryZipBlob` is used by tests only), it leaves out character and world pictures, and it still counts as a
-   backup for the reminder. A writer who relies on it today cannot restore it (#1525).
 
 Points 1 and 2 are why I would not enable this for users soon. They do not forbid a trial with test data.
 
@@ -83,6 +78,17 @@ Points 1 and 2 are why I would not enable this for users soon. They do not forbi
 One test project is stored, closed, opened and restored encrypted in the desktop app, behind a switch that is off and
 refuses real projects. It is done when these are proven in CI on Linux, Windows and macOS: ending the process at each of the five
 steps, a missing key, the recovery key on a fresh profile, and 1.29.12 opened on the encrypted folder.
+
+### Isolated trials approved on 2026-12-26
+
+The first Rust change tests keys and encrypted records in memory. The Core workspace alone includes
+`worldscript-encryption-trial`. Its default tests use an in-memory store. Hosted jobs use a separate test service.
+The desktop app has no dependency on either the trial or secure storage. Nothing here opens a data directory.
+
+The second Rust change will test conversion and interrupted writes in a marked synthetic directory.
+Loss of the state file after switching must preserve both copies and the key. An older complete authenticated
+copy is an accepted limitation. Mixing individual records from different saves must fail. Process termination
+tests cannot establish safety under power loss. The desktop command and settings control follow separately.
 
 ## Decided on 2026-12-24
 

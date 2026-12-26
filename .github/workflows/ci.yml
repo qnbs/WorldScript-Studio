@@ -619,6 +619,18 @@ jobs:
         run: |
           dbus-run-session -- ../scripts/secret-service-session.sh \
             cargo test --locked -p worldscript-secure-storage --features platform-keystore --test platform_keystore_test -- --ignored full_lifecycle
+      # QNBS-v3: R-15 trial keys use a separate service on hosted runners. Linux runs the headless tests in core-rust.
+      - name: Trial keys on this OS (macOS / Windows)
+        if: runner.os != 'Linux'
+        run: |
+          cargo clippy --locked -p worldscript-encryption-trial --features platform-keystore --all-targets -- -D warnings
+          cargo test --locked -p worldscript-encryption-trial
+          cargo test --locked -p worldscript-encryption-trial --features platform-keystore --test platform_test -- --ignored
+      - name: Trial keys with the real key store (Linux, isolated session)
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- ../scripts/secret-service-session.sh \
+            cargo test --locked -p worldscript-encryption-trial --features platform-keystore --test platform_test -- --ignored
       - name: Fail-closed without a Secret Service (Linux)
         if: runner.os == 'Linux'
         run: |
