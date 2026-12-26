@@ -1,0 +1,130 @@
+name: Published in-app update
+
+on:
+  push:
+    branches: ['evidence/release-readback-v1.29.13']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-update-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FROM: 1.29.12
+  TO: 1.29.13
+
+jobs:
+  update:
+    name: 🔁 Update (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: deb and AppImage
+            os: ubuntu-22.04
+            bundles: deb,appimage
+          - name: Windows
+            os: windows-latest
+            bundles: nsis
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: >-
+          bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          webkit2gtk-driver xvfb openbox xdotool imagemagick dbus-x11 libfuse2
+
+      - name: Download and verify both published versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for pair in old:$FROM new:$TO; do
+            dir="packages-under-test/${pair%:*}"
+            version="${pair#*:}"
+            suffixes=(_amd64.deb _amd64.AppImage)
+            if [[ "$RUNNER_OS" == Windows ]]; then suffixes=(_x64-setup.exe); fi
+            for suffix in "${suffixes[@]}"; do
+              file="WorldScript.Studio_${version}${suffix}"
+              gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$dir"
+              want=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" | jq -er --arg file "$file" '.assets[] | select(.name==$file) | .digest')
+              test "sha256:$(sha256sum "$dir/$file" | cut -d" " -f1)" = "$want"
+            done
+          done
+
+      - name: Update the installed packages (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          cargo install tauri-driver --locked --version 2.1.0
+          mkdir -p out
+          cat > "$RUNNER_TEMP/walk.sh" <<'EOF'
+          set -euo pipefail
+          Xvfb :99 -screen 0 1440x900x24 > /dev/null 2>&1 &
+          sleep 2; openbox > /dev/null 2>&1 &
+          tauri-driver --native-driver "$(command -v WebKitWebDriver)" > out/driver.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:4444/status > /dev/null 2>&1 && break; sleep 1; done
+          failed=0
+          for kind in deb appimage; do
+            case "$kind" in deb) suffix=_amd64.deb ;; appimage) suffix=_amd64.AppImage ;; esac
+            rm -rf "$HOME/.local/share/com.worldscript.studio"
+            node scripts/ci/desktop-update/run.mjs --kind "$kind" --expect refused --from "$FROM" --to "$TO" \
+              --old "$(ls packages-under-test/old/*"$suffix")" --new "$(ls packages-under-test/new/*"$suffix")" || failed=1
+            pkill -f worldscript-studio || true
+          done
+          exit "$failed"
+          EOF
+          # One session bus for the app and its successor: over it the app refuses a second instance of itself.
+          DISPLAY=:99 LANG=en_US.UTF-8 dbus-run-session -- bash "$RUNNER_TEMP/walk.sh"
+
+      - name: Open the web view for the driver (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # wry sets its own arguments for the web view, so the debugging port has to come from a policy (#1217).
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name 'worldscript-studio.exe' -Value '--remote-debugging-port=9222 --remote-allow-origins=*'
+          }
+          $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').pv
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$runtime/edgedriver_win64.zip" -OutFile driver.zip
+          Expand-Archive driver.zip -DestinationPath driver
+
+      - name: Update the installed package (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ./driver/msedgedriver.exe --port=4444 > out/driver.log 2>&1 &
+          node scripts/ci/desktop-update/run.mjs --kind nsis --from "$FROM" --to "$TO" \
+            --old "$(ls packages-under-test/old/*-setup.exe)" --new "$(ls packages-under-test/new/*-setup.exe)"
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-update-${{ runner.os }}
+          path: out/
+          retention-days: 14
