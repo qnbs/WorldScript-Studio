@@ -2,11 +2,9 @@
 //! handle-relative I/O (H1) closes the check-then-use windows. These checks keep it behind the test-only
 //! `test-support` feature, and they do it without trusting a hand-written reading of Cargo manifests:
 //!
-//! - No package in the resolved dependency graph of the repository (every `Cargo.lock`, which `--locked`
-//!   keeps equal to what Cargo resolves from the manifests, so renames, aliases, optional and target
-//!   dependencies are all covered) depends on this crate. Nothing can therefore request one of its
-//!   features, directly or through an alias. A legitimate production dependency (Gate 5) must replace
-//!   this rule with a feature-graph check against `cargo metadata`, not widen it silently.
+//! - Only the isolated encryption trial may depend on this crate in the Core workspace. No package
+//!   may consume the trial, and neither crate belongs in the desktop app's lockfile. A production
+//!   dependency requires a feature-graph check against `cargo metadata`.
 //! - `default` enables no test-only feature, directly or through other features.
 //! - Every export or definition of the sweep carries the feature gate, so a build without the feature
 //!   cannot name the sweep at all.
@@ -15,6 +13,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const TRIAL: &str = "worldscript-encryption-trial";
 const CRATE: &str = "worldscript-secure-storage";
 const TEST_ONLY_FEATURES: [&str; 2] = ["test-support", "test-randomness"];
 const GATE: &str = "#[cfg(feature = \"test-support\")]";
@@ -73,6 +72,7 @@ impl File {
 
 /// One package of a `Cargo.lock`: its name and the names of the packages it depends on.
 struct Package {
+    local: bool,
     name: String,
     dependencies: Vec<String>,
 }
@@ -94,6 +94,7 @@ impl Package {
             .map(str::to_owned)
             .collect();
         Package {
+            local: !chunk.lines().any(|line| line.starts_with("source = ")),
             name: name.to_owned(),
             dependencies,
         }
@@ -131,6 +132,26 @@ impl Lockfile {
             .filter(|package| package.depends_on_the_crate())
             .map(|package| package.name.as_str())
             .collect()
+    }
+
+    fn is_isolated(&self, core: bool) -> bool {
+        let trials: Vec<_> = self.packages.iter().filter(|p| p.name == TRIAL).collect();
+        let consumers = self.dependents_of_the_crate();
+        if !core {
+            return trials.is_empty()
+                && consumers.is_empty()
+                && !self.lists_the_crate()
+                && !self.consumes_trial();
+        }
+        matches!(trials.as_slice(), [trial] if trial.local)
+            && consumers == [TRIAL]
+            && !self.consumes_trial()
+    }
+
+    fn consumes_trial(&self) -> bool {
+        self.packages
+            .iter()
+            .any(|p| p.dependencies.iter().any(|dep| dep == TRIAL))
     }
 
     fn lists_the_crate(&self) -> bool {
@@ -173,23 +194,45 @@ fn lockfiles_of_the_repository() -> Vec<PathBuf> {
 }
 
 #[test]
-fn no_package_of_the_repository_depends_on_the_crate() {
-    if !crate_dir().join("../../src-tauri").exists() {
+fn only_the_isolated_core_trial_depends_on_secure_storage() {
+    let root = crate_dir().join("../..");
+    if !root.join("src-tauri").exists() {
         return;
     }
-    let lockfiles = lockfiles_of_the_repository();
-    assert!(lockfiles.len() >= 2, "{lockfiles:?}");
-    let offenders: Vec<String> = lockfiles
-        .iter()
-        .flat_map(|path| {
-            Lockfile::read(path)
-                .dependents_of_the_crate()
-                .into_iter()
-                .map(|name| format!("{}: {name}", path.display()))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(offenders.is_empty(), "{offenders:?}");
+    let paths = lockfiles_of_the_repository();
+    let workspace = root.join("crates/Cargo.lock");
+    let desktop = root.join("src-tauri/Cargo.lock");
+    assert!(paths.contains(&workspace) && paths.contains(&desktop));
+    for path in paths {
+        let lock = Lockfile::read(&path);
+        assert!(lock.is_isolated(path == workspace), "{}", path.display());
+    }
+}
+
+#[test]
+fn the_exception_cannot_admit_an_app_or_another_core_consumer() {
+    let trial = r#"
+[[package]]
+name = "worldscript-encryption-trial"
+dependencies = ["worldscript-secure-storage"]
+
+[[package]]
+name = "worldscript-secure-storage"
+"#;
+    assert!(Lockfile::parse(trial).is_isolated(true));
+    assert!(!Lockfile::parse(trial).is_isolated(false));
+    for name in [CRATE, TRIAL] {
+        let consumer = format!(
+            r#"
+[[package]]
+name = "unexpected"
+dependencies = ["{name} 0.1.0"]
+"#
+        );
+        assert!(!Lockfile::parse(&format!("{trial}{consumer}")).is_isolated(true));
+    }
+    let external = trial.replace("dependencies =", "source = \"external\"\ndependencies =");
+    assert!(!Lockfile::parse(&external).is_isolated(true));
 }
 
 #[test]
