@@ -29,9 +29,10 @@ zeroize = { version = "~1.8", features = ["derive"] }
 zeroize_derive = "~1.4"
 
 # Gate 1b-platform slice D (§8.2.5): the real OS secure store, only behind the `platform-keystore`
-# feature so the default Core build needs no platform libraries. keyring 3.6.x is the newest line
-# within Rust 1.77.2 (4.x needs 1.88); its default credential builder is never used (see
-# secure_store/platform.rs).
+# feature so the default Core build needs no platform libraries. Calls the OS keystore crates
+# directly (dbus-secret-service on Linux with DH encryption, security-framework on macOS,
+# windows-sys Cred* on Windows) so Core has zero dependency on keyring/zbus (#1571) while keeping
+# Rust 1.77.2 MSRV and no in-memory or kernel-keyring fallback.
 # Gate 4 slice 4A (§11.1): the cross-process `root_commit_mutex` is an operating-system advisory
 # lock. rustix's safe `flock` on Unix (1.x, MSRV 1.63, already in the lockfile); on Windows one
 # `LockFileEx` call through windows-sys 0.52 (MSRV 1.56, already in the lockfile).
@@ -42,21 +43,16 @@ zeroize_derive = "~1.4"
 rustix = { version = "1.1", default-features = false, features = ["fs", "process", "std"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Wdk_Foundation", "Wdk_Storage_FileSystem"] }
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_IO", "Wdk_Foundation", "Wdk_Storage_FileSystem"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Secret Service only: never `linux-native` / keyutils (not persistent, never a fallback).
-keyring = { version = "=3.6.3", optional = true, default-features = false, features = ["sync-secret-service", "crypto-rust"] }
-# 4.1+ needs Rust 1.78; hold 4.0.x (MSRV 1.70).
-dbus-secret-service = { version = "~4.0.3", optional = true, default-features = false }
+# Secret Service only over libdbus with DH encryption (`crypto-rust`): never `Plain` and never
+# kernel keyutils (not persistent, never a fallback). 4.1+ needs Rust 1.78; hold 4.0.x (MSRV 1.70).
+dbus-secret-service = { version = "~4.0.3", optional = true, default-features = false, features = ["crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "=3.6.3", optional = true, default-features = false, features = ["apple-native"] }
 # 3.7 needs Rust 1.85; hold 3.6.x (MSRV 1.72).
 security-framework = { version = "~3.6", optional = true, default-features = false }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "=3.6.3", optional = true, default-features = false, features = ["windows-native"] }
 
 [features]
 # Test-only: exposes `seal_with_random` and `RandomSource` so the fixed vectors can inject a known
@@ -65,7 +61,7 @@ test-randomness = []
 # Test-only: exposes the in-memory, fault-injecting `memory_provider::MemoryKeyProvider` (§16).
 test-support = ["test-randomness"]
 # Real OS secure store (macOS Keychain, Windows Credential Manager, Linux Secret Service).
-platform-keystore = ["dep:keyring", "dep:dbus-secret-service", "dep:security-framework"]
+platform-keystore = ["dep:dbus-secret-service", "dep:security-framework"]
 
 [dev-dependencies]
 worldscript-secure-storage = { path = ".", features = ["test-support"] }

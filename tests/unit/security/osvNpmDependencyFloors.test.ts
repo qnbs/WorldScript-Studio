@@ -41,12 +41,8 @@ const WAIVER_EXPIRY = '2027-04-30T00:00:00Z';
 // GHSA-c6wh-w8c3-cv3g (glob) left it on 2026-12-21: the advisory's range was narrowed to >=14.0.0 <14.0.6, and no locked copy is in it.
 // GHSA-mrhx-c7xc-m3w5 (zod 3) left it on 2026-12-23 with the Codecov bundle plugin (#1163).
 // The four glob and minimatch advisories left it on 2026-12-23: overrides moved every affected copy to a fixed major (#1163).
-const REQUALIFIED_WAIVER_IDS = [
-  'RUSTSEC-2026-0370',
-  'RUSTSEC-2026-0371',
-  'RUSTSEC-2026-0372',
-  'RUSTSEC-2026-0543',
-];
+// RUSTSEC-2026-0370/-0371/-0372 left it on 2026-12-27: Core dropped keyring/zbus and Tauri Linux D-Bus plugins moved to zbus >= 6.9.0 (#1571).
+const REQUALIFIED_WAIVER_IDS = ['RUSTSEC-2026-0543'];
 
 // Active `ignoreUntil` values of one [[IgnoredVulns]] block. OSV reads only uncommented keys, so a commented-out line must not satisfy the expiry check.
 // The waiver file uses single-line strings only. A multi-line string (""" or ''') could hide a key-like line or an escaped delimiter, so the guard fails closed instead of parsing TOML string escapes.
@@ -374,5 +370,28 @@ describe('OSV npm dependency floors', () => {
       key.startsWith('react-dom@'),
     );
     expect(reactDom?.[1].dependencies?.['react']).toBeDefined();
+  });
+
+  it('keeps vulnerable zbus (<6.9.0) and retired zbus 4/5 sub-crates out of both Rust lockfiles (#1571)', () => {
+    const extractCrateVersions = (cargoLock: string, crateName: string): string[] => {
+      const pattern = new RegExp(`^name = "${crateName}"\\nversion = "([^"]+)"`, 'gm');
+      return [...cargoLock.matchAll(pattern)].map((match) => match[1] ?? '');
+    };
+    const coreLock = readFileSync(resolve(projectRoot, 'crates/Cargo.lock'), 'utf8');
+    const tauriLock = readFileSync(resolve(projectRoot, 'src-tauri/Cargo.lock'), 'utf8');
+
+    for (const retired of ['zbus', 'zvariant', 'zbus_names', 'zvariant_derive']) {
+      expect(extractCrateVersions(coreLock, retired), `crates/Cargo.lock ${retired}`).toEqual([]);
+    }
+    for (const retired of ['zvariant', 'zbus_names', 'zvariant_derive']) {
+      expect(extractCrateVersions(tauriLock, retired), `src-tauri/Cargo.lock ${retired}`).toEqual(
+        [],
+      );
+    }
+    const tauriZbus = extractCrateVersions(tauriLock, 'zbus');
+    expect(tauriZbus.length).toBeGreaterThan(0);
+    for (const version of tauriZbus) {
+      expect(compareNumericVersionTriples(version, '6.9.0')).toBeGreaterThanOrEqual(0);
+    }
   });
 });

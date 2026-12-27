@@ -1,0 +1,9 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Allows desktop notification permission checks and sending notifications."
+permissions = [
+  "allow-is-permission-granted",
+  "allow-request-permission",
+  "allow-notify",
+]
