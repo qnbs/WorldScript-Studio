@@ -46,6 +46,7 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
       id: section.id,
     });
     const [isEditing, setIsEditing] = useState(false);
+    const [locationDirty, setLocationDirty] = useState(false);
     const [editData, setEditData] = useState({
       title: section.title,
       summary: section.summary || '',
@@ -74,15 +75,33 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
       };
       const ss = editData.sceneStart.trim();
       const sd = editData.sceneDuration.trim();
-      const sl = editData.sceneLocationId.trim();
       const pv = editData.povCharacterId.trim();
       if (ss) changes.sceneStart = ss;
       if (sd) changes.sceneDuration = sd;
-      if (sl) changes.sceneLocationId = sl;
+      // QNBS-v3: emit sceneLocationId only when the selector changed so undo-restored or stale IDs survive unrelated saves.
+      if (locationDirty) {
+        if (editData.sceneLocationId !== '') {
+          changes.sceneLocationId = editData.sceneLocationId;
+        } else if (section.sceneLocationId !== undefined) {
+          changes.sceneLocationId = undefined;
+        }
+      }
       if (pv) changes.povCharacterId = pv;
       onUpdate(section.id, changes);
+      setLocationDirty(false);
       setIsEditing(false);
     };
+
+    const hasMissingSelectedLocation =
+      editData.sceneLocationId !== '' &&
+      !locationOptions.some((loc) => loc.id === editData.sceneLocationId);
+    const locationSelectOptions = [
+      { value: '', label: t('sceneboard.timeline.locationNone') },
+      ...(hasMissingSelectedLocation
+        ? [{ value: editData.sceneLocationId, label: t('manuscript.location.missing') }]
+        : []),
+      ...locationOptions.map((loc) => ({ value: loc.id, label: loc.label })),
+    ];
 
     const linkedChars = (characters || []).filter((c) => section.characterIds?.includes(c.id));
     const statusColor = STATUS_COLORS[section.status || 'draft'] || 'var(--sc-text-muted)';
@@ -177,10 +196,13 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
               />
               <Select
                 value={editData.sceneLocationId || ''}
-                onChange={(v) => setEditData((p) => ({ ...p, sceneLocationId: v }))}
+                onChange={(v) => {
+                  setLocationDirty(true);
+                  setEditData((p) => ({ ...p, sceneLocationId: v }));
+                }}
                 ariaLabel={t('sceneboard.timeline.locationLabel')}
                 placeholder={t('sceneboard.timeline.locationNone')}
-                options={locationOptions.map((loc) => ({ value: loc.id, label: loc.label }))}
+                options={locationSelectOptions}
               />
               <Select
                 value={editData.povCharacterId || ''}
@@ -195,7 +217,14 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
                 {t('common.delete')}
               </Button>
               <div className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setLocationDirty(false);
+                    setIsEditing(false);
+                  }}
+                >
                   {t('common.cancel')}
                 </Button>
                 <Button size="sm" onClick={handleSave}>
@@ -232,6 +261,7 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
                     sceneLocationId: section.sceneLocationId ?? '',
                     povCharacterId: section.povCharacterId ?? '',
                   });
+                  setLocationDirty(false);
                   setIsEditing(true);
                 }}
                 className="text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] p-0.5 rounded"

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Clear assigned scene location on Plot Board:** Choosing "No linked location" on a scene card now removes its assigned place with full undo/redo support, while unrelated scene edits keep existing or stale location IDs untouched (part of #1560) (PR #1569).
+
 - **Scene location in manuscript details:** Assigning a place to a scene on the Plot Board now resolves that place and its owning world in the manuscript Details and Reference panels, without confusing location IDs with world IDs or hiding independent world links (part of #1560) (PR #1568).
 
 - **Desktop encryption trial** — The first isolated tests check recovery keys and encrypted test records. The app still has no access to the trial and existing projects are unchanged (part of #1520) (PR #1558).
