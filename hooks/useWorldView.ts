@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStore } from 'react-redux';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ReactReduxContext } from 'react-redux';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFilesAfterSave } from '../app/deleteFilesAfterSave';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
@@ -64,19 +64,24 @@ function isJumpStillCurrent(
   return currentSequence === requestId && activeRequest === requestId;
 }
 
+type LiveStateReader = { getState(): RootState };
+
 function getCapturableJumpIdentity(
-  store: ReturnType<typeof useStore<RootState>>,
+  store: LiveStateReader | null,
   onNavigate: ((view: View) => void) | undefined,
   activeRequest: number | null,
 ): { state: RootState; identity: string } | null {
-  if (!onNavigate || activeRequest !== null) return null;
+  if (!store || !onNavigate || activeRequest !== null) return null;
   const state = store.getState();
   const identity = getProjectTargetIdentity(state.project?.present);
   return identity === null ? null : { state, identity };
 }
 
 function useWorldSceneJump({ onNavigate, closeAtlas, t, toastError }: UseWorldSceneJumpArgs) {
-  const store = useStore<RootState>();
+  // QNBS-v3: read Provider store via context without throwing in isolated hook tests outside <Provider>, falling back to appStoreRef and failing closed if unbound.
+  const reduxContext = useContext(ReactReduxContext);
+  const store: LiveStateReader | null =
+    (reduxContext?.store as LiveStateReader | undefined) ?? appStoreRef.current;
   const [openingSceneId, setOpeningSceneId] = useState<string | null>(null);
   const activeJumpRequestRef = useRef<number | null>(null);
   const jumpSequenceRef = useRef(0);
@@ -106,7 +111,7 @@ function useWorldSceneJump({ onNavigate, closeAtlas, t, toastError }: UseWorldSc
         return false;
       }
       // QNBS-v3: recheck project incarnation and world-location-scene binding right before navigating so concurrent switches or edits never jump to a stale scene.
-      if (!canCommitSceneJump(store.getState(), capturedIdentity, target)) return false;
+      if (!store || !canCommitSceneJump(store.getState(), capturedIdentity, target)) return false;
       useTransientUiStore.getState().setPendingManuscriptTarget({
         sectionId: target.sectionId,
         projectIdentity: capturedIdentity,
