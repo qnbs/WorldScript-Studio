@@ -53,14 +53,19 @@ struct NotificationRequest {
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
     use std::collections::HashMap;
-    use std::sync::Mutex;
+    use std::sync::OnceLock;
 
+    use tauri::async_runtime::Mutex as AsyncMutex;
     use zbus::Variant;
 
     use super::NotificationRequest;
 
-    // QNBS-v3: GNOME Shell dismisses notifications when the sending D-Bus connection closes; retain one shared zbus 6.9+ session connection across sends.
-    static SHARED_BUS: Mutex<Option<zbus::Connection>> = Mutex::new(None);
+    // QNBS-v3: GNOME Shell dismisses notifications when the sending D-Bus connection closes; serialize creation and retain one shared zbus 6.9+ session connection across sends.
+    static SHARED_BUS: OnceLock<AsyncMutex<Option<zbus::Connection>>> = OnceLock::new();
+
+    fn shared_bus() -> &'static AsyncMutex<Option<zbus::Connection>> {
+        SHARED_BUS.get_or_init(|| AsyncMutex::new(None))
+    }
 
     pub(crate) fn show(req: NotificationRequest) {
         tauri::async_runtime::spawn(async move {
@@ -71,11 +76,12 @@ mod platform {
     }
 
     async fn get_connection() -> zbus::Result<zbus::Connection> {
-        if let Some(conn) = SHARED_BUS.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-            return Ok(conn);
+        let mut guard = shared_bus().lock().await;
+        if let Some(conn) = guard.as_ref() {
+            return Ok(conn.clone());
         }
         let conn = zbus::Connection::session().await?;
-        *SHARED_BUS.lock().unwrap_or_else(|e| e.into_inner()) = Some(conn.clone());
+        *guard = Some(conn.clone());
         Ok(conn)
     }
 
@@ -107,7 +113,13 @@ mod platform {
             )
             .await;
         if res.is_err() {
-            *SHARED_BUS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            let mut guard = shared_bus().lock().await;
+            if guard
+                .as_ref()
+                .is_some_and(|cached| cached.unique_name() == conn.unique_name())
+            {
+                *guard = None;
+            }
         }
         res.map(|_| ())
     }
