@@ -55,5 +55,9 @@
   "worlds.tabs.timeline": "历史与时间表",
   "worlds.title": "世界 Atlas",
   "worlds.uploadImage": "上传图片",
-  "worlds.yourWorlds": "你的世界"
+  "worlds.yourWorlds": "你的世界",
+  "worlds.locations.scenesHeading": "Scenes at this location",
+  "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
+  "worlds.locations.openScene": "Open in manuscript",
+  "worlds.locations.openSceneFailed": "Could not save your changes before leaving. Stayed here so nothing is lost."
 }

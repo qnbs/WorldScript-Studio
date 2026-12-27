@@ -55,5 +55,9 @@
   "worlds.tabs.timeline": "역사 및 타임라인",
   "worlds.title": "월드 아틀라스",
   "worlds.uploadImage": "이미지 업로드",
-  "worlds.yourWorlds": "당신의 세계"
+  "worlds.yourWorlds": "당신의 세계",
+  "worlds.locations.scenesHeading": "Scenes at this location",
+  "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
+  "worlds.locations.openScene": "Open in manuscript",
+  "worlds.locations.openSceneFailed": "Could not save your changes before leaving. Stayed here so nothing is lost."
 }

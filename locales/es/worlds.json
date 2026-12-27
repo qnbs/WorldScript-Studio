@@ -55,5 +55,9 @@
   "worlds.tabs.timeline": "Historia y cronología",
   "worlds.title": "Atlas de mundos",
   "worlds.uploadImage": "Subir imagen",
-  "worlds.yourWorlds": "Tus mundos"
+  "worlds.yourWorlds": "Tus mundos",
+  "worlds.locations.scenesHeading": "Escenas en este lugar",
+  "worlds.locations.scenesEmpty": "Todavía no hay escenas asignadas a este lugar.",
+  "worlds.locations.openScene": "Abrir en el manuscrito",
+  "worlds.locations.openSceneFailed": "No se pudieron guardar tus cambios antes de salir. Te quedas aquí para no perder nada."
 }

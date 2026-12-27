@@ -1,19 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { ActionCreators } from 'redux-undo';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPersistedState } from '../../app/persistedStateFlush';
 import { type RootState, setupStore } from '../../app/store';
+import { useTransientUiStore } from '../../app/transientUiStore';
 import { InspectorPanel } from '../../components/manuscript/InspectorPanel';
 import { ReferencePanelView } from '../../components/manuscript/ReferencePanelView';
+import { ToastProvider } from '../../components/ui/Toast';
+import { WorldView } from '../../components/WorldView';
+import { getProjectTargetIdentity } from '../../features/project/projectIdentity';
 import { projectActions } from '../../features/project/projectSlice';
 import {
+  buildLocationScenesIndex,
   buildSceneLocationIndex,
   resolveSceneLocation,
+  selectLocationScenesIndex,
   selectSceneLocationIndex,
 } from '../../features/project/sceneLocationResolver';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import { useManuscriptView } from '../../hooks/useManuscriptView';
 import type { StorySection, World } from '../../types';
+
+vi.mock('../../app/persistedStateFlush', () => ({
+  flushPersistedState: vi.fn().mockResolvedValue(undefined),
+}));
 
 const mockManuscriptContext: {
   t: (k: string) => string;
@@ -481,5 +493,291 @@ describe('Scene location resolution (#1560)', () => {
       status: 'missing',
       locationId: 'constructor',
     });
+  });
+});
+
+describe('World location reverse scenes and guarded navigation (#1560)', () => {
+  afterEach(() => {
+    vi.mocked(flushPersistedState).mockReset().mockResolvedValue(undefined);
+    useTransientUiStore.getState().setPendingManuscriptTarget(null);
+  });
+
+  it('indexes scenes per location in manuscript order without copying scene content', () => {
+    const manuscript: StorySection[] = [
+      makeSection({
+        id: 'sec-1',
+        title: 'Opening',
+        content: 'Long chapter 1 text',
+        sceneLocationId: 'loc-1',
+      }),
+      makeSection({ id: 'sec-2', title: 'Interlude', content: 'Unassigned text' }),
+      makeSection({
+        id: 'sec-3',
+        title: 'Return',
+        content: 'Long chapter 3 text',
+        sceneLocationId: 'loc-1',
+      }),
+      makeSection({ id: 'sec-4', title: 'Blank', content: '', sceneLocationId: '   ' }),
+      makeSection({ id: 'sec-5', title: 'Proto', content: 'Secret', sceneLocationId: '__proto__' }),
+    ];
+
+    const index = buildLocationScenesIndex(manuscript, 'id:p1:gen:0');
+    const locScenes = index.scenesByLocationId.get('loc-1');
+    expect(locScenes).toEqual([
+      { id: 'sec-1', title: 'Opening', order: 1 },
+      { id: 'sec-3', title: 'Return', order: 3 },
+    ]);
+    expect(locScenes?.[0] && 'content' in locScenes[0]).toBe(false);
+    expect(index.scenesByLocationId.get('__proto__')).toEqual([
+      { id: 'sec-5', title: 'Proto', order: 5 },
+    ]);
+    expect(index.scenesByLocationId.get('constructor')).toBeUndefined();
+  });
+
+  it('lists scenes in manuscript order in WorldAtlas and flushes pending edits before keyboard navigation', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: 'Iron gate', type: 'castle' },
+          { id: 'loc-2', name: 'Eishafen', description: 'Frozen port', type: 'city' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'First Watch', sceneLocationId: 'loc-1' }),
+        makeSection({ id: 'sec-2', title: 'Road South' }),
+        makeSection({ id: 'sec-3', title: 'Final Stand', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    const reverseIndex = selectLocationScenesIndex(getState(store));
+    expect(reverseIndex.scenesByLocationId.get('loc-1')?.map((s) => s.id)).toEqual([
+      'sec-1',
+      'sec-3',
+    ]);
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    const nameInput = screen.getByLabelText('worlds.edit.name');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Nordreich Umbenannt');
+
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    expect(screen.getByText('worlds.locations.scenesEmpty')).toBeInTheDocument();
+
+    const sceneButtons = screen.getAllByRole('button', { name: /worlds\.locations\.openScene/ });
+    expect(sceneButtons).toHaveLength(2);
+    expect(sceneButtons[0]).toHaveTextContent('1.First Watch');
+    expect(sceneButtons[1]).toHaveTextContent('3.Final Stand');
+
+    sceneButtons[1]?.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith('manuscript');
+    });
+
+    expect(flushPersistedState).toHaveBeenCalledTimes(1);
+    const flushedState = vi.mocked(flushPersistedState).mock.calls[0]?.[0];
+    expect(flushedState?.project.present.data.worlds.entities['world-1']?.name).toBe(
+      'Nordreich Umbenannt',
+    );
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toEqual({
+      sectionId: 'sec-3',
+      projectIdentity: getProjectTargetIdentity(getState(store).project.present),
+    });
+  });
+
+  it('keeps WorldAtlas open with edits and focus intact when saving fails before navigation', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+    vi.mocked(flushPersistedState).mockRejectedValueOnce(new Error('disk full'));
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: 'Original note', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Opening', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+
+    const descBox = screen.getByPlaceholderText('worlds.edit.locationDescPlaceholder');
+    await user.type(descBox, ' + unsaved edit');
+
+    const sceneBtn = screen.getByRole('button', { name: /Opening/ });
+    await user.click(sceneBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('worlds.locations.openSceneFailed')).toBeInTheDocument();
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(descBox).toHaveValue('Original note + unsaved edit');
+    expect(document.activeElement).toBe(sceneBtn);
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+  });
+
+  it('aborts scene jump if the project switches or the target scene is deleted while flushing', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Opening', sceneLocationId: 'loc-1' }),
+        makeSection({ id: 'sec-2', title: 'Vanishing Scene', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    // Case 1: target scene deleted during async flush.
+    vi.mocked(flushPersistedState).mockImplementationOnce(async () => {
+      store.dispatch(projectActions.deleteManuscriptSection('sec-2'));
+    });
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    await user.click(screen.getByRole('button', { name: /Vanishing Scene/ }));
+
+    await waitFor(() => {
+      expect(flushPersistedState).toHaveBeenCalledTimes(1);
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+
+    // Case 2: active project switches during async flush.
+    vi.mocked(flushPersistedState).mockImplementationOnce(async () => {
+      const otherProject = {
+        ...getState(store).project.present.data,
+        id: 'project-other',
+        title: 'Other Project',
+        manuscript: [makeSection({ id: 'sec-1', title: 'Other Project Scene' })],
+      };
+      const file = new File(['{}'], 'other.json', { type: 'application/json' });
+      store.dispatch(
+        importProjectThunk.fulfilled(otherProject, 'req-other', file, {
+          replacementCarrier: null,
+        }),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /Opening/ }));
+    await waitFor(() => {
+      expect(flushPersistedState).toHaveBeenCalledTimes(2);
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+  });
+
+  it('renders read-only scene list entries cleanly when WorldView has no onNavigate handler', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: '', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    expect(screen.getByText('manuscript.location.untitled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /worlds\.locations\.openScene/ })).toBeNull();
+  });
+
+  it('opens the exact pending manuscript target only when project identity matches and clears it afterwards', () => {
+    const store = setupStore();
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Chapter 1' }),
+        makeSection({ id: 'sec-2', title: 'Chapter 2' }),
+      ]),
+    );
+    const liveIdentity = getProjectTargetIdentity(getState(store).project.present);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <ToastProvider>{children}</ToastProvider>
+      </Provider>
+    );
+
+    // Matching project identity selects Chapter 2 and consumes the hand-off.
+    useTransientUiStore
+      .getState()
+      .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: liveIdentity });
+
+    const { result, unmount } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), {
+      wrapper,
+    });
+    expect(result.current.activeSection?.id).toBe('sec-2');
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+    unmount();
+
+    // Stale project identity is rejected and falls back to Chapter 1.
+    act(() => {
+      useTransientUiStore
+        .getState()
+        .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: 'id:other:gen:99' });
+    });
+    const staleHook = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
+    expect(staleHook.result.current.activeSection?.id).toBe('sec-1');
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+    staleHook.unmount();
   });
 });

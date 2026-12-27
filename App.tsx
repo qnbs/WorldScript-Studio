@@ -669,7 +669,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
       case 'characters':
         return <CharacterView />;
       case 'world':
-        return <WorldView />;
+        return <WorldView onNavigate={handleNavigate} />;
       case 'export':
         return <ExportView />;
       case 'settings':

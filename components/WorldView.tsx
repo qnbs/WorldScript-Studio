@@ -9,6 +9,10 @@ import {
   getProjectTargetStorageId,
   identityUnchanged,
 } from '../features/project/projectIdentity';
+import {
+  type SceneAtLocation,
+  selectLocationScenesIndex,
+} from '../features/project/sceneLocationResolver';
 import { uploadWorldImageThunk } from '../features/project/thunks/worldThunks';
 import { useWorldView } from '../hooks/useWorldView';
 import { logger } from '../services/logger';
@@ -19,7 +23,7 @@ import {
   worldCompleteness,
 } from '../services/rosterMetrics';
 import { storageService } from '../services/storageService';
-import type { World } from '../types';
+import type { View, World } from '../types';
 import { CompletenessRing } from './roster/CompletenessRing';
 import { RosterToolbar } from './roster/RosterToolbar';
 import { AddNewCard } from './ui/AddNewCard';
@@ -160,6 +164,9 @@ const DetailField: FC<DetailFieldProps> = React.memo(({ label, field, value }) =
         id={`world-${field}`}
         value={value}
         onDebouncedChange={(newValue) => handleFieldChange(field, newValue)}
+        onBlur={(e) => {
+          if (e.currentTarget.value !== value) handleFieldChange(field, e.currentTarget.value);
+        }}
         className="min-h-[120px]"
         aria-label={label}
       />
@@ -167,6 +174,77 @@ const DetailField: FC<DetailFieldProps> = React.memo(({ label, field, value }) =
   );
 });
 DetailField.displayName = 'DetailField';
+
+const LocationScenesList: FC<{ scenes: readonly SceneAtLocation[] }> = React.memo(({ scenes }) => {
+  const { t, canOpenScene, openingSceneId, handleOpenScene } = useWorldViewContext();
+
+  const onSceneClick = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+    sectionId: string,
+  ): Promise<void> => {
+    if (!canOpenScene || openingSceneId) return;
+    const trigger = event.currentTarget;
+    const opened = await handleOpenScene(sectionId);
+    if (!opened && trigger.isConnected) {
+      trigger.focus();
+    }
+  };
+
+  return (
+    <div className="border-t border-[var(--sc-border-subtle)] pt-2 space-y-1.5">
+      <p className="text-xs font-medium text-[var(--sc-text-secondary)]">
+        {t('worlds.locations.scenesHeading')}
+      </p>
+      {scenes.length === 0 ? (
+        <p className="text-xs text-[var(--sc-text-muted)]">{t('worlds.locations.scenesEmpty')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {scenes.map((scene) => {
+            const label = scene.title.trim() || t('manuscript.location.untitled');
+            const isBusy = Boolean(openingSceneId);
+            return (
+              <li key={scene.id}>
+                {canOpenScene ? (
+                  <button
+                    type="button"
+                    aria-disabled={isBusy}
+                    aria-busy={openingSceneId === scene.id}
+                    onClick={(event) => {
+                      void onSceneClick(event, scene.id);
+                    }}
+                    className={`min-h-touch w-full flex items-center justify-between gap-2 rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-2 text-start text-sm text-[var(--sc-text-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${
+                      isBusy
+                        ? 'opacity-60 cursor-wait'
+                        : 'hover:bg-[var(--sc-surface-overlay)] cursor-pointer'
+                    }`}
+                  >
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <span className="text-[var(--sc-text-muted)] me-1.5 tabular-nums">
+                        {scene.order}.
+                      </span>
+                      {label}
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-[var(--sc-accent)]">
+                      {t('worlds.locations.openScene')}
+                    </span>
+                  </button>
+                ) : (
+                  <div className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-2 text-sm text-[var(--sc-text-primary)] [overflow-wrap:anywhere]">
+                    <span className="text-[var(--sc-text-muted)] me-1.5 tabular-nums">
+                      {scene.order}.
+                    </span>
+                    {label}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+});
+LocationScenesList.displayName = 'LocationScenesList';
 
 const WorldAtlas: FC = () => {
   const {
@@ -190,6 +268,7 @@ const WorldAtlas: FC = () => {
     deleteLocation,
   } = useWorldViewContext();
   const [activeTab, setActiveTab] = useState('overview');
+  const locationScenesIndex = useAppSelector(selectLocationScenesIndex);
   const imageUrl = useStoredImage(selectedWorld?.id, selectedWorld?.hasAmbianceImage);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dispatch = useAppDispatch();
@@ -337,6 +416,11 @@ const WorldAtlas: FC = () => {
               aria-label={t('worlds.edit.name')}
               value={selectedWorld.name}
               onDebouncedChange={(value) => handleFieldChange('name', value)}
+              onBlur={(e) => {
+                if (e.currentTarget.value !== selectedWorld.name) {
+                  handleFieldChange('name', e.currentTarget.value);
+                }
+              }}
               className="bg-transparent border-0 p-0 text-2xl font-semibold text-[var(--sc-text-primary)] h-auto focus:ring-0 focus:bg-[var(--sc-text-primary)]/10 rounded-md px-2 w-full mr-2"
             />
             <Button
@@ -424,6 +508,11 @@ const WorldAtlas: FC = () => {
                 id="world-description"
                 value={selectedWorld.description}
                 onDebouncedChange={(value) => handleFieldChange('description', value)}
+                onBlur={(e) => {
+                  if (e.currentTarget.value !== selectedWorld.description) {
+                    handleFieldChange('description', e.currentTarget.value);
+                  }
+                }}
                 className="min-h-[150px]"
                 aria-label={t('worlds.edit.description')}
               />
@@ -539,6 +628,9 @@ const WorldAtlas: FC = () => {
                     className="min-h-[80px]"
                     rows={3}
                   />
+                  <LocationScenesList
+                    scenes={locationScenesIndex.scenesByLocationId.get(loc.id) ?? []}
+                  />
                 </div>
               ))}
               <Button variant="secondary" size="sm" onClick={addLocation} className="w-full">
@@ -561,6 +653,11 @@ const WorldAtlas: FC = () => {
                 id="world-notes"
                 value={selectedWorld.notes}
                 onDebouncedChange={(value) => handleFieldChange('notes', value)}
+                onBlur={(e) => {
+                  if (e.currentTarget.value !== selectedWorld.notes) {
+                    handleFieldChange('notes', e.currentTarget.value);
+                  }
+                }}
                 className="min-h-[300px]"
                 aria-label={t('worlds.edit.notes')}
               />
@@ -782,8 +879,8 @@ const WorldViewUI: FC = () => {
   );
 };
 
-export const WorldView: FC = () => {
-  const contextValue = useWorldView();
+export const WorldView: FC<{ onNavigate?: (view: View) => void }> = ({ onNavigate }) => {
+  const contextValue = useWorldView({ onNavigate });
   return (
     <WorldViewContext.Provider value={contextValue}>
       <PageContainer>

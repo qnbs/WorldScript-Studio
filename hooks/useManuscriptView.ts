@@ -156,15 +156,34 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
   const worlds = useAppSelector(selectAllWorlds);
   const toast = useToast();
 
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(
-    manuscript?.[0]?.id ?? null,
-  );
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(() => {
+    const pending = useTransientUiStore.getState().pendingManuscriptTarget;
+    if (
+      pending &&
+      identityUnchanged(pending.projectIdentity, projectIdentity) &&
+      manuscript.some((section) => section.id === pending.sectionId)
+    ) {
+      return pending.sectionId;
+    }
+    return manuscript?.[0]?.id ?? null;
+  });
+  const pendingManuscriptTarget = useTransientUiStore((s) => s.pendingManuscriptTarget);
+  const setPendingManuscriptTarget = useTransientUiStore((s) => s.setPendingManuscriptTarget);
   // QNBS-v3: Phase 2 — publish activeSectionId to transient store so InlineAnnotationLayer
   // and the copilot apply-flow can read it without prop-drilling through unrelated views.
   const setGlobalActiveSectionId = useTransientUiStore((s) => s.setActiveSectionId);
   useEffect(() => {
     setGlobalActiveSectionId(activeSectionId ?? manuscript?.[0]?.id ?? null);
   }, [activeSectionId, manuscript, setGlobalActiveSectionId]);
+
+  useEffect(() => {
+    if (!pendingManuscriptTarget) return;
+    setPendingManuscriptTarget(null);
+    if (!identityUnchanged(pendingManuscriptTarget.projectIdentity, projectIdentity)) return;
+    if (!manuscript.some((section) => section.id === pendingManuscriptTarget.sectionId)) return;
+    setActiveSectionId(pendingManuscriptTarget.sectionId);
+    editorRef.current?.focus();
+  }, [pendingManuscriptTarget, projectIdentity, manuscript, setPendingManuscriptTarget]);
   const [isLoglineModalOpen, setIsLoglineModalOpen] = useState(false);
   const [loglineSuggestions, setLoglineSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);

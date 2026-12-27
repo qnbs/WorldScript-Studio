@@ -1,12 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from 'react-redux';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFilesAfterSave } from '../app/deleteFilesAfterSave';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { flushPersistedState } from '../app/persistedStateFlush';
+import type { RootState } from '../app/store';
 import { appStoreRef } from '../app/storeRef';
+import { useTransientUiStore } from '../app/transientUiStore';
 import { useToast } from '../components/ui/Toast';
 import {
   assertProjectIdentityUnchanged,
   captureActiveProjectIdentity,
+  getProjectTargetIdentity,
   getProjectTargetStorageId,
   identityUnchanged,
   isExpectedAiCancellationError,
@@ -19,13 +24,19 @@ import {
   regenerateWorldFieldThunk,
 } from '../features/project/thunks/worldThunks';
 import type { WorldHeuristicLabels } from '../services/ai/heuristicFallback/generators/worldGenerator';
+import { logger } from '../services/logger';
 import { storageService } from '../services/storageService';
-import type { World, WorldLocation, WorldTimelineEvent } from '../types';
+import type { View, World, WorldLocation, WorldTimelineEvent } from '../types';
 import { useTranslation } from './useTranslation';
 
-export const useWorldView = () => {
+export interface UseWorldViewOptions {
+  onNavigate?: ((view: View) => void) | undefined;
+}
+
+export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
   const { t, language } = useTranslation();
   const dispatch = useAppDispatch();
+  const store = useStore<RootState>();
   const worlds = useAppSelector(selectAllWorlds);
   const projectId = useAppSelector(
     (state) => getProjectTargetStorageId(state.project.present) ?? 'default',
@@ -45,6 +56,15 @@ export const useWorldView = () => {
 
   const [worldToDelete, setWorldToDeleteState] = useState<World | null>(null);
   const [worldDeleteIdentity, setWorldDeleteIdentity] = useState<string | null>(null);
+  const [openingSceneId, setOpeningSceneId] = useState<string | null>(null);
+  const openingSceneRef = useRef(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const setWorldToDelete = useCallback((world: World | null) => {
     setWorldToDeleteState(world);
@@ -293,6 +313,45 @@ export const useWorldView = () => {
     }
   }, [dispatch, worldToDelete, worldDeleteIdentity, toast, t, projectId, setWorldToDelete]);
 
+  const handleOpenScene = useCallback(
+    async (sectionId: string): Promise<boolean> => {
+      if (!onNavigate || openingSceneRef.current) return false;
+      const initialState = store.getState();
+      const capturedIdentity = getProjectTargetIdentity(initialState.project?.present);
+      if (capturedIdentity === null) return false;
+      openingSceneRef.current = true;
+      setOpeningSceneId(sectionId);
+      try {
+        await flushPersistedState(initialState);
+      } catch (error) {
+        // QNBS-v3: keep WorldAtlas open with edits and focus intact when persistence fails before leaving.
+        logger.warn('Failed to save changes before opening scene from world location', {
+          error: String(error),
+        });
+        if (isMountedRef.current) toast.error(t('worlds.locations.openSceneFailed'));
+        return false;
+      } finally {
+        openingSceneRef.current = false;
+        if (isMountedRef.current) setOpeningSceneId(null);
+      }
+      if (!isMountedRef.current) return false;
+      // QNBS-v3: recheck project incarnation and section existence right before navigating so concurrent project switches or deletions never jump to a wrong or missing scene.
+      const liveState = store.getState();
+      const liveIdentity = getProjectTargetIdentity(liveState.project?.present);
+      if (!identityUnchanged(capturedIdentity, liveIdentity)) return false;
+      const liveManuscript = liveState.project?.present?.data?.manuscript ?? [];
+      if (!liveManuscript.some((section) => section.id === sectionId)) return false;
+
+      useTransientUiStore
+        .getState()
+        .setPendingManuscriptTarget({ sectionId, projectIdentity: capturedIdentity });
+      setIsAtlasOpen(false);
+      onNavigate('manuscript');
+      return true;
+    },
+    [onNavigate, store, t, toast],
+  );
+
   return {
     t,
     worlds,
@@ -329,6 +388,9 @@ export const useWorldView = () => {
     addLocation,
     deleteLocation,
     handleLocationChange,
+    canOpenScene: Boolean(onNavigate),
+    openingSceneId,
+    handleOpenScene,
   };
 };
 

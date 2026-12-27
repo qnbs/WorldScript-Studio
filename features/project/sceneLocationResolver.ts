@@ -1,6 +1,6 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
-import type { World, WorldLocation } from '../../types';
+import type { StorySection, World, WorldLocation } from '../../types';
 import { worldsAdapter } from './adapters';
 import { getProjectTargetIdentity } from './projectIdentity';
 
@@ -25,6 +25,18 @@ export interface SceneLocationIndex {
   readonly projectIdentity: string | null;
   readonly locationsById: ReadonlyMap<string, readonly ResolvedWorldLocation[]>;
   readonly worldsById: ReadonlyMap<string, World>;
+}
+
+/** Lightweight manuscript reference for reverse place-to-scenes lookup without copying scene text. */
+export interface SceneAtLocation {
+  readonly id: string;
+  readonly title: string;
+  readonly order: number;
+}
+
+export interface LocationScenesIndex {
+  readonly projectIdentity: string | null;
+  readonly scenesByLocationId: ReadonlyMap<string, readonly SceneAtLocation[]>;
 }
 
 function appendWorldLocations(
@@ -97,11 +109,40 @@ export function resolveDirectWorlds(
   return result;
 }
 
+// QNBS-v3: reverse index stores only lightweight scene metadata in manuscript order so place views never copy full chapter text.
+export function buildLocationScenesIndex(
+  manuscript: readonly StorySection[],
+  projectIdentity: string | null,
+): LocationScenesIndex {
+  const scenesByLocationId = new Map<string, SceneAtLocation[]>();
+  for (let idx = 0; idx < manuscript.length; idx += 1) {
+    const section = manuscript[idx];
+    const locationId = section?.sceneLocationId;
+    if (!section || !locationId?.trim()) continue;
+    const entry: SceneAtLocation = {
+      id: section.id,
+      title: section.title,
+      order: idx + 1,
+    };
+    const existing = scenesByLocationId.get(locationId);
+    if (existing) {
+      existing.push(entry);
+    } else {
+      scenesByLocationId.set(locationId, [entry]);
+    }
+  }
+  return { projectIdentity, scenesByLocationId };
+}
+
 const EMPTY_WORLDS_STATE = worldsAdapter.getInitialState();
+const EMPTY_MANUSCRIPT: readonly StorySection[] = [];
 const worldsSelectors = worldsAdapter.getSelectors();
 
 const selectWorldsState = (state: RootState) =>
   state.project?.present?.data?.worlds ?? EMPTY_WORLDS_STATE;
+
+const selectManuscriptSections = (state: RootState) =>
+  state.project?.present?.data?.manuscript ?? EMPTY_MANUSCRIPT;
 
 const selectProjectIdentity = (state: RootState): string | null =>
   getProjectTargetIdentity(state.project?.present);
@@ -111,4 +152,9 @@ export const selectSceneLocationIndex = createSelector(
   [selectWorldsState, selectProjectIdentity],
   (worldsState, projectIdentity) =>
     buildSceneLocationIndex(worldsSelectors.selectAll(worldsState), projectIdentity),
+);
+
+export const selectLocationScenesIndex = createSelector(
+  [selectManuscriptSections, selectProjectIdentity],
+  (manuscript, projectIdentity) => buildLocationScenesIndex(manuscript, projectIdentity),
 );
