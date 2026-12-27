@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Open scenes directly from World Atlas locations:** Each place in the World Atlas Locations tab now lists its assigned scenes in manuscript order and opens the chosen scene directly in the manuscript editor after safely saving pending edits (part of #1560) (PR #1570).
+
 - **Clear assigned scene location on Plot Board:** Choosing "No linked location" on a scene card now removes its assigned place with full undo/redo support, while unrelated scene edits keep existing or stale location IDs untouched (part of #1560) (PR #1569).
 
 - **Scene location in manuscript details:** Assigning a place to a scene on the Plot Board now resolves that place and its owning world in the manuscript Details and Reference panels, without confusing location IDs with world IDs or hiding independent world links (part of #1560) (PR #1568).
