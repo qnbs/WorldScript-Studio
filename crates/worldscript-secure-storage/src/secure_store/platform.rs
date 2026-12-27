@@ -181,6 +181,7 @@ mod os_backend {
     use security_framework::base::Error;
     use security_framework::os::macos::keychain::{SecKeychain, SecPreferencesDomain};
     use security_framework::os::macos::passwords::find_generic_password;
+    use security_framework::passwords::delete_generic_password;
     use zeroize::Zeroizing;
 
     use super::CredentialId;
@@ -225,12 +226,9 @@ mod os_backend {
 
     pub(super) fn remove(id: CredentialId<'_>) -> Result<(), KeyProviderError> {
         validate_id(id)?;
-        let keychain = user_keychain()?;
-        match find_generic_password(Some(&[keychain]), id.service, id.account) {
-            Ok((_, item)) => {
-                item.delete();
-                Ok(())
-            }
+        // QNBS-v3: delete_generic_password propagates OSStatus via Result instead of discarding errors like SecKeychainItem::delete().
+        match delete_generic_password(id.service, id.account) {
+            Ok(()) => Ok(()),
             Err(err) if is_not_found(&err) => Ok(()),
             Err(_) => Err(KeyProviderError::SecureAnchorUnavailable),
         }
@@ -265,13 +263,15 @@ mod os_backend {
         if id.account.len() > CRED_MAX_USERNAME_LENGTH as usize {
             return Err(KeyProviderError::Unavailable);
         }
-        let target = format!("{}.{}", id.account, id.service);
+        // QNBS-v3: length-prefixed encoding prevents collisions between distinct (service, account) pairs containing separators.
+        let target = format!("{}:{}:{}", id.service.len(), id.service, id.account);
         if target.len() > CRED_MAX_GENERIC_TARGET_NAME_LENGTH as usize {
             return Err(KeyProviderError::Unavailable);
         }
         Ok(target)
     }
 
+    #[allow(unsafe_code)]
     pub(super) fn load(
         id: CredentialId<'_>,
     ) -> Result<Option<Zeroizing<Vec<u8>>>, KeyProviderError> {
@@ -306,6 +306,7 @@ mod os_backend {
         Ok(Some(result))
     }
 
+    #[allow(unsafe_code)]
     pub(super) fn store(id: CredentialId<'_>, secret: &[u8]) -> Result<(), KeyProviderError> {
         if secret.len() > CRED_MAX_CREDENTIAL_BLOB_SIZE as usize {
             return Err(KeyProviderError::Unavailable);
@@ -340,6 +341,7 @@ mod os_backend {
         }
     }
 
+    #[allow(unsafe_code)]
     pub(super) fn remove(id: CredentialId<'_>) -> Result<(), KeyProviderError> {
         let target = to_wstr(&target_name(id)?);
         // SAFETY: target is NUL-terminated UTF-16.

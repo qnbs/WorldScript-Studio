@@ -1,6 +1,6 @@
 # Scoped desktop vendor patch of tauri-plugin-notification 2.8.1 for #1571 (RUSTSEC-2026-0724):
 # moves Linux D-Bus notifications onto notify-rust 4.19 + zbus >= 6.9.0 (upstream PR #3792).
-# Drop this vendor directory and its [patch.crates-io] entry once upstream publishes a zbus >= 6.9 release.
+# Switch the path dependency in src-tauri/Cargo.toml back to crates.io and remove this vendor directory once upstream publishes a tauri-plugin-notification release requiring zbus >= 6.9.0.
 [package]
 name = "tauri-plugin-notification"
 version = "2.8.1"
@@ -22,9 +22,9 @@ tauri = "2"
 thiserror = "2"
 log = "0.4"
 
-[target.'cfg(any(target_os = "macos", windows, target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 notify-rust = "4.19"
 
 [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
-# Pin the exact RUSTSEC-2026-0724 floor so notify-rust's zbus ^6 edge resolves >= 6.9.0.
+# Pin the exact RUSTSEC-2026-0724 floor and talk directly to org.freedesktop.Notifications over one retained zbus 6.9+ session connection.
 zbus = { version = ">=6.9.0, <7", default-features = false, features = ["default-rt"] }

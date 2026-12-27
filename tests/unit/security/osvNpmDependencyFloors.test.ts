@@ -374,8 +374,9 @@ describe('OSV npm dependency floors', () => {
 
   it('keeps vulnerable zbus (<6.9.0) and retired zbus 4/5 sub-crates out of both Rust lockfiles (#1571)', () => {
     const extractCrateVersions = (cargoLock: string, crateName: string): string[] => {
+      const normalized = cargoLock.replace(/\r\n/g, '\n');
       const pattern = new RegExp(`^name = "${crateName}"\\nversion = "([^"]+)"`, 'gm');
-      return [...cargoLock.matchAll(pattern)].map((match) => match[1] ?? '');
+      return [...normalized.matchAll(pattern)].map((match) => match[1] ?? '');
     };
     const coreLock = readFileSync(resolve(projectRoot, 'crates/Cargo.lock'), 'utf8');
     const tauriLock = readFileSync(resolve(projectRoot, 'src-tauri/Cargo.lock'), 'utf8');

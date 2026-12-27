@@ -1,6 +1,6 @@
 # Scoped vendor patch of tauri-plugin-single-instance 2.5.5 for #1571 (RUSTSEC-2026-0724):
 # ports Linux D-Bus transport to zbus >= 6.9.0 (upstream tauri-apps/plugins-workspace PR #3759).
-# Drop this vendor directory and its [patch.crates-io] entry once upstream publishes a zbus >= 6.9 release.
+# Switch the path dependency in src-tauri/Cargo.toml back to crates.io and remove this vendor directory once upstream publishes a tauri-plugin-single-instance release requiring zbus >= 6.9.0.
 [package]
 name = "tauri-plugin-single-instance"
 version = "2.5.5"
