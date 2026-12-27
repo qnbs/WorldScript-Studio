@@ -179,9 +179,9 @@ mod os_backend {
 #[cfg(target_os = "macos")]
 mod os_backend {
     use security_framework::base::Error;
+    use security_framework::item::{ItemClass, ItemSearchOptions};
     use security_framework::os::macos::keychain::{SecKeychain, SecPreferencesDomain};
     use security_framework::os::macos::passwords::find_generic_password;
-    use security_framework::passwords::delete_generic_password;
     use zeroize::Zeroizing;
 
     use super::CredentialId;
@@ -226,8 +226,15 @@ mod os_backend {
 
     pub(super) fn remove(id: CredentialId<'_>) -> Result<(), KeyProviderError> {
         validate_id(id)?;
-        // QNBS-v3: delete_generic_password propagates OSStatus via Result instead of discarding errors like SecKeychainItem::delete().
-        match delete_generic_password(id.service, id.account) {
+        let keychain = user_keychain()?;
+        let mut options = ItemSearchOptions::new();
+        // QNBS-v3: scope SecItemDelete to the selected user keychain via kSecMatchSearchList while propagating OSStatus via Result.
+        options
+            .keychains(&[keychain])
+            .class(ItemClass::generic_password())
+            .service(id.service)
+            .account(id.account);
+        match options.delete() {
             Ok(()) => Ok(()),
             Err(err) if is_not_found(&err) => Ok(()),
             Err(_) => Err(KeyProviderError::SecureAnchorUnavailable),
@@ -263,8 +270,8 @@ mod os_backend {
         if id.account.len() > CRED_MAX_USERNAME_LENGTH as usize {
             return Err(KeyProviderError::Unavailable);
         }
-        // QNBS-v3: length-prefixed encoding prevents collisions between distinct (service, account) pairs containing separators.
-        let target = format!("{}:{}:{}", id.service.len(), id.service, id.account);
+        // QNBS-v3: preserve keyring 3.6.3 WinCredential::new_with_target(None, service, account) target format ("{account}.{service}") so existing Windows stores stay readable.
+        let target = format!("{}.{}", id.account, id.service);
         if target.len() > CRED_MAX_GENERIC_TARGET_NAME_LENGTH as usize {
             return Err(KeyProviderError::Unavailable);
         }
