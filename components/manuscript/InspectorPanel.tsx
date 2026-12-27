@@ -123,6 +123,7 @@ const ChapterDetails: FC = () => {
         <SceneWorldReferences
           section={activeSection}
           heading={t('sceneboard.timeline.locationLabel')}
+          worldsHeading={t('manuscript.location.linkedWorlds')}
           className="space-y-3 border-t border-[var(--sc-border-subtle)] pt-5"
         />
       )}

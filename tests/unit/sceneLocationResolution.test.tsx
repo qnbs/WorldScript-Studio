@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { type RootState, setupStore } from '../../app/store';
 import { InspectorPanel } from '../../components/manuscript/InspectorPanel';
 import { ReferencePanelView } from '../../components/manuscript/ReferencePanelView';
-import { ManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
 import { projectActions } from '../../features/project/projectSlice';
 import {
   buildSceneLocationIndex,
@@ -15,6 +14,32 @@ import {
 } from '../../features/project/sceneLocationResolver';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
 import type { StorySection, World } from '../../types';
+
+const mockManuscriptContext: {
+  t: (k: string) => string;
+  language: string;
+  detailsTab: 'chapter' | 'ai' | 'project';
+  setDetailsTab: ReturnType<typeof vi.fn>;
+  project: RootState['project']['present']['data'] | null;
+  manuscript: StorySection[];
+  activeSectionId: string | null;
+  activeSection: StorySection | undefined;
+  activeSectionStats: { wordCount: number; charCount: number; readTime: number };
+} = {
+  t: (k: string) => k,
+  language: 'en',
+  detailsTab: 'chapter',
+  setDetailsTab: vi.fn(),
+  project: null,
+  manuscript: [],
+  activeSectionId: null,
+  activeSection: undefined,
+  activeSectionStats: { wordCount: 6, charCount: 31, readTime: 1 },
+};
+
+vi.mock('../../contexts/ManuscriptViewContext', () => ({
+  useManuscriptViewContext: () => mockManuscriptContext,
+}));
 
 vi.mock('../../hooks/useTranslation', () => ({
   useTranslation: () => ({ t: (k: string) => k, language: 'en' }),
@@ -58,6 +83,10 @@ function makeSection(overrides: Partial<StorySection> = {}): StorySection {
   };
 }
 
+function getState(store: ReturnType<typeof setupStore>): RootState {
+  return store.getState() as RootState;
+}
+
 function renderReferencePanel(store: ReturnType<typeof setupStore>, section: StorySection) {
   return render(
     <Provider store={store}>
@@ -66,28 +95,16 @@ function renderReferencePanel(store: ReturnType<typeof setupStore>, section: Sto
   );
 }
 
-function getState(store: ReturnType<typeof setupStore>): RootState {
-  return store.getState() as RootState;
-}
-
 function renderInspectorChapterTab(store: ReturnType<typeof setupStore>, section: StorySection) {
   const state = getState(store);
-  const contextValue = {
-    t: (k: string) => k,
-    language: 'en',
-    detailsTab: 'chapter' as const,
-    setDetailsTab: vi.fn(),
-    project: state.project.present.data,
-    manuscript: state.project.present.data.manuscript,
-    activeSectionId: section.id,
-    activeSection: section,
-    activeSectionStats: { wordCount: 6, charCount: 31, readTime: 1 },
-  };
+  mockManuscriptContext.detailsTab = 'chapter';
+  mockManuscriptContext.project = state.project.present.data;
+  mockManuscriptContext.manuscript = state.project.present.data.manuscript;
+  mockManuscriptContext.activeSectionId = section.id;
+  mockManuscriptContext.activeSection = section;
   return render(
     <Provider store={store}>
-      <ManuscriptViewContext.Provider value={contextValue as never}>
-        <InspectorPanel />
-      </ManuscriptViewContext.Provider>
+      <InspectorPanel />
     </Provider>,
   );
 }
@@ -96,10 +113,12 @@ describe('Scene location resolution (#1560)', () => {
   it('resolves a unique sceneLocationId to its location and owning world without worldIds', async () => {
     const user = userEvent.setup();
     const store = setupStore();
+    const longDescription =
+      'Heavy oak doors reinforced with forged northern iron bars, standing watch over the narrow frozen pass beyond the outer wall of the fortress.';
     store.dispatch(
       projectActions.addWorld(
         makeWorld('world-1', 'Nordreich', [
-          { id: 'loc-1', name: 'Nordtor', description: 'Heavy oak doors.', type: 'castle' },
+          { id: 'loc-1', name: 'Nordtor', description: longDescription, type: 'castle' },
         ]),
       ),
     );
@@ -111,7 +130,7 @@ describe('Scene location resolution (#1560)', () => {
 
     expect(screen.getByText('Nordtor')).toBeInTheDocument();
     expect(screen.getByText('Nordreich')).toBeInTheDocument();
-    expect(screen.getByText('Heavy oak doors.')).toBeInTheDocument();
+    expect(screen.getByText(`${longDescription.slice(0, 120)}…`)).toBeInTheDocument();
     expect(screen.queryByText('reference.world.empty')).not.toBeInTheDocument();
   });
 
@@ -134,6 +153,19 @@ describe('Scene location resolution (#1560)', () => {
     expect(screen.getByText('Nordreich')).toBeInTheDocument();
   });
 
+  it('labels world-only scenes with linked worlds heading instead of primary location in InspectorPanel', () => {
+    const store = setupStore();
+    store.dispatch(projectActions.addWorld(makeWorld('world-3', 'Schattenwelt', [], '')));
+    const section = makeSection({ worldIds: ['world-3'] });
+    store.dispatch(projectActions.setManuscript([section]));
+
+    renderInspectorChapterTab(store, section);
+
+    expect(screen.getByText('manuscript.location.linkedWorlds')).toBeInTheDocument();
+    expect(screen.queryByText('sceneboard.timeline.locationLabel')).not.toBeInTheDocument();
+    expect(screen.getByText('Schattenwelt')).toBeInTheDocument();
+  });
+
   it('keeps InspectorPanel quiet when a scene has no location and no linked worlds', () => {
     const store = setupStore();
     const section = makeSection();
@@ -142,6 +174,7 @@ describe('Scene location resolution (#1560)', () => {
     renderInspectorChapterTab(store, section);
 
     expect(screen.queryByText('sceneboard.timeline.locationLabel')).not.toBeInTheDocument();
+    expect(screen.queryByText('manuscript.location.linkedWorlds')).not.toBeInTheDocument();
   });
 
   it('falls back to untitled location label and world description when location fields are blank', async () => {
@@ -204,6 +237,40 @@ describe('Scene location resolution (#1560)', () => {
     expect(screen.queryByText('Colliding World')).not.toBeInTheDocument();
   });
 
+  it('matches whitespace-padded location IDs verbatim without normalizing onto a trimmed ID', () => {
+    const index = buildSceneLocationIndex(
+      [
+        makeWorld('world-trimmed', 'Trimmed Realm', [
+          { id: 'loc-1', name: 'Trimmed Gate', description: '', type: 'castle' },
+        ]),
+        makeWorld('world-padded', 'Padded Realm', [
+          { id: ' loc-1 ', name: 'Padded Gate', description: '', type: 'castle' },
+        ]),
+      ],
+      'id:proj:gen:0',
+    );
+
+    const paddedMatch = resolveSceneLocation(index, ' loc-1 ');
+    expect(paddedMatch.status).toBe('unique');
+    if (paddedMatch.status === 'unique') {
+      expect(paddedMatch.match.location.name).toBe('Padded Gate');
+      expect(paddedMatch.match.world.id).toBe('world-padded');
+    }
+
+    const indexWithoutPadded = buildSceneLocationIndex(
+      [
+        makeWorld('world-trimmed', 'Trimmed Realm', [
+          { id: 'loc-1', name: 'Trimmed Gate', description: '', type: 'castle' },
+        ]),
+      ],
+      'id:proj:gen:0',
+    );
+    expect(resolveSceneLocation(indexWithoutPadded, ' loc-1 ')).toEqual({
+      status: 'missing',
+      locationId: ' loc-1 ',
+    });
+  });
+
   it('distinguishes identically named locations in different worlds by location ID', async () => {
     const user = userEvent.setup();
     const store = setupStore();
@@ -246,7 +313,7 @@ describe('Scene location resolution (#1560)', () => {
     store.dispatch(
       projectActions.addWorld(
         makeWorld('world-2', 'Südreich', [
-          { id: 'loc-dup', name: 'Südtor', description: '', type: 'castle' },
+          { id: 'loc-dup', name: '', description: '', type: 'castle' },
         ]),
       ),
     );
@@ -258,7 +325,7 @@ describe('Scene location resolution (#1560)', () => {
 
     expect(screen.getByText('manuscript.location.ambiguous')).toBeInTheDocument();
     expect(screen.getByText('Nordtor')).toBeInTheDocument();
-    expect(screen.getByText('Südtor')).toBeInTheDocument();
+    expect(screen.getByText('manuscript.location.untitled')).toBeInTheDocument();
     expect(screen.getByText('manuscript.location.linkedWorlds')).toBeInTheDocument();
     expect(getState(store).project.present.data.manuscript[0]?.sceneLocationId).toBe('loc-dup');
   });
@@ -369,7 +436,12 @@ describe('Scene location resolution (#1560)', () => {
       },
       manuscript: [makeSection({ id: 'sec-1', sceneLocationId: 'loc-1' })],
     };
-    store.dispatch(importProjectThunk.fulfilled(importedProject, 'req-b', {} as never));
+    const importFile = new File(['{}'], 'project-b.json', { type: 'application/json' });
+    store.dispatch(
+      importProjectThunk.fulfilled(importedProject, 'req-b', importFile, {
+        replacementCarrier: null,
+      }),
+    );
 
     const sectionB = getState(store).project.present.data.manuscript[0] as StorySection;
     rerender(
@@ -384,9 +456,14 @@ describe('Scene location resolution (#1560)', () => {
     expect(screen.queryByText('Projekt A Welt')).not.toBeInTheDocument();
   });
 
-  it('handles prototype-named location IDs and blank IDs safely', () => {
+  it('handles prototype-named location IDs, blank IDs, and missing locations array safely', () => {
+    const legacyWorldWithoutLocations: World = {
+      ...makeWorld('world-legacy', 'Legacy Realm', []),
+      locations: undefined as unknown as World['locations'],
+    };
     const index = buildSceneLocationIndex(
       [
+        legacyWorldWithoutLocations,
         makeWorld('world-1', 'Edge Realm', [
           { id: '', name: 'Blank ID', description: '', type: 'other' },
           { id: '__proto__', name: 'Proto Gate', description: '', type: 'other' },

@@ -130,6 +130,7 @@ export interface SceneWorldReferencesProps {
   section: StorySection;
   showEmptyState?: boolean;
   heading?: string;
+  worldsHeading?: string;
   className?: string;
 }
 
@@ -137,6 +138,7 @@ export const SceneWorldReferences: FC<SceneWorldReferencesProps> = ({
   section,
   showEmptyState = false,
   heading,
+  worldsHeading,
   className = 'space-y-2 p-2',
 }) => {
   const { t } = useTranslation();
@@ -154,10 +156,12 @@ export const SceneWorldReferences: FC<SceneWorldReferencesProps> = ({
     );
   }
 
+  const sectionHeading = hasLocation ? heading : worldsHeading;
+
   return (
     <section className={className}>
-      {heading && (
-        <h3 className="text-sm font-semibold text-[var(--sc-text-primary)]">{heading}</h3>
+      {sectionHeading && (
+        <h3 className="text-sm font-semibold text-[var(--sc-text-primary)]">{sectionHeading}</h3>
       )}
       <LocationStatusBlock resolution={resolution} t={t} />
       <DirectWorldsList

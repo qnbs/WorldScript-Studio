@@ -67,14 +67,14 @@ export function resolveSceneLocation(
   index: SceneLocationIndex,
   sceneLocationId: string | undefined,
 ): SceneLocationResolution {
-  const locationId = sceneLocationId?.trim();
-  if (!locationId) return { status: 'unassigned' };
+  if (!sceneLocationId?.trim()) return { status: 'unassigned' };
+  const locationId = sceneLocationId;
   const matches = index.locationsById.get(locationId);
-  if (!matches || matches.length === 0) {
+  const first = matches?.[0];
+  if (!matches || !first) {
     return { status: 'missing', locationId };
   }
-  const [first] = matches;
-  if (matches.length === 1 && first) {
+  if (matches.length === 1) {
     return { status: 'unique', match: first };
   }
   return { status: 'ambiguous', locationId, matches };
