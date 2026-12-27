@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Scene location in manuscript details:** Assigning a place to a scene on the Plot Board now resolves that place and its owning world in the manuscript Details and Reference panels, without confusing location IDs with world IDs or hiding independent world links (part of #1560) (PR #1568).
+
 - **Desktop encryption trial** — The first isolated tests check recovery keys and encrypted test records. The app still has no access to the trial and existing projects are unchanged (part of #1520) (PR #1558).
 
 - **Release record for 1.29.13:** The [verification report](docs/RELEASE-V1.29.13-EVIDENCE.md) lists which downloads and upgrade paths were tested and where a manual restart was needed. No change to the app (PR #1557).

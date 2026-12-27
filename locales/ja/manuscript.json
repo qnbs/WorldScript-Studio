@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "シーン画像が完成しました",
   "manuscript.zenMode.enter": "集中モードを開始",
   "manuscript.zenMode.exit": "集中モードを終了",
-  "manuscript.zenMode.label": "集中"
+  "manuscript.zenMode.label": "集中",
+  "manuscript.location.untitled": "Untitled location",
+  "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
+  "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
+  "manuscript.location.linkedWorlds": "Linked worlds"
 }

@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "장면 이미지 준비됨",
   "manuscript.zenMode.enter": "집중 모드 시작",
   "manuscript.zenMode.exit": "집중 모드 종료",
-  "manuscript.zenMode.label": "집중"
+  "manuscript.zenMode.label": "집중",
+  "manuscript.location.untitled": "Untitled location",
+  "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
+  "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
+  "manuscript.location.linkedWorlds": "Linked worlds"
 }
