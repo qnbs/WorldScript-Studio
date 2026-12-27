@@ -53,7 +53,12 @@ vi.mock('../../components/ui/Input', () => ({
 // ---------------------------------------------------------------------------
 
 import type React from 'react';
+import { ActionCreators } from 'redux-undo';
+import type { RootState } from '../../app/store';
+import { setupStore } from '../../app/store';
 import { SceneCard } from '../../components/scene-board/SceneCard';
+import { projectActions } from '../../features/project/projectSlice';
+import { parseImportedProjectJson } from '../../services/projectImportSchema';
 import type { StorySection } from '../../types';
 
 // ---------------------------------------------------------------------------
@@ -199,5 +204,139 @@ describe('SceneCard', () => {
     );
     await user.click(screen.getByRole('button', { name: 'common.moveUp' }));
     expect(onReorderInAct).toHaveBeenCalledWith('sec-1', 'up');
+  });
+
+  it('assigns a selected location and clears it explicitly via locationNone', async () => {
+    const onUpdate = vi.fn();
+    const user = userEvent.setup();
+    const locationOptions = [{ id: 'loc-1', label: 'Nordreich: Nordtor' }];
+    const { rerender } = render(
+      <SceneCard {...BASE_PROPS} locationOptions={locationOptions} onUpdate={onUpdate} />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
+    await user.click(screen.getByRole('option', { name: 'Nordreich: Nordtor' }));
+    await user.click(screen.getByText('common.save'));
+
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      'sec-1',
+      expect.objectContaining({ sceneLocationId: 'loc-1' }),
+    );
+
+    rerender(
+      <SceneCard
+        {...BASE_PROPS}
+        section={{ ...SECTION, sceneLocationId: 'loc-1' }}
+        locationOptions={locationOptions}
+        onUpdate={onUpdate}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
+    await user.click(screen.getByRole('option', { name: 'sceneboard.timeline.locationNone' }));
+    await user.click(screen.getByText('common.save'));
+
+    const [, clearedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
+    expect('sceneLocationId' in clearedChanges).toBe(true);
+    expect(clearedChanges.sceneLocationId).toBeUndefined();
+  });
+
+  it('preserves stale or whitespace-padded sceneLocationId on unrelated edits and clears it when chosen', async () => {
+    const onUpdate = vi.fn();
+    const user = userEvent.setup();
+    const staleSection: StorySection = { ...SECTION, sceneLocationId: ' loc-stale ' };
+
+    render(<SceneCard {...BASE_PROPS} section={staleSection} onUpdate={onUpdate} />);
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    await user.click(screen.getByText('common.save'));
+
+    const [, unrelatedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
+    expect('sceneLocationId' in unrelatedChanges).toBe(false);
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
+    await user.click(screen.getByRole('option', { name: 'sceneboard.timeline.locationNone' }));
+    await user.click(screen.getByText('common.save'));
+
+    const [, clearedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
+    expect('sceneLocationId' in clearedChanges).toBe(true);
+    expect(clearedChanges.sceneLocationId).toBeUndefined();
+  });
+
+  it('deletes sceneLocationId in Redux, supports undo/redo, and round-trips through project import', () => {
+    const store = setupStore();
+    const getSection = () =>
+      (store.getState() as RootState).project.present.data.manuscript.find((s) => s.id === 'sec-1');
+
+    store.dispatch(
+      projectActions.setManuscript([{ ...SECTION, id: 'sec-1', sceneLocationId: 'loc-1' }]),
+    );
+    expect(getSection()?.sceneLocationId).toBe('loc-1');
+
+    // Unrelated update preserves existing sceneLocationId.
+    store.dispatch(
+      projectActions.updateManuscriptSection({
+        id: 'sec-1',
+        changes: { title: 'The Arrival (Edited)' },
+      }),
+    );
+    expect(getSection()?.sceneLocationId).toBe('loc-1');
+
+    // Assigning a new sceneLocationId updates the section directly.
+    store.dispatch(
+      projectActions.updateManuscriptSection({
+        id: 'sec-1',
+        changes: { sceneLocationId: 'loc-2' },
+      }),
+    );
+    expect(getSection()?.sceneLocationId).toBe('loc-2');
+
+    // Explicit clear deletes the property so no sentinel or undefined key persists.
+    store.dispatch(
+      projectActions.updateManuscriptSection({
+        id: 'sec-1',
+        changes: { sceneLocationId: undefined },
+      }),
+    );
+    const cleared = getSection();
+    expect(cleared).toBeDefined();
+    expect(cleared?.sceneLocationId).toBeUndefined();
+    expect(cleared && 'sceneLocationId' in cleared).toBe(false);
+
+    // JSON serialization + import parser round-trip stays clean.
+    const projectData = (store.getState() as RootState).project.present.data;
+    const serialized = JSON.stringify({
+      id: projectData.id,
+      title: projectData.title || 'Untitled',
+      logline: projectData.logline,
+      manuscript: projectData.manuscript,
+      characters: [],
+      worlds: [],
+    });
+    const parsed = parseImportedProjectJson(serialized);
+    const importedSection = parsed.manuscript?.[0];
+    expect(importedSection).toBeDefined();
+    expect(importedSection?.sceneLocationId).toBeUndefined();
+    expect(importedSection && 'sceneLocationId' in importedSection).toBe(false);
+
+    // Undo restores the cleared location; Redo clears it again.
+    store.dispatch(ActionCreators.undo());
+    expect(getSection()?.sceneLocationId).toBe('loc-2');
+
+    store.dispatch(ActionCreators.redo());
+    const reCleared = getSection();
+    expect(reCleared?.sceneLocationId).toBeUndefined();
+    expect(reCleared && 'sceneLocationId' in reCleared).toBe(false);
   });
 });

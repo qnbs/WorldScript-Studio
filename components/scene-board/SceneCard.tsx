@@ -74,11 +74,14 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
       };
       const ss = editData.sceneStart.trim();
       const sd = editData.sceneDuration.trim();
-      const sl = editData.sceneLocationId.trim();
       const pv = editData.povCharacterId.trim();
       if (ss) changes.sceneStart = ss;
       if (sd) changes.sceneDuration = sd;
-      if (sl) changes.sceneLocationId = sl;
+      // QNBS-v3: emit sceneLocationId only when changed so unrelated edits keep stale/verbatim IDs and clearing deletes the link.
+      if (editData.sceneLocationId !== (section.sceneLocationId ?? '')) {
+        changes.sceneLocationId =
+          editData.sceneLocationId === '' ? undefined : editData.sceneLocationId;
+      }
       if (pv) changes.povCharacterId = pv;
       onUpdate(section.id, changes);
       setIsEditing(false);
@@ -180,7 +183,10 @@ export const SceneCard: FC<SceneCardProps> = React.memo(
                 onChange={(v) => setEditData((p) => ({ ...p, sceneLocationId: v }))}
                 ariaLabel={t('sceneboard.timeline.locationLabel')}
                 placeholder={t('sceneboard.timeline.locationNone')}
-                options={locationOptions.map((loc) => ({ value: loc.id, label: loc.label }))}
+                options={[
+                  { value: '', label: t('sceneboard.timeline.locationNone') },
+                  ...locationOptions.map((loc) => ({ value: loc.id, label: loc.label })),
+                ]}
               />
               <Select
                 value={editData.povCharacterId || ''}

@@ -16,7 +16,16 @@ export const manuscriptReducers = {
     if (index !== -1) {
       const section = state.data.manuscript[index];
       if (section) {
-        Object.assign(section, action.payload.changes);
+        const { sceneLocationId, ...rest } = action.payload.changes;
+        Object.assign(section, rest);
+        // QNBS-v3: delete sceneLocationId on explicit undefined so clearing never stores a sentinel or undefined key.
+        if ('sceneLocationId' in action.payload.changes) {
+          if (sceneLocationId === undefined) {
+            delete section.sceneLocationId;
+          } else {
+            section.sceneLocationId = sceneLocationId;
+          }
+        }
       }
     }
   },

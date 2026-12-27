@@ -253,8 +253,8 @@ export interface StorySection {
   sceneStart?: string;
   /** Human-readable duration (e.g. PT2H, "3 days"). */
   sceneDuration?: string;
-  /** Links to WorldLocation.id when places are modeled. */
-  sceneLocationId?: string;
+  /** Links to WorldLocation.id when places are modeled; explicit undefined clears the assignment. */
+  sceneLocationId?: string | undefined;
   /** Primary POV character for analytics. */
   povCharacterId?: string;
 }
