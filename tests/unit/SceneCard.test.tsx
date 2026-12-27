@@ -48,6 +48,30 @@ vi.mock('../../components/ui/Input', () => ({
   ),
 }));
 
+vi.mock('../../components/ui/Select', () => ({
+  Select: vi.fn(
+    ({
+      value,
+      onChange,
+      ariaLabel,
+      options = [],
+    }: {
+      value: string;
+      onChange: (value: string) => void;
+      ariaLabel?: string;
+      options?: Array<{ value: string; label: string; disabled?: boolean }>;
+    }) => (
+      <select aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    ),
+  ),
+}));
+
 // ---------------------------------------------------------------------------
 // Import after mocks
 // ---------------------------------------------------------------------------
@@ -217,8 +241,10 @@ describe('SceneCard', () => {
     await user.click(
       screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
     );
-    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
-    await user.click(screen.getByRole('option', { name: 'Nordreich: Nordtor' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'sceneboard.timeline.locationLabel' }),
+      'loc-1',
+    );
     await user.click(screen.getByText('common.save'));
 
     expect(onUpdate).toHaveBeenLastCalledWith(
@@ -238,8 +264,10 @@ describe('SceneCard', () => {
     await user.click(
       screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
     );
-    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
-    await user.click(screen.getByRole('option', { name: 'sceneboard.timeline.locationNone' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'sceneboard.timeline.locationLabel' }),
+      '',
+    );
     await user.click(screen.getByText('common.save'));
 
     const [, clearedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
@@ -247,7 +275,7 @@ describe('SceneCard', () => {
     expect(clearedChanges.sceneLocationId).toBeUndefined();
   });
 
-  it('preserves stale or whitespace-padded sceneLocationId on unrelated edits and clears it when chosen', async () => {
+  it('surfaces stale sceneLocationId as missing, preserves it on unrelated edits, and clears it when chosen', async () => {
     const onUpdate = vi.fn();
     const user = userEvent.setup();
     const staleSection: StorySection = { ...SECTION, sceneLocationId: ' loc-stale ' };
@@ -257,6 +285,11 @@ describe('SceneCard', () => {
     await user.click(
       screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
     );
+    const locationSelect = screen.getByRole('combobox', {
+      name: 'sceneboard.timeline.locationLabel',
+    }) as HTMLSelectElement;
+    expect(locationSelect.value).toBe(' loc-stale ');
+    expect(screen.getByRole('option', { name: 'manuscript.location.missing' })).toBeInTheDocument();
     await user.click(screen.getByText('common.save'));
 
     const [, unrelatedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
@@ -265,13 +298,58 @@ describe('SceneCard', () => {
     await user.click(
       screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
     );
-    await user.click(screen.getByRole('button', { name: 'sceneboard.timeline.locationLabel' }));
-    await user.click(screen.getByRole('option', { name: 'sceneboard.timeline.locationNone' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'sceneboard.timeline.locationLabel' }),
+      '',
+    );
     await user.click(screen.getByText('common.save'));
 
     const [, clearedChanges] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
     expect('sceneLocationId' in clearedChanges).toBe(true);
     expect(clearedChanges.sceneLocationId).toBeUndefined();
+  });
+
+  it('does not delete a location restored by undo while the card editor stays open', async () => {
+    const onUpdate = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<SceneCard {...BASE_PROPS} onUpdate={onUpdate} />);
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    // Simulate Undo restoring sceneLocationId while the editor remains open.
+    rerender(
+      <SceneCard
+        {...BASE_PROPS}
+        section={{ ...SECTION, sceneLocationId: 'loc-restored' }}
+        onUpdate={onUpdate}
+      />,
+    );
+
+    await user.click(screen.getByText('common.save'));
+
+    const [, changes] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
+    expect('sceneLocationId' in changes).toBe(false);
+  });
+
+  it('omits sceneLocationId when changed and reverted back to none on an unassigned scene', async () => {
+    const onUpdate = vi.fn();
+    const user = userEvent.setup();
+    const locationOptions = [{ id: 'loc-1', label: 'Nordreich: Nordtor' }];
+    render(<SceneCard {...BASE_PROPS} locationOptions={locationOptions} onUpdate={onUpdate} />);
+
+    await user.click(
+      screen.getByRole('button', { name: t('sceneboard.editScene', { title: 'The Arrival' }) }),
+    );
+    const locationSelect = screen.getByRole('combobox', {
+      name: 'sceneboard.timeline.locationLabel',
+    });
+    await user.selectOptions(locationSelect, 'loc-1');
+    await user.selectOptions(locationSelect, '');
+    await user.click(screen.getByText('common.save'));
+
+    const [, changes] = onUpdate.mock.calls.at(-1) as [string, Partial<StorySection>];
+    expect('sceneLocationId' in changes).toBe(false);
   });
 
   it('deletes sceneLocationId in Redux, supports undo/redo, and round-trips through project import', () => {
@@ -281,6 +359,15 @@ describe('SceneCard', () => {
 
     store.dispatch(
       projectActions.setManuscript([{ ...SECTION, id: 'sec-1', sceneLocationId: 'loc-1' }]),
+    );
+    expect(getSection()?.sceneLocationId).toBe('loc-1');
+
+    // Unknown section ID is a safe no-op.
+    store.dispatch(
+      projectActions.updateManuscriptSection({
+        id: 'sec-unknown',
+        changes: { sceneLocationId: undefined },
+      }),
     );
     expect(getSection()?.sceneLocationId).toBe('loc-1');
 

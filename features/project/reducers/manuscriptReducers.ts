@@ -12,21 +12,16 @@ export const manuscriptReducers = {
     state: ProjectSliceState,
     action: PayloadAction<{ id: string; changes: Partial<StorySection> }>,
   ) => {
-    const index = state.data.manuscript.findIndex((s) => s.id === action.payload.id);
-    if (index !== -1) {
-      const section = state.data.manuscript[index];
-      if (section) {
-        const { sceneLocationId, ...rest } = action.payload.changes;
-        Object.assign(section, rest);
-        // QNBS-v3: delete sceneLocationId on explicit undefined so clearing never stores a sentinel or undefined key.
-        if ('sceneLocationId' in action.payload.changes) {
-          if (sceneLocationId === undefined) {
-            delete section.sceneLocationId;
-          } else {
-            section.sceneLocationId = sceneLocationId;
-          }
-        }
-      }
+    const section = state.data.manuscript.find((s) => s.id === action.payload.id);
+    if (!section) return;
+    const { sceneLocationId, ...rest } = action.payload.changes;
+    Object.assign(section, rest);
+    // QNBS-v3: delete sceneLocationId on explicit undefined so clearing never stores a sentinel or undefined key.
+    if (!('sceneLocationId' in action.payload.changes)) return;
+    if (sceneLocationId === undefined) {
+      delete section.sceneLocationId;
+    } else {
+      section.sceneLocationId = sceneLocationId;
     }
   },
   addManuscriptSection: (
