@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Rust D-Bus security update (`RUSTSEC-2026-0724`):** Removed `keyring` and `zbus 4.4.0` from Rust Core secure storage by wiring it directly to the existing native OS keystore crates (preserving Rust 1.77.2 MSRV), moved the Tauri desktop single-instance and notification plugins onto `zbus >= 6.9.0` via temporary scoped vendor patches, and retired the three old `zbus 4/5` OSV waivers (`RUSTSEC-2026-0370`, `-0371`, `-0372`) (part of #1571) (PR #1572).
+
 - **Clear assigned scene location on Plot Board:** Choosing "No linked location" on a scene card now removes its assigned place with full undo/redo support, while unrelated scene edits keep existing or stale location IDs untouched (part of #1560) (PR #1569).
 
 - **Scene location in manuscript details:** Assigning a place to a scene on the Plot Board now resolves that place and its owning world in the manuscript Details and Reference panels, without confusing location IDs with world IDs or hiding independent world links (part of #1560) (PR #1568).

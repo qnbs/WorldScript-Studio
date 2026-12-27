@@ -39,9 +39,10 @@ tauri-plugin-shell = "2"
 tauri-plugin-updater = { version = "~2.14.0", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-window-state = "2"
 tauri-plugin-deep-link = "2"
-tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# QNBS-v3 (#1571): temporary scoped vendor forks moving Linux D-Bus plugins onto zbus >= 6.9.0 (RUSTSEC-2026-0724) until upstream PRs #3759 and #3792 publish; see VENDOR-FORKS.md.
+tauri-plugin-single-instance = { path = "vendor/tauri-plugin-single-instance", features = ["deep-link"] }
 # QNBS-v3 (T3): native OS notifications (background-task completion), permission-gated in JS.
-tauri-plugin-notification = "2"
+tauri-plugin-notification = { path = "vendor/tauri-plugin-notification" }
 # QNBS-v3 (#332/D3): exposes exit() to JS so the tray/menu Quit items can flush state before actually terminating the process.
 tauri-plugin-process = "2"
 tokio = { version = "1", features = ["sync", "time", "process", "rt-multi-thread"] }

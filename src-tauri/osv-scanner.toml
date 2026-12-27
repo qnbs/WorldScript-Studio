@@ -1,6 +1,6 @@
 # osv-scanner ignore list for src-tauri/Cargo.lock + crates/Cargo.lock + pnpm-lock.yaml
 # All entries have been evaluated and accepted by the maintainer.
-# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163) / 2026-12-08 (glib and proc-macro-error retired with the Tauri 2.13 line, #573 / 2026-12-23 (glob and minimatch retired through overrides, zod 3 retired with the Codecov bundle plugin, zbus family and chrono extended to 2027-04-30 by the owner, #1163)
+# Reviewed: 2026-09-20 (Rust) / 2026-09-19 (npm) / 2026-10-20 (zbus family, #911) / 2026-11-05 (npm deepmerge + zod 3, #1146) / 2026-11-11 (unic-* retired as unused, #1164) / 2026-11-11 (all nine requalified, expiry 2027-01-31, #1163 / #1164) / 2026-12-07 (withdrawn deepmerge advisory removed; chrono, glob and minimatch added, #1163) / 2026-12-08 (glib and proc-macro-error retired with the Tauri 2.13 line, #573 / 2026-12-23 (glob and minimatch retired through overrides, zod 3 retired with the Codecov bundle plugin, zbus family and chrono extended to 2027-04-30 by the owner, #1163) / 2026-12-27 (zbus family retired after Core dropped keyring/zbus and Tauri D-Bus plugins moved to zbus >= 6.9.0, #1571)
 
 # ─── GTK3 Rust bindings (Linux WebKit stack) ────────────────────────────────
 ## RUSTSEC-2024-0411..0420 were removed on 2026-09-20 after the exact CI
@@ -15,37 +15,15 @@
 ## through the Candle subtree, which left src-tauri/Cargo.lock with the
 ## `rust-compute` feature (#911). No scanned lockfile contains paste any more.
 
-# ─── zbus 4/5 sub-crates: zvariant, zbus_names, zvariant_derive ──────────────
-# RUSTSEC-2026-0370/-0371/-0372 are "unmaintained" notices with no CVE, no CVSS
-# and no fixed version: the three crates were folded into zbus 6.0 (its `wire`
-# and `names` modules and derive macros), so they stop receiving releases.
-# src-tauri/Cargo.lock (5.12 / 4.3.2): Linux-only, through
-# tauri-plugin-notification and tauri-plugin-single-instance. Every published
-# line of both plugins, including 2.7.0 / 2.5.4 and the 3.0.0 alphas, requires
-# zbus ^5, so no dependency update reaches zbus 6 today.
-# crates/Cargo.lock (4.2.0 / 3.0.0): a lockfile-only edge. keyring 3.6.3's
-# `crypto-rust` feature also names `secret-service?/crypto-rust`, which keeps
-# secret-service 4 -> zbus 4 in the lockfile although no target compiles it
-# (WorldScript uses the dbus-secret-service backend). Dropping `crypto-rust`
-# is not an option: keyring would then open the Secret Service session as
-# `Plain` instead of the encrypted `Dh` session.
-# Drop these entries once Tauri's Linux plugins move to zbus 6 and keyring no
-# longer names secret-service.
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0370"
-ignoreUntil = "2027-04-30T00:00:00Z"
-reason = "zvariant 5.12.0 / 4.2.0: unmaintained (merged into zbus 6.0); no CVE or fix. Linux-only via Tauri notification/single-instance (zbus ^5 on every plugin line) and a never-compiled keyring weak edge in crates/Cargo.lock"
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0371"
-ignoreUntil = "2027-04-30T00:00:00Z"
-reason = "zbus_names 4.3.2 / 3.0.0: unmaintained (merged into zbus 6.0); no CVE or fix. Same Linux-only Tauri plugin path and never-compiled keyring weak edge as RUSTSEC-2026-0370"
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0372"
-ignoreUntil = "2027-04-30T00:00:00Z"
-reason = "zvariant_derive 5.12.0 / 4.2.0: unmaintained (macros provided by zbus 6.0); no CVE or fix. Same Linux-only Tauri plugin path and never-compiled keyring weak edge as RUSTSEC-2026-0370"
+# ─── zbus 4/5 sub-crates: zvariant, zbus_names, zvariant_derive (retired) ────
+## RUSTSEC-2026-0370, -0371 and -0372 were retired on 2026-12-27 (#1571):
+## crates/worldscript-secure-storage replaced keyring 3.6.3 with direct calls to
+## the already-locked native keystore crates (dbus-secret-service ~4.0.3 with DH
+## encryption, security-framework ~3.6, windows-sys 0.52), removing zbus 4.4.0 and
+## its sub-crates from crates/Cargo.lock. src-tauri moved tauri-plugin-single-instance
+## and tauri-plugin-notification onto scoped vendor patches targeting zbus >= 6.9.0
+## (which folds zvariant, zbus_names and zvariant_derive into zbus 6), eliminating
+## both RUSTSEC-2026-0724 and RUSTSEC-2026-0370/-0371/-0372 across all lockfiles.
 
 # ─── chrono (lockfile-only optional edge) ────────────────────────────────────
 # RUSTSEC-2026-0543 is an "unmaintained" notice with no CVE, no CVSS and no fixed version.
