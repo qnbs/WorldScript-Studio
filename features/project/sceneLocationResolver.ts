@@ -19,9 +19,9 @@ function manuscriptHasLinkedScene(
   manuscript: readonly StorySection[],
   target: OpenSceneTarget,
 ): boolean {
-  return manuscript.some(
-    (section) => section.id === target.sectionId && section.sceneLocationId === target.locationId,
-  );
+  // QNBS-v3: fail closed when duplicate manuscript section IDs exist so World Atlas never opens the wrong section.
+  const matchingById = manuscript.filter((section) => section.id === target.sectionId);
+  return matchingById.length === 1 && matchingById[0]?.sceneLocationId === target.locationId;
 }
 
 export function canCommitSceneJump(
@@ -79,6 +79,15 @@ export interface LocationScenesIndex {
   readonly byOccurrenceKey: ReadonlyMap<string, LocationSceneMatches>;
 }
 
+export function buildLocationOccurrenceKey(
+  worldId: string,
+  locationId: string,
+  index: number,
+): string {
+  // QNBS-v3: JSON tuple encoding avoids delimiter collisions when imported world or location IDs contain colons.
+  return JSON.stringify([worldId, locationId, index]);
+}
+
 function appendWorldLocations(
   locationsById: Map<string, ResolvedWorldLocation[]>,
   world: World,
@@ -90,7 +99,7 @@ function appendWorldLocations(
     const entry: ResolvedWorldLocation = {
       world,
       location,
-      occurrenceKey: `${world.id}:${location.id}:${idx}`,
+      occurrenceKey: buildLocationOccurrenceKey(world.id, location.id, idx),
     };
     const existing = locationsById.get(location.id);
     if (existing) {

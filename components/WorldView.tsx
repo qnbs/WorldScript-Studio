@@ -10,6 +10,7 @@ import {
   identityUnchanged,
 } from '../features/project/projectIdentity';
 import {
+  buildLocationOccurrenceKey,
   type LocationSceneMatches,
   type SceneAtLocation,
   selectLocationScenesIndex,
@@ -286,20 +287,33 @@ const LocationScenesList: FC<{
 });
 LocationScenesList.displayName = 'LocationScenesList';
 
+const buildLocationRowKey = (
+  worldId: string,
+  locationId: string,
+  duplicateOrdinal: number,
+): string =>
+  duplicateOrdinal === 0
+    ? JSON.stringify([worldId, locationId])
+    : JSON.stringify([worldId, locationId, duplicateOrdinal]);
+
 const WorldLocationsTab: FC<{ world: World; hidden: boolean }> = React.memo(({ world, hidden }) => {
   const { t, handleLocationChange, addLocation, deleteLocation, openingSceneId } =
     useWorldViewContext();
   const locationScenesIndex = useAppSelector(selectLocationScenesIndex);
   const isBusy = Boolean(openingSceneId);
+  const seenLocationIds = new Map<string, number>();
   return (
     <div id="tabpanel-locations-w" role="tabpanel" hidden={hidden} className="space-y-4">
       {(world.locations || []).map((loc, idx) => {
-        const occurrenceKey = `${world.id}:${loc.id}:${idx}`;
+        const duplicateOrdinal = seenLocationIds.get(loc.id) ?? 0;
+        seenLocationIds.set(loc.id, duplicateOrdinal + 1);
+        const rowKey = buildLocationRowKey(world.id, loc.id, duplicateOrdinal);
+        const occurrenceKey = buildLocationOccurrenceKey(world.id, loc.id, idx);
         const matches =
           locationScenesIndex.byOccurrenceKey.get(occurrenceKey) ?? EMPTY_LOCATION_SCENES;
         return (
           <div
-            key={occurrenceKey}
+            key={rowKey}
             className="border border-[var(--sc-border-subtle)] bg-[var(--glass-bg)] p-3 rounded-md space-y-2"
           >
             <div className="flex justify-between items-center">

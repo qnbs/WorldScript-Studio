@@ -13,8 +13,10 @@ import { WorldView } from '../../components/WorldView';
 import { getProjectTargetIdentity } from '../../features/project/projectIdentity';
 import { projectActions } from '../../features/project/projectSlice';
 import {
+  buildLocationOccurrenceKey,
   buildLocationScenesIndex,
   buildSceneLocationIndex,
+  canCommitSceneJump,
   resolveSceneLocation,
   selectLocationScenesIndex,
   selectSceneLocationIndex,
@@ -565,7 +567,7 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     ];
 
     const index = buildLocationScenesIndex(manuscript, locationIndex);
-    const loc1 = index.byOccurrenceKey.get('world-1:loc-1:0');
+    const loc1 = index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-1', 0));
     expect(loc1?.definite).toEqual([
       { id: 'sec-1', title: 'Opening', order: 1 },
       { id: 'sec-3', title: 'Return', order: 3 },
@@ -574,31 +576,42 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     expect(loc1?.definite[0] && 'content' in loc1.definite[0]).toBe(false);
 
     // Identical name with distinct ID only matches the exact ID.
-    expect(index.byOccurrenceKey.get('world-1:loc-same-name:1')?.definite).toEqual([
-      { id: 'sec-4', title: 'Market A', order: 4 },
-    ]);
-    expect(index.byOccurrenceKey.get('world-2:loc-other-id:0')).toBeUndefined();
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-same-name', 1))
+        ?.definite,
+    ).toEqual([{ id: 'sec-4', title: 'Market A', order: 4 }]);
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-2', 'loc-other-id', 0)),
+    ).toBeUndefined();
 
     // Duplicate ID within one world and across two worlds stay ambiguous, never definite.
-    expect(index.byOccurrenceKey.get('world-1:loc-dup-within:2')).toEqual({
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-within', 2)),
+    ).toEqual({
       definite: [],
       ambiguous: [{ id: 'sec-5', title: 'Within Dup', order: 5 }],
     });
-    expect(index.byOccurrenceKey.get('world-1:loc-dup-within:3')).toEqual({
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-within', 3)),
+    ).toEqual({
       definite: [],
       ambiguous: [{ id: 'sec-5', title: 'Within Dup', order: 5 }],
     });
-    expect(index.byOccurrenceKey.get('world-1:loc-dup-across:4')).toEqual({
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-across', 4)),
+    ).toEqual({
       definite: [],
       ambiguous: [{ id: 'sec-6', title: 'Across Dup', order: 6 }],
     });
-    expect(index.byOccurrenceKey.get('world-2:loc-dup-across:1')).toEqual({
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-2', 'loc-dup-across', 1)),
+    ).toEqual({
       definite: [],
       ambiguous: [{ id: 'sec-6', title: 'Across Dup', order: 6 }],
     });
-    expect(index.byOccurrenceKey.get('world-1:__proto__:5')?.definite).toEqual([
-      { id: 'sec-8', title: 'Proto', order: 8 },
-    ]);
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', '__proto__', 5))?.definite,
+    ).toEqual([{ id: 'sec-8', title: 'Proto', order: 8 }]);
   });
 
   it('lists scenes in manuscript order, flushes pre-debounce edits, locks fields during flush, and ignores double-activation', async () => {
@@ -625,10 +638,11 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     );
 
     const reverseIndex = selectLocationScenesIndex(getState(store));
-    expect(reverseIndex.byOccurrenceKey.get('world-1:loc-1:0')?.definite.map((s) => s.id)).toEqual([
-      'sec-1',
-      'sec-3',
-    ]);
+    expect(
+      reverseIndex.byOccurrenceKey
+        .get(buildLocationOccurrenceKey('world-1', 'loc-1', 0))
+        ?.definite.map((s) => s.id),
+    ).toEqual(['sec-1', 'sec-3']);
 
     render(
       <Provider store={store}>
@@ -1022,5 +1036,94 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     } finally {
       main.remove();
     }
+  });
+
+  it('isolates colon-containing world and location IDs in reverse scene lookup', () => {
+    const worlds: World[] = [
+      makeWorld('a:b', 'World AB', [{ id: 'c', name: 'Place C', description: '', type: 'city' }]),
+      makeWorld('a', 'World A', [{ id: 'b:c', name: 'Place BC', description: '', type: 'city' }]),
+    ];
+    const index = buildSceneLocationIndex(worlds, 'id:p1:gen:0');
+    const manuscript: StorySection[] = [
+      makeSection({ id: 'sec-1', title: 'Scene 1', sceneLocationId: 'c' }),
+      makeSection({ id: 'sec-2', title: 'Scene 2', sceneLocationId: 'b:c' }),
+    ];
+
+    const reverse = buildLocationScenesIndex(manuscript, index);
+    const key1 = buildLocationOccurrenceKey('a:b', 'c', 0);
+    const key2 = buildLocationOccurrenceKey('a', 'b:c', 0);
+    expect(key1).not.toBe(key2);
+    expect(reverse.byOccurrenceKey.get(key1)?.definite.map((s) => s.id)).toEqual(['sec-1']);
+    expect(reverse.byOccurrenceKey.get(key2)?.definite.map((s) => s.id)).toEqual(['sec-2']);
+  });
+
+  it('refuses scene jumps when duplicate manuscript section IDs exist', () => {
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-a', name: 'A', description: '', type: 'city' },
+          { id: 'loc-b', name: 'B', description: '', type: 'city' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-dup', title: 'Scene A', sceneLocationId: 'loc-a' }),
+        makeSection({ id: 'sec-dup', title: 'Scene B', sceneLocationId: 'loc-b' }),
+      ]),
+    );
+
+    const state = getState(store);
+    const identity = getProjectTargetIdentity(state.project.present);
+    expect(identity).not.toBeNull();
+    if (!identity) throw new Error('expected project identity');
+    expect(
+      canCommitSceneJump(state, identity, {
+        sectionId: 'sec-dup',
+        worldId: 'world-1',
+        locationId: 'loc-a',
+      }),
+    ).toBe(false);
+    expect(
+      canCommitSceneJump(state, identity, {
+        sectionId: 'sec-dup',
+        worldId: 'world-1',
+        locationId: 'loc-b',
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps later location name inputs mounted when an earlier location is deleted', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-a', name: 'Alpha', description: '', type: 'city' },
+          { id: 'loc-b', name: 'Beta', description: '', type: 'city' },
+        ]),
+      ),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={vi.fn()} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+
+    const betaInputBefore = screen.getByDisplayValue('Beta');
+    const alphaHeaderRow = screen.getByDisplayValue('Alpha').closest('.justify-between');
+    const deleteAlphaBtn = alphaHeaderRow?.querySelector('button');
+    expect(deleteAlphaBtn).not.toBeNull();
+    await user.click(deleteAlphaBtn as HTMLButtonElement);
+
+    const betaInputAfter = screen.getByDisplayValue('Beta');
+    expect(betaInputAfter).toBe(betaInputBefore);
   });
 });
