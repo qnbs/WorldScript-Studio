@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "Imagen de escena lista",
   "manuscript.zenMode.enter": "Activar el modo de enfoque",
   "manuscript.zenMode.exit": "Salir del modo de enfoque",
-  "manuscript.zenMode.label": "Enfoque"
+  "manuscript.zenMode.label": "Enfoque",
+  "manuscript.location.untitled": "Lugar sin nombre",
+  "manuscript.location.missing": "No se encontró el lugar vinculado. El enlace guardado se mantiene sin cambios.",
+  "manuscript.location.ambiguous": "Más de un lugar coincide con este enlace guardado. Revisa las coincidencias abajo.",
+  "manuscript.location.linkedWorlds": "Mundos vinculados"
 }

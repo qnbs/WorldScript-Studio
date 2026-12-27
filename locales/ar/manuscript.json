@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "صورة المشهد جاهزة",
   "manuscript.zenMode.enter": "بدء وضع التركيز",
   "manuscript.zenMode.exit": "إنهاء وضع التركيز",
-  "manuscript.zenMode.label": "التركيز"
+  "manuscript.zenMode.label": "التركيز",
+  "manuscript.location.untitled": "مكان بدون اسم",
+  "manuscript.location.missing": "لم يتم العثور على المكان المرتبط. تم الاحتفاظ بالرابط المحفوظ دون تغيير.",
+  "manuscript.location.ambiguous": "يطابق أكثر من مكان هذا الرابط المحفوظ. راجع النتائج أدناه.",
+  "manuscript.location.linkedWorlds": "العوالم المرتبطة"
 }

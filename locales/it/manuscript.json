@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "Immagine scena pronta",
   "manuscript.zenMode.enter": "Attiva la modalità focus",
   "manuscript.zenMode.exit": "Esci dalla modalità focus",
-  "manuscript.zenMode.label": "Focus"
+  "manuscript.zenMode.label": "Focus",
+  "manuscript.location.untitled": "Luogo senza nome",
+  "manuscript.location.missing": "Il luogo collegato non è stato trovato. Il collegamento salvato resta invariato.",
+  "manuscript.location.ambiguous": "Più luoghi corrispondono a questo collegamento salvato. Controlla i risultati qui sotto.",
+  "manuscript.location.linkedWorlds": "Mondi collegati"
 }

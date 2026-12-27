@@ -14,6 +14,7 @@ import { DebouncedInput } from '../ui/DebouncedInput';
 import { DebouncedTextarea } from '../ui/DebouncedTextarea';
 import { AiHelpPanel } from './AiHelpPanel';
 import { PanelTabs } from './PanelTabs';
+import { SceneWorldReferences } from './SceneWorldReferences';
 
 const HEADING = 'text-sm font-semibold text-[var(--sc-text-primary)]';
 
@@ -108,9 +109,9 @@ const EarlierVersions: FC<{ chapter: StorySection }> = ({ chapter }) => {
   );
 };
 
-/** What belongs to the open chapter: its figures and its earlier versions. */
+/** What belongs to the open chapter: its figures, linked place and earlier versions. */
 const ChapterDetails: FC = () => {
-  const { activeSection } = useManuscriptViewContext();
+  const { t, activeSection } = useManuscriptViewContext();
   // QNBS-v3 (#818): Settings → Advanced Editor → Writing Statistics shows or hides the figures.
   const showsFigures = useAppSelector(
     (state) => state.settings.advancedEditor?.writingStats ?? true,
@@ -118,6 +119,13 @@ const ChapterDetails: FC = () => {
   return (
     <div className="space-y-5 p-4">
       {showsFigures && <Figures />}
+      {activeSection && (
+        <SceneWorldReferences
+          section={activeSection}
+          heading={t('sceneboard.timeline.locationLabel')}
+          className="space-y-3 border-t border-[var(--sc-border-subtle)] pt-5"
+        />
+      )}
       {activeSection && <EarlierVersions chapter={activeSection} />}
     </div>
   );

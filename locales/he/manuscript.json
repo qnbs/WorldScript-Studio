@@ -102,5 +102,9 @@
   "manuscript.visualize.successTitle": "תמונת הסצנה מוכנה",
   "manuscript.zenMode.enter": "הפעלת מצב מיקוד",
   "manuscript.zenMode.exit": "יציאה ממצב מיקוד",
-  "manuscript.zenMode.label": "מיקוד"
+  "manuscript.zenMode.label": "מיקוד",
+  "manuscript.location.untitled": "מקום ללא שם",
+  "manuscript.location.missing": "המקום המקושר לא נמצא. הקישור השמור נשמר ללא שינוי.",
+  "manuscript.location.ambiguous": "יותר ממקום אחד תואם לקישור השמור הזה. בדוק את ההתאמות למטה.",
+  "manuscript.location.linkedWorlds": "עולמות מקושרים"
 }
