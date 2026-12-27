@@ -2,7 +2,42 @@ import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
 import type { StorySection, World, WorldLocation } from '../../types';
 import { worldsAdapter } from './adapters';
-import { getProjectTargetIdentity } from './projectIdentity';
+import { getProjectTargetIdentity, identityUnchanged } from './projectIdentity';
+
+export interface OpenSceneTarget {
+  readonly sectionId: string;
+  readonly worldId: string;
+  readonly locationId: string;
+}
+
+function worldHasLocation(world: World | undefined, locationId: string): boolean {
+  if (!world) return false;
+  return (world.locations ?? []).some((loc) => loc.id === locationId);
+}
+
+function manuscriptHasLinkedScene(
+  manuscript: readonly StorySection[],
+  target: OpenSceneTarget,
+): boolean {
+  return manuscript.some(
+    (section) => section.id === target.sectionId && section.sceneLocationId === target.locationId,
+  );
+}
+
+export function canCommitSceneJump(
+  liveState: RootState,
+  capturedIdentity: string,
+  target: OpenSceneTarget,
+): boolean {
+  const present = liveState.project?.present;
+  if (!present) return false;
+  if (!identityUnchanged(capturedIdentity, getProjectTargetIdentity(present))) return false;
+  const world = present.data.worlds.entities[target.worldId];
+  return (
+    worldHasLocation(world, target.locationId) &&
+    manuscriptHasLinkedScene(present.data.manuscript, target)
+  );
+}
 
 export interface ResolvedWorldLocation {
   readonly world: World;
@@ -34,9 +69,14 @@ export interface SceneAtLocation {
   readonly order: number;
 }
 
+export interface LocationSceneMatches {
+  readonly definite: readonly SceneAtLocation[];
+  readonly ambiguous: readonly SceneAtLocation[];
+}
+
 export interface LocationScenesIndex {
   readonly projectIdentity: string | null;
-  readonly scenesByLocationId: ReadonlyMap<string, readonly SceneAtLocation[]>;
+  readonly byOccurrenceKey: ReadonlyMap<string, LocationSceneMatches>;
 }
 
 function appendWorldLocations(
@@ -109,29 +149,52 @@ export function resolveDirectWorlds(
   return result;
 }
 
-// QNBS-v3: reverse index stores only lightweight scene metadata in manuscript order so place views never copy full chapter text.
+function appendOccurrenceScene(
+  byOccurrenceKey: Map<string, { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }>,
+  occurrenceKey: string,
+  bucket: 'definite' | 'ambiguous',
+  entry: SceneAtLocation,
+): void {
+  let existing = byOccurrenceKey.get(occurrenceKey);
+  if (!existing) {
+    existing = { definite: [], ambiguous: [] };
+    byOccurrenceKey.set(occurrenceKey, existing);
+  }
+  existing[bucket].push(entry);
+}
+
+function recordResolutionScene(
+  byOccurrenceKey: Map<string, { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }>,
+  resolution: SceneLocationResolution,
+  entry: SceneAtLocation,
+): void {
+  if (resolution.status === 'unique') {
+    appendOccurrenceScene(byOccurrenceKey, resolution.match.occurrenceKey, 'definite', entry);
+    return;
+  }
+  if (resolution.status !== 'ambiguous') return;
+  for (const match of resolution.matches) {
+    appendOccurrenceScene(byOccurrenceKey, match.occurrenceKey, 'ambiguous', entry);
+  }
+}
+
+// QNBS-v3: reverse index shares resolveSceneLocation so colliding IDs stay explicitly ambiguous instead of appearing as definite hits, and never copies scene content.
 export function buildLocationScenesIndex(
   manuscript: readonly StorySection[],
-  projectIdentity: string | null,
+  locationIndex: SceneLocationIndex,
 ): LocationScenesIndex {
-  const scenesByLocationId = new Map<string, SceneAtLocation[]>();
+  const byOccurrenceKey = new Map<
+    string,
+    { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }
+  >();
   for (let idx = 0; idx < manuscript.length; idx += 1) {
     const section = manuscript[idx];
-    const locationId = section?.sceneLocationId;
-    if (!section || !locationId?.trim()) continue;
-    const entry: SceneAtLocation = {
-      id: section.id,
-      title: section.title,
-      order: idx + 1,
-    };
-    const existing = scenesByLocationId.get(locationId);
-    if (existing) {
-      existing.push(entry);
-    } else {
-      scenesByLocationId.set(locationId, [entry]);
-    }
+    if (!section) continue;
+    const resolution = resolveSceneLocation(locationIndex, section.sceneLocationId);
+    const entry: SceneAtLocation = { id: section.id, title: section.title, order: idx + 1 };
+    recordResolutionScene(byOccurrenceKey, resolution, entry);
   }
-  return { projectIdentity, scenesByLocationId };
+  return { projectIdentity: locationIndex.projectIdentity, byOccurrenceKey };
 }
 
 const EMPTY_WORLDS_STATE = worldsAdapter.getInitialState();
@@ -155,6 +218,6 @@ export const selectSceneLocationIndex = createSelector(
 );
 
 export const selectLocationScenesIndex = createSelector(
-  [selectManuscriptSections, selectProjectIdentity],
-  (manuscript, projectIdentity) => buildLocationScenesIndex(manuscript, projectIdentity),
+  [selectManuscriptSections, selectSceneLocationIndex],
+  (manuscript, locationIndex) => buildLocationScenesIndex(manuscript, locationIndex),
 );

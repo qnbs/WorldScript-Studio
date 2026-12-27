@@ -304,6 +304,21 @@ const OpenView: FC<{ view: View; onLeave: (view: View) => void; children: ReactN
 
 const openPalette = () => useTransientUiStore.getState().setCommandPaletteOpen(true);
 
+function isFocusInsideElement(container: HTMLElement): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return false;
+  return active !== container && container.contains(active);
+}
+
+// QNBS-v3: preserve deliberate focus already placed inside the opened view (e.g. scene jump into ManuscriptEditor) instead of pulling focus back to <main>.
+function scheduleMainFocus(mainRef: React.RefObject<HTMLElement | null>): () => void {
+  const frameId = requestAnimationFrame(() => {
+    const main = mainRef.current;
+    if (main && !isFocusInsideElement(main)) main.focus();
+  });
+  return () => cancelAnimationFrame(frameId);
+}
+
 const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority }) => {
   const appState = useApp({ isNewUser, allowInitialMetadataSeed: initialSeedAuthority });
   const { currentView, handleNavigate, isPortalActive, isInitialLoad, allowInitialMetadataSeed } =
@@ -445,7 +460,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
         view: t(labelKey),
       }),
     );
-    requestAnimationFrame(() => mainRef.current?.focus());
+    return scheduleMainFocus(mainRef);
   }, [currentView, announce, t, isInitialLoad, isPortalActive]);
 
   // QNBS-v3: gates on isInitialLoad too (not just isPortalActive) so a same-commit stale read can't auto-seed a project before the welcome portal shows.
