@@ -144,6 +144,31 @@ function isProofreadResultStale(
   return stale;
 }
 
+function resolvePendingSectionId(
+  pending: { sectionId: string; projectIdentity: string | null } | null,
+  projectIdentity: string | null,
+  manuscript: readonly { id: string }[],
+): string | null {
+  if (!pending) return null;
+  if (!identityUnchanged(pending.projectIdentity, projectIdentity)) return null;
+  const exists = manuscript.some((section) => section.id === pending.sectionId);
+  return exists ? pending.sectionId : null;
+}
+
+function scheduleEditorFocus(
+  editorRef: MutableRefObject<HTMLTextAreaElement | null>,
+): (() => void) | undefined {
+  // QNBS-v3: focus synchronously when editor is mounted, with one rAF fallback for lazy mount so App's rAF landmark focus preserves editor focus.
+  if (editorRef.current) {
+    editorRef.current.focus();
+    return undefined;
+  }
+  const frameId = requestAnimationFrame(() => {
+    editorRef.current?.focus();
+  });
+  return () => cancelAnimationFrame(frameId);
+}
+
 export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => void }) => {
   const { t, language } = useTranslation();
   const dispatch = useAppDispatch();
@@ -156,15 +181,31 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
   const worlds = useAppSelector(selectAllWorlds);
   const toast = useToast();
 
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(
-    manuscript?.[0]?.id ?? null,
-  );
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(() => {
+    const pendingId = resolvePendingSectionId(
+      useTransientUiStore.getState().pendingManuscriptTarget,
+      projectIdentity,
+      manuscript,
+    );
+    return pendingId ?? manuscript?.[0]?.id ?? null;
+  });
+  const pendingManuscriptTarget = useTransientUiStore((s) => s.pendingManuscriptTarget);
+  const setPendingManuscriptTarget = useTransientUiStore((s) => s.setPendingManuscriptTarget);
   // QNBS-v3: Phase 2 — publish activeSectionId to transient store so InlineAnnotationLayer
   // and the copilot apply-flow can read it without prop-drilling through unrelated views.
   const setGlobalActiveSectionId = useTransientUiStore((s) => s.setActiveSectionId);
   useEffect(() => {
     setGlobalActiveSectionId(activeSectionId ?? manuscript?.[0]?.id ?? null);
   }, [activeSectionId, manuscript, setGlobalActiveSectionId]);
+
+  useEffect(() => {
+    if (!pendingManuscriptTarget) return;
+    setPendingManuscriptTarget(null);
+    const targetId = resolvePendingSectionId(pendingManuscriptTarget, projectIdentity, manuscript);
+    if (!targetId) return;
+    setActiveSectionId(targetId);
+    return scheduleEditorFocus(editorRef);
+  }, [pendingManuscriptTarget, projectIdentity, manuscript, setPendingManuscriptTarget]);
   const [isLoglineModalOpen, setIsLoglineModalOpen] = useState(false);
   const [loglineSuggestions, setLoglineSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);

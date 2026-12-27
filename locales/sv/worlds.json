@@ -55,5 +55,9 @@
   "worlds.tabs.timeline": "Historia och tidslinje",
   "worlds.title": "Världsatlas",
   "worlds.uploadImage": "Ladda upp bild",
-  "worlds.yourWorlds": "Dina världar"
+  "worlds.yourWorlds": "Dina världar",
+  "worlds.locations.scenesHeading": "Scenes at this location",
+  "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
+  "worlds.locations.openScene": "Open in manuscript",
+  "worlds.locations.openSceneFailed": "Could not save your changes before leaving. Stayed here so nothing is lost."
 }

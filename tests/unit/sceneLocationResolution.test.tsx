@@ -1,19 +1,33 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { ActionCreators } from 'redux-undo';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPersistedState } from '../../app/persistedStateFlush';
 import { type RootState, setupStore } from '../../app/store';
+import { useTransientUiStore } from '../../app/transientUiStore';
 import { InspectorPanel } from '../../components/manuscript/InspectorPanel';
 import { ReferencePanelView } from '../../components/manuscript/ReferencePanelView';
+import { ToastProvider } from '../../components/ui/Toast';
+import { WorldView } from '../../components/WorldView';
+import { getProjectTargetIdentity } from '../../features/project/projectIdentity';
 import { projectActions } from '../../features/project/projectSlice';
 import {
+  buildLocationOccurrenceKey,
+  buildLocationScenesIndex,
   buildSceneLocationIndex,
+  canCommitSceneJump,
   resolveSceneLocation,
+  selectLocationScenesIndex,
   selectSceneLocationIndex,
 } from '../../features/project/sceneLocationResolver';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import { useManuscriptView } from '../../hooks/useManuscriptView';
 import type { StorySection, World } from '../../types';
+
+vi.mock('../../app/persistedStateFlush', () => ({
+  flushPersistedState: vi.fn().mockResolvedValue(undefined),
+}));
 
 const mockManuscriptContext: {
   t: (k: string) => string;
@@ -481,5 +495,635 @@ describe('Scene location resolution (#1560)', () => {
       status: 'missing',
       locationId: 'constructor',
     });
+  });
+});
+
+function createDeferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('World location reverse scenes and guarded navigation (#1560)', () => {
+  afterEach(() => {
+    vi.mocked(flushPersistedState).mockReset().mockResolvedValue(undefined);
+    useTransientUiStore.getState().setPendingManuscriptTarget(null);
+  });
+
+  it('indexes definite vs ambiguous scenes in manuscript order without copying content', () => {
+    const worlds: World[] = [
+      makeWorld('world-1', 'Nordreich', [
+        { id: 'loc-1', name: 'Nordtor', description: '', type: 'castle' },
+        { id: 'loc-same-name', name: 'Marktplatz', description: '', type: 'city' },
+        { id: 'loc-dup-within', name: 'Turm Ost', description: '', type: 'castle' },
+        { id: 'loc-dup-within', name: 'Turm West', description: '', type: 'castle' },
+        { id: 'loc-dup-across', name: 'Hafen Nord', description: '', type: 'city' },
+        { id: '__proto__', name: 'Proto Gate', description: '', type: 'other' },
+      ]),
+      makeWorld('world-2', 'Südreich', [
+        { id: 'loc-other-id', name: 'Marktplatz', description: '', type: 'city' },
+        { id: 'loc-dup-across', name: 'Hafen Süd', description: '', type: 'city' },
+      ]),
+    ];
+    const locationIndex = buildSceneLocationIndex(worlds, 'id:p1:gen:0');
+    const manuscript: StorySection[] = [
+      makeSection({
+        id: 'sec-1',
+        title: 'Opening',
+        content: 'Long chapter 1',
+        sceneLocationId: 'loc-1',
+      }),
+      makeSection({ id: 'sec-2', title: 'Unassigned', content: 'No place' }),
+      makeSection({
+        id: 'sec-3',
+        title: 'Return',
+        content: 'Long chapter 3',
+        sceneLocationId: 'loc-1',
+      }),
+      makeSection({
+        id: 'sec-4',
+        title: 'Market A',
+        content: 'A',
+        sceneLocationId: 'loc-same-name',
+      }),
+      makeSection({
+        id: 'sec-5',
+        title: 'Within Dup',
+        content: 'W',
+        sceneLocationId: 'loc-dup-within',
+      }),
+      makeSection({
+        id: 'sec-6',
+        title: 'Across Dup',
+        content: 'X',
+        sceneLocationId: 'loc-dup-across',
+      }),
+      makeSection({ id: 'sec-7', title: 'Missing', content: 'M', sceneLocationId: 'loc-missing' }),
+      makeSection({ id: 'sec-8', title: 'Proto', content: 'P', sceneLocationId: '__proto__' }),
+    ];
+
+    const index = buildLocationScenesIndex(manuscript, locationIndex);
+    const loc1 = index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-1', 0));
+    expect(loc1?.definite).toEqual([
+      { id: 'sec-1', title: 'Opening', order: 1 },
+      { id: 'sec-3', title: 'Return', order: 3 },
+    ]);
+    expect(loc1?.ambiguous).toEqual([]);
+    expect(loc1?.definite[0] && 'content' in loc1.definite[0]).toBe(false);
+
+    // Identical name with distinct ID only matches the exact ID.
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-same-name', 1))
+        ?.definite,
+    ).toEqual([{ id: 'sec-4', title: 'Market A', order: 4 }]);
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-2', 'loc-other-id', 0)),
+    ).toBeUndefined();
+
+    // Duplicate ID within one world and across two worlds stay ambiguous, never definite.
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-within', 2)),
+    ).toEqual({
+      definite: [],
+      ambiguous: [{ id: 'sec-5', title: 'Within Dup', order: 5 }],
+    });
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-within', 3)),
+    ).toEqual({
+      definite: [],
+      ambiguous: [{ id: 'sec-5', title: 'Within Dup', order: 5 }],
+    });
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', 'loc-dup-across', 4)),
+    ).toEqual({
+      definite: [],
+      ambiguous: [{ id: 'sec-6', title: 'Across Dup', order: 6 }],
+    });
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-2', 'loc-dup-across', 1)),
+    ).toEqual({
+      definite: [],
+      ambiguous: [{ id: 'sec-6', title: 'Across Dup', order: 6 }],
+    });
+    expect(
+      index.byOccurrenceKey.get(buildLocationOccurrenceKey('world-1', '__proto__', 5))?.definite,
+    ).toEqual([{ id: 'sec-8', title: 'Proto', order: 8 }]);
+  });
+
+  it('lists scenes in manuscript order, flushes pre-debounce edits, locks fields during flush, and ignores double-activation', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+    const deferredFlush = createDeferred();
+    vi.mocked(flushPersistedState).mockReturnValueOnce(deferredFlush.promise);
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: 'Iron gate', type: 'castle' },
+          { id: 'loc-2', name: 'Eishafen', description: 'Frozen port', type: 'city' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'First Watch', sceneLocationId: 'loc-1' }),
+        makeSection({ id: 'sec-2', title: 'Road South' }),
+        makeSection({ id: 'sec-3', title: 'Final Stand', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    const reverseIndex = selectLocationScenesIndex(getState(store));
+    expect(
+      reverseIndex.byOccurrenceKey
+        .get(buildLocationOccurrenceKey('world-1', 'loc-1', 0))
+        ?.definite.map((s) => s.id),
+    ).toEqual(['sec-1', 'sec-3']);
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    const nameInput = screen.getByLabelText('worlds.edit.name');
+    await user.clear(nameInput);
+    // Exercise IME composition before the 750ms debounce fires.
+    fireEvent.compositionStart(nameInput);
+    fireEvent.change(nameInput, { target: { value: 'Nordreich 東京' } });
+    fireEvent.compositionEnd(nameInput, { data: 'Nordreich 東京' });
+
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    expect(screen.getByText('worlds.locations.scenesEmpty')).toBeInTheDocument();
+
+    const sceneButtons = screen.getAllByRole('button', { name: /worlds\.locations\.openScene/ });
+    expect(sceneButtons).toHaveLength(2);
+    expect(sceneButtons[0]).toHaveTextContent('1.First Watch');
+    expect(sceneButtons[1]).toHaveTextContent('3.Final Stand');
+
+    // Trigger via keyboard Enter before 750ms debounce fires; double-press must not double-flush.
+    sceneButtons[1]?.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('{Enter}');
+
+    expect(flushPersistedState).toHaveBeenCalledTimes(1);
+    expect(nameInput).toHaveAttribute('readonly');
+    const flushedState = vi.mocked(flushPersistedState).mock.calls[0]?.[0];
+    expect(flushedState?.project.present.data.worlds.entities['world-1']?.name).toBe(
+      'Nordreich 東京',
+    );
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    deferredFlush.resolve();
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith('manuscript');
+    });
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toEqual({
+      sectionId: 'sec-3',
+      projectIdentity: getProjectTargetIdentity(getState(store).project.present),
+    });
+  });
+
+  it('surfaces ambiguous reverse scene matches with a note in WorldAtlas without mutating stored references', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-dup', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-2', 'Südreich', [
+          { id: 'loc-dup', name: 'Südtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Border Clash', sceneLocationId: 'loc-dup' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={vi.fn()} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    expect(screen.getByRole('note')).toHaveTextContent('manuscript.location.ambiguous');
+    expect(screen.getByRole('button', { name: /Border Clash/ })).toBeInTheDocument();
+    expect(getState(store).project.present.data.manuscript[0]?.sceneLocationId).toBe('loc-dup');
+  });
+
+  it('cancels jump A on atlas dismiss and prevents late A settlement from interfering with jump B', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+    const flushA = createDeferred();
+    const flushB = createDeferred();
+    const flushAFail = createDeferred();
+    vi.mocked(flushPersistedState)
+      .mockReturnValueOnce(flushA.promise)
+      .mockReturnValueOnce(flushB.promise)
+      .mockReturnValueOnce(flushAFail.promise);
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-a', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-2', 'Südreich', [
+          { id: 'loc-b', name: 'Südtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-a', title: 'Scene A', sceneLocationId: 'loc-a' }),
+        makeSection({ id: 'sec-b', title: 'Scene B', sceneLocationId: 'loc-b' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    // Start jump A in Nordreich, then dismiss with Escape before A resolves.
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    await user.click(screen.getByRole('button', { name: /Scene A/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Open Südreich and start jump B while A is still pending.
+    await user.click(screen.getByRole('button', { name: /Südreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    await user.click(screen.getByRole('button', { name: /Scene B/ }));
+
+    // A resolves late: must not navigate, close B's dialog, or clear B's busy state.
+    await act(async () => {
+      flushA.resolve();
+      await Promise.resolve();
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Scene B/ })).toHaveAttribute('aria-busy', 'true');
+
+    // Now B resolves cleanly and navigates to Scene B.
+    flushB.resolve();
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith('manuscript');
+    });
+    expect(useTransientUiStore.getState().pendingManuscriptTarget?.sectionId).toBe('sec-b');
+
+    // Late rejection from a dismissed jump must not show a spurious error toast.
+    onNavigate.mockClear();
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    await user.click(screen.getByRole('button', { name: /Scene A/ }));
+    await user.keyboard('{Escape}');
+    await act(async () => {
+      flushAFail.reject(new Error('stale failure'));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('worlds.locations.openSceneFailed')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps WorldAtlas open with edits and focus intact when saving fails before navigation', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+    vi.mocked(flushPersistedState).mockRejectedValueOnce(new Error('disk full'));
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: 'Original note', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Opening', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+
+    const descBox = screen.getByPlaceholderText('worlds.edit.locationDescPlaceholder');
+    await user.type(descBox, ' + unsaved edit');
+
+    const sceneBtn = screen.getByRole('button', { name: /Opening/ });
+    await user.click(sceneBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('worlds.locations.openSceneFailed')).toBeInTheDocument();
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(descBox).toHaveValue('Original note + unsaved edit');
+    expect(descBox).not.toHaveAttribute('readonly');
+    expect(document.activeElement).toBe(sceneBtn);
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+  });
+
+  it('aborts scene jump if the project switches, the scene is unlinked, or the scene is deleted while flushing', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const onNavigate = vi.fn();
+
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Opening', sceneLocationId: 'loc-1' }),
+        makeSection({ id: 'sec-2', title: 'Vanishing Scene', sceneLocationId: 'loc-1' }),
+        makeSection({ id: 'sec-3', title: 'Unlinked Scene', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    // Case 1: target scene deleted during async flush.
+    vi.mocked(flushPersistedState).mockImplementationOnce(async () => {
+      store.dispatch(projectActions.deleteManuscriptSection('sec-2'));
+    });
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={onNavigate} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    await user.click(screen.getByRole('button', { name: /Vanishing Scene/ }));
+
+    await waitFor(() => {
+      expect(flushPersistedState).toHaveBeenCalledTimes(1);
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    // Case 2: scene unlinked from location during async flush.
+    vi.mocked(flushPersistedState).mockImplementationOnce(async () => {
+      store.dispatch(
+        projectActions.updateManuscriptSection({
+          id: 'sec-3',
+          changes: { sceneLocationId: undefined },
+        }),
+      );
+    });
+    await user.click(screen.getByRole('button', { name: /Unlinked Scene/ }));
+    await waitFor(() => {
+      expect(flushPersistedState).toHaveBeenCalledTimes(2);
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    // Case 3: active project switches during async flush.
+    vi.mocked(flushPersistedState).mockImplementationOnce(async () => {
+      const otherProject = {
+        ...getState(store).project.present.data,
+        id: 'project-other',
+        title: 'Other Project',
+        manuscript: [makeSection({ id: 'sec-1', title: 'Other Project Scene' })],
+      };
+      const file = new File(['{}'], 'other.json', { type: 'application/json' });
+      store.dispatch(
+        importProjectThunk.fulfilled(otherProject, 'req-other', file, {
+          replacementCarrier: null,
+        }),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /Opening/ }));
+    await waitFor(() => {
+      expect(flushPersistedState).toHaveBeenCalledTimes(3);
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+  });
+
+  it('renders read-only scene list entries cleanly when WorldView has no onNavigate handler', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-1', name: 'Nordtor', description: '', type: 'castle' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: '', sceneLocationId: 'loc-1' }),
+      ]),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+    expect(screen.getByText('manuscript.location.untitled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /worlds\.locations\.openScene/ })).toBeNull();
+  });
+
+  it('opens the exact pending manuscript target, focuses the editor, and preserves focus against App landmark focus', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-1', title: 'Chapter 1', content: '' }),
+        makeSection({ id: 'sec-2', title: 'Chapter 2', content: '' }),
+      ]),
+    );
+    const liveIdentity = getProjectTargetIdentity(getState(store).project.present);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <ToastProvider>{children}</ToastProvider>
+      </Provider>
+    );
+
+    // Mount a <main> landmark + textarea to verify editor focus survives App's landmark focus check.
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    const editor = document.createElement('textarea');
+    main.appendChild(editor);
+    document.body.appendChild(main);
+
+    try {
+      useTransientUiStore
+        .getState()
+        .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: liveIdentity });
+
+      const { result, unmount } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), {
+        wrapper,
+      });
+      result.current.editorRef.current = editor;
+      act(() => {
+        useTransientUiStore
+          .getState()
+          .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: liveIdentity });
+      });
+
+      expect(result.current.activeSection?.id).toBe('sec-2');
+      expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+      expect(document.activeElement).toBe(editor);
+
+      // Simulate App.tsx's rAF landmark focus guard: activeElement is inside <main>, so focus stays in editor.
+      if (
+        !(document.activeElement instanceof HTMLElement && main.contains(document.activeElement))
+      ) {
+        main.focus();
+      }
+      expect(document.activeElement).toBe(editor);
+      await user.keyboard('A');
+      expect(editor.value).toBe('A');
+      unmount();
+
+      // Stale project identity is rejected and falls back to Chapter 1.
+      act(() => {
+        useTransientUiStore
+          .getState()
+          .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: 'id:other:gen:99' });
+      });
+      const staleHook = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
+      expect(staleHook.result.current.activeSection?.id).toBe('sec-1');
+      expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+      staleHook.unmount();
+    } finally {
+      main.remove();
+    }
+  });
+
+  it('isolates colon-containing world and location IDs in reverse scene lookup', () => {
+    const worlds: World[] = [
+      makeWorld('a:b', 'World AB', [{ id: 'c', name: 'Place C', description: '', type: 'city' }]),
+      makeWorld('a', 'World A', [{ id: 'b:c', name: 'Place BC', description: '', type: 'city' }]),
+    ];
+    const index = buildSceneLocationIndex(worlds, 'id:p1:gen:0');
+    const manuscript: StorySection[] = [
+      makeSection({ id: 'sec-1', title: 'Scene 1', sceneLocationId: 'c' }),
+      makeSection({ id: 'sec-2', title: 'Scene 2', sceneLocationId: 'b:c' }),
+    ];
+
+    const reverse = buildLocationScenesIndex(manuscript, index);
+    const key1 = buildLocationOccurrenceKey('a:b', 'c', 0);
+    const key2 = buildLocationOccurrenceKey('a', 'b:c', 0);
+    expect(key1).not.toBe(key2);
+    expect(reverse.byOccurrenceKey.get(key1)?.definite.map((s) => s.id)).toEqual(['sec-1']);
+    expect(reverse.byOccurrenceKey.get(key2)?.definite.map((s) => s.id)).toEqual(['sec-2']);
+  });
+
+  it('refuses scene jumps when duplicate manuscript section IDs exist', () => {
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-a', name: 'A', description: '', type: 'city' },
+          { id: 'loc-b', name: 'B', description: '', type: 'city' },
+        ]),
+      ),
+    );
+    store.dispatch(
+      projectActions.setManuscript([
+        makeSection({ id: 'sec-dup', title: 'Scene A', sceneLocationId: 'loc-a' }),
+        makeSection({ id: 'sec-dup', title: 'Scene B', sceneLocationId: 'loc-b' }),
+      ]),
+    );
+
+    const state = getState(store);
+    const identity = getProjectTargetIdentity(state.project.present);
+    expect(identity).not.toBeNull();
+    if (!identity) throw new Error('expected project identity');
+    expect(
+      canCommitSceneJump(state, identity, {
+        sectionId: 'sec-dup',
+        worldId: 'world-1',
+        locationId: 'loc-a',
+      }),
+    ).toBe(false);
+    expect(
+      canCommitSceneJump(state, identity, {
+        sectionId: 'sec-dup',
+        worldId: 'world-1',
+        locationId: 'loc-b',
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps later location name inputs mounted when an earlier location is deleted', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    store.dispatch(
+      projectActions.addWorld(
+        makeWorld('world-1', 'Nordreich', [
+          { id: 'loc-a', name: 'Alpha', description: '', type: 'city' },
+          { id: 'loc-b', name: 'Beta', description: '', type: 'city' },
+        ]),
+      ),
+    );
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <WorldView onNavigate={vi.fn()} />
+        </ToastProvider>
+      </Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Nordreich/ }));
+    await user.click(screen.getByRole('tab', { name: 'worlds.tabs.locations' }));
+
+    const betaInputBefore = screen.getByDisplayValue('Beta');
+    const alphaHeaderRow = screen.getByDisplayValue('Alpha').closest('.justify-between');
+    const deleteAlphaBtn = alphaHeaderRow?.querySelector('button');
+    expect(deleteAlphaBtn).not.toBeNull();
+    await user.click(deleteAlphaBtn as HTMLButtonElement);
+
+    const betaInputAfter = screen.getByDisplayValue('Beta');
+    expect(betaInputAfter).toBe(betaInputBefore);
   });
 });

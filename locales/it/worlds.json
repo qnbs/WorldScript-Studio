@@ -55,5 +55,9 @@
   "worlds.tabs.timeline": "Storia e cronologia",
   "worlds.title": "Atlante dei mondi",
   "worlds.uploadImage": "Carica immagine",
-  "worlds.yourWorlds": "I tuoi mondi"
+  "worlds.yourWorlds": "I tuoi mondi",
+  "worlds.locations.scenesHeading": "Scene in questo luogo",
+  "worlds.locations.scenesEmpty": "Nessuna scena è ancora assegnata a questo luogo.",
+  "worlds.locations.openScene": "Apri nel manoscritto",
+  "worlds.locations.openSceneFailed": "Impossibile salvare le modifiche prima di uscire. Resti qui per non perdere nulla."
 }

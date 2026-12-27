@@ -1,8 +1,43 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
-import type { World, WorldLocation } from '../../types';
+import type { StorySection, World, WorldLocation } from '../../types';
 import { worldsAdapter } from './adapters';
-import { getProjectTargetIdentity } from './projectIdentity';
+import { getProjectTargetIdentity, identityUnchanged } from './projectIdentity';
+
+export interface OpenSceneTarget {
+  readonly sectionId: string;
+  readonly worldId: string;
+  readonly locationId: string;
+}
+
+function worldHasLocation(world: World | undefined, locationId: string): boolean {
+  if (!world) return false;
+  return (world.locations ?? []).some((loc) => loc.id === locationId);
+}
+
+function manuscriptHasLinkedScene(
+  manuscript: readonly StorySection[],
+  target: OpenSceneTarget,
+): boolean {
+  // QNBS-v3: fail closed when duplicate manuscript section IDs exist so World Atlas never opens the wrong section.
+  const matchingById = manuscript.filter((section) => section.id === target.sectionId);
+  return matchingById.length === 1 && matchingById[0]?.sceneLocationId === target.locationId;
+}
+
+export function canCommitSceneJump(
+  liveState: RootState,
+  capturedIdentity: string,
+  target: OpenSceneTarget,
+): boolean {
+  const present = liveState.project?.present;
+  if (!present) return false;
+  if (!identityUnchanged(capturedIdentity, getProjectTargetIdentity(present))) return false;
+  const world = present.data.worlds.entities[target.worldId];
+  return (
+    worldHasLocation(world, target.locationId) &&
+    manuscriptHasLinkedScene(present.data.manuscript, target)
+  );
+}
 
 export interface ResolvedWorldLocation {
   readonly world: World;
@@ -27,6 +62,32 @@ export interface SceneLocationIndex {
   readonly worldsById: ReadonlyMap<string, World>;
 }
 
+/** Lightweight manuscript reference for reverse place-to-scenes lookup without copying scene text. */
+export interface SceneAtLocation {
+  readonly id: string;
+  readonly title: string;
+  readonly order: number;
+}
+
+export interface LocationSceneMatches {
+  readonly definite: readonly SceneAtLocation[];
+  readonly ambiguous: readonly SceneAtLocation[];
+}
+
+export interface LocationScenesIndex {
+  readonly projectIdentity: string | null;
+  readonly byOccurrenceKey: ReadonlyMap<string, LocationSceneMatches>;
+}
+
+export function buildLocationOccurrenceKey(
+  worldId: string,
+  locationId: string,
+  index: number,
+): string {
+  // QNBS-v3: JSON tuple encoding avoids delimiter collisions when imported world or location IDs contain colons.
+  return JSON.stringify([worldId, locationId, index]);
+}
+
 function appendWorldLocations(
   locationsById: Map<string, ResolvedWorldLocation[]>,
   world: World,
@@ -38,7 +99,7 @@ function appendWorldLocations(
     const entry: ResolvedWorldLocation = {
       world,
       location,
-      occurrenceKey: `${world.id}:${location.id}:${idx}`,
+      occurrenceKey: buildLocationOccurrenceKey(world.id, location.id, idx),
     };
     const existing = locationsById.get(location.id);
     if (existing) {
@@ -97,11 +158,63 @@ export function resolveDirectWorlds(
   return result;
 }
 
+function appendOccurrenceScene(
+  byOccurrenceKey: Map<string, { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }>,
+  occurrenceKey: string,
+  bucket: 'definite' | 'ambiguous',
+  entry: SceneAtLocation,
+): void {
+  let existing = byOccurrenceKey.get(occurrenceKey);
+  if (!existing) {
+    existing = { definite: [], ambiguous: [] };
+    byOccurrenceKey.set(occurrenceKey, existing);
+  }
+  existing[bucket].push(entry);
+}
+
+function recordResolutionScene(
+  byOccurrenceKey: Map<string, { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }>,
+  resolution: SceneLocationResolution,
+  entry: SceneAtLocation,
+): void {
+  if (resolution.status === 'unique') {
+    appendOccurrenceScene(byOccurrenceKey, resolution.match.occurrenceKey, 'definite', entry);
+    return;
+  }
+  if (resolution.status !== 'ambiguous') return;
+  for (const match of resolution.matches) {
+    appendOccurrenceScene(byOccurrenceKey, match.occurrenceKey, 'ambiguous', entry);
+  }
+}
+
+// QNBS-v3: reverse index shares resolveSceneLocation so colliding IDs stay explicitly ambiguous instead of appearing as definite hits, and never copies scene content.
+export function buildLocationScenesIndex(
+  manuscript: readonly StorySection[],
+  locationIndex: SceneLocationIndex,
+): LocationScenesIndex {
+  const byOccurrenceKey = new Map<
+    string,
+    { definite: SceneAtLocation[]; ambiguous: SceneAtLocation[] }
+  >();
+  for (let idx = 0; idx < manuscript.length; idx += 1) {
+    const section = manuscript[idx];
+    if (!section) continue;
+    const resolution = resolveSceneLocation(locationIndex, section.sceneLocationId);
+    const entry: SceneAtLocation = { id: section.id, title: section.title, order: idx + 1 };
+    recordResolutionScene(byOccurrenceKey, resolution, entry);
+  }
+  return { projectIdentity: locationIndex.projectIdentity, byOccurrenceKey };
+}
+
 const EMPTY_WORLDS_STATE = worldsAdapter.getInitialState();
+const EMPTY_MANUSCRIPT: readonly StorySection[] = [];
 const worldsSelectors = worldsAdapter.getSelectors();
 
 const selectWorldsState = (state: RootState) =>
   state.project?.present?.data?.worlds ?? EMPTY_WORLDS_STATE;
+
+const selectManuscriptSections = (state: RootState) =>
+  state.project?.present?.data?.manuscript ?? EMPTY_MANUSCRIPT;
 
 const selectProjectIdentity = (state: RootState): string | null =>
   getProjectTargetIdentity(state.project?.present);
@@ -111,4 +224,9 @@ export const selectSceneLocationIndex = createSelector(
   [selectWorldsState, selectProjectIdentity],
   (worldsState, projectIdentity) =>
     buildSceneLocationIndex(worldsSelectors.selectAll(worldsState), projectIdentity),
+);
+
+export const selectLocationScenesIndex = createSelector(
+  [selectManuscriptSections, selectSceneLocationIndex],
+  (manuscript, locationIndex) => buildLocationScenesIndex(manuscript, locationIndex),
 );
