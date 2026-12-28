@@ -15,13 +15,14 @@ import {
   selectProjectData,
 } from '../features/project/projectSelectors';
 import { projectActions } from '../features/project/projectSlice';
+import { findUniqueManuscriptSection } from '../features/project/sceneLocationResolver';
 import {
   generateLoglineSuggestionsThunk,
   generateSceneImageThunk,
   proofreadTextThunk,
 } from '../features/project/thunks/writingThunks';
 import { countWords } from '../services/wordCount';
-import type { Character, View, World } from '../types';
+import type { Character, StorySection, View, World } from '../types';
 import { useTranslation } from './useTranslation';
 
 // Helper to get cursor coords in textarea. This is a robust way to handle it.
@@ -147,12 +148,11 @@ function isProofreadResultStale(
 function resolvePendingSectionId(
   pending: { sectionId: string; projectIdentity: string | null } | null,
   projectIdentity: string | null,
-  manuscript: readonly { id: string }[],
+  manuscript: readonly StorySection[],
 ): string | null {
   if (!pending) return null;
   if (!identityUnchanged(pending.projectIdentity, projectIdentity)) return null;
-  const exists = manuscript.some((section) => section.id === pending.sectionId);
-  return exists ? pending.sectionId : null;
+  return findUniqueManuscriptSection(manuscript, pending.sectionId)?.id ?? null;
 }
 
 function scheduleEditorFocus(

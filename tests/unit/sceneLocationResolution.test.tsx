@@ -1038,6 +1038,32 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     }
   });
 
+  it('rejects a scene that became ambiguous before the lazy manuscript view mounted', () => {
+    const store = setupStore();
+    const first = makeSection({ id: 'sec-1', title: 'Chapter 1', content: '' });
+    const target = makeSection({ id: 'sec-2', title: 'Chapter 2', content: '' });
+    store.dispatch(projectActions.setManuscript([first, target]));
+    const projectIdentity = getProjectTargetIdentity(getState(store).project.present);
+    useTransientUiStore.getState().setPendingManuscriptTarget({
+      sectionId: target.id,
+      projectIdentity,
+    });
+
+    store.dispatch(
+      projectActions.setManuscript([first, target, { ...target, title: 'Duplicate chapter' }]),
+    );
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <ToastProvider>{children}</ToastProvider>
+      </Provider>
+    );
+    const { result } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
+
+    expect(result.current.activeSection?.id).toBe(first.id);
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+  });
+
   it('isolates colon-containing world and location IDs in reverse scene lookup', () => {
     const worlds: World[] = [
       makeWorld('a:b', 'World AB', [{ id: 'c', name: 'Place C', description: '', type: 'city' }]),

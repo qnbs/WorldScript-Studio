@@ -15,13 +15,18 @@ function worldHasLocation(world: World | undefined, locationId: string): boolean
   return (world.locations ?? []).some((loc) => loc.id === locationId);
 }
 
-function manuscriptHasLinkedScene(
+// QNBS-v3: malformed imports can contain duplicate section IDs; both the Atlas and the lazy Manuscript view must treat them as unaddressable.
+export function findUniqueManuscriptSection(
   manuscript: readonly StorySection[],
-  target: OpenSceneTarget,
-): boolean {
-  // QNBS-v3: fail closed when duplicate manuscript section IDs exist so World Atlas never opens the wrong section.
-  const matchingById = manuscript.filter((section) => section.id === target.sectionId);
-  return matchingById.length === 1 && matchingById[0]?.sceneLocationId === target.locationId;
+  sectionId: string,
+): StorySection | undefined {
+  let match: StorySection | undefined;
+  for (const section of manuscript) {
+    if (section.id !== sectionId) continue;
+    if (match) return undefined;
+    match = section;
+  }
+  return match;
 }
 
 export function canCommitSceneJump(
@@ -35,7 +40,8 @@ export function canCommitSceneJump(
   const world = present.data.worlds.entities[target.worldId];
   return (
     worldHasLocation(world, target.locationId) &&
-    manuscriptHasLinkedScene(present.data.manuscript, target)
+    findUniqueManuscriptSection(present.data.manuscript, target.sectionId)?.sceneLocationId ===
+      target.locationId
   );
 }
 
