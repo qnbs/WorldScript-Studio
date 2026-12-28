@@ -20,6 +20,7 @@ export function findUniqueManuscriptSection(
   manuscript: readonly StorySection[],
   sectionId: string,
 ): StorySection | undefined {
+  if (!sectionId.trim()) return undefined;
   let match: StorySection | undefined;
   for (const section of manuscript) {
     if (section.id !== sectionId) continue;
@@ -27,6 +28,25 @@ export function findUniqueManuscriptSection(
     match = section;
   }
   return match;
+}
+
+function firstUniqueSection(manuscript: readonly StorySection[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { id } of manuscript) {
+    if (seen.has(id)) repeated.add(id);
+    seen.add(id);
+  }
+  return manuscript.find(({ id }) => id.trim().length > 0 && !repeated.has(id));
+}
+
+// QNBS-v3: allocate a fallback index only after a failed lookup, never for normal typing.
+export function selectAddressableSection(
+  manuscript: readonly StorySection[],
+  requestedId: string | null,
+): StorySection | undefined {
+  const preferred = requestedId ?? manuscript[0]?.id ?? '';
+  return findUniqueManuscriptSection(manuscript, preferred) ?? firstUniqueSection(manuscript);
 }
 
 export function canCommitSceneJump(

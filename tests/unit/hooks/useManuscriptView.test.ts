@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useTransientUiStore } from '../../../app/transientUiStore';
 import { projectActions } from '../../../features/project/projectSlice';
 import { mentionBefore, useManuscriptView } from '../../../hooks/useManuscriptView';
 import { usePlotBoardAi } from '../../../hooks/usePlotBoardAi';
@@ -36,6 +37,10 @@ const mockState = {
   characters: [] as { id: string; name: string }[],
   worlds: [] as { id: string; name: string }[],
 };
+
+vi.mock('react-redux', () => ({
+  useStore: () => ({ getState: () => mockState }),
+}));
 
 vi.mock('../../../app/hooks', () => ({
   useAppDispatch: () => mockDispatch,
@@ -111,6 +116,7 @@ function setManuscript(sections: StorySection[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useTransientUiStore.getState().setActiveSectionId(null);
   mockDispatch.mockReturnValue({ unwrap: mockUnwrap });
   mockUnwrap.mockResolvedValue(undefined);
   mockProofreadMatch.mockReturnValue(true);
@@ -823,7 +829,7 @@ describe('applyProofreadSuggestion', () => {
       setManuscript([makeSection('s2', 'Ch2', 'other content')]);
       rerender();
     });
-    expect(result.current.activeSectionId).toBe('s1');
+    expect(result.current.activeSectionId).toBe('s2');
     expect(result.current.activeSection?.id).toBe('s2');
     expect(result.current.proofreadSuggestions).toEqual([]);
 
