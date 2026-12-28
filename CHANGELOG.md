@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Safer jumps from the World Atlas:** The manuscript checks that the target chapter is still unique after loading the editor, so a newly duplicated chapter ID cannot send a writer to the wrong passage (part of #1560).
+- **Safer jumps from the World Atlas:** If a chapter link becomes ambiguous while the editor opens, the manuscript keeps a uniquely identifiable chapter selected without moving focus to it. When no chapter can be identified safely, the editor stays closed and offers a return to the dashboard (refs #1560, part of #1559) (PR #1573).
 
 - **Open scenes directly from World Atlas locations:** Each place in the World Atlas Locations tab now lists its assigned scenes in manuscript order and opens the chosen scene directly in the manuscript editor after safely saving pending edits (part of #1560) (PR #1570).
 
