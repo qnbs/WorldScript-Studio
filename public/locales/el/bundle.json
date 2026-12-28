@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Δεν είναι δυνατό το άνοιγμα των κεφαλαίων",
+  "manuscript.unaddressable.description": "Κανένα κεφάλαιο σε αυτό το χειρόγραφο δεν έχει μοναδικό αναγνωριστικό, οπότε η επεξεργασία έχει παύσει και το κείμενό σας παραμένει αμετάβλητο. Ανοίξτε το Ταμπλό για να εξαγάγετε ένα αντίγραφο ασφαλείας ή να εισαγάγετε ένα διορθωμένο αντίγραφο.",
   "mindmap.addEdge": "Προσθήκη Edge",
   "mindmap.addMap": "Νέος Χάρτης",
   "mindmap.addNode": "Προσθήκη Node",

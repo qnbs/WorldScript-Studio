@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "챕터를 열 수 없습니다",
+  "manuscript.unaddressable.description": "이 원고에는 고유 ID가 있는 챕터가 없어 편집을 일시 중지했으며 텍스트는 변경되지 않았습니다. 대시보드를 열어 백업을 내보내거나 수정된 사본을 가져오세요."
 }

@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Lukuja ei voi avata",
+  "manuscript.unaddressable.description": "Millään tämän käsikirjoituksen luvulla ei ole yksilöllistä tunnistetta, joten muokkaus on keskeytetty ja tekstisi säilyy muuttumattomana. Avaa Kojelauta varmuuskopion viemistä tai korjatun kopion tuomista varten."
 }

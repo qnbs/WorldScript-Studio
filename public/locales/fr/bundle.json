@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Le lieu associé est introuvable. Le lien enregistré reste inchangé.",
   "manuscript.location.ambiguous": "Plusieurs lieux correspondent à ce lien enregistré. Vérifie les correspondances ci-dessous.",
   "manuscript.location.linkedWorlds": "Mondes associés",
+  "manuscript.unaddressable.title": "Impossible d’ouvrir les chapitres",
+  "manuscript.unaddressable.description": "Aucun chapitre de ce manuscrit n’a d’identifiant unique : l’édition est en pause et ton texte reste inchangé. Ouvre le Tableau de bord pour exporter une sauvegarde ou importer une copie corrigée.",
   "mindmap.addEdge": "Ajouter un lien",
   "mindmap.addMap": "Nouvelle carte",
   "mindmap.addNode": "Ajouter un nœud",

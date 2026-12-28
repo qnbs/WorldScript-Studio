@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "فصل‌ها باز نمی‌شوند",
+  "manuscript.unaddressable.description": "هیچ فصلی در این دست‌نوشته شناسه یکتا ندارد؛ بنابراین ویرایش متوقف شده و متن شما بدون تغییر مانده است. داشبورد را باز کنید تا از پروژه خروجی بگیرید یا نسخه اصلاح‌شده را وارد کنید."
 }

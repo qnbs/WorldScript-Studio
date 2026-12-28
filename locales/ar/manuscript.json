@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "مكان بدون اسم",
   "manuscript.location.missing": "لم يتم العثور على المكان المرتبط. تم الاحتفاظ بالرابط المحفوظ دون تغيير.",
   "manuscript.location.ambiguous": "يطابق أكثر من مكان هذا الرابط المحفوظ. راجع النتائج أدناه.",
-  "manuscript.location.linkedWorlds": "العوالم المرتبطة"
+  "manuscript.location.linkedWorlds": "العوالم المرتبطة",
+  "manuscript.unaddressable.title": "تعذّر فتح الفصول",
+  "manuscript.unaddressable.description": "لا يملك أي فصل في هذه المخطوطة معرّفًا فريدًا، لذلك تم إيقاف التحرير مؤقتًا وبقي نصك دون تغيير. افتح لوحة التحكم لتصدير نسخة احتياطية أو استيراد نسخة مصحّحة."
 }

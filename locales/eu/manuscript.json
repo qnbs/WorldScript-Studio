@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Ezin dira kapituluak ireki",
+  "manuscript.unaddressable.description": "Eskuizkribu honetako kapitulu batek ere ez du identifikatzaile bakarra; beraz, edizioa gelditu da eta zure testua aldatu gabe dago. Ireki Aginte-panela babeskopia esportatzeko edo kopia zuzendua inportatzeko."
 }

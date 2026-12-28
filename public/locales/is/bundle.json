@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Ekki er hægt að opna kaflana",
+  "manuscript.unaddressable.description": "Enginn kafli í þessu handriti hefur einkvæmt auðkenni, svo breytingar eru í bið og textinn þinn helst óbreyttur. Opnaðu Mælaborð til að flytja út öryggisafrit eða flytja inn lagfært eintak.",
   "mindmap.addEdge": "Bæta við Edge",
   "mindmap.addMap": "Nýtt kort",
   "mindmap.addNode": "Bæta við hnút",

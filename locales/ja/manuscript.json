@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "章を開けません",
+  "manuscript.unaddressable.description": "この原稿には一意のIDを持つ章がないため、編集を一時停止し、本文はそのまま保持しています。ダッシュボードを開いてバックアップをエクスポートするか、修正済みのコピーをインポートしてください。"
 }

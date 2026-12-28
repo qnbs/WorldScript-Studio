@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Chapters cannot be opened",
+  "manuscript.unaddressable.description": "None of the chapters in this manuscript have a unique ID, so editing is paused and your text stays unchanged. Open the Dashboard to export a backup or import a fixed copy.",
   "mindmap.title": "Mind Maps",
   "mindmap.subtitle": "Visualize story connections and ideas",
   "mindmap.emptyState": "No mind maps yet. Create your first map.",

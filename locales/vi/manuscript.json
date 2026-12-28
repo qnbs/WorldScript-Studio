@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Untitled location",
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
-  "manuscript.location.linkedWorlds": "Linked worlds"
+  "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Không thể mở các chương",
+  "manuscript.unaddressable.description": "Không có chương nào trong bản thảo này có mã định danh duy nhất, nên việc chỉnh sửa đã tạm dừng và văn bản của bạn được giữ nguyên. Mở Bảng điều khiển để xuất bản sao lưu hoặc nhập bản sao đã sửa."
 }

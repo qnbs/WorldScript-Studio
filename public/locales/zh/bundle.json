@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "无法打开章节",
+  "manuscript.unaddressable.description": "此手稿中没有章节具有唯一 ID，因此已暂停编辑并保持文本不变。请打开仪表板以导出备份或导入修复后的副本。",
   "mindmap.addEdge": "添加 Edge",
   "mindmap.addMap": "新地图",
   "mindmap.addNode": "添加 Node",
