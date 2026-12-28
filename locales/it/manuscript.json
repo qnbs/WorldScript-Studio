@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Luogo senza nome",
   "manuscript.location.missing": "Il luogo collegato non è stato trovato. Il collegamento salvato resta invariato.",
   "manuscript.location.ambiguous": "Più luoghi corrispondono a questo collegamento salvato. Controlla i risultati qui sotto.",
-  "manuscript.location.linkedWorlds": "Mondi collegati"
+  "manuscript.location.linkedWorlds": "Mondi collegati",
+  "manuscript.unaddressable.title": "Impossibile aprire i capitoli",
+  "manuscript.unaddressable.description": "Nessun capitolo di questo manoscritto ha un ID univoco, quindi la modifica è in pausa e il tuo testo resta invariato. Apri il Pannello principale per esportare un backup o importare una copia corretta."
 }

@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Не удалось открыть главы",
+  "manuscript.unaddressable.description": "Ни у одной главы в этой рукописи нет уникального идентификатора, поэтому редактирование приостановлено, а текст сохранён без изменений. Откройте Панель управления, чтобы экспортировать резервную копию или импортировать исправленный файл.",
   "mindmap.addEdge": "Добавить край",
   "mindmap.addMap": "Новая карта",
   "mindmap.addNode": "Добавить узел",

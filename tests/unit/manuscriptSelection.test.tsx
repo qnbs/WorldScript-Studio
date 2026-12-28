@@ -156,9 +156,8 @@ describe('Manuscript selection', () => {
     expect(before.present.data.manuscript).toEqual(manuscript);
     const onNavigate = vi.fn();
     const view = render(<ManuscriptView onNavigate={onNavigate} />, { wrapper });
-    expect(
-      screen.getByRole('heading', { name: 'consistencyChecker.severity.error' }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'manuscript.unaddressable.title' })).toBeVisible();
+    expect(screen.getByText('manuscript.unaddressable.description')).toBeVisible();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByText('manuscript.addSection')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'sidebar.dashboard' }));

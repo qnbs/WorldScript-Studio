@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "A fejezetek nem nyithatók meg",
+  "manuscript.unaddressable.description": "Ebben a kéziratban egyetlen fejezetnek sincs egyedi azonosítója, ezért a szerkesztés szünetel, és a szöveged változatlan marad. Nyisd meg az Irányítópultot biztonsági mentés exportálásához vagy javított másolat importálásához.",
   "mindmap.addEdge": "Add Edge",
   "mindmap.addMap": "Új térkép",
   "mindmap.addNode": "Csomópont hozzáadása",

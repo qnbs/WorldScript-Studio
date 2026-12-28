@@ -51,8 +51,8 @@ const ManuscriptViewUI: FC = () => {
   if (activeSection === undefined) {
     return (
       <EmptyState
-        title={t('consistencyChecker.severity.error')}
-        description={t('manuscript.navigator.title')}
+        title={t('manuscript.unaddressable.title')}
+        description={t('manuscript.unaddressable.description')}
         primaryAction={{ label: t('sidebar.dashboard'), onClick: () => onNavigate('dashboard') }}
       />
     );

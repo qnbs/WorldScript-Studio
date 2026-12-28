@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Não é possível abrir os capítulos",
+  "manuscript.unaddressable.description": "Nenhum capítulo deste manuscrito tem um ID único, então a edição foi pausada e seu texto permanece inalterado. Abra o Painel para exportar um backup ou importar uma cópia corrigida.",
   "mindmap.addEdge": "Adicionar Edge",
   "mindmap.addMap": "Novo mapa",
   "mindmap.addNode": "Adicionar Node",

@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "Linked location not found. The saved link was kept unchanged.",
   "manuscript.location.ambiguous": "More than one location matches this saved link. Review the candidates below.",
   "manuscript.location.linkedWorlds": "Linked worlds",
+  "manuscript.unaddressable.title": "Kapitlen kan inte öppnas",
+  "manuscript.unaddressable.description": "Inget kapitel i det här manuskriptet har ett unikt ID, så redigeringen är pausad och din text förblir oförändrad. Öppna Översikt för att exportera en säkerhetskopia eller importera en korrigerad kopia.",
   "mindmap.addEdge": "Lägg till Edge",
   "mindmap.addMap": "Ny karta",
   "mindmap.addNode": "Lägg till nod",

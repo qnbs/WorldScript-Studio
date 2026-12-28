@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Unbenannter Ort",
   "manuscript.location.missing": "Der verknüpfte Ort wurde nicht gefunden. Der gespeicherte Verweis bleibt unverändert.",
   "manuscript.location.ambiguous": "Mehrere Orte passen zu diesem gespeicherten Verweis. Prüfe die passenden Einträge unten.",
-  "manuscript.location.linkedWorlds": "Verknüpfte Welten"
+  "manuscript.location.linkedWorlds": "Verknüpfte Welten",
+  "manuscript.unaddressable.title": "Kapitel können nicht geöffnet werden",
+  "manuscript.unaddressable.description": "Kein Kapitel in diesem Manuskript hat eine eindeutige Kennung. Die Bearbeitung ist pausiert und dein Text bleibt unverändert. Öffne das Dashboard, um eine Sicherung zu exportieren oder eine korrigierte Kopie zu importieren."
 }

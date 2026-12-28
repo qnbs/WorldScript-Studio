@@ -106,5 +106,7 @@
   "manuscript.location.untitled": "Lugar sin nombre",
   "manuscript.location.missing": "No se encontró el lugar vinculado. El enlace guardado se mantiene sin cambios.",
   "manuscript.location.ambiguous": "Más de un lugar coincide con este enlace guardado. Revisa las coincidencias abajo.",
-  "manuscript.location.linkedWorlds": "Mundos vinculados"
+  "manuscript.location.linkedWorlds": "Mundos vinculados",
+  "manuscript.unaddressable.title": "No se pueden abrir los capítulos",
+  "manuscript.unaddressable.description": "Ningún capítulo de este manuscrito tiene un ID único, por lo que la edición está en pausa y tu texto permanece sin cambios. Abre el Panel para exportar una copia de seguridad o importar una copia corregida."
 }

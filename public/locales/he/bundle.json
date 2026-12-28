@@ -1522,6 +1522,8 @@
   "manuscript.location.missing": "המקום המקושר לא נמצא. הקישור השמור נשמר ללא שינוי.",
   "manuscript.location.ambiguous": "יותר ממקום אחד תואם לקישור השמור הזה. בדוק את ההתאמות למטה.",
   "manuscript.location.linkedWorlds": "עולמות מקושרים",
+  "manuscript.unaddressable.title": "לא ניתן לפתוח את הפרקים",
+  "manuscript.unaddressable.description": "לאף פרק בכתב היד הזה אין מזהה ייחודי, ולכן העריכה הושהתה והטקסט שלך נשמר ללא שינוי. פתחו את לוח הבקרה כדי לייצא גיבוי או לייבא עותק מתוקן.",
   "mindmap.addEdge": "הוספת קשת",
   "mindmap.addMap": "מפה חדשה",
   "mindmap.addNode": "הוספת צומת",
