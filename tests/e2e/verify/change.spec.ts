@@ -67,7 +67,11 @@ test('open a linked scene directly from a world location in the atlas', async ({
   if ((await detailsButton.getAttribute('aria-pressed')) !== 'true') {
     await detailsButton.click();
   }
-  await expect(page.getByText('Nordtor')).toBeVisible();
-  await expect(page.getByText('Nordreich', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('#details-tabs-panel').getByText('Nordtor', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('#details-tabs-panel').getByText('Nordreich', { exact: true }),
+  ).toBeVisible();
   await walk.look(page, '3-manuscript-jumped-scene');
 });
