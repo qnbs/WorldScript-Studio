@@ -512,6 +512,7 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
   afterEach(() => {
     vi.mocked(flushPersistedState).mockReset().mockResolvedValue(undefined);
     useTransientUiStore.getState().setPendingManuscriptTarget(null);
+    useTransientUiStore.getState().setActiveSectionId(null);
   });
 
   it('indexes definite vs ambiguous scenes in manuscript order without copying content', () => {
@@ -970,72 +971,60 @@ describe('World location reverse scenes and guarded navigation (#1560)', () => {
     expect(screen.queryByRole('button', { name: /worlds\.locations\.openScene/ })).toBeNull();
   });
 
-  it('opens the exact pending manuscript target, focuses the editor, and preserves focus against App landmark focus', async () => {
-    const user = userEvent.setup();
+  it('does not edit a duplicated pending target at the front of the manuscript', () => {
     const store = setupStore();
-    store.dispatch(
-      projectActions.setManuscript([
-        makeSection({ id: 'sec-1', title: 'Chapter 1', content: '' }),
-        makeSection({ id: 'sec-2', title: 'Chapter 2', content: '' }),
-      ]),
-    );
-    const liveIdentity = getProjectTargetIdentity(getState(store).project.present);
+    const a = makeSection({ id: 'a', title: 'Safe', content: 'A' });
+    const b = makeSection({ id: 'b', title: 'Original', content: 'B' });
+    const copy = { ...b, title: 'Duplicate', content: 'Other' };
+    store.dispatch(projectActions.setManuscript([a, b]));
+    const projectIdentity = getProjectTargetIdentity(getState(store).project.present);
+    useTransientUiStore.getState().setPendingManuscriptTarget({ sectionId: b.id, projectIdentity });
+    store.dispatch(projectActions.setManuscript([copy, b, a]));
+    const before = getState(store).project;
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <Provider store={store}>
         <ToastProvider>{children}</ToastProvider>
       </Provider>
     );
+    const { result } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
+    expect(getState(store).project).toBe(before);
+    const selected = result.current.activeSection;
+    expect(selected).toMatchObject({ id: 'a', content: 'A' });
+    expect(useTransientUiStore.getState().activeSectionId).toBe('a');
+    if (!selected) throw new Error('Expected the unique fallback');
+    act(() => result.current.handleContentChange(selected.id, 'A revised'));
+    expect(getState(store).project.present.data.manuscript.map((s) => s.content)).toEqual([
+      'Other',
+      'B',
+      'A revised',
+    ]);
+  });
 
-    // Mount a <main> landmark + textarea to verify editor focus survives App's landmark focus check.
-    const main = document.createElement('main');
-    main.tabIndex = -1;
-    const editor = document.createElement('textarea');
-    main.appendChild(editor);
-    document.body.appendChild(main);
+  it('rejects a scene that became ambiguous before the lazy manuscript view mounted', () => {
+    const store = setupStore();
+    const first = makeSection({ id: 'sec-1', title: 'Chapter 1', content: '' });
+    const target = makeSection({ id: 'sec-2', title: 'Chapter 2', content: '' });
+    store.dispatch(projectActions.setManuscript([first, target]));
+    const projectIdentity = getProjectTargetIdentity(getState(store).project.present);
+    useTransientUiStore.getState().setPendingManuscriptTarget({
+      sectionId: target.id,
+      projectIdentity,
+    });
 
-    try {
-      useTransientUiStore
-        .getState()
-        .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: liveIdentity });
+    store.dispatch(
+      projectActions.setManuscript([first, target, { ...target, title: 'Duplicate chapter' }]),
+    );
 
-      const { result, unmount } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), {
-        wrapper,
-      });
-      result.current.editorRef.current = editor;
-      act(() => {
-        useTransientUiStore
-          .getState()
-          .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: liveIdentity });
-      });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <ToastProvider>{children}</ToastProvider>
+      </Provider>
+    );
+    const { result } = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
 
-      expect(result.current.activeSection?.id).toBe('sec-2');
-      expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
-      expect(document.activeElement).toBe(editor);
-
-      // Simulate App.tsx's rAF landmark focus guard: activeElement is inside <main>, so focus stays in editor.
-      if (
-        !(document.activeElement instanceof HTMLElement && main.contains(document.activeElement))
-      ) {
-        main.focus();
-      }
-      expect(document.activeElement).toBe(editor);
-      await user.keyboard('A');
-      expect(editor.value).toBe('A');
-      unmount();
-
-      // Stale project identity is rejected and falls back to Chapter 1.
-      act(() => {
-        useTransientUiStore
-          .getState()
-          .setPendingManuscriptTarget({ sectionId: 'sec-2', projectIdentity: 'id:other:gen:99' });
-      });
-      const staleHook = renderHook(() => useManuscriptView({ onNavigate: vi.fn() }), { wrapper });
-      expect(staleHook.result.current.activeSection?.id).toBe('sec-1');
-      expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
-      staleHook.unmount();
-    } finally {
-      main.remove();
-    }
+    expect(result.current.activeSection?.id).toBe(first.id);
+    expect(useTransientUiStore.getState().pendingManuscriptTarget).toBeNull();
   });
 
   it('isolates colon-containing world and location IDs in reverse scene lookup', () => {

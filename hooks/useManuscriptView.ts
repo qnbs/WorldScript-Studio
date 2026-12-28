@@ -1,6 +1,5 @@
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
-import { useTransientUiStore } from '../app/transientUiStore';
 import { useToast } from '../components/ui/Toast';
 import {
   captureActiveProjectIdentity,
@@ -15,6 +14,7 @@ import {
   selectProjectData,
 } from '../features/project/projectSelectors';
 import { projectActions } from '../features/project/projectSlice';
+import { findUniqueManuscriptSection } from '../features/project/sceneLocationResolver';
 import {
   generateLoglineSuggestionsThunk,
   generateSceneImageThunk,
@@ -22,6 +22,7 @@ import {
 } from '../features/project/thunks/writingThunks';
 import { countWords } from '../services/wordCount';
 import type { Character, View, World } from '../types';
+import { useManuscriptSelection } from './useManuscriptSelection';
 import { useTranslation } from './useTranslation';
 
 // Helper to get cursor coords in textarea. This is a robust way to handle it.
@@ -144,31 +145,6 @@ function isProofreadResultStale(
   return stale;
 }
 
-function resolvePendingSectionId(
-  pending: { sectionId: string; projectIdentity: string | null } | null,
-  projectIdentity: string | null,
-  manuscript: readonly { id: string }[],
-): string | null {
-  if (!pending) return null;
-  if (!identityUnchanged(pending.projectIdentity, projectIdentity)) return null;
-  const exists = manuscript.some((section) => section.id === pending.sectionId);
-  return exists ? pending.sectionId : null;
-}
-
-function scheduleEditorFocus(
-  editorRef: MutableRefObject<HTMLTextAreaElement | null>,
-): (() => void) | undefined {
-  // QNBS-v3: focus synchronously when editor is mounted, with one rAF fallback for lazy mount so App's rAF landmark focus preserves editor focus.
-  if (editorRef.current) {
-    editorRef.current.focus();
-    return undefined;
-  }
-  const frameId = requestAnimationFrame(() => {
-    editorRef.current?.focus();
-  });
-  return () => cancelAnimationFrame(frameId);
-}
-
 export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => void }) => {
   const { t, language } = useTranslation();
   const dispatch = useAppDispatch();
@@ -181,31 +157,8 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
   const worlds = useAppSelector(selectAllWorlds);
   const toast = useToast();
 
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(() => {
-    const pendingId = resolvePendingSectionId(
-      useTransientUiStore.getState().pendingManuscriptTarget,
-      projectIdentity,
-      manuscript,
-    );
-    return pendingId ?? manuscript?.[0]?.id ?? null;
-  });
-  const pendingManuscriptTarget = useTransientUiStore((s) => s.pendingManuscriptTarget);
-  const setPendingManuscriptTarget = useTransientUiStore((s) => s.setPendingManuscriptTarget);
-  // QNBS-v3: Phase 2 — publish activeSectionId to transient store so InlineAnnotationLayer
-  // and the copilot apply-flow can read it without prop-drilling through unrelated views.
-  const setGlobalActiveSectionId = useTransientUiStore((s) => s.setActiveSectionId);
-  useEffect(() => {
-    setGlobalActiveSectionId(activeSectionId ?? manuscript?.[0]?.id ?? null);
-  }, [activeSectionId, manuscript, setGlobalActiveSectionId]);
-
-  useEffect(() => {
-    if (!pendingManuscriptTarget) return;
-    setPendingManuscriptTarget(null);
-    const targetId = resolvePendingSectionId(pendingManuscriptTarget, projectIdentity, manuscript);
-    if (!targetId) return;
-    setActiveSectionId(targetId);
-    return scheduleEditorFocus(editorRef);
-  }, [pendingManuscriptTarget, projectIdentity, manuscript, setPendingManuscriptTarget]);
+  const { activeSection, activeSectionId, setActiveSectionId, editorRef, canEditSection } =
+    useManuscriptSelection(manuscript, projectIdentity);
   const [isLoglineModalOpen, setIsLoglineModalOpen] = useState(false);
   const [loglineSuggestions, setLoglineSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -244,15 +197,6 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
   const [mentionPosition, setMentionPosition] = useState<{ top: number; left: number } | null>(
     null,
   );
-  const editorRef = useRef<HTMLTextAreaElement>(null);
-
-  const activeSection = useMemo(() => {
-    const currentActiveId = activeSectionId || manuscript?.[0]?.id;
-    return manuscript.find((s) => s.id === currentActiveId) || manuscript?.[0];
-  }, [activeSectionId, manuscript]);
-
-  // QNBS-v3: the RESOLVED section, not the raw stored id -- another view can delete the active section directly (bypassing this hook's own handleDeleteSection), leaving activeSection to fall back to manuscript[0] while activeSectionId still names the deleted section.
-  const resolvedActiveSectionId = activeSection?.id ?? null;
 
   // QNBS-v3: changing the visualization target or project incarnation invalidates pending results.
   useEffect(() => {
@@ -264,12 +208,12 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
 
   // QNBS-v3: same section-scoped invalidation as scene visualization -- a proofread suggestion targets the section content it was generated from, so a section switch invalidates it exactly like a project switch does. Resets isProofreading too, mirroring the scene-visualization effect above, so an in-flight request never leaves the spinner stuck once its target is invalidated.
   useEffect(() => {
-    proofreadTargetRef.current = { sectionId: resolvedActiveSectionId, projectIdentity };
+    proofreadTargetRef.current = { sectionId: activeSectionId, projectIdentity };
     proofreadRequestRef.current += 1;
     setProofreadSuggestions([]);
     setIsProofread(false);
     setIsProofreading(false);
-  }, [resolvedActiveSectionId, projectIdentity]);
+  }, [activeSectionId, projectIdentity]);
 
   // QNBS-v3: logline is a project-level field, not section-scoped, so it only invalidates on project-incarnation change; loglineGeneratedForIdentityRef is untouched here since it must record the origin identity, not the live one. Resets isAiLoading too, mirroring the scene-visualization effect above, so an in-flight request never leaves the spinner stuck once its target is invalidated.
   useEffect(() => {
@@ -292,6 +236,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
 
   const handleContentChange = useCallback(
     (id: string, content: string) => {
+      if (!canEditSection(id)) return;
       dispatch(projectActions.updateManuscriptSection({ id, changes: { content } }));
 
       // Mention logic
@@ -329,14 +274,15 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
         }
       }
     },
-    [dispatch, characters, worlds],
+    [canEditSection, dispatch, characters, worlds, editorRef],
   );
 
   const handleTitleChange = useCallback(
     (id: string, title: string) => {
+      if (!canEditSection(id)) return;
       dispatch(projectActions.updateManuscriptSection({ id, changes: { title } }));
     },
-    [dispatch],
+    [canEditSection, dispatch],
   );
 
   const handleAddSection = useCallback(() => {
@@ -345,7 +291,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
 
   const handleDeleteSection = useCallback(
     (id: string) => {
-      if (manuscript.length <= 1) return; // Prevent deleting last section
+      if (manuscript.length <= 1 || !findUniqueManuscriptSection(manuscript, id)) return;
 
       const index = manuscript.findIndex((s) => s.id === id);
       if (index === -1) return;
@@ -357,7 +303,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
         setActiveSectionId(newActiveId);
       }
     },
-    [dispatch, manuscript, activeSectionId],
+    [dispatch, manuscript, activeSectionId, setActiveSectionId],
   );
 
   const handleMentionSelect = (item: { id: string; name: string }) => {
@@ -551,7 +497,7 @@ export const useManuscriptView = ({ onNavigate }: { onNavigate: (view: View) => 
     if (!activeSection) return;
     // QNBS-v3: reject a stale suggestion independently of the array already having been cleared by the invalidation effect above -- a suggestion targets the section content it was generated from, so a section or project-incarnation change must never mutate a different section/project. Compares against the RESOLVED section id (not the raw stored activeSectionId), and live-captures identity, matching useOutlineGenerator's apply().
     if (
-      proofreadGeneratedForRef.current.sectionId !== resolvedActiveSectionId ||
+      proofreadGeneratedForRef.current.sectionId !== activeSectionId ||
       !identityUnchanged(
         proofreadGeneratedForRef.current.projectIdentity,
         captureActiveProjectIdentity(),

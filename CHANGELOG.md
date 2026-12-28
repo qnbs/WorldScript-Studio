@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Safer jumps from the World Atlas:** If a chapter link becomes ambiguous while the editor opens, the manuscript keeps a uniquely identifiable chapter selected without moving focus to it. When no chapter can be identified safely, the editor stays closed and offers a return to the dashboard (refs #1560, part of #1559) (PR #1573).
+
 - **Open scenes directly from World Atlas locations:** Each place in the World Atlas Locations tab now lists its assigned scenes in manuscript order and opens the chosen scene directly in the manuscript editor after safely saving pending edits (part of #1560) (PR #1570).
 
 - **Rust D-Bus security update (`RUSTSEC-2026-0724`):** Removed `keyring` and `zbus 4.4.0` from Rust Core secure storage by wiring it directly to the existing native OS keystore crates (preserving Rust 1.77.2 MSRV), moved the Tauri desktop single-instance and notification plugins onto `zbus >= 6.9.0` via temporary scoped vendor patches, and retired the three old `zbus 4/5` OSV waivers (`RUSTSEC-2026-0370`, `-0371`, `-0372`) (part of #1571) (PR #1572).

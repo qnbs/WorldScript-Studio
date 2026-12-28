@@ -36,7 +36,8 @@ interface TransientUiState {
   setCopilotInsightStatus: (status: 'idle' | 'running') => void;
   // QNBS-v3: Phase 2 — shared active section so InlineAnnotationLayer + apply flow can access it
   activeSectionId: string | null;
-  setActiveSectionId: (id: string | null) => void;
+  activeSectionProjectIdentity: string | null;
+  setActiveSectionId: (id: string | null, projectIdentity?: string | null) => void;
   // QNBS-v3: CodeAnt — badge click must force-expand the InsightSection; a bool in the store
   // bridges InlineAnnotationLayer (setter) and InsightSection (consumer/reset) without prop-drilling.
   copilotInsightExpanded: boolean;
@@ -77,7 +78,9 @@ export const useTransientUiStore = create<TransientUiState>((set) => ({
   setCopilotHeuristicsOnly: (value) => set({ copilotHeuristicsOnly: value }),
   setCopilotInsightStatus: (status) => set({ copilotInsightStatus: status }),
   activeSectionId: null,
-  setActiveSectionId: (id) => set({ activeSectionId: id }),
+  activeSectionProjectIdentity: null,
+  setActiveSectionId: (id, projectIdentity = null) =>
+    set({ activeSectionId: id, activeSectionProjectIdentity: projectIdentity }),
   copilotInsightExpanded: false,
   setCopilotInsightExpanded: (value) => set({ copilotInsightExpanded: value }),
   copilotDraftMessage: null,

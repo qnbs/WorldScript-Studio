@@ -15,13 +15,38 @@ function worldHasLocation(world: World | undefined, locationId: string): boolean
   return (world.locations ?? []).some((loc) => loc.id === locationId);
 }
 
-function manuscriptHasLinkedScene(
+// QNBS-v3: malformed imports can contain duplicate section IDs; both the Atlas and the lazy Manuscript view must treat them as unaddressable.
+export function findUniqueManuscriptSection(
   manuscript: readonly StorySection[],
-  target: OpenSceneTarget,
-): boolean {
-  // QNBS-v3: fail closed when duplicate manuscript section IDs exist so World Atlas never opens the wrong section.
-  const matchingById = manuscript.filter((section) => section.id === target.sectionId);
-  return matchingById.length === 1 && matchingById[0]?.sceneLocationId === target.locationId;
+  sectionId: string,
+): StorySection | undefined {
+  if (!sectionId.trim()) return undefined;
+  let match: StorySection | undefined;
+  for (const section of manuscript) {
+    if (section.id !== sectionId) continue;
+    if (match) return undefined;
+    match = section;
+  }
+  return match;
+}
+
+function firstUniqueSection(manuscript: readonly StorySection[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { id } of manuscript) {
+    if (seen.has(id)) repeated.add(id);
+    seen.add(id);
+  }
+  return manuscript.find(({ id }) => id.trim().length > 0 && !repeated.has(id));
+}
+
+// QNBS-v3: allocate a fallback index only after a failed lookup, never for normal typing.
+export function selectAddressableSection(
+  manuscript: readonly StorySection[],
+  requestedId: string | null,
+): StorySection | undefined {
+  const preferred = requestedId ?? manuscript[0]?.id ?? '';
+  return findUniqueManuscriptSection(manuscript, preferred) ?? firstUniqueSection(manuscript);
 }
 
 export function canCommitSceneJump(
@@ -35,7 +60,8 @@ export function canCommitSceneJump(
   const world = present.data.worlds.entities[target.worldId];
   return (
     worldHasLocation(world, target.locationId) &&
-    manuscriptHasLinkedScene(present.data.manuscript, target)
+    findUniqueManuscriptSection(present.data.manuscript, target.sectionId)?.sceneLocationId ===
+      target.locationId
   );
 }
 
