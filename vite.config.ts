@@ -25,6 +25,14 @@ const FIRST_PARTY_CHUNK_RULES: ReadonlyArray<readonly [string, string]> = [
   ['workers/plugin.worker', 'plugin-worker'],
 ];
 
+const MODULE_PRELOAD_EXCLUDED_RE =
+  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer/;
+
+// QNBS-v3 (#1561): exported so unit tests verify optional 2D/3D rehearsal chunks are never speculatively modulePreloaded.
+export function filterModulePreloadDependencies(_filename: string, deps: string[]): string[] {
+  return deps.filter((d) => !MODULE_PRELOAD_EXCLUDED_RE.test(d));
+}
+
 // QNBS-v3 (#1561): route lazy first-party feature chunks cleanly outside manualChunks to keep vite.config complexity down.
 function resolveFirstPartyFeatureChunk(id: string): string | undefined {
   return FIRST_PARTY_CHUNK_RULES.find(([pattern]) => id.includes(pattern))?.[1];
@@ -87,6 +95,7 @@ export default defineConfig({
           '**/vendor-voice-wasm*',
           // QNBS-v3 (#1561): optional WebGL2 scene rehearsal renderer loads only on explicit 3D request, never in default PWA precache.
           '**/scene-rehearsal-3d*',
+          '**/webgl2StageRenderer*',
           '**/*.wasm',
           // QNBS-v3 (F-09): self-hosted duckdb-wasm *.worker.js (scripts/copy-duckdb-assets.mjs) matches the **/*.js allowlist above unlike the already-excluded *.wasm — exclude explicitly, same feature-flag-gated reasoning as vendor-duckdb*.
           '**/duckdb/**',
@@ -158,13 +167,7 @@ export default defineConfig({
     reportCompressedSize: true,
     modulePreload: {
       polyfill: false,
-      resolveDependencies: (_filename: string, deps: string[]) =>
-        deps.filter(
-          (d) =>
-            !/ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal/.test(
-              d,
-            ),
-        ),
+      resolveDependencies: filterModulePreloadDependencies,
     },
     rollupOptions: {
       // QNBS-v3: externalizing @tauri-apps/* must NOT apply to the Tauri desktop build itself —
