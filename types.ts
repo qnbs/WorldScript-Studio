@@ -604,6 +604,8 @@ export interface AdvancedEditorSettings {
   customDictionary: string[];
   /** Section statistics card in the manuscript inspector. */
   writingStats: boolean;
+  /** Temporary scene rehearsal button in the manuscript inspector (default: true). */
+  sceneRehearsal?: boolean;
 }
 
 export interface ThemeCustomization {

@@ -29,6 +29,7 @@ import {
   type CreateWebgl2StageRendererOptions,
   createWebgl2StageRenderer,
 } from '../../features/sceneRehearsal/webgl2StageRenderer';
+import { settingsActions } from '../../features/settings/settingsSlice';
 import type { Character, StorySection, World } from '../../types';
 
 vi.mock('../../hooks/useTranslation', () => ({
@@ -308,6 +309,24 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
       expect(editor.selectionDirection).toBe('backward');
       expect(editor.scrollTop).toBe(42);
       expect((store.getState() as RootState).project).toBe(beforeProject);
+
+      // Disabling Scene rehearsal in Advanced Editor hides the entry without affecting the project or editor
+      store.dispatch(settingsActions.setAdvancedEditor({ sceneRehearsal: false }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'manuscript.rehearsal.openButton' }),
+        ).toBeNull(),
+      );
+      expect(editor).toHaveValue('Line one.\nLine two.\nLine three.');
+      expect((store.getState() as RootState).project).toBe(beforeProject);
+
+      // Re-enabling restores the button cleanly
+      store.dispatch(settingsActions.setAdvancedEditor({ sceneRehearsal: true }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'manuscript.rehearsal.openButton' }),
+        ).toBeVisible(),
+      );
     } finally {
       window.matchMedia = originalMatchMedia;
     }
