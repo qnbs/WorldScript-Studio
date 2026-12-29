@@ -220,9 +220,7 @@ const settingsSlice = createSlice({
       if (!state.openRouter) state.openRouter = { ...DEFAULT_OPENROUTER_SETTINGS };
       // QNBS-v3: merge (not replace) desktop settings so an older persisted envelope predating a new DesktopSettings field doesn't leave it undefined.
       state.desktop = { ...defaultDesktopSettings, ...state.desktop };
-      if (state.advancedEditor) {
-        state.advancedEditor = { ...defaultAdvancedEditorSettings, ...state.advancedEditor };
-      }
+      state.advancedEditor = { ...defaultAdvancedEditorSettings, ...state.advancedEditor };
     },
     setTheme(state, action: PayloadAction<Theme>) {
       state.theme = action.payload;

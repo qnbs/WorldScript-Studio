@@ -320,8 +320,16 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
       expect(editor).toHaveValue('Line one.\nLine two.\nLine three.');
       expect((store.getState() as RootState).project).toBe(beforeProject);
 
-      // Re-enabling restores the button cleanly
-      store.dispatch(settingsActions.setAdvancedEditor({ sceneRehearsal: true }));
+      // Re-enabling restores the button cleanly; hydrating legacy settings without sceneRehearsal backfills true
+      const currentSettings = (store.getState() as RootState).settings;
+      const { sceneRehearsal: _omitted, ...legacyAdvancedEditor } = currentSettings.advancedEditor;
+      store.dispatch(
+        settingsActions.setSettings({
+          ...currentSettings,
+          advancedEditor: legacyAdvancedEditor,
+        }),
+      );
+      expect((store.getState() as RootState).settings.advancedEditor.sceneRehearsal).toBe(true);
       await waitFor(() =>
         expect(
           screen.getByRole('button', { name: 'manuscript.rehearsal.openButton' }),
