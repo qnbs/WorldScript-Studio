@@ -26,7 +26,7 @@ const FIRST_PARTY_CHUNK_RULES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const MODULE_PRELOAD_EXCLUDED_RE =
-  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer/;
+  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer|WorldAtlasExplorerModal/;
 
 // QNBS-v3 (#1561): exported so unit tests verify optional 2D/3D rehearsal chunks are never speculatively modulePreloaded.
 export function filterModulePreloadDependencies(_filename: string, deps: string[]): string[] {

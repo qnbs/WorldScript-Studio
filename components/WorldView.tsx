@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { ICONS } from '../constants';
 import { useWorldViewContext, WorldViewContext } from '../contexts/WorldViewContext';
@@ -40,6 +40,29 @@ import { PageContainer } from './ui/PageContainer';
 import { SectionIcon } from './ui/SectionIcon';
 import { Spinner } from './ui/Spinner';
 import { Textarea } from './ui/Textarea';
+
+// QNBS-v3 (#1562): lazy-load the Fictional Atlas & Scene Routes modal on explicit click so writing and world cards pay zero bytes.
+const LazyWorldAtlasExplorerModal = lazy(() =>
+  import('./world/WorldAtlasExplorerModal').then((m) => ({ default: m.WorldAtlasExplorerModal })),
+);
+
+const RouteAtlasAction: FC<{ hasWorlds: boolean }> = ({ hasWorlds }) => {
+  const { t } = useWorldViewContext();
+  const [isOpen, setIsOpen] = useState(false);
+  if (!hasWorlds) return null;
+  return (
+    <>
+      <Button variant="secondary" size="sm" className="min-h-touch" onClick={() => setIsOpen(true)}>
+        {t('worlds.explorer.openButton')}
+      </Button>
+      {isOpen && (
+        <Suspense fallback={null}>
+          <LazyWorldAtlasExplorerModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  );
+};
 
 // QNBS-v3: reads through the selected backend so Tauri uploads and views use the same storage location.
 const loadStoredWorldImage = async (id: string, projectId: string): Promise<string | null> => {
@@ -881,9 +904,12 @@ const WorldViewUI: FC = () => {
   return (
     <div>
       {/* QNBS-v3: view-level section header with colored SSOT icon */}
-      <div className="flex items-center gap-3 mb-6">
-        <SectionIcon section="world" size="lg" />
-        <h1 className="text-2xl font-bold text-[var(--sc-text-primary)]">{t('sidebar.world')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex items-center gap-3">
+          <SectionIcon section="world" size="lg" />
+          <h1 className="text-2xl font-bold text-[var(--sc-text-primary)]">{t('sidebar.world')}</h1>
+        </div>
+        <RouteAtlasAction hasWorlds={worlds.length > 0} />
       </div>
       {worlds.length > 0 && (
         <RosterToolbar
