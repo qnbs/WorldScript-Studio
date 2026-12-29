@@ -386,6 +386,22 @@ const StageSidePanel: FC<{
   );
 };
 
+function useCaptureEscape(isOpen: boolean, onEscape: () => void): void {
+  // QNBS-v3: capture Escape before a host Drawer's bubble listener so dirty rehearsals confirm instead of unmounting.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEscapeCapture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      onEscape();
+    };
+    window.addEventListener('keydown', handleEscapeCapture, true);
+    return () => window.removeEventListener('keydown', handleEscapeCapture, true);
+  }, [isOpen, onEscape]);
+}
+
 export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
   isOpen,
   onClose,
@@ -439,19 +455,7 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
     onClose();
   }, [stage.isDirty, onClose]);
 
-  // QNBS-v3: capture Escape before a host Drawer's bubble listener so dirty rehearsals confirm instead of unmounting.
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscapeCapture = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      handleRequestClose();
-    };
-    window.addEventListener('keydown', handleEscapeCapture, true);
-    return () => window.removeEventListener('keydown', handleEscapeCapture, true);
-  }, [isOpen, handleRequestClose]);
+  useCaptureEscape(isOpen, handleRequestClose);
 
   const modalContent = (
     <Modal
