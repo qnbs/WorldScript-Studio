@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **On-demand 3D scene rehearsal view and renderer ADR:** Scene Rehearsal now includes a lazy-loaded WebGL2 3D perspective stage (zero bytes on the writing path or default PWA precache) with camera presets (perspective, overhead, front, corner), frame-all and keyboard/pointer orbit, deterministic GPU disposal, and automatic fallback to the 2D plan when WebGL2 or the optional 3D chunk is unavailable; the Three.js vs custom WebGL2 qualification is documented in ADR 0023 (part of #1561, refs #1559) (PR #1576).
+
 - **Temporary 2D scene rehearsal stage:** Writers can now open a temporary 2D staging plan directly from Manuscript Chapter Details to position cast members and simple room obstacles (table, chair, door, pillar), rotate facing directions, undo or reset changes, and return to their exact editor cursor and scroll position without altering the manuscript (part of #1561, refs #1559) (PR #1575).
 
 - **Clearer message when no chapter has a unique ID:** When an imported manuscript has only missing or duplicate chapter IDs, the manuscript view now explains in all 20 languages why editing is paused, confirms that the text stays unchanged, and directs the writer to the Dashboard to export a backup or import a fixed copy (part of #1559, refs #1560, refs #1484) (PR #1574).
