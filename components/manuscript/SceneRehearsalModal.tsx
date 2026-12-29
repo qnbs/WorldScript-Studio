@@ -24,6 +24,7 @@ import {
   resetStage,
   resolveStagePlaceLabel,
   rotateStageItem,
+  type StageCameraPreset,
   type StageDelta,
   type StageItem,
   type StagePoint,
@@ -37,12 +38,14 @@ import { useTranslation } from '../../hooks/useTranslation';
 import type { StorySection } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { Stage3dViewport, type Webgl2RendererModule } from './Stage3dViewport';
 
 export interface SceneRehearsalModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly section: StorySection;
   readonly projectIdentity: string | null;
+  readonly loadRendererModule?: () => Promise<Webgl2RendererModule>;
 }
 
 const PROP_TYPES: readonly StagePropType[] = ['table', 'chair', 'door', 'pillar'];
@@ -287,37 +290,63 @@ const DiscardConfirmBar: FC<{
   );
 };
 
+type StageViewMode = '2d' | '3d';
+
 const StageToolbar: FC<{
+  viewMode: StageViewMode;
+  onViewModeChange: (mode: StageViewMode) => void;
   canUndo: boolean;
   isDirty: boolean;
   onUndo: () => void;
   onReset: () => void;
   onExit: () => void;
-}> = ({ canUndo, isDirty, onUndo, onReset, onExit }) => {
+}> = ({ viewMode, onViewModeChange, canUndo, isDirty, onUndo, onReset, onExit }) => {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        className="min-h-touch"
-        disabled={!canUndo}
-        onClick={onUndo}
-      >
-        {t('common.undo')}
-      </Button>
-      <Button
-        size="sm"
-        variant="secondary"
-        className="min-h-touch"
-        disabled={!isDirty}
-        onClick={onReset}
-      >
-        {t('manuscript.rehearsal.reset')}
-      </Button>
-      <Button size="sm" variant="ghost" className="min-h-touch" onClick={onExit}>
-        {t('manuscript.rehearsal.backToManuscript')}
-      </Button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          size="sm"
+          variant={viewMode === '2d' ? 'primary' : 'secondary'}
+          aria-pressed={viewMode === '2d'}
+          className="min-h-touch"
+          onClick={() => onViewModeChange('2d')}
+        >
+          {t('manuscript.rehearsal.view2d')}
+        </Button>
+        <Button
+          size="sm"
+          variant={viewMode === '3d' ? 'primary' : 'secondary'}
+          aria-pressed={viewMode === '3d'}
+          className="min-h-touch"
+          onClick={() => onViewModeChange('3d')}
+        >
+          {t('manuscript.rehearsal.view3d')}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="min-h-touch"
+          disabled={!canUndo}
+          onClick={onUndo}
+        >
+          {t('common.undo')}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="min-h-touch"
+          disabled={!isDirty}
+          onClick={onReset}
+        >
+          {t('manuscript.rehearsal.reset')}
+        </Button>
+        <Button size="sm" variant="ghost" className="min-h-touch" onClick={onExit}>
+          {t('manuscript.rehearsal.backToManuscript')}
+        </Button>
+      </div>
     </div>
   );
 };
@@ -402,12 +431,77 @@ function useCaptureEscape(isOpen: boolean, onEscape: () => void): void {
   }, [isOpen, onEscape]);
 }
 
-export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
-  isOpen,
-  onClose,
-  section,
-  projectIdentity,
+const StageViewport: FC<{
+  viewMode: StageViewMode;
+  stage: StageState;
+  cameraPreset: StageCameraPreset;
+  orbitYawDeg: number;
+  onSelect: (id: string) => void;
+  onMoveTo: (id: string, point: StagePoint) => void;
+  onOrbitDelta: (delta: number) => void;
+  onPresetChange: (preset: StageCameraPreset) => void;
+  onFrameAll: () => void;
+  onFallbackTo2d: () => void;
+  loadRendererModule?: () => Promise<Webgl2RendererModule>;
+}> = ({
+  viewMode,
+  stage,
+  cameraPreset,
+  orbitYawDeg,
+  onSelect,
+  onMoveTo,
+  onOrbitDelta,
+  onPresetChange,
+  onFrameAll,
+  onFallbackTo2d,
+  loadRendererModule,
 }) => {
+  const { t } = useTranslation();
+  if (viewMode === '3d') {
+    return (
+      <Stage3dViewport
+        items={stage.items}
+        selectedId={stage.selectedId}
+        preset={cameraPreset}
+        orbitYawDeg={orbitYawDeg}
+        onOrbitDelta={onOrbitDelta}
+        onPresetChange={onPresetChange}
+        onFrameAll={onFrameAll}
+        onFallbackTo2d={onFallbackTo2d}
+        {...(loadRendererModule ? { loadRendererModule } : {})}
+      />
+    );
+  }
+  return (
+    <OverheadPlan
+      items={stage.items}
+      selectedId={stage.selectedId}
+      onSelect={onSelect}
+      onMoveTo={onMoveTo}
+      planLabel={t('manuscript.rehearsal.plan2dLabel')}
+      scaleLabel={t('manuscript.rehearsal.scaleLabel')}
+    />
+  );
+};
+
+const StageNoticeBanner: FC<{
+  sectionTitle: string;
+  placeLabel: string;
+  notice: string;
+}> = ({ sectionTitle, placeLabel, notice }) => (
+  <div
+    role="note"
+    className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-2 text-xs text-[var(--sc-text-secondary)]"
+  >
+    <span className="font-semibold text-[var(--sc-text-primary)]">{sectionTitle}</span>
+    {' · '}
+    <span>{placeLabel}</span>
+    {' — '}
+    <span>{notice}</span>
+  </div>
+);
+
+function useStageSession(section: StorySection, projectIdentity: string | null) {
   const { t } = useTranslation();
   const characters = useAppSelector(selectAllCharacters);
   const locationIndex = useAppSelector(selectSceneLocationIndex);
@@ -427,12 +521,17 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
 
   const [stage, setStage] = useState<StageState>(buildFresh);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [viewMode, setViewMode] = useState<StageViewMode>('2d');
+  const [cameraPreset, setCameraPreset] = useState<StageCameraPreset>('perspective');
+  const [orbitYawDeg, setOrbitYawDeg] = useState(0);
 
   // QNBS-v3: isolate temporary rehearsal state per project incarnation and chapter so switching never leaks layout.
   useEffect(() => {
     if (stage.scopeKey !== scopeKey) {
       setStage(buildFresh());
       setConfirmDiscard(false);
+      setCameraPreset('perspective');
+      setOrbitYawDeg(0);
     }
   }, [scopeKey, stage.scopeKey, buildFresh]);
 
@@ -446,6 +545,43 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
     [locationIndex, section.sceneLocationId, t],
   );
 
+  return {
+    stage,
+    setStage,
+    confirmDiscard,
+    setConfirmDiscard,
+    viewMode,
+    setViewMode,
+    cameraPreset,
+    setCameraPreset,
+    orbitYawDeg,
+    setOrbitYawDeg,
+    placeLabel,
+  };
+}
+
+export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
+  isOpen,
+  onClose,
+  section,
+  projectIdentity,
+  loadRendererModule,
+}) => {
+  const { t } = useTranslation();
+  const {
+    stage,
+    setStage,
+    confirmDiscard,
+    setConfirmDiscard,
+    viewMode,
+    setViewMode,
+    cameraPreset,
+    setCameraPreset,
+    orbitYawDeg,
+    setOrbitYawDeg,
+    placeLabel,
+  } = useStageSession(section, projectIdentity);
+
   const handleRequestClose = useCallback(() => {
     if (stage.isDirty) {
       setConfirmDiscard(true);
@@ -453,7 +589,7 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
     }
     setConfirmDiscard(false);
     onClose();
-  }, [stage.isDirty, onClose]);
+  }, [stage.isDirty, setConfirmDiscard, onClose]);
 
   useCaptureEscape(isOpen, handleRequestClose);
 
@@ -466,16 +602,11 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
       elevated
     >
       <div className="space-y-4">
-        <div
-          role="note"
-          className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] px-3 py-2 text-xs text-[var(--sc-text-secondary)]"
-        >
-          <span className="font-semibold text-[var(--sc-text-primary)]">{section.title}</span>
-          {' · '}
-          <span>{placeLabel}</span>
-          {' — '}
-          <span>{t('manuscript.rehearsal.temporaryNotice')}</span>
-        </div>
+        <StageNoticeBanner
+          sectionTitle={section.title}
+          placeLabel={placeLabel}
+          notice={t('manuscript.rehearsal.temporaryNotice')}
+        />
 
         {confirmDiscard && (
           <DiscardConfirmBar
@@ -488,6 +619,8 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
         )}
 
         <StageToolbar
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           canUndo={stage.undoStack.length > 0}
           isDirty={stage.isDirty}
           onUndo={() => setStage((s) => undoStage(s))}
@@ -496,13 +629,18 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
         />
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <OverheadPlan
-            items={stage.items}
-            selectedId={stage.selectedId}
+          <StageViewport
+            viewMode={viewMode}
+            stage={stage}
+            cameraPreset={cameraPreset}
+            orbitYawDeg={orbitYawDeg}
             onSelect={(id) => setStage((s) => selectStageItem(s, id))}
             onMoveTo={(id, point) => setStage((s) => setStageItemPosition({ state: s, id }, point))}
-            planLabel={t('manuscript.rehearsal.plan2dLabel')}
-            scaleLabel={t('manuscript.rehearsal.scaleLabel')}
+            onOrbitDelta={(delta) => setOrbitYawDeg((deg) => (deg + delta + 360) % 360)}
+            onPresetChange={setCameraPreset}
+            onFrameAll={() => setOrbitYawDeg(0)}
+            onFallbackTo2d={() => setViewMode('2d')}
+            {...(loadRendererModule ? { loadRendererModule } : {})}
           />
 
           <StageSidePanel

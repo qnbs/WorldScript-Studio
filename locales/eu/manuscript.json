@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Baztertu aldi baterako antolamendu hau?",
   "manuscript.rehearsal.keepEditing": "Jarraitu entseatzen",
-  "manuscript.rehearsal.discardAndReturn": "Baztertu eta itzuli"
+  "manuscript.rehearsal.discardAndReturn": "Baztertu eta itzuli",
+  "manuscript.rehearsal.view2d": "2D planoa",
+  "manuscript.rehearsal.view3d": "3D ikuspegia",
+  "manuscript.rehearsal.view3dLabel": "3D perspektiba-eszenatokia",
+  "manuscript.rehearsal.cameraPerspective": "Perspektiba",
+  "manuscript.rehearsal.cameraOverhead": "Goitik",
+  "manuscript.rehearsal.cameraFront": "Aurretik",
+  "manuscript.rehearsal.cameraCorner": "Izkinatik",
+  "manuscript.rehearsal.frameAll": "Dena koadratu",
+  "manuscript.rehearsal.orbitLeft": "Biratu ezkerrera",
+  "manuscript.rehearsal.orbitRight": "Biratu eskuinera",
+  "manuscript.rehearsal.loading3d": "3D ikuspegia kargatzen…",
+  "manuscript.rehearsal.errorNoWebgl": "3D ikuspegiak WebGL2 behar du, eta hemen ez dago erabilgarri. 2D planoan entseatzen jarrai dezakezu.",
+  "manuscript.rehearsal.errorContextLost": "3D grafikoen testuingurua eten da. Aldatu 2D planora edo saiatu berriro — aldi baterako antolamendua mantentzen da.",
+  "manuscript.rehearsal.errorChunkLoad": "Ezin izan da 3D ikuspegia kargatu (adib. konexiorik gabe). Aldi baterako antolamendua 2D planoan edita daiteke oraindik."
 }

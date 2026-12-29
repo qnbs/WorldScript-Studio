@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "למחוק את הסידור הזמני הזה?",
   "manuscript.rehearsal.keepEditing": "להמשיך בחזרה",
-  "manuscript.rehearsal.discardAndReturn": "לבטל ולחזור"
+  "manuscript.rehearsal.discardAndReturn": "לבטל ולחזור",
+  "manuscript.rehearsal.view2d": "תוכנית דו־ממד",
+  "manuscript.rehearsal.view3d": "תצוגת תלת־ממד",
+  "manuscript.rehearsal.view3dLabel": "במת פרספקטיבה תלת־ממדית",
+  "manuscript.rehearsal.cameraPerspective": "פרספקטיבה",
+  "manuscript.rehearsal.cameraOverhead": "מלמעלה",
+  "manuscript.rehearsal.cameraFront": "חזית",
+  "manuscript.rehearsal.cameraCorner": "פינה",
+  "manuscript.rehearsal.frameAll": "התאם הכול",
+  "manuscript.rehearsal.orbitLeft": "סובב שמאלה",
+  "manuscript.rehearsal.orbitRight": "סובב ימינה",
+  "manuscript.rehearsal.loading3d": "טוען תצוגת תלת־ממד…",
+  "manuscript.rehearsal.errorNoWebgl": "תצוגת תלת־ממד דורשת WebGL2 שאינו זמין כאן. אפשר להמשיך בתוכנית הדו־ממדית.",
+  "manuscript.rehearsal.errorContextLost": "הקשר הגרפיקה התלת־ממדית הופסק. עברו לתוכנית הדו־ממדית או נסו שוב — הסידור הזמני נשמר.",
+  "manuscript.rehearsal.errorChunkLoad": "לא ניתן היה לטעון את תצוגת התלת־ממד (למשל ללא חיבור). הסידור הזמני עדיין ניתן לעריכה בתוכנית הדו־ממדית."
 }

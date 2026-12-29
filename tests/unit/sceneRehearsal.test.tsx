@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type RootState, setupStore } from '../../app/store';
 import { ManuscriptView } from '../../components/ManuscriptView';
 import { SceneRehearsalModal } from '../../components/manuscript/SceneRehearsalModal';
+import type { Webgl2RendererModule } from '../../components/manuscript/Stage3dViewport';
 import { ToastProvider } from '../../components/ui/Toast';
 import { projectActions } from '../../features/project/projectSlice';
 import {
@@ -24,6 +25,7 @@ import {
   selectStageItem,
   undoStage,
 } from '../../features/sceneRehearsal/stageModel';
+import { createWebgl2StageRenderer } from '../../features/sceneRehearsal/webgl2StageRenderer';
 import type { Character, StorySection, World } from '../../types';
 
 vi.mock('../../hooks/useTranslation', () => ({
@@ -306,5 +308,253 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+});
+
+function createMockWebgl2Context() {
+  const loseContext = vi.fn();
+  const gl = {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    ARRAY_BUFFER: 0x8892,
+    STATIC_DRAW: 0x88e4,
+    FLOAT: 0x1406,
+    DEPTH_TEST: 0x0b71,
+    COLOR_BUFFER_BIT: 0x4000,
+    DEPTH_BUFFER_BIT: 0x0100,
+    TRIANGLES: 0x0004,
+    LINES: 0x0001,
+    createShader: vi.fn(() => ({})),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    getShaderParameter: vi.fn(() => true),
+    getShaderInfoLog: vi.fn(() => ''),
+    deleteShader: vi.fn(),
+    createProgram: vi.fn(() => ({})),
+    attachShader: vi.fn(),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => true),
+    getProgramInfoLog: vi.fn(() => ''),
+    deleteProgram: vi.fn(),
+    useProgram: vi.fn(),
+    getUniformLocation: vi.fn(() => ({})),
+    createVertexArray: vi.fn(() => ({})),
+    bindVertexArray: vi.fn(),
+    deleteVertexArray: vi.fn(),
+    createBuffer: vi.fn(() => ({})),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    deleteBuffer: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    viewport: vi.fn(),
+    enable: vi.fn(),
+    clearColor: vi.fn(),
+    clear: vi.fn(),
+    uniformMatrix4fv: vi.fn(),
+    uniform3f: vi.fn(),
+    uniform1f: vi.fn(),
+    drawArrays: vi.fn(),
+    getExtension: vi.fn(() => ({ loseContext })),
+  };
+  return { gl, loseContext };
+}
+
+describe('webgl2StageRenderer and Stage3dViewport resilience', () => {
+  it('renders on demand, pauses while hidden, handles context loss/restore, and disposes deterministically', () => {
+    const canvas = document.createElement('canvas');
+    const { gl, loseContext } = createMockWebgl2Context();
+    vi.spyOn(canvas, 'getContext').mockImplementation(
+      (() => gl) as unknown as typeof canvas.getContext,
+    );
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      width: 800,
+      height: 600,
+      top: 0,
+      left: 0,
+      right: 800,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    const onContextLost = vi.fn();
+    const onContextRestored = vi.fn();
+    const renderer = createWebgl2StageRenderer({ canvas, onContextLost, onContextRestored });
+    expect(renderer).not.toBeNull();
+    if (!renderer) return;
+
+    const state = createInitialStageState({
+      projectIdentity: 'p1',
+      section: makeSection(),
+      characters: [],
+      fallbackActorLabels: ['Actor 1', 'Actor 2'],
+      defaultTableLabel: 'Table',
+    });
+
+    renderer.render({
+      items: state.items,
+      selectedId: state.selectedId,
+      preset: 'perspective',
+      orbitYawDeg: 0,
+    });
+    expect(gl.drawArrays).toHaveBeenCalled();
+
+    const drawsBeforeHidden = gl.drawArrays.mock.calls.length;
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    try {
+      renderer.render({
+        items: state.items,
+        selectedId: state.selectedId,
+        preset: 'overhead',
+        orbitYawDeg: 15,
+      });
+      expect(gl.drawArrays.mock.calls.length).toBe(drawsBeforeHidden);
+    } finally {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    }
+
+    const lostEvent = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    expect(lostEvent.defaultPrevented).toBe(true);
+    expect(onContextLost).toHaveBeenCalledTimes(1);
+
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(onContextRestored).toHaveBeenCalledTimes(1);
+
+    renderer.dispose();
+    renderer.dispose();
+    expect(gl.deleteProgram).toHaveBeenCalledTimes(1);
+    expect(gl.deleteBuffer).toHaveBeenCalledTimes(2);
+    expect(gl.deleteVertexArray).toHaveBeenCalledTimes(2);
+    expect(loseContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches between 2D and 3D preserving layout, handles camera presets/orbit, and disposes on repeated switches', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const section = makeSection();
+    store.dispatch(projectActions.setManuscript([section]));
+
+    const renderSpy = vi.fn();
+    const disposeSpy = vi.fn();
+    const loader = vi.fn(async () => ({
+      createWebgl2StageRenderer: vi.fn(() => ({
+        render: renderSpy,
+        resize: vi.fn(),
+        dispose: disposeSpy,
+      })),
+    }));
+
+    render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={loader}
+        />
+      </Provider>,
+    );
+
+    // 3D module is not loaded while on default 2D plan
+    expect(loader).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.moveEast' }));
+
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(renderSpy).toHaveBeenCalled());
+
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.cameraOverhead' }));
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.orbitRight' }));
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.frameAll' }));
+    expect(renderSpy.mock.calls.at(-1)?.[0]).toMatchObject({
+      preset: 'overhead',
+      orbitYawDeg: 0,
+    });
+
+    // Switch back to 2D disposes 3D context and preserves dirty state
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view2d' }));
+    expect(disposeSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'manuscript.rehearsal.reset' })).toBeEnabled();
+  });
+
+  it('falls back cleanly to 2D on unsupported WebGL2, offline chunk error, and cancels stale async imports', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const section = makeSection();
+    store.dispatch(projectActions.setManuscript([section]));
+
+    // 1. Unsupported WebGL2
+    const noWebglLoader = vi.fn(async () => ({
+      createWebgl2StageRenderer: vi.fn(() => null),
+    }));
+    const first = render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={noWebglLoader}
+        />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    await waitFor(() =>
+      expect(screen.getByText('manuscript.rehearsal.errorNoWebgl')).toBeVisible(),
+    );
+    first.unmount();
+
+    // 2. Blocked/offline optional 3D chunk
+    const failingLoader = vi.fn(async () => {
+      throw new Error('offline chunk failed');
+    });
+    const second = render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={failingLoader}
+        />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    await waitFor(() =>
+      expect(screen.getByText('manuscript.rehearsal.errorChunkLoad')).toBeVisible(),
+    );
+    second.unmount();
+
+    // 3. Stale async import cancelled before resolution never initializes WebGL2
+    const pending: { resolve?: (mod: Webgl2RendererModule) => void } = {};
+    const createSpy = vi.fn(() => null);
+    const pendingLoader = vi.fn(
+      () =>
+        new Promise<Webgl2RendererModule>((resolve) => {
+          pending.resolve = resolve;
+        }),
+    );
+    const third = render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={pendingLoader}
+        />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    third.unmount();
+    pending.resolve?.({ createWebgl2StageRenderer: createSpy });
+    await Promise.resolve();
+    expect(createSpy).not.toHaveBeenCalled();
   });
 });

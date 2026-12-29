@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "تجاهل هذا الترتيب المؤقت؟",
   "manuscript.rehearsal.keepEditing": "متابعة البروفة",
-  "manuscript.rehearsal.discardAndReturn": "تجاهل والعودة"
+  "manuscript.rehearsal.discardAndReturn": "تجاهل والعودة",
+  "manuscript.rehearsal.view2d": "مخطط ثنائي الأبعاد",
+  "manuscript.rehearsal.view3d": "عرض ثلاثي الأبعاد",
+  "manuscript.rehearsal.view3dLabel": "منصة منظور ثلاثي الأبعاد",
+  "manuscript.rehearsal.cameraPerspective": "منظور",
+  "manuscript.rehearsal.cameraOverhead": "علوي",
+  "manuscript.rehearsal.cameraFront": "أمامي",
+  "manuscript.rehearsal.cameraCorner": "زاوية",
+  "manuscript.rehearsal.frameAll": "إظهار الكل",
+  "manuscript.rehearsal.orbitLeft": "تدوير يسارًا",
+  "manuscript.rehearsal.orbitRight": "تدوير يمينًا",
+  "manuscript.rehearsal.loading3d": "جارٍ تحميل العرض ثلاثي الأبعاد…",
+  "manuscript.rehearsal.errorNoWebgl": "يتطلب العرض ثلاثي الأبعاد WebGL2 غير المتوفر هنا. يمكنك المتابعة في المخطط ثنائي الأبعاد.",
+  "manuscript.rehearsal.errorContextLost": "توقف سياق الرسوم ثلاثية الأبعاد. بدّل إلى المخطط ثنائي الأبعاد أو أعد المحاولة — يبقى ترتيبك المؤقت محفوظًا.",
+  "manuscript.rehearsal.errorChunkLoad": "تعذر تحميل العرض ثلاثي الأبعاد (مثلًا دون اتصال). يظل ترتيبك المؤقت قابلًا للتعديل في المخطط ثنائي الأبعاد."
 }

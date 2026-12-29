@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Abandonner cette disposition temporaire ?",
   "manuscript.rehearsal.keepEditing": "Continuer la répétition",
-  "manuscript.rehearsal.discardAndReturn": "Abandonner et revenir"
+  "manuscript.rehearsal.discardAndReturn": "Abandonner et revenir",
+  "manuscript.rehearsal.view2d": "Plan 2D",
+  "manuscript.rehearsal.view3d": "Vue 3D",
+  "manuscript.rehearsal.view3dLabel": "Scène en perspective 3D",
+  "manuscript.rehearsal.cameraPerspective": "Perspective",
+  "manuscript.rehearsal.cameraOverhead": "Dessus",
+  "manuscript.rehearsal.cameraFront": "Face",
+  "manuscript.rehearsal.cameraCorner": "Angle",
+  "manuscript.rehearsal.frameAll": "Tout cadrer",
+  "manuscript.rehearsal.orbitLeft": "Pivoter à gauche",
+  "manuscript.rehearsal.orbitRight": "Pivoter à droite",
+  "manuscript.rehearsal.loading3d": "Chargement de la vue 3D…",
+  "manuscript.rehearsal.errorNoWebgl": "La vue 3D nécessite WebGL2, indisponible ici. Vous pouvez continuer sur le plan 2D.",
+  "manuscript.rehearsal.errorContextLost": "Le contexte graphique 3D a été interrompu. Passez au plan 2D ou réessayez — votre mise en place temporaire est conservée.",
+  "manuscript.rehearsal.errorChunkLoad": "Impossible de charger la vue 3D (par exemple hors ligne). Votre mise en place temporaire reste modifiable en plan 2D."
 }

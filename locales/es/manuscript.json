@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "¿Descartar esta disposición temporal?",
   "manuscript.rehearsal.keepEditing": "Seguir ensayando",
-  "manuscript.rehearsal.discardAndReturn": "Descartar y volver"
+  "manuscript.rehearsal.discardAndReturn": "Descartar y volver",
+  "manuscript.rehearsal.view2d": "Plano 2D",
+  "manuscript.rehearsal.view3d": "Vista 3D",
+  "manuscript.rehearsal.view3dLabel": "Escenario en perspectiva 3D",
+  "manuscript.rehearsal.cameraPerspective": "Perspectiva",
+  "manuscript.rehearsal.cameraOverhead": "Cenital",
+  "manuscript.rehearsal.cameraFront": "Frontal",
+  "manuscript.rehearsal.cameraCorner": "Esquina",
+  "manuscript.rehearsal.frameAll": "Encuadrar todo",
+  "manuscript.rehearsal.orbitLeft": "Girar a la izquierda",
+  "manuscript.rehearsal.orbitRight": "Girar a la derecha",
+  "manuscript.rehearsal.loading3d": "Cargando vista 3D…",
+  "manuscript.rehearsal.errorNoWebgl": "La vista 3D requiere WebGL2, que no está disponible aquí. Puedes seguir ensayando en el plano 2D.",
+  "manuscript.rehearsal.errorContextLost": "Se interrumpió el contexto gráfico 3D. Cambia al plano 2D o inténtalo de nuevo — tu disposición temporal se mantiene.",
+  "manuscript.rehearsal.errorChunkLoad": "No se pudo cargar la vista 3D (por ejemplo, sin conexión). Tu disposición temporal sigue editable en el plano 2D."
 }

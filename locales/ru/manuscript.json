@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Отменить эту временную расстановку?",
   "manuscript.rehearsal.keepEditing": "Продолжить репетицию",
-  "manuscript.rehearsal.discardAndReturn": "Отменить и вернуться"
+  "manuscript.rehearsal.discardAndReturn": "Отменить и вернуться",
+  "manuscript.rehearsal.view2d": "План 2D",
+  "manuscript.rehearsal.view3d": "Вид 3D",
+  "manuscript.rehearsal.view3dLabel": "Сцена в 3D-перспективе",
+  "manuscript.rehearsal.cameraPerspective": "Перспектива",
+  "manuscript.rehearsal.cameraOverhead": "Сверху",
+  "manuscript.rehearsal.cameraFront": "Спереди",
+  "manuscript.rehearsal.cameraCorner": "С угла",
+  "manuscript.rehearsal.frameAll": "Показать всё",
+  "manuscript.rehearsal.orbitLeft": "Повернуть влево",
+  "manuscript.rehearsal.orbitRight": "Повернуть вправо",
+  "manuscript.rehearsal.loading3d": "Загрузка вида 3D…",
+  "manuscript.rehearsal.errorNoWebgl": "Для вида 3D требуется WebGL2, но он здесь недоступен. Вы можете продолжить на плане 2D.",
+  "manuscript.rehearsal.errorContextLost": "Контекст 3D-графики был прерван. Перейдите на план 2D или повторите попытку — временная расстановка сохранена.",
+  "manuscript.rehearsal.errorChunkLoad": "Не удалось загрузить вид 3D (например, без сети). Временная расстановка по-прежнему редактируется на плане 2D."
 }
