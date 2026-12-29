@@ -331,6 +331,7 @@ export const Stage3dViewport: FC<Stage3dViewportProps> = ({
           ref={canvasRef}
           aria-label={t('manuscript.rehearsal.view3dLabel')}
           aria-hidden={failed}
+          data-orbit-yaw={String(Math.round(orbitYawDeg))}
           {...orbitHandlers}
           className={failed ? 'invisible h-full w-full' : 'h-full w-full touch-none select-none'}
         />
