@@ -9,7 +9,7 @@ import { clickNavItem, ensureBlankProject, selectEnglish, waitForSpaReady } from
 
 const isCI = process.env['CI'] === 'true';
 const REHEARSAL_MODULE_RE = /scene-rehearsal|SceneRehearsalModal|features\/sceneRehearsal/i;
-const REHEARSAL_3D_MODULE_RE = /scene-rehearsal-3d|Stage3dViewport|webgl2StageRenderer/i;
+const REHEARSAL_3D_MODULE_RE = /scene-rehearsal-3d|webgl2StageRenderer/i;
 const POSITION_READOUT_RE = /^x -?\d+\.\d m, z -?\d+\.\d m · \d+°$/;
 
 async function openManuscriptDetails(page: Page): Promise<void> {
