@@ -25,7 +25,10 @@ import {
   selectStageItem,
   undoStage,
 } from '../../features/sceneRehearsal/stageModel';
-import { createWebgl2StageRenderer } from '../../features/sceneRehearsal/webgl2StageRenderer';
+import {
+  type CreateWebgl2StageRendererOptions,
+  createWebgl2StageRenderer,
+} from '../../features/sceneRehearsal/webgl2StageRenderer';
 import type { Character, StorySection, World } from '../../types';
 
 vi.mock('../../hooks/useTranslation', () => ({
@@ -343,7 +346,7 @@ function createMockWebgl2Context() {
     createVertexArray: vi.fn(() => ({})),
     bindVertexArray: vi.fn(),
     deleteVertexArray: vi.fn(),
-    createBuffer: vi.fn(() => ({})),
+    createBuffer: vi.fn((): Record<string, never> | null => ({})),
     bindBuffer: vi.fn(),
     bufferData: vi.fn(),
     deleteBuffer: vi.fn(),
@@ -422,8 +425,32 @@ describe('webgl2StageRenderer and Stage3dViewport resilience', () => {
     expect(lostEvent.defaultPrevented).toBe(true);
     expect(onContextLost).toHaveBeenCalledTimes(1);
 
+    const programsBeforeRestore = gl.createProgram.mock.calls.length;
     canvas.dispatchEvent(new Event('webglcontextrestored'));
     expect(onContextRestored).toHaveBeenCalledTimes(1);
+    expect(gl.createProgram.mock.calls.length).toBe(programsBeforeRestore + 1);
+
+    // High-DPI uniform scaling preserves 5:4 aspect ratio when height cap (720) binds before width cap (1280)
+    const origDpr = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      width: 600,
+      height: 480,
+      top: 0,
+      left: 0,
+      right: 600,
+      bottom: 480,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    try {
+      renderer.resize();
+      expect(canvas.width).toBe(900);
+      expect(canvas.height).toBe(720);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: origDpr, configurable: true });
+    }
 
     renderer.dispose();
     renderer.dispose();
@@ -431,6 +458,103 @@ describe('webgl2StageRenderer and Stage3dViewport resilience', () => {
     expect(gl.deleteBuffer).toHaveBeenCalledTimes(2);
     expect(gl.deleteVertexArray).toHaveBeenCalledTimes(2);
     expect(loseContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases partially allocated GPU resources and loses context when renderer init throws', () => {
+    const canvas = document.createElement('canvas');
+    const { gl, loseContext } = createMockWebgl2Context();
+    let bufferCalls = 0;
+    gl.createBuffer = vi.fn(() => {
+      bufferCalls += 1;
+      return bufferCalls === 1 ? {} : null;
+    });
+    vi.spyOn(canvas, 'getContext').mockImplementation(
+      (() => gl) as unknown as typeof canvas.getContext,
+    );
+
+    expect(() => createWebgl2StageRenderer({ canvas, onContextLost: vi.fn() })).toThrow(
+      /allocate WebGL2 buffers/,
+    );
+    expect(gl.deleteProgram).toHaveBeenCalledTimes(1);
+    expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
+    expect(loseContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the live canvas mounted across context loss and renders again on restore, and distinguishes init errors from chunk errors', async () => {
+    const user = userEvent.setup();
+    const store = setupStore();
+    const section = makeSection();
+    store.dispatch(projectActions.setManuscript([section]));
+
+    // 1. Live canvas context loss -> fallback overlay -> context restore -> redraws on same canvas
+    const holder: {
+      canvas: HTMLCanvasElement | null;
+      callbacks: { onContextLost: () => void; onContextRestored?: () => void } | null;
+    } = { canvas: null, callbacks: null };
+    const renderSpy = vi.fn();
+    const restoreLoader = vi.fn(async () => ({
+      createWebgl2StageRenderer: vi.fn((opts: CreateWebgl2StageRendererOptions) => {
+        holder.canvas = opts.canvas;
+        holder.callbacks = {
+          onContextLost: opts.onContextLost,
+          ...(opts.onContextRestored ? { onContextRestored: opts.onContextRestored } : {}),
+        };
+        return { render: renderSpy, resize: vi.fn(), dispose: vi.fn() };
+      }),
+    }));
+
+    const first = render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={restoreLoader}
+        />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    await waitFor(() => expect(renderSpy).toHaveBeenCalledTimes(1));
+    expect(holder.canvas).not.toBeNull();
+    const liveCanvas = holder.canvas;
+
+    holder.callbacks?.onContextLost();
+    await waitFor(() =>
+      expect(screen.getByText('manuscript.rehearsal.errorContextLost')).toBeVisible(),
+    );
+    expect(document.contains(liveCanvas)).toBe(true);
+
+    const drawsBeforeRestore = renderSpy.mock.calls.length;
+    holder.callbacks?.onContextRestored?.();
+    await waitFor(() =>
+      expect(screen.queryByText('manuscript.rehearsal.errorContextLost')).toBeNull(),
+    );
+    await waitFor(() => expect(renderSpy.mock.calls.length).toBeGreaterThan(drawsBeforeRestore));
+    first.unmount();
+
+    // 2. Renderer initialization error maps to no-webgl (not chunk-error)
+    const initThrowLoader = vi.fn(async () => ({
+      createWebgl2StageRenderer: vi.fn(() => {
+        throw new Error('shader compile failed');
+      }),
+    }));
+    const second = render(
+      <Provider store={store}>
+        <SceneRehearsalModal
+          isOpen
+          onClose={vi.fn()}
+          section={section}
+          projectIdentity="p1"
+          loadRendererModule={initThrowLoader}
+        />
+      </Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.view3d' }));
+    await waitFor(() =>
+      expect(screen.getByText('manuscript.rehearsal.errorNoWebgl')).toBeVisible(),
+    );
+    second.unmount();
   });
 
   it('switches between 2D and 3D preserving layout, handles camera presets/orbit, and disposes on repeated switches', async () => {

@@ -29,6 +29,13 @@ interface UniformHandles {
   readonly uShaded: WebGLUniformLocation | null;
 }
 
+interface GpuResources {
+  readonly program: WebGLProgram;
+  readonly cube: GeometryVao;
+  readonly grid: GeometryVao;
+  readonly uniforms: UniformHandles;
+}
+
 export interface StagePalette {
   readonly background: Rgb;
   readonly floor: Rgb;
@@ -256,7 +263,13 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 
 function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
   const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+  let fs: WebGLShader;
+  try {
+    fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+  } catch (error) {
+    gl.deleteShader(vs);
+    throw error;
+  }
   const program = gl.createProgram();
   if (!program) {
     gl.deleteShader(vs);
@@ -293,6 +306,46 @@ function createGeometryVao(gl: WebGL2RenderingContext, data: Float32Array): Geom
   gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
   gl.bindVertexArray(null);
   return { vao, vbo, count: data.length / 6 };
+}
+
+function deleteGeometryVao(gl: WebGL2RenderingContext, geo: GeometryVao | null): void {
+  if (!geo) return;
+  gl.deleteBuffer(geo.vbo);
+  gl.deleteVertexArray(geo.vao);
+}
+
+function deleteGpuResources(gl: WebGL2RenderingContext, gpu: GpuResources | null): void {
+  if (!gpu) return;
+  deleteGeometryVao(gl, gpu.cube);
+  deleteGeometryVao(gl, gpu.grid);
+  gl.deleteProgram(gpu.program);
+}
+
+function allocateGpuResources(gl: WebGL2RenderingContext): GpuResources {
+  let program: WebGLProgram | null = null;
+  let cube: GeometryVao | null = null;
+  let grid: GeometryVao | null = null;
+  try {
+    program = createProgram(gl);
+    cube = createGeometryVao(gl, CUBE_VERTS);
+    grid = createGeometryVao(gl, buildGridVertices());
+    return {
+      program,
+      cube,
+      grid,
+      uniforms: {
+        uMvp: gl.getUniformLocation(program, 'uMvp'),
+        uModel: gl.getUniformLocation(program, 'uModel'),
+        uColor: gl.getUniformLocation(program, 'uColor'),
+        uShaded: gl.getUniformLocation(program, 'uShaded'),
+      },
+    };
+  } catch (error) {
+    deleteGeometryVao(gl, grid);
+    deleteGeometryVao(gl, cube);
+    if (program) gl.deleteProgram(program);
+    throw error;
+  }
 }
 
 function drawShadedBox(
@@ -383,8 +436,12 @@ function drawStageItem(
 function resizeCanvasViewport(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const rect = canvas.getBoundingClientRect();
-  const width = Math.max(1, Math.min(MAX_CANVAS_W, Math.round(rect.width * dpr)));
-  const height = Math.max(1, Math.min(MAX_CANVAS_H, Math.round(rect.height * dpr)));
+  const rawW = Math.max(1, rect.width * dpr);
+  const rawH = Math.max(1, rect.height * dpr);
+  // QNBS-v3: scale both axes uniformly so high-DPI resolution capping preserves the CSS aspect ratio.
+  const scale = Math.min(1, MAX_CANVAS_W / rawW, MAX_CANVAS_H / rawH);
+  const width = Math.max(1, Math.round(rawW * scale));
+  const height = Math.max(1, Math.round(rawH * scale));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -405,6 +462,60 @@ function acquireWebgl2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext
   }
 }
 
+function drawSceneFrame(
+  gl: WebGL2RenderingContext,
+  canvas: HTMLCanvasElement,
+  gpu: GpuResources,
+  request: StageRenderRequest,
+): void {
+  const activateProgram = gl.useProgram.bind(gl);
+  const palette = readStagePalette(canvas);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(palette.background[0], palette.background[1], palette.background[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  activateProgram(gpu.program);
+
+  const bounded = request.items.slice(0, MAX_STAGE_ITEMS);
+  const pose = computeCameraPose({
+    preset: request.preset,
+    items: bounded,
+    orbitYawDeg: request.orbitYawDeg,
+  });
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  const vp = mat4Multiply(
+    mat4Perspective(pose.fovDeg, aspect, 0.1, 60),
+    mat4LookAt(pose.eye, pose.target),
+  );
+
+  gl.bindVertexArray(gpu.cube.vao);
+  drawShadedBox(gl, gpu.uniforms, gpu.cube.count, {
+    vp,
+    model: mat4Transform({
+      position: [0, -0.05, 0],
+      rotYRad: 0,
+      scale: [ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2],
+    }),
+    color: palette.floor,
+    shaded: 0,
+  });
+  for (const item of bounded) {
+    drawStageItem(gl, gpu.uniforms, gpu.cube.count, {
+      vp,
+      item,
+      isSelected: item.id === request.selectedId,
+      palette,
+    });
+  }
+
+  gl.bindVertexArray(gpu.grid.vao);
+  gl.uniformMatrix4fv(gpu.uniforms.uModel, false, IDENTITY_MAT4);
+  gl.uniformMatrix4fv(gpu.uniforms.uMvp, false, vp);
+  gl.uniform3f(gpu.uniforms.uColor, palette.grid[0], palette.grid[1], palette.grid[2]);
+  gl.uniform1f(gpu.uniforms.uShaded, 0);
+  gl.drawArrays(gl.LINES, 0, gpu.grid.count);
+  gl.bindVertexArray(null);
+}
+
 export function createWebgl2StageRenderer(
   options: CreateWebgl2StageRendererOptions,
 ): Webgl2StageRenderer | null {
@@ -414,96 +525,58 @@ export function createWebgl2StageRenderer(
 
   let disposed = false;
   let contextLost = false;
-  const program = createProgram(gl);
-  const activateProgram = gl.useProgram.bind(gl);
-  const cube = createGeometryVao(gl, CUBE_VERTS);
-  const grid = createGeometryVao(gl, buildGridVertices());
-  const uniforms: UniformHandles = {
-    uMvp: gl.getUniformLocation(program, 'uMvp'),
-    uModel: gl.getUniformLocation(program, 'uModel'),
-    uColor: gl.getUniformLocation(program, 'uColor'),
-    uShaded: gl.getUniformLocation(program, 'uShaded'),
-  };
+  let gpu: GpuResources | null = null;
+  try {
+    gpu = allocateGpuResources(gl);
+  } catch (error) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    throw error;
+  }
 
-  const handleLost = (event: Event) => {
+  const onLost = (event: Event) => {
     event.preventDefault();
     contextLost = true;
+    gpu = null;
     onContextLost();
   };
-  const handleRestored = () => {
-    contextLost = false;
-    onContextRestored?.();
+  const onRestored = () => {
+    if (disposed) return;
+    try {
+      gpu = allocateGpuResources(gl);
+      contextLost = false;
+      onContextRestored?.();
+    } catch {
+      gpu = null;
+      contextLost = true;
+      onContextLost();
+    }
   };
-  canvas.addEventListener('webglcontextlost', handleLost);
-  canvas.addEventListener('webglcontextrestored', handleRestored);
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+
+  const isUnavailable = () => disposed || contextLost;
 
   const resize = () => {
-    if (disposed || contextLost) return;
+    if (isUnavailable()) return;
     resizeCanvasViewport(canvas, gl);
   };
 
   const render = (request: StageRenderRequest) => {
-    if (disposed || contextLost) return;
+    if (isUnavailable()) return;
+    if (!gpu) return;
     if (document.hidden) return;
     resizeCanvasViewport(canvas, gl);
-    const palette = readStagePalette(canvas);
-    gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(palette.background[0], palette.background[1], palette.background[2], 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    activateProgram(program);
-
-    const bounded = request.items.slice(0, MAX_STAGE_ITEMS);
-    const pose = computeCameraPose({
-      preset: request.preset,
-      items: bounded,
-      orbitYawDeg: request.orbitYawDeg,
-    });
-    const aspect = canvas.width / Math.max(1, canvas.height);
-    const vp = mat4Multiply(
-      mat4Perspective(pose.fovDeg, aspect, 0.1, 60),
-      mat4LookAt(pose.eye, pose.target),
-    );
-
-    gl.bindVertexArray(cube.vao);
-    drawShadedBox(gl, uniforms, cube.count, {
-      vp,
-      model: mat4Transform({
-        position: [0, -0.05, 0],
-        rotYRad: 0,
-        scale: [ROOM_HALF_W * 2, 0.1, ROOM_HALF_D * 2],
-      }),
-      color: palette.floor,
-      shaded: 0,
-    });
-    for (const item of bounded) {
-      drawStageItem(gl, uniforms, cube.count, {
-        vp,
-        item,
-        isSelected: item.id === request.selectedId,
-        palette,
-      });
-    }
-
-    gl.bindVertexArray(grid.vao);
-    gl.uniformMatrix4fv(uniforms.uModel, false, IDENTITY_MAT4);
-    gl.uniformMatrix4fv(uniforms.uMvp, false, vp);
-    gl.uniform3f(uniforms.uColor, palette.grid[0], palette.grid[1], palette.grid[2]);
-    gl.uniform1f(uniforms.uShaded, 0);
-    gl.drawArrays(gl.LINES, 0, grid.count);
-    gl.bindVertexArray(null);
+    drawSceneFrame(gl, canvas, gpu, request);
   };
 
   // QNBS-v3: deterministically release GPU resources and context on close so repeated open/exit never leaks contexts.
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    canvas.removeEventListener('webglcontextlost', handleLost);
-    canvas.removeEventListener('webglcontextrestored', handleRestored);
-    gl.deleteBuffer(cube.vbo);
-    gl.deleteVertexArray(cube.vao);
-    gl.deleteBuffer(grid.vbo);
-    gl.deleteVertexArray(grid.vao);
-    gl.deleteProgram(program);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    canvas.removeEventListener('webglcontextrestored', onRestored);
+    deleteGpuResources(gl, gpu);
+    gpu = null;
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   };
 
