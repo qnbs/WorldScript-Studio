@@ -431,13 +431,27 @@ export const SceneRehearsalModal: FC<SceneRehearsalModalProps> = ({
   );
 
   const handleRequestClose = useCallback(() => {
-    if (stage.isDirty && !confirmDiscard) {
+    if (stage.isDirty) {
       setConfirmDiscard(true);
       return;
     }
     setConfirmDiscard(false);
     onClose();
-  }, [stage.isDirty, confirmDiscard, onClose]);
+  }, [stage.isDirty, onClose]);
+
+  // QNBS-v3: capture Escape before a host Drawer's bubble listener so dirty rehearsals confirm instead of unmounting.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEscapeCapture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      handleRequestClose();
+    };
+    window.addEventListener('keydown', handleEscapeCapture, true);
+    return () => window.removeEventListener('keydown', handleEscapeCapture, true);
+  }, [isOpen, handleRequestClose]);
 
   const modalContent = (
     <Modal

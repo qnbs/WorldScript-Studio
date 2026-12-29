@@ -89,17 +89,35 @@ function roundQuarter(value: number): number {
   return Math.round(value * 4) / 4;
 }
 
+function floorQuarter(value: number): number {
+  return Math.floor((Math.max(0, value) + 1e-9) * 4) / 4;
+}
+
 export function normalizeAngle(deg: number): number {
   const mod = deg % 360;
   return mod < 0 ? mod + 360 : mod;
 }
 
-function clampPosition(point: StagePoint, dims: StageDimensions): StagePoint {
-  const padX = Math.min(dims.width / 2, ROOM_HALF_W - 0.5);
-  const padZ = Math.min(dims.depth / 2, ROOM_HALF_D - 0.5);
+export function computeRotatedHalfExtents(
+  dims: StageDimensions,
+  rotationDeg: number,
+): { readonly halfW: number; readonly halfD: number } {
+  const rad = (rotationDeg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(rad));
+  const s = Math.abs(Math.sin(rad));
   return {
-    x: roundQuarter(clamp(point.x, [-ROOM_HALF_W + padX, ROOM_HALF_W - padX])),
-    z: roundQuarter(clamp(point.z, [-ROOM_HALF_D + padZ, ROOM_HALF_D - padZ])),
+    halfW: (dims.width * c + dims.depth * s) / 2,
+    halfD: (dims.width * s + dims.depth * c) / 2,
+  };
+}
+
+function clampPosition(point: StagePoint, dims: StageDimensions, rotationDeg = 0): StagePoint {
+  const { halfW, halfD } = computeRotatedHalfExtents(dims, rotationDeg);
+  const maxX = floorQuarter(ROOM_HALF_W - halfW);
+  const maxZ = floorQuarter(ROOM_HALF_D - halfD);
+  return {
+    x: clamp(roundQuarter(point.x), [-maxX, maxX]),
+    z: clamp(roundQuarter(point.z), [-maxZ, maxZ]),
   };
 }
 
@@ -178,7 +196,7 @@ export function createInitialStageState(options: InitialStageOptions): StageStat
       { x: Math.cos(angleRad) * radius, z: Math.sin(angleRad) * radius },
       ACTOR_DIMENSIONS,
     );
-    const facingDeg = normalizeAngle(Math.round((Math.atan2(-pos.x, -pos.z) * 180) / Math.PI));
+    const facingDeg = normalizeAngle(Math.round((Math.atan2(pos.x, -pos.z) * 180) / Math.PI));
     items.push({
       id: actor.id,
       kind: 'character',
@@ -231,7 +249,7 @@ export function selectStageItem(state: StageState, id: string | null): StageStat
 export function setStageItemPosition(target: StageMutationTarget, point: StagePoint): StageState {
   const next = target.state.items.map((item) => {
     if (item.id !== target.id) return item;
-    const pos = clampPosition(point, item);
+    const pos = clampPosition(point, item, item.rotationDeg);
     return { ...item, ...pos };
   });
   return commitMutation(target.state, { items: next });
@@ -244,11 +262,12 @@ export function moveStageItem(target: StageMutationTarget, delta: StageDelta): S
 }
 
 export function rotateStageItem(target: StageMutationTarget, deltaDeg: number): StageState {
-  const next = target.state.items.map((item) =>
-    item.id === target.id
-      ? { ...item, rotationDeg: normalizeAngle(item.rotationDeg + deltaDeg) }
-      : item,
-  );
+  const next = target.state.items.map((item) => {
+    if (item.id !== target.id) return item;
+    const rotationDeg = normalizeAngle(item.rotationDeg + deltaDeg);
+    const pos = clampPosition(item, item, rotationDeg);
+    return { ...item, ...pos, rotationDeg };
+  });
   return commitMutation(target.state, { items: next });
 }
 

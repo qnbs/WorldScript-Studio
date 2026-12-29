@@ -29,6 +29,7 @@ interface SavedEditorCursor {
   scrollLeft: number;
   selectionStart: number;
   selectionEnd: number;
+  selectionDirection: 'forward' | 'backward' | 'none';
 }
 
 const Figures: FC = () => {
@@ -138,6 +139,7 @@ const SceneRehearsalAction: FC<{ chapter: StorySection }> = ({ chapter }) => {
           scrollLeft: editor.scrollLeft,
           selectionStart: editor.selectionStart,
           selectionEnd: editor.selectionEnd,
+          selectionDirection: editor.selectionDirection ?? 'none',
         }
       : null;
     setIsRehearsalOpen(true);
@@ -153,7 +155,7 @@ const SceneRehearsalAction: FC<{ chapter: StorySection }> = ({ chapter }) => {
       const editor = editorRef.current;
       if (!editor) return;
       editor.focus({ preventScroll: true });
-      editor.setSelectionRange(saved.selectionStart, saved.selectionEnd);
+      editor.setSelectionRange(saved.selectionStart, saved.selectionEnd, saved.selectionDirection);
       editor.scrollTop = saved.scrollTop;
       editor.scrollLeft = saved.scrollLeft;
     });

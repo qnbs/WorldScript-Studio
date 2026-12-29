@@ -11,6 +11,7 @@ import {
   addStageProp,
   centerStageItem,
   computeCameraPose,
+  computeRotatedHalfExtents,
   createInitialStageState,
   MAX_STAGE_ITEMS,
   moveStageItem,
@@ -84,13 +85,29 @@ describe('stageModel', () => {
     });
 
     expect(state.items.map((item) => item.label)).toEqual(['Table', 'Mira', 'Rowan']);
+    expect(state.items.find((item) => item.id === 'char:c-1')?.rotationDeg).toBe(270);
+    expect(state.items.find((item) => item.id === 'char:c-2')?.rotationDeg).toBe(90);
     expect(state.isDirty).toBe(false);
 
     state = moveStageItem({ state, id: 'char:c-1' }, { dx: 50, dz: -50 });
     const moved = state.items.find((item) => item.id === 'char:c-1');
-    expect(moved?.x).toBeLessThanOrEqual(ROOM_HALF_W);
-    expect(moved?.z).toBeGreaterThanOrEqual(-ROOM_HALF_D);
+    expect(moved).toBeDefined();
+    if (moved) {
+      const extents = computeRotatedHalfExtents(moved, moved.rotationDeg);
+      expect(moved.x + extents.halfW).toBeLessThanOrEqual(ROOM_HALF_W);
+      expect(moved.z - extents.halfD).toBeGreaterThanOrEqual(-ROOM_HALF_D);
+    }
     expect(state.isDirty).toBe(true);
+
+    // Rotating a rectangular table near a wall re-clamps it inside the room bounds
+    state = moveStageItem({ state, id: 'prop:table-0' }, { dx: 0, dz: 50 });
+    state = rotateStageItem({ state, id: 'prop:table-0' }, 90);
+    const rotatedTable = state.items.find((item) => item.id === 'prop:table-0');
+    expect(rotatedTable).toBeDefined();
+    if (rotatedTable) {
+      const extents = computeRotatedHalfExtents(rotatedTable, rotatedTable.rotationDeg);
+      expect(rotatedTable.z + extents.halfD).toBeLessThanOrEqual(ROOM_HALF_D);
+    }
 
     state = rotateStageItem({ state, id: 'char:c-1' }, -400);
     expect(state.items.find((item) => item.id === 'char:c-1')?.rotationDeg).toBeGreaterThanOrEqual(
@@ -196,6 +213,18 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
     expect(screen.getByRole('alert')).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
 
+    // A second Escape or close request while dirty keeps the discard bar open and blocks host drawers
+    const hostDrawerEscape = vi.fn();
+    window.addEventListener('keydown', hostDrawerEscape);
+    try {
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('alert')).toBeVisible();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(hostDrawerEscape).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', hostDrawerEscape);
+    }
+
     await user.click(screen.getByRole('button', { name: 'manuscript.rehearsal.keepEditing' }));
     expect(screen.queryByRole('alert')).toBeNull();
 
@@ -251,7 +280,7 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
 
       const editor = screen.getByTestId('manuscript-editor-textarea') as HTMLTextAreaElement;
       editor.focus();
-      editor.setSelectionRange(5, 9);
+      editor.setSelectionRange(5, 9, 'backward');
       editor.scrollTop = 42;
       fireEvent.scroll(editor);
 
@@ -271,6 +300,7 @@ describe('SceneRehearsalModal and Manuscript integration', () => {
       await waitFor(() => expect(editor).toHaveFocus());
       expect(editor.selectionStart).toBe(5);
       expect(editor.selectionEnd).toBe(9);
+      expect(editor.selectionDirection).toBe('backward');
       expect(editor.scrollTop).toBe(42);
       expect((store.getState() as RootState).project).toBe(beforeProject);
     } finally {
