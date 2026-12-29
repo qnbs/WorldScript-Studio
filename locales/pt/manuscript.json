@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Descartar este arranjo temporário?",
   "manuscript.rehearsal.keepEditing": "Continuar ensaiando",
-  "manuscript.rehearsal.discardAndReturn": "Descartar e voltar"
+  "manuscript.rehearsal.discardAndReturn": "Descartar e voltar",
+  "manuscript.rehearsal.view2d": "Planta 2D",
+  "manuscript.rehearsal.view3d": "Vista 3D",
+  "manuscript.rehearsal.view3dLabel": "Palco em perspetiva 3D",
+  "manuscript.rehearsal.cameraPerspective": "Perspetiva",
+  "manuscript.rehearsal.cameraOverhead": "Topo",
+  "manuscript.rehearsal.cameraFront": "Frente",
+  "manuscript.rehearsal.cameraCorner": "Canto",
+  "manuscript.rehearsal.frameAll": "Enquadrar tudo",
+  "manuscript.rehearsal.orbitLeft": "Rodar à esquerda",
+  "manuscript.rehearsal.orbitRight": "Rodar à direita",
+  "manuscript.rehearsal.loading3d": "A carregar vista 3D…",
+  "manuscript.rehearsal.errorNoWebgl": "A vista 3D requer WebGL2, indisponível aqui. Pode continuar o ensaio na planta 2D.",
+  "manuscript.rehearsal.errorContextLost": "O contexto gráfico 3D foi interrompido. Mude para a planta 2D ou tente novamente — a disposição temporária mantém-se.",
+  "manuscript.rehearsal.errorChunkLoad": "Não foi possível carregar a vista 3D (por exemplo, offline). A disposição temporária continua editável na planta 2D."
 }

@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Discard this temporary layout?",
   "manuscript.rehearsal.keepEditing": "Keep rehearsing",
-  "manuscript.rehearsal.discardAndReturn": "Discard and return"
+  "manuscript.rehearsal.discardAndReturn": "Discard and return",
+  "manuscript.rehearsal.view2d": "2D plan",
+  "manuscript.rehearsal.view3d": "3D view",
+  "manuscript.rehearsal.view3dLabel": "3D perspective stage",
+  "manuscript.rehearsal.cameraPerspective": "Perspective",
+  "manuscript.rehearsal.cameraOverhead": "Overhead",
+  "manuscript.rehearsal.cameraFront": "Front",
+  "manuscript.rehearsal.cameraCorner": "Corner",
+  "manuscript.rehearsal.frameAll": "Frame all",
+  "manuscript.rehearsal.orbitLeft": "Orbit left",
+  "manuscript.rehearsal.orbitRight": "Orbit right",
+  "manuscript.rehearsal.loading3d": "Loading 3D view…",
+  "manuscript.rehearsal.errorNoWebgl": "3D view requires WebGL2, which is unavailable here. You can keep staging in the 2D plan.",
+  "manuscript.rehearsal.errorContextLost": "The 3D graphics context was interrupted. Switch to the 2D plan or try again — your temporary layout is kept.",
+  "manuscript.rehearsal.errorChunkLoad": "The 3D view could not be loaded (for example while offline). Your temporary layout is still editable in the 2D plan."
 }

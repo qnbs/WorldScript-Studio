@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Απόρριψη αυτής της προσωρινής διάταξης;",
   "manuscript.rehearsal.keepEditing": "Συνέχεια πρόβας",
-  "manuscript.rehearsal.discardAndReturn": "Απόρριψη και επιστροφή"
+  "manuscript.rehearsal.discardAndReturn": "Απόρριψη και επιστροφή",
+  "manuscript.rehearsal.view2d": "Κάτοψη 2D",
+  "manuscript.rehearsal.view3d": "Προβολή 3D",
+  "manuscript.rehearsal.view3dLabel": "Προοπτική σκηνή 3D",
+  "manuscript.rehearsal.cameraPerspective": "Προοπτική",
+  "manuscript.rehearsal.cameraOverhead": "Από πάνω",
+  "manuscript.rehearsal.cameraFront": "Μπροστά",
+  "manuscript.rehearsal.cameraCorner": "Γωνία",
+  "manuscript.rehearsal.frameAll": "Όλα στο κάδρο",
+  "manuscript.rehearsal.orbitLeft": "Περιστροφή αριστερά",
+  "manuscript.rehearsal.orbitRight": "Περιστροφή δεξιά",
+  "manuscript.rehearsal.loading3d": "Φόρτωση προβολής 3D…",
+  "manuscript.rehearsal.errorNoWebgl": "Η προβολή 3D απαιτεί WebGL2, που δεν είναι διαθέσιμο εδώ. Μπορείς να συνεχίσεις στην κάτοψη 2D.",
+  "manuscript.rehearsal.errorContextLost": "Το πλαίσιο γραφικών 3D διακόπηκε. Πήγαινε στην κάτοψη 2D ή δοκίμασε ξανά — η προσωρινή διάταξη διατηρείται.",
+  "manuscript.rehearsal.errorChunkLoad": "Δεν ήταν δυνατή η φόρτωση της προβολής 3D (π.χ. εκτός σύνδεσης). Η προσωρινή διάταξη παραμένει επεξεργάσιμη στην κάτοψη 2D."
 }

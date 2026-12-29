@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "Elveted ezt az ideiglenes elrendezést?",
   "manuscript.rehearsal.keepEditing": "Próba folytatása",
-  "manuscript.rehearsal.discardAndReturn": "Elvetés és vissza"
+  "manuscript.rehearsal.discardAndReturn": "Elvetés és vissza",
+  "manuscript.rehearsal.view2d": "2D alaprajz",
+  "manuscript.rehearsal.view3d": "3D nézet",
+  "manuscript.rehearsal.view3dLabel": "3D perspektívikus színpad",
+  "manuscript.rehearsal.cameraPerspective": "Perspektíva",
+  "manuscript.rehearsal.cameraOverhead": "Felülnézet",
+  "manuscript.rehearsal.cameraFront": "Elölnézet",
+  "manuscript.rehearsal.cameraCorner": "Sarok",
+  "manuscript.rehearsal.frameAll": "Minden látszik",
+  "manuscript.rehearsal.orbitLeft": "Forgatás balra",
+  "manuscript.rehearsal.orbitRight": "Forgatás jobbra",
+  "manuscript.rehearsal.loading3d": "3D nézet betöltése…",
+  "manuscript.rehearsal.errorNoWebgl": "A 3D nézethez WebGL2 szükséges, amely itt nem érhető el. A 2D alaprajzon folytathatod a próbát.",
+  "manuscript.rehearsal.errorContextLost": "A 3D grafikus környezet megszakadt. Válts 2D alaprajzra vagy próbáld újra — az ideiglenes elrendezés megmarad.",
+  "manuscript.rehearsal.errorChunkLoad": "A 3D nézet nem tölthető be (például offline módban). Az ideiglenes elrendezés továbbra is szerkeszthető a 2D alaprajzon."
 }

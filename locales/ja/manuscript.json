@@ -136,5 +136,19 @@
   "manuscript.rehearsal.positionReadout": "x {{x}} m, z {{z}} m · {{angle}}°",
   "manuscript.rehearsal.discardPrompt": "この一時的な配置を破棄しますか？",
   "manuscript.rehearsal.keepEditing": "リハーサルを続ける",
-  "manuscript.rehearsal.discardAndReturn": "破棄して戻る"
+  "manuscript.rehearsal.discardAndReturn": "破棄して戻る",
+  "manuscript.rehearsal.view2d": "2D平面図",
+  "manuscript.rehearsal.view3d": "3D表示",
+  "manuscript.rehearsal.view3dLabel": "3Dパースペクティブ舞台",
+  "manuscript.rehearsal.cameraPerspective": "パース",
+  "manuscript.rehearsal.cameraOverhead": "俯瞰",
+  "manuscript.rehearsal.cameraFront": "正面",
+  "manuscript.rehearsal.cameraCorner": "斜め",
+  "manuscript.rehearsal.frameAll": "全体を表示",
+  "manuscript.rehearsal.orbitLeft": "左へ回転",
+  "manuscript.rehearsal.orbitRight": "右へ回転",
+  "manuscript.rehearsal.loading3d": "3D表示を読み込み中…",
+  "manuscript.rehearsal.errorNoWebgl": "3D表示にはWebGL2が必要ですが、ここでは利用できません。2D平面図のまま配置を続けられます。",
+  "manuscript.rehearsal.errorContextLost": "3Dグラフィックスコンテキストが中断されました。2D平面図に切り替えるか再試行してください。一時配置は保持されます。",
+  "manuscript.rehearsal.errorChunkLoad": "3D表示を読み込めませんでした（オフライン時など）。一時配置は2D平面図で引き続き編集できます。"
 }
