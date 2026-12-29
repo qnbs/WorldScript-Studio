@@ -34,6 +34,7 @@ import { Card } from './ui/Card';
 import { DebouncedInput } from './ui/DebouncedInput';
 import { DebouncedTextarea } from './ui/DebouncedTextarea';
 import { EmptyState } from './ui/EmptyState';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Input } from './ui/Input';
 import { Modal } from './ui/Modal';
 import { PageContainer } from './ui/PageContainer';
@@ -56,9 +57,11 @@ const RouteAtlasAction: FC<{ hasWorlds: boolean }> = ({ hasWorlds }) => {
         {t('worlds.explorer.openButton')}
       </Button>
       {isOpen && (
-        <Suspense fallback={null}>
-          <LazyWorldAtlasExplorerModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
-        </Suspense>
+        <ErrorBoundary onReset={() => setIsOpen(false)}>
+          <Suspense fallback={null}>
+            <LazyWorldAtlasExplorerModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </>
   );

@@ -10,6 +10,7 @@ import {
   buildAtlasProjection,
   classifyLocationCoordinates,
   clusterPlacedLocations,
+  computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
   projectEquirectangular,
   splitAntimeridianSegment,
@@ -204,6 +205,11 @@ describe('atlasRouteModel coordinates and antimeridian math', () => {
     const sameMeridian = splitAntimeridianSegment({ lat: 10, lng: 180 }, { lat: 30, lng: -180 });
     expect(sameMeridian.crossesAntimeridian).toBe(true);
     expect(sameMeridian.parts[0]?.to.lat).toBe(20);
+
+    const line = computePlanarLineGeometry({ x: 0, y: 0 }, { x: 25, y: 25 }, 2);
+    expect(line).not.toBeNull();
+    expect(line?.lengthPct).toBeCloseTo(Math.hypot(25, 12.5), 4);
+    expect(line?.angleDeg).toBeCloseTo((Math.atan2(12.5, 25) * 180) / Math.PI, 4);
   });
 });
 
@@ -248,6 +254,36 @@ describe('buildAtlasProjection and clustering (#1562)', () => {
     const clusters = clusterPlacedLocations(proj.placedPlaces, 1);
     const zeroCluster = clusters.find((c) => c.center.lat === 0 && c.center.lng === 0);
     expect(zeroCluster?.places.map((p) => p.location.id)).toEqual(['loc-zero', 'loc-overlap']);
+
+    // Opposite-edge antimeridian points stay distinct on the flat 2D atlas even at zoom 1
+    const edgeProj = buildAtlasProjection({
+      projectIdentity: 'proj-edge',
+      worlds: [
+        makeWorld({
+          id: 'w-edge',
+          name: 'Edge',
+          locations: [
+            {
+              id: 'east',
+              name: 'East',
+              description: '',
+              type: 'other',
+              coordinates: { lat: 0, lng: 179.8 },
+            },
+            {
+              id: 'west',
+              name: 'West',
+              description: '',
+              type: 'other',
+              coordinates: { lat: 0, lng: -179.8 },
+            },
+          ],
+        }),
+      ],
+      manuscript: [],
+      filter: DEFAULT_ATLAS_FILTER,
+    });
+    expect(clusterPlacedLocations(edgeProj.placedPlaces, 1)).toHaveLength(2);
   });
 
   it('filters cleanly by world, character, and scene order range', () => {
@@ -308,7 +344,15 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
 
     await user.click(screen.getByRole('button', { name: /2 places at this point/i }));
     expect(screen.getByText(/Founding of Null Isle/i)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Null Isle \(Aethel\)/i, pressed: true }),
+    ).toBeVisible();
     await user.click(screen.getByRole('button', { name: /Zoom to selection/i }));
+
+    // Selecting an ambiguous duplicate place shows the explicit ambiguity warning
+    await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
+    expect(screen.getByText(/More than one location matches this saved link/i)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /2 places at this point/i }));
 
     const openButtons = screen.getAllByRole('button', { name: /Open in manuscript/i });
     const firstOpen = openButtons[0];

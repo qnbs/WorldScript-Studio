@@ -9,12 +9,16 @@ import { useAppSelector } from '../../app/hooks';
 import { useWorldViewContext } from '../../contexts/WorldViewContext';
 import { getProjectTargetIdentity } from '../../features/project/projectIdentity';
 import { selectAllCharacters, selectAllWorlds } from '../../features/project/projectSelectors';
-import type { OpenSceneTarget } from '../../features/project/sceneLocationResolver';
+import type {
+  OpenSceneTarget,
+  SceneAtLocation,
+} from '../../features/project/sceneLocationResolver';
 import {
   type AtlasFilter,
   type AtlasPlace,
   buildAtlasProjection,
   clusterPlacedLocations,
+  computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
   type GeoPoint,
   type PlaceCluster,
@@ -152,6 +156,8 @@ const ExplorerFilterBar: FC<{
   );
 };
 
+const ATLAS_ASPECT_RATIO = 2;
+
 const RouteLineOverlay: FC<{
   segments: readonly RouteSegment[];
   viewport: ViewportState;
@@ -161,11 +167,8 @@ const RouteLineOverlay: FC<{
       segment.parts.map((part) => {
         const start = toViewportPercent(part.from, viewport);
         const end = toViewportPercent(part.to, viewport);
-        const dx = end.x - start.x;
-        const dy = end.y - start.y;
-        const length = Math.hypot(dx, dy);
-        if (length < 0.05) return null;
-        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const geom = computePlanarLineGeometry(start, end, ATLAS_ASPECT_RATIO);
+        if (!geom) return null;
         return (
           <span
             key={`${segment.id}:${part.from.lat},${part.from.lng}->${part.to.lat},${part.to.lng}`}
@@ -178,8 +181,8 @@ const RouteLineOverlay: FC<{
             style={{
               left: `${start.x}%`,
               top: `${start.y}%`,
-              width: `${length}%`,
-              transform: `rotate(${angleDeg}deg)`,
+              width: `${geom.lengthPct}%`,
+              transform: `rotate(${geom.angleDeg}deg)`,
             }}
           />
         );
@@ -407,7 +410,7 @@ const RouteStopLocationBadges: FC<{
         <button
           type="button"
           onClick={() => onSelectPlace(occurrenceKey)}
-          className="underline text-[var(--sc-accent)]"
+          className="min-h-touch inline-flex items-center underline text-[var(--sc-accent)]"
         >
           {stop.locationName || t('manuscript.location.untitled')} ({stop.worldName})
         </button>
@@ -427,10 +430,10 @@ const RouteStopRow: FC<{
   stop: RouteStop;
   incoming: RouteSegment | undefined;
   isSelected: boolean;
-  isBusy: boolean;
+  canJump: boolean;
   onSelectPlace: (occurrenceKey: string) => void;
   onJump: (target: OpenSceneTarget) => void;
-}> = ({ stop, incoming, isSelected, isBusy, onSelectPlace, onJump }) => {
+}> = ({ stop, incoming, isSelected, canJump, onSelectPlace, onJump }) => {
   const { t } = useTranslation();
   const { worldId, locationId } = stop;
   const rowTone = isSelected
@@ -454,7 +457,8 @@ const RouteStopRow: FC<{
           <Button
             size="sm"
             variant="ghost"
-            disabled={isBusy}
+            className="min-h-touch"
+            disabled={!canJump}
             onClick={() => onJump({ sectionId: stop.sectionId, worldId, locationId })}
           >
             {t('worlds.locations.openScene')}
@@ -469,10 +473,10 @@ const SceneRoutePanel: FC<{
   stops: readonly RouteStop[];
   segments: readonly RouteSegment[];
   selectedKey: string | null;
-  isBusy: boolean;
+  canJump: boolean;
   onSelectPlace: (occurrenceKey: string) => void;
   onJump: (target: OpenSceneTarget) => void;
-}> = ({ stops, segments, selectedKey, isBusy, onSelectPlace, onJump }) => {
+}> = ({ stops, segments, selectedKey, canJump, onSelectPlace, onJump }) => {
   const { t } = useTranslation();
   const segmentToOrder = useMemo(
     () => new Map(segments.map((seg) => [seg.toStop.order, seg])),
@@ -493,7 +497,7 @@ const SceneRoutePanel: FC<{
               stop={stop}
               incoming={segmentToOrder.get(stop.order)}
               isSelected={Boolean(stop.occurrenceKey && stop.occurrenceKey === selectedKey)}
-              isBusy={isBusy}
+              canJump={canJump}
               onSelectPlace={onSelectPlace}
               onJump={onJump}
             />
@@ -504,47 +508,77 @@ const SceneRoutePanel: FC<{
   );
 };
 
+const PlaceSceneRows: FC<{
+  scenes: readonly SceneAtLocation[];
+  worldId: string;
+  locationId: string;
+  canJump: boolean;
+  onJump: (target: OpenSceneTarget) => void;
+}> = ({ scenes, worldId, locationId, canJump, onJump }) => {
+  const { t } = useTranslation();
+  return (
+    <ul className="space-y-1">
+      {scenes.map((scene) => (
+        <li
+          key={`${scene.order}:${scene.id}`}
+          className="flex items-center justify-between gap-2 text-xs"
+        >
+          <span className="truncate text-[var(--sc-text-primary)]">
+            {t('worlds.explorer.sceneNumber', { order: String(scene.order) })} · {scene.title}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="min-h-touch"
+            disabled={!canJump}
+            onClick={() => onJump({ sectionId: scene.id, worldId, locationId })}
+          >
+            {t('worlds.locations.openScene')}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const PlaceScenesSection: FC<{
   place: AtlasPlace;
-  isBusy: boolean;
+  canJump: boolean;
   onJump: (target: OpenSceneTarget) => void;
-}> = ({ place, isBusy, onJump }) => {
+}> = ({ place, canJump, onJump }) => {
   const { t } = useTranslation();
-  const scenes = [...place.definiteScenes, ...place.ambiguousScenes];
+  const hasDefinite = place.definiteScenes.length > 0;
+  const hasAmbiguous = place.ambiguousScenes.length > 0;
   return (
     <div className="space-y-1.5 border-t border-[var(--sc-border-subtle)] pt-2">
       <p className="text-xs font-semibold text-[var(--sc-text-secondary)]">
         {t('worlds.locations.scenesHeading')}
       </p>
-      {scenes.length === 0 ? (
+      {!hasDefinite && !hasAmbiguous && (
         <p className="text-xs text-[var(--sc-text-muted)]">{t('worlds.locations.scenesEmpty')}</p>
-      ) : (
-        <ul className="space-y-1">
-          {scenes.map((scene) => (
-            <li
-              key={`${scene.order}:${scene.id}`}
-              className="flex items-center justify-between gap-2 text-xs"
-            >
-              <span className="truncate text-[var(--sc-text-primary)]">
-                {t('worlds.explorer.sceneNumber', { order: String(scene.order) })} · {scene.title}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={isBusy}
-                onClick={() =>
-                  onJump({
-                    sectionId: scene.id,
-                    worldId: place.worldId,
-                    locationId: place.location.id,
-                  })
-                }
-              >
-                {t('worlds.locations.openScene')}
-              </Button>
-            </li>
-          ))}
-        </ul>
+      )}
+      {hasDefinite && (
+        <PlaceSceneRows
+          scenes={place.definiteScenes}
+          worldId={place.worldId}
+          locationId={place.location.id}
+          canJump={canJump}
+          onJump={onJump}
+        />
+      )}
+      {hasAmbiguous && (
+        <div className="space-y-1.5">
+          <p role="note" className="text-xs text-[var(--sc-warning-fg)]">
+            {t('manuscript.location.ambiguous')}
+          </p>
+          <PlaceSceneRows
+            scenes={place.ambiguousScenes}
+            worldId={place.worldId}
+            locationId={place.location.id}
+            canJump={canJump}
+            onJump={onJump}
+          />
+        </div>
       )}
     </div>
   );
@@ -559,16 +593,21 @@ const ClusterMemberPicker: FC<{
   if (places.length <= 1) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
-      {places.map((p) => (
-        <Button
-          key={p.occurrenceKey}
-          size="sm"
-          variant={p.occurrenceKey === primaryKey ? 'primary' : 'secondary'}
-          onClick={() => onSelectPlace(p.occurrenceKey)}
-        >
-          {p.location.name || t('manuscript.location.untitled')} ({p.worldName})
-        </Button>
-      ))}
+      {places.map((p) => {
+        const isCurrent = p.occurrenceKey === primaryKey;
+        return (
+          <Button
+            key={p.occurrenceKey}
+            size="sm"
+            variant={isCurrent ? 'primary' : 'secondary'}
+            aria-pressed={isCurrent}
+            className="min-h-touch"
+            onClick={() => onSelectPlace(p.occurrenceKey)}
+          >
+            {p.location.name || t('manuscript.location.untitled')} ({p.worldName})
+          </Button>
+        );
+      })}
     </div>
   );
 };
@@ -617,10 +656,10 @@ const PlaceTimelineSection: FC<{ place: AtlasPlace }> = ({ place }) => {
 
 const SelectedPlaceDetails: FC<{
   places: readonly AtlasPlace[];
-  isBusy: boolean;
+  canJump: boolean;
   onSelectPlace: (occurrenceKey: string) => void;
   onJump: (target: OpenSceneTarget) => void;
-}> = ({ places, isBusy, onSelectPlace, onJump }) => {
+}> = ({ places, canJump, onSelectPlace, onJump }) => {
   const { t } = useTranslation();
   const primary = places[0];
   if (!primary) {
@@ -652,7 +691,7 @@ const SelectedPlaceDetails: FC<{
         )}
       </div>
       <PlaceTimelineSection place={primary} />
-      <PlaceScenesSection place={primary} isBusy={isBusy} onJump={onJump} />
+      <PlaceScenesSection place={primary} canJump={canJump} onJump={onJump} />
     </div>
   );
 };
@@ -847,9 +886,10 @@ const ExplorerLocationsColumn: FC<{
 
 export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOpen, onClose }) => {
   const { t } = useTranslation();
-  const { handleOpenScene, openingSceneId, setIsAtlasOpen } = useWorldViewContext();
+  const { canOpenScene, handleOpenScene, openingSceneId, setIsAtlasOpen } = useWorldViewContext();
   const session = useExplorerSession();
   const primarySelected = session.selectedPlaces[0];
+  const canJump = canOpenScene && !openingSceneId;
 
   const onCloseModal = () => {
     setIsAtlasOpen(false);
@@ -906,7 +946,7 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
           <div className="lg:col-span-2 space-y-4">
             <SelectedPlaceDetails
               places={session.selectedPlaces}
-              isBusy={Boolean(openingSceneId)}
+              canJump={canJump}
               onSelectPlace={onSelectPlace}
               onJump={onJump}
             />
@@ -914,7 +954,7 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
               stops={session.projection.routeStops}
               segments={session.projection.routeSegments}
               selectedKey={session.selectedKey}
-              isBusy={Boolean(openingSceneId)}
+              canJump={canJump}
               onSelectPlace={onSelectPlace}
               onJump={onJump}
             />

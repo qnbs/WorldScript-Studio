@@ -113,6 +113,10 @@ export const DEFAULT_ATLAS_FILTER: AtlasFilter = {
   maxOrder: null,
 };
 
+function isFiniteInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
 export function classifyLocationCoordinates(coordinates: WorldLocation['coordinates']): {
   readonly status: CoordinateStatus;
   readonly point: GeoPoint | null;
@@ -121,9 +125,7 @@ export function classifyLocationCoordinates(coordinates: WorldLocation['coordina
     return { status: 'unplaced', point: null };
   }
   const { lat, lng } = coordinates;
-  const validLat = typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90;
-  const validLng = typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180;
-  if (!validLat || !validLng) {
+  if (!isFiniteInRange(lat, -90, 90) || !isFiniteInRange(lng, -180, 180)) {
     return { status: 'invalid', point: null };
   }
   return { status: 'placed', point: { lat, lng } };
@@ -137,6 +139,25 @@ export function projectEquirectangular(
   const x = ((point.lng + 180) / 360) * width;
   const y = ((90 - point.lat) / 180) * height;
   return { x, y };
+}
+
+export interface PlanarLineGeometry {
+  readonly lengthPct: number;
+  readonly angleDeg: number;
+}
+
+// QNBS-v3 (#1562): convert y% into width-percent units using aspectRatio so CSS width% and rotate() hit exact pins on non-square canvases.
+export function computePlanarLineGeometry(
+  start: ProjectedPoint,
+  end: ProjectedPoint,
+  aspectRatio: number,
+): PlanarLineGeometry | null {
+  const dxW = end.x - start.x;
+  const dyW = (end.y - start.y) / aspectRatio;
+  const lengthPct = Math.hypot(dxW, dyW);
+  if (lengthPct < 0.05) return null;
+  const angleDeg = (Math.atan2(dyW, dxW) * 180) / Math.PI;
+  return { lengthPct, angleDeg };
 }
 
 export function splitAntimeridianSegment(
@@ -164,11 +185,9 @@ export function splitAntimeridianSegment(
   };
 }
 
-function angularDistanceDeg(a: GeoPoint, b: GeoPoint): number {
-  const dLat = a.lat - b.lat;
-  const absDLng = Math.abs(a.lng - b.lng);
-  const dLng = Math.min(absDLng, 360 - absDLng);
-  return Math.hypot(dLat, dLng);
+// QNBS-v3 (#1562): flat 2D atlas pins do not wrap across +-180, so planar clustering keeps opposite-edge markers distinct.
+function planarDistanceDeg(a: GeoPoint, b: GeoPoint): number {
+  return Math.hypot(a.lat - b.lat, a.lng - b.lng);
 }
 
 function countClusterScenes(places: readonly AtlasPlace[]): number {
@@ -191,7 +210,7 @@ export function clusterPlacedLocations(
   for (const place of placedPlaces) {
     const point = place.point;
     if (!point) continue;
-    const match = groups.find((group) => angularDistanceDeg(group.center, point) <= threshold);
+    const match = groups.find((group) => planarDistanceDeg(group.center, point) <= threshold);
     if (match) {
       match.places.push(place);
     } else {
