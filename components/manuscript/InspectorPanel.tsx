@@ -187,6 +187,10 @@ const ChapterDetails: FC = () => {
   const showsFigures = useAppSelector(
     (state) => state.settings.advancedEditor?.writingStats ?? true,
   );
+  // QNBS-v3 (#1561): Settings → Advanced Editor → Scene rehearsal lets writers disable the entry without touching projects.
+  const showsRehearsal = useAppSelector(
+    (state) => state.settings.advancedEditor?.sceneRehearsal ?? true,
+  );
   return (
     <div className="space-y-5 p-4">
       {showsFigures && <Figures />}
@@ -198,7 +202,7 @@ const ChapterDetails: FC = () => {
           className="space-y-3 border-t border-[var(--sc-border-subtle)] pt-5"
         />
       )}
-      {activeSection && <SceneRehearsalAction chapter={activeSection} />}
+      {activeSection && showsRehearsal && <SceneRehearsalAction chapter={activeSection} />}
       {activeSection && <EarlierVersions chapter={activeSection} />}
     </div>
   );

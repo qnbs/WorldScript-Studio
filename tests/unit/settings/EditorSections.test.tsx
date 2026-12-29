@@ -206,4 +206,16 @@ describe('AdvancedEditorSection', () => {
       expect.objectContaining({ nativeSpellCheck: true }),
     );
   });
+
+  it('defaults scene rehearsal to on for legacy settings and lets writers disable it', async () => {
+    const user = userEvent.setup();
+    render(<AdvancedEditorSection />);
+    const toggle = screen.getByRole('switch', { name: 'manuscript.rehearsal.title' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(mockHandleSettingChange).toHaveBeenCalledWith(
+      'advancedEditor',
+      expect.objectContaining({ sceneRehearsal: false }),
+    );
+  });
 });
