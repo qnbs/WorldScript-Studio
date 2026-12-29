@@ -11,6 +11,25 @@ const isAnalyze = process.env['ANALYZE'] === 'true';
 const deployBase = resolveViteBase();
 const isTauri = isTauriBuild();
 
+const FIRST_PARTY_CHUNK_RULES: ReadonlyArray<readonly [string, string]> = [
+  ['features/sceneRehearsal/webgl2StageRenderer', 'scene-rehearsal-3d'],
+  ['components/manuscript/SceneRehearsalModal', 'scene-rehearsal'],
+  ['features/sceneRehearsal/stageModel', 'scene-rehearsal'],
+  ['components/scene-board/', 'plot-board'],
+  ['SceneBoardView', 'plot-board'],
+  ['services/voice/wasmSttEngine', 'vendor-voice-wasm'],
+  ['services/voice/sileroVadEngine', 'vendor-voice-wasm'],
+  ['features/lora/', 'lora-feature'],
+  ['components/lora/', 'lora-feature'],
+  ['services/lora/', 'lora-feature'],
+  ['workers/plugin.worker', 'plugin-worker'],
+];
+
+// QNBS-v3 (#1561): route lazy first-party feature chunks cleanly outside manualChunks to keep vite.config complexity down.
+function resolveFirstPartyFeatureChunk(id: string): string | undefined {
+  return FIRST_PARTY_CHUNK_RULES.find(([pattern]) => id.includes(pattern))?.[1];
+}
+
 export default defineConfig({
   base: deployBase,
 
@@ -66,6 +85,8 @@ export default defineConfig({
           '**/vendor-onnx*',
           '**/vendor-transformers*',
           '**/vendor-voice-wasm*',
+          // QNBS-v3 (#1561): optional WebGL2 scene rehearsal renderer loads only on explicit 3D request, never in default PWA precache.
+          '**/scene-rehearsal-3d*',
           '**/*.wasm',
           // QNBS-v3 (F-09): self-hosted duckdb-wasm *.worker.js (scripts/copy-duckdb-assets.mjs) matches the **/*.js allowlist above unlike the already-excluded *.wasm — exclude explicitly, same feature-flag-gated reasoning as vendor-duckdb*.
           '**/duckdb/**',
@@ -140,7 +161,7 @@ export default defineConfig({
       resolveDependencies: (_filename: string, deps: string[]) =>
         deps.filter(
           (d) =>
-            !/ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core/.test(
+            !/ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal/.test(
               d,
             ),
         ),
@@ -208,32 +229,8 @@ export default defineConfig({
             return 'ui-vendor';
           }
 
-          // QNBS-v3: Scene board chunk
-          if (id.includes('components/scene-board/') || id.includes('SceneBoardView')) {
-            return 'plot-board';
-          }
-
-          // QNBS-v3: Voice WASM engines - lazy-loaded when enableVoiceWasm=on
-          if (
-            id.includes('services/voice/wasmSttEngine') ||
-            id.includes('services/voice/sileroVadEngine')
-          ) {
-            return 'vendor-voice-wasm';
-          }
-
-          // QNBS-v3: LoRA feature chunk - lazy-loaded
-          if (
-            id.includes('features/lora/') ||
-            id.includes('components/lora/') ||
-            id.includes('services/lora/')
-          ) {
-            return 'lora-feature';
-          }
-
-          // QNBS-v3: Plugin worker - isolated execution context
-          if (id.includes('workers/plugin.worker')) {
-            return 'plugin-worker';
-          }
+          const featureChunk = resolveFirstPartyFeatureChunk(id);
+          if (featureChunk) return featureChunk;
 
           // QNBS-v3: Only apply node_modules chunking for non-workspace packages.
           // Workspace packages (packages/*) are handled above.
