@@ -56,6 +56,9 @@
   "worlds.title": "Atlas de mundos",
   "worlds.uploadImage": "Subir imagen",
   "worlds.yourWorlds": "Tus mundos",
+  "worlds.locations.coordinatesHeading": "Coordenadas",
+  "worlds.locations.latitude": "Latitud",
+  "worlds.locations.longitude": "Longitud",
   "worlds.locations.scenesHeading": "Escenas en este lugar",
   "worlds.locations.scenesEmpty": "Todavía no hay escenas asignadas a este lugar.",
   "worlds.locations.openScene": "Abrir en el manuscrito",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "Línea discontinua: escena(s) sin ubicar, sin asignar, faltante(s), no válida(s) o ambigua(s) entre paradas.",
   "worlds.explorer.legendCluster": "Insignia numerada: lugares superpuestos o cercanos con el zoom actual.",
   "worlds.explorer.selectPrompt": "Selecciona un lugar o marcador para ver su descripción, eventos de cronología asociados y escenas coincidentes.",
-  "worlds.explorer.timelineHeading": "Eventos de cronología asociados",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°",
-  "worlds.locations.setCoordinates": "Definir coordenadas",
-  "worlds.locations.editCoordinates": "Editar coordenadas",
-  "worlds.locations.clearCoordinates": "Borrar coordenadas",
-  "worlds.locations.latitudeLabel": "Latitud (-90 a 90)",
-  "worlds.locations.longitudeLabel": "Longitud (-180 a 180)",
-  "worlds.locations.invalidCoordinatesError": "Introduce números válidos de latitud (-90 a 90) y longitud (-180 a 180).",
-  "worlds.locations.coordinatesOptionalHint": "Coordenadas ficticias opcionales para el atlas 2D. Déjalo vacío para mantener este lugar sin ubicar."
+  "worlds.explorer.timelineHeading": "Eventos de cronología asociados"
 }

@@ -1,5 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ReactReduxContext } from 'react-redux';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { deleteFilesAfterSave } from '../app/deleteFilesAfterSave';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
@@ -31,6 +30,7 @@ import type { WorldHeuristicLabels } from '../services/ai/heuristicFallback/gene
 import { logger } from '../services/logger';
 import { storageService } from '../services/storageService';
 import type { View, World, WorldLocation, WorldTimelineEvent } from '../types';
+import { type LiveStateReader, useCoordinateWriter, useLiveStore } from './useCoordinateWriter';
 import { useTranslation } from './useTranslation';
 
 export type { OpenSceneTarget };
@@ -64,8 +64,6 @@ function isJumpStillCurrent(
   return currentSequence === requestId && activeRequest === requestId;
 }
 
-type LiveStateReader = { getState(): RootState };
-
 function getCapturableJumpIdentity(
   store: LiveStateReader | null,
   onNavigate: ((view: View) => void) | undefined,
@@ -77,11 +75,9 @@ function getCapturableJumpIdentity(
   return identity === null ? null : { state, identity };
 }
 
-function useWorldSceneJump({ onNavigate, closeAtlas, t, toastError }: UseWorldSceneJumpArgs) {
-  // QNBS-v3: read Provider store via context without throwing in isolated hook tests outside <Provider>, falling back to appStoreRef and failing closed if unbound.
-  const reduxContext = useContext(ReactReduxContext);
-  const store: LiveStateReader | null =
-    (reduxContext?.store as LiveStateReader | undefined) ?? appStoreRef.current;
+function useWorldSceneJump(args: UseWorldSceneJumpArgs) {
+  const { onNavigate, closeAtlas, t, toastError } = args;
+  const store = useLiveStore();
   const [openingSceneId, setOpeningSceneId] = useState<string | null>(null);
   const activeJumpRequestRef = useRef<number | null>(null);
   const jumpSequenceRef = useRef(0);
@@ -452,14 +448,12 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
     setIsRefiningImage(false);
   }, [dispatch, selectedWorld, refinementPrompt, language, t, toast]);
 
-  const {
-    addTimelineEvent,
-    deleteTimelineEvent,
-    handleTimelineChange,
-    addLocation,
-    deleteLocation,
-    handleLocationChange,
-  } = useWorldCollections(selectedWorld, handleFieldChange);
+  const collections = useWorldCollections(selectedWorld, handleFieldChange);
+  const coordinateWriter = useCoordinateWriter({
+    selectedWorld,
+    onWrite: invalidatePendingSceneJump,
+    onWorldChange: setSelectedWorldState,
+  });
 
   const handleDelete = useCallback(
     (id: string) => {
@@ -544,12 +538,8 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
     handleDelete,
     confirmDelete,
     // Timeline & Location
-    addTimelineEvent,
-    deleteTimelineEvent,
-    handleTimelineChange,
-    addLocation,
-    deleteLocation,
-    handleLocationChange,
+    ...collections,
+    coordinateWriter,
     canOpenScene: Boolean(onNavigate),
     openingSceneId,
     handleOpenScene,

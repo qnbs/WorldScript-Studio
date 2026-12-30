@@ -56,6 +56,9 @@
   "worlds.title": "Világatlasz",
   "worlds.uploadImage": "Kép feltöltése",
   "worlds.yourWorlds": "A ti világotok",
+  "worlds.locations.coordinatesHeading": "Koordináták",
+  "worlds.locations.latitude": "Földrajzi szélesség",
+  "worlds.locations.longitude": "Földrajzi hosszúság",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "Szaggatott vonal: elhelyezetlen, hozzárendeletlen, hiányzó, érvénytelen vagy kétértelmű jelenet(ek) két állomás között.",
   "worlds.explorer.legendCluster": "Számozott jelvény: átfedő vagy közeli helyek az aktuális nagyításon.",
   "worlds.explorer.selectPrompt": "Válassz ki egy helyet vagy jelölőt a leírás, a kapcsolódó idővonali események és a jelenetek megtekintéséhez.",
-  "worlds.explorer.timelineHeading": "Kapcsolódó idővonali események",
-  "worlds.explorer.coordinatesReadout": "Szél. {{lat}}°, Hossz. {{lng}}°",
-  "worlds.locations.setCoordinates": "Koordináták beállítása",
-  "worlds.locations.editCoordinates": "Koordináták szerkesztése",
-  "worlds.locations.clearCoordinates": "Koordináták törlése",
-  "worlds.locations.latitudeLabel": "Szélesség (-90 és 90 között)",
-  "worlds.locations.longitudeLabel": "Hosszúság (-180 és 180 között)",
-  "worlds.locations.invalidCoordinatesError": "Adj meg érvényes számokat a szélességhez (-90–90) és a hosszúsághoz (-180–180).",
-  "worlds.locations.coordinatesOptionalHint": "Választható kitalált koordináták a 2D atlaszhoz. Hagyd üresen, hogy a hely elhelyezetlen maradjon."
+  "worlds.explorer.timelineHeading": "Kapcsolódó idővonali események"
 }

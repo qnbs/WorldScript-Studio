@@ -56,6 +56,9 @@
   "worlds.title": "אטלס עולם",
   "worlds.uploadImage": "העלאת תמונה",
   "worlds.yourWorlds": "העולמות שלכם",
+  "worlds.locations.coordinatesHeading": "קואורדינטות",
+  "worlds.locations.latitude": "קו רוחב",
+  "worlds.locations.longitude": "קו אורך",
   "worlds.locations.scenesHeading": "סצנות במקום הזה",
   "worlds.locations.scenesEmpty": "עדיין לא שויכו סצנות למקום הזה.",
   "worlds.locations.openScene": "פתח בכתב היד",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "קו מקווקו: סצנה או יותר ללא מיקום, לא משויכת, חסרה, לא תקינה או דו־משמעית בין תחנות.",
   "worlds.explorer.legendCluster": "תג ממוספר: מקומות חופפים או סמוכים ברמת הזום הנוכחית.",
   "worlds.explorer.selectPrompt": "בחר מקום או סמן כדי לראות תיאור, אירועי ציר זמן משויכים וסצנות תואמות.",
-  "worlds.explorer.timelineHeading": "אירועי ציר זמן משויכים",
-  "worlds.explorer.coordinatesReadout": "רוחב {{lat}}°, אורך {{lng}}°",
-  "worlds.locations.setCoordinates": "הגדרת קואורדינטות",
-  "worlds.locations.editCoordinates": "עריכת קואורדינטות",
-  "worlds.locations.clearCoordinates": "ניקוי קואורדינטות",
-  "worlds.locations.latitudeLabel": "קו רוחב (-90 עד 90)",
-  "worlds.locations.longitudeLabel": "קו אורך (-180 עד 180)",
-  "worlds.locations.invalidCoordinatesError": "הזן ערכים תקינים לקו רוחב (-90 עד 90) וקו אורך (-180 עד 180).",
-  "worlds.locations.coordinatesOptionalHint": "קואורדינטות בדיוניות אופציונליות לאטלס הדו־ממדי. השאר ריק כדי לשמור את המקום ללא מיקום."
+  "worlds.explorer.timelineHeading": "אירועי ציר זמן משויכים"
 }

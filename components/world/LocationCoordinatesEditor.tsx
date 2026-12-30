@@ -1,115 +1,110 @@
-/**
- * Accessible optional locale-aware coordinate editor for WorldLocationsTab (#1562).
- * Supports explicit Save, Cancel (no mutation), Clear (omits coordinates key), and Undo via WorldViewContext.
- */
-import type { FC } from 'react';
-import { useId, useState } from 'react';
+import {
+  type FC,
+  type KeyboardEvent,
+  type RefObject,
+  type SyntheticEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useWorldViewContext } from '../../contexts/WorldViewContext';
 import {
-  classifyLocationCoordinates,
-  type GeoPoint,
-} from '../../features/worldAtlas/atlasRouteModel';
-import {
-  initialCoordinateDraft,
-  parseCoordinateDraft,
-  updateLocationCoordinatesAtIndex,
+  COORDINATE_LIMIT,
+  type CoordinateAxis,
+  type CoordinateDraft,
+  type CoordinateFields,
+  formatDegrees,
+  openCoordinateDraft,
+  readCoordinateEdit,
 } from '../../features/worldAtlas/locationCoordinates';
+import type { CoordinateWriteResult, OpenCoordinates } from '../../hooks/useCoordinateWriter';
 import { useTranslation } from '../../hooks/useTranslation';
-import type { World, WorldLocation } from '../../types';
+import type { WorldLocation } from '../../types';
 import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
+import { Icon } from '../ui/Icon';
+import { InputBase } from '../ui/Input';
+import { LocationCoordinatesReadout } from './LocationCoordinatesReadout';
 
-export interface LocationCoordinatesEditorProps {
-  readonly world: World;
-  readonly location: WorldLocation;
-  readonly locationIndex: number;
-  readonly disabled: boolean;
+interface EditState extends CoordinateFields {
+  readonly target: OpenCoordinates;
+  readonly invalid: Readonly<Record<CoordinateAxis, boolean>>;
+  /** Why the last attempt wrote nothing. */
+  readonly refused: 'changed' | 'gone' | null;
 }
 
-const CoordinatesReadout: FC<{
-  location: WorldLocation;
-  disabled: boolean;
-  onStartEdit: () => void;
-}> = ({ location, disabled, onStartEdit }) => {
-  const { t } = useTranslation();
-  const classified = classifyLocationCoordinates(location.coordinates);
-  const buttonKey =
-    classified.status === 'unplaced'
-      ? 'worlds.locations.setCoordinates'
-      : 'worlds.locations.editCoordinates';
+const NO_ERRORS: EditState['invalid'] = { lat: false, lng: false };
+const AXES = [
+  { axis: 'lat', labelKey: 'worlds.locations.latitude' },
+  { axis: 'lng', labelKey: 'worlds.locations.longitude' },
+] as const;
 
+type FieldRefs = Readonly<Record<CoordinateAxis, RefObject<HTMLInputElement | null>>>;
+
+const CoordinateField: FC<{
+  axis: CoordinateAxis;
+  label: string;
+  value: string;
+  isInvalid: boolean;
+  readOnly: boolean;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onChange: (axis: CoordinateAxis, value: string) => void;
+}> = ({ axis, label, value, isInvalid, readOnly, inputRef, onChange }) => {
+  const { t, language } = useTranslation();
+  const id = useId();
+  const limit = COORDINATE_LIMIT[axis];
+  const errorId = `${id}-error`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-      <div className="text-xs">
-        {classified.status === 'placed' && classified.point && (
-          <span className="tabular-nums text-[var(--sc-text-secondary)]">
-            {t('worlds.explorer.coordinatesReadout', {
-              lat: classified.point.lat.toFixed(2),
-              lng: classified.point.lng.toFixed(2),
-            })}
-          </span>
-        )}
-        {classified.status === 'invalid' && (
-          <span role="note" className="text-[var(--sc-warning-fg)]">
-            {t('worlds.explorer.invalidNote')}
-          </span>
-        )}
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="min-h-touch"
-        disabled={disabled}
-        onClick={onStartEdit}
-      >
-        {t(buttonKey)}
-      </Button>
+    <div className="space-y-1 text-xs text-[var(--sc-text-secondary)]">
+      <label htmlFor={id}>{label}</label>
+      <InputBase
+        id={id}
+        ref={inputRef}
+        inputMode="text"
+        autoComplete="off"
+        dir="ltr"
+        value={value}
+        readOnly={readOnly}
+        aria-invalid={isInvalid}
+        aria-describedby={isInvalid ? `${id}-range ${errorId}` : `${id}-range`}
+        onChange={(event) => onChange(axis, event.target.value)}
+      />
+      <p id={`${id}-range`} dir="ltr" className="text-start text-[var(--sc-text-muted)]">
+        {formatDegrees(-limit, language)} … {formatDegrees(limit, language)}
+      </p>
+      {isInvalid && (
+        <p id={errorId} role="alert" className="text-[var(--sc-danger-fg)]">
+          {t('worlds.explorer.statusInvalid')}
+        </p>
+      )}
     </div>
   );
 };
 
-const CoordinateInputField: FC<{
-  id: string;
-  label: string;
-  value: string;
-  disabled: boolean;
-  hasError: boolean;
-  errorId: string;
-  onChange: (value: string) => void;
-}> = ({ id, label, value, disabled, hasError, errorId, onChange }) => (
-  <label htmlFor={id} className="space-y-1 text-xs text-[var(--sc-text-secondary)]">
-    <span>{label}</span>
-    <Input
-      id={id}
-      inputMode="decimal"
-      value={value}
-      readOnly={disabled}
-      aria-invalid={hasError}
-      aria-describedby={hasError ? errorId : undefined}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  </label>
-);
+const RefusedNotice: FC<{ edit: EditState }> = ({ edit }) => {
+  const { t } = useTranslation();
+  if (!edit.refused) return null;
+  return (
+    <div role="alert" className="space-y-1 text-xs text-[var(--sc-warning-fg)]">
+      {edit.refused === 'gone' ? (
+        <p>{t('worlds.explorer.statusMissing')}</p>
+      ) : (
+        <LocationCoordinatesReadout coordinates={edit.target.location.coordinates} />
+      )}
+    </div>
+  );
+};
 
-const CoordinatesEditActions: FC<{
-  hasExisting: boolean;
+const EditActions: FC<{
+  canDelete: boolean;
   disabled: boolean;
-  onSave: () => void;
   onCancel: () => void;
-  onClear: () => void;
-}> = ({ hasExisting, disabled, onSave, onCancel, onClear }) => {
+  onDelete: () => void;
+}> = ({ canDelete, disabled, onCancel, onDelete }) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        size="sm"
-        variant="primary"
-        className="min-h-touch"
-        disabled={disabled}
-        onClick={onSave}
-      >
+      <Button type="submit" size="sm" className="min-h-touch" disabled={disabled}>
         {t('common.save')}
       </Button>
       <Button
@@ -117,151 +112,186 @@ const CoordinatesEditActions: FC<{
         size="sm"
         variant="secondary"
         className="min-h-touch"
-        disabled={disabled}
         onClick={onCancel}
       >
         {t('common.cancel')}
       </Button>
-      {hasExisting && (
+      {canDelete && (
         <Button
           type="button"
           size="sm"
           variant="ghost"
           className="min-h-touch text-[var(--sc-danger-fg)]"
           disabled={disabled}
-          onClick={onClear}
+          onClick={onDelete}
         >
-          {t('worlds.locations.clearCoordinates')}
+          {t('common.delete')}
         </Button>
       )}
     </div>
   );
 };
 
-const CoordinatesEditForm: FC<{
-  latDraft: string;
-  lngDraft: string;
-  hasError: boolean;
-  hasExisting: boolean;
+const CoordinatesForm: FC<{
+  id: string;
+  label: string;
+  edit: EditState;
   disabled: boolean;
-  onLatChange: (value: string) => void;
-  onLngChange: (value: string) => void;
-  onSave: () => void;
-  onCancel: () => void;
-  onClear: () => void;
-}> = (props) => {
+  onDraftChange: (draft: CoordinateDraft) => void;
+  /** Saves and returns the first field that needs attention, if any. */
+  onSave: () => CoordinateAxis | null;
+  onClose: () => void;
+  onDelete: () => void;
+}> = ({ id, label, edit, disabled, onDraftChange, onSave, onClose, onDelete }) => {
   const { t } = useTranslation();
-  const latId = useId();
-  const lngId = useId();
-  const errorId = useId();
+  const latRef = useRef<HTMLInputElement>(null);
+  const lngRef = useRef<HTMLInputElement>(null);
+  const refs: FieldRefs = { lat: latRef, lng: lngRef };
+
+  useEffect(() => latRef.current?.focus(), []);
+
+  const onSubmit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const field = onSave();
+    if (field) refs[field].current?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    // The dialog around it closes on Escape as well; the first press only drops this draft.
+    event.stopPropagation();
+    onClose();
+  };
 
   return (
-    <div className="space-y-2 rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-2.5">
-      <p className="text-xs text-[var(--sc-text-muted)]">
-        {t('worlds.locations.coordinatesOptionalHint')}
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <CoordinateInputField
-          id={latId}
-          label={t('worlds.locations.latitudeLabel')}
-          value={props.latDraft}
-          disabled={props.disabled}
-          hasError={props.hasError}
-          errorId={errorId}
-          onChange={props.onLatChange}
-        />
-        <CoordinateInputField
-          id={lngId}
-          label={t('worlds.locations.longitudeLabel')}
-          value={props.lngDraft}
-          disabled={props.disabled}
-          hasError={props.hasError}
-          errorId={errorId}
-          onChange={props.onLngChange}
-        />
+    <form
+      id={id}
+      aria-label={label}
+      noValidate
+      onSubmit={onSubmit}
+      onKeyDown={onKeyDown}
+      className="space-y-2 rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] p-2.5"
+    >
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {AXES.map(({ axis, labelKey }) => (
+          <CoordinateField
+            key={axis}
+            axis={axis}
+            label={t(labelKey)}
+            value={edit.draft[axis]}
+            isInvalid={edit.invalid[axis]}
+            readOnly={disabled}
+            inputRef={refs[axis]}
+            onChange={(changed, value) => onDraftChange({ ...edit.draft, [changed]: value })}
+          />
+        ))}
       </div>
-      {props.hasError && (
-        <p id={errorId} role="alert" className="text-xs text-[var(--sc-danger-fg)]">
-          {t('worlds.locations.invalidCoordinatesError')}
-        </p>
-      )}
-      <CoordinatesEditActions
-        hasExisting={props.hasExisting}
-        disabled={props.disabled}
-        onSave={props.onSave}
-        onCancel={props.onCancel}
-        onClear={props.onClear}
+      <RefusedNotice edit={edit} />
+      <EditActions
+        canDelete={edit.target.location.coordinates !== undefined}
+        disabled={disabled}
+        onCancel={onClose}
+        onDelete={onDelete}
       />
-    </div>
+    </form>
   );
 };
 
+function useCoordinatesEdit(location: WorldLocation, onClosed: () => void) {
+  const { language } = useTranslation();
+  const { openCoordinates, writeCoordinates } = useWorldViewContext().coordinateWriter;
+  const [edit, setEdit] = useState<EditState | null>(null);
+
+  const close = () => {
+    setEdit(null);
+    onClosed();
+  };
+  const open = () => {
+    const draft = openCoordinateDraft(location.coordinates, language);
+    const target = openCoordinates(location);
+    setEdit({ target, opened: draft, draft, invalid: NO_ERRORS, refused: null });
+  };
+  const changeDraft = (draft: CoordinateDraft) =>
+    setEdit((now) => now && { ...now, draft, invalid: NO_ERRORS });
+
+  const finish = (state: EditState, result: CoordinateWriteResult) => {
+    if (result.status === 'saved') return close();
+    if (result.status === 'gone') return setEdit({ ...state, refused: 'gone' });
+    // Someone else moved this place: show the new position and keep what the writer typed.
+    const { current } = result;
+    setEdit({
+      ...state,
+      target: { ...state.target, location: current },
+      opened: openCoordinateDraft(current.coordinates, language),
+      refused: 'changed',
+    });
+  };
+  const save = (): CoordinateAxis | null => {
+    if (!edit) return null;
+    const read = readCoordinateEdit(edit.target.location.coordinates, edit);
+    if (read.kind === 'invalid') {
+      setEdit({ ...edit, invalid: read.fields });
+      return read.fields.lat ? 'lat' : 'lng';
+    }
+    if (read.kind === 'unchanged') close();
+    else finish(edit, writeCoordinates(edit.target, read.point));
+    return null;
+  };
+  const remove = () => {
+    if (edit) finish(edit, writeCoordinates(edit.target, null));
+  };
+
+  return { edit, open, close, changeDraft, save, remove };
+}
+
+export interface LocationCoordinatesEditorProps {
+  readonly location: WorldLocation;
+  readonly disabled: boolean;
+}
+
+/** Shows the position of a place and opens two fields to set, change or remove it (#1562). */
 export const LocationCoordinatesEditor: FC<LocationCoordinatesEditorProps> = ({
-  world,
   location,
-  locationIndex,
   disabled,
 }) => {
-  const { language } = useTranslation();
-  const { handleFieldChange } = useWorldViewContext();
-  const [isEditing, setIsEditing] = useState(false);
-  const [latDraft, setLatDraft] = useState('');
-  const [lngDraft, setLngDraft] = useState('');
-  const [hasError, setHasError] = useState(false);
-
-  const commitCoordinates = (nextCoordinates: GeoPoint | null) => {
-    const nextLocations = updateLocationCoordinatesAtIndex(
-      world.locations,
-      locationIndex,
-      nextCoordinates,
-    );
-    handleFieldChange('locations', nextLocations);
-    setHasError(false);
-    setIsEditing(false);
-  };
-
-  const onStartEdit = () => {
-    const draft = initialCoordinateDraft(location.coordinates, language);
-    setLatDraft(draft.lat);
-    setLngDraft(draft.lng);
-    setHasError(false);
-    setIsEditing(true);
-  };
-
-  const onSave = () => {
-    const parsed = parseCoordinateDraft(latDraft, lngDraft);
-    if (!parsed.ok) {
-      setHasError(true);
-      return;
-    }
-    commitCoordinates(parsed.coordinates);
-  };
-
-  if (!isEditing) {
-    return <CoordinatesReadout location={location} disabled={disabled} onStartEdit={onStartEdit} />;
-  }
+  const { t } = useTranslation();
+  const formId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const editing = useCoordinatesEdit(location, () => triggerRef.current?.focus());
+  const isOpen = editing.edit !== null;
+  const heading = t('worlds.locations.coordinatesHeading');
+  // Starts with the visible word, so voice control and screen readers find the same button.
+  const label = `${heading}: ${location.name || t('manuscript.location.untitled')}`;
 
   return (
-    <CoordinatesEditForm
-      latDraft={latDraft}
-      lngDraft={lngDraft}
-      hasError={hasError}
-      hasExisting={location.coordinates !== undefined}
-      disabled={disabled}
-      onLatChange={(value) => {
-        setLatDraft(value);
-        setHasError(false);
-      }}
-      onLngChange={(value) => {
-        setLngDraft(value);
-        setHasError(false);
-      }}
-      onSave={onSave}
-      onCancel={() => {
-        setHasError(false);
-        setIsEditing(false);
-      }}
-      onClear={() => commitCoordinates(null)}
-    />
+    <div className="space-y-1.5 border-t border-[var(--sc-border-subtle)] pt-2">
+      <Button
+        ref={triggerRef}
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="min-h-touch gap-1.5"
+        aria-label={label}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? formId : undefined}
+        disabled={disabled}
+        onClick={isOpen ? editing.close : editing.open}
+      >
+        {heading}
+        <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size="sm" aria-hidden />
+      </Button>
+      <LocationCoordinatesReadout coordinates={location.coordinates} />
+      {editing.edit && (
+        <CoordinatesForm
+          id={formId}
+          label={label}
+          edit={editing.edit}
+          disabled={disabled}
+          onDraftChange={editing.changeDraft}
+          onSave={editing.save}
+          onClose={editing.close}
+          onDelete={editing.remove}
+        />
+      )}
+    </div>
   );
 };

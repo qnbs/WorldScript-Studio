@@ -56,6 +56,9 @@
   "worlds.title": "Heimsatlas",
   "worlds.uploadImage": "Hladdu upp mynd",
   "worlds.yourWorlds": "Heimir þínir",
+  "worlds.locations.coordinatesHeading": "Hnit",
+  "worlds.locations.latitude": "Breiddargráða",
+  "worlds.locations.longitude": "Lengdargráða",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "Brotalína: óstaðsettar, ótengdar, týndar, ógildar eða óljósar senur á milli áfangastaða.",
   "worlds.explorer.legendCluster": "Númerað merki: skarandi eða nálægir staðir við núverandi aðdrátt.",
   "worlds.explorer.selectPrompt": "Veldu stað eða merki til að skoða lýsingu, tengda tímalínuatburði og samsvarandi senur.",
-  "worlds.explorer.timelineHeading": "Tengdir tímalínuatburðir",
-  "worlds.explorer.coordinatesReadout": "Breidd {{lat}}°, Lengd {{lng}}°",
-  "worlds.locations.setCoordinates": "Setja hnit",
-  "worlds.locations.editCoordinates": "Breyta hnitum",
-  "worlds.locations.clearCoordinates": "Hreinsa hnit",
-  "worlds.locations.latitudeLabel": "Breiddargráða (-90 til 90)",
-  "worlds.locations.longitudeLabel": "Lengdargráða (-180 til 180)",
-  "worlds.locations.invalidCoordinatesError": "Sláðu inn gildar tölur fyrir breidd (-90 til 90) og lengd (-180 til 180).",
-  "worlds.locations.coordinatesOptionalHint": "Valfrjáls skálduð hnit fyrir 2D-kortið. Skildu eftir autt til að halda staðnum óstaðsettum."
+  "worlds.explorer.timelineHeading": "Tengdir tímalínuatburðir"
 }

@@ -378,12 +378,7 @@ const WorldLocationsTab: FC<{ world: World; hidden: boolean }> = React.memo(({ w
               className="min-h-[80px]"
               rows={3}
             />
-            <LocationCoordinatesEditor
-              world={world}
-              location={loc}
-              locationIndex={idx}
-              disabled={isBusy}
-            />
+            <LocationCoordinatesEditor location={loc} disabled={isBusy} />
             <LocationScenesList matches={matches} worldId={world.id} locationId={loc.id} />
           </div>
         );

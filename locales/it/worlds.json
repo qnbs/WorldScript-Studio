@@ -56,6 +56,9 @@
   "worlds.title": "Atlante dei mondi",
   "worlds.uploadImage": "Carica immagine",
   "worlds.yourWorlds": "I tuoi mondi",
+  "worlds.locations.coordinatesHeading": "Coordinate",
+  "worlds.locations.latitude": "Latitudine",
+  "worlds.locations.longitude": "Longitudine",
   "worlds.locations.scenesHeading": "Scene in questo luogo",
   "worlds.locations.scenesEmpty": "Nessuna scena è ancora assegnata a questo luogo.",
   "worlds.locations.openScene": "Apri nel manoscritto",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "Linea tratteggiata: scene non posizionate, non assegnate, mancanti, non valide o ambigue tra le tappe.",
   "worlds.explorer.legendCluster": "Badge numerato: luoghi sovrapposti o vicini allo zoom corrente.",
   "worlds.explorer.selectPrompt": "Seleziona un luogo o un indicatore per leggere la descrizione, gli eventi cronologici associati e le scene corrispondenti.",
-  "worlds.explorer.timelineHeading": "Eventi cronologici associati",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°",
-  "worlds.locations.setCoordinates": "Imposta coordinate",
-  "worlds.locations.editCoordinates": "Modifica coordinate",
-  "worlds.locations.clearCoordinates": "Cancella coordinate",
-  "worlds.locations.latitudeLabel": "Latitudine (-90 a 90)",
-  "worlds.locations.longitudeLabel": "Longitudine (-180 a 180)",
-  "worlds.locations.invalidCoordinatesError": "Inserisci numeri validi per latitudine (-90 a 90) e longitudine (-180 a 180).",
-  "worlds.locations.coordinatesOptionalHint": "Coordinate fittizie facoltative per l’atlante 2D. Lascia vuoto per mantenere il luogo non posizionato."
+  "worlds.explorer.timelineHeading": "Eventi cronologici associati"
 }

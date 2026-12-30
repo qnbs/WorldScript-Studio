@@ -56,6 +56,9 @@
   "worlds.heuristic.geography": "Outline the major regions, climates, and natural features of {{concept}}.",
   "worlds.heuristic.magicSystem": "Define the rules, costs, and limits of power in {{concept}}.",
   "worlds.heuristic.culture": "Describe the peoples, beliefs, and daily life shaped by {{concept}}.",
+  "worlds.locations.coordinatesHeading": "Coordinates",
+  "worlds.locations.latitude": "Latitude",
+  "worlds.locations.longitude": "Longitude",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,13 +102,5 @@
   "worlds.explorer.legendGap": "Dashed line: unplaced, unassigned, missing, invalid, or ambiguous scene(s) between placed stops.",
   "worlds.explorer.legendCluster": "Numbered badge: overlapping or nearby places at the current zoom.",
   "worlds.explorer.selectPrompt": "Select a place or marker to inspect its description, associated timeline facts, and matching scenes.",
-  "worlds.explorer.timelineHeading": "Associated timeline events",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lng {{lng}}°",
-  "worlds.locations.setCoordinates": "Set coordinates",
-  "worlds.locations.editCoordinates": "Edit coordinates",
-  "worlds.locations.clearCoordinates": "Clear coordinates",
-  "worlds.locations.latitudeLabel": "Latitude (-90 to 90)",
-  "worlds.locations.longitudeLabel": "Longitude (-180 to 180)",
-  "worlds.locations.invalidCoordinatesError": "Enter valid latitude (-90 to 90) and longitude (-180 to 180) numbers.",
-  "worlds.locations.coordinatesOptionalHint": "Optional fictional coordinates for the 2D atlas. Leave blank to keep this place unplaced."
+  "worlds.explorer.timelineHeading": "Associated timeline events"
 }
