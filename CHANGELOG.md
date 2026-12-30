@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Dependency security update (`ws`, `js-yaml`, `glob`):** Raised the overrides to `ws` 8.23.2, `js-yaml` 4.3.3 and `glob` 15.0.5, the first versions without `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-2xrw-5p2q-h55j` and `GHSA-ph72-6qx5-m2gq`. `ws` belongs to a library for Gemini, the other two only to development and build tools (PR #1601).
+
 - **Texts at full contrast:** Hints and descriptions in settings, templates, interviews and app notices are no longer faded below readable contrast, and delete buttons stay readable under the pointer. A test keeps faded text colors out (part of #1588) (PR #1600).
 
 - **One groundwork for 3D views:** The scene rehearsal gives its canvas setup, context loss and release to a shared part that the coming globe uses too, and its drawing follows a change of theme or accent at once (part of #1562) (PR #1598).
