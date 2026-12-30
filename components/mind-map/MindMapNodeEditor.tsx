@@ -244,7 +244,7 @@ export function MindMapNodeEditor() {
         <button
           type="button"
           onClick={handleDelete}
-          className="text-xs px-3 py-1.5 rounded-sc-sm bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:opacity-80"
+          className="text-xs px-3 py-1.5 rounded-sc-sm bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:underline"
         >
           {t('mindmap.deleteNode')}
         </button>

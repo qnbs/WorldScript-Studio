@@ -180,7 +180,7 @@ export const ApiKeySection: FC = () => {
           </svg>
           <div className="text-sm text-[var(--sc-warning-fg)]">
             <p className="font-medium mb-1">{t('settings.apiKey.securityTitle')}</p>
-            <ul className="list-disc list-inside space-y-1 text-[var(--sc-warning-fg)]/80">
+            <ul className="list-disc list-inside space-y-1">
               <li>{t('settings.apiKey.securityTip1')}</li>
               <li>{t('settings.apiKey.securityTip2')}</li>
               <li>{t('settings.apiKey.securityTip3')}</li>

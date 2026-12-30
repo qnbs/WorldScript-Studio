@@ -309,8 +309,7 @@ export const VoiceSettingsSection: FC = () => {
                     aria-valuetext={`${voice.speechRate.toFixed(1)}×`}
                   />
                   <p className="text-xs text-[var(--sc-text-muted)]">
-                    {voice.speechRate.toFixed(1)}×{' '}
-                    <span className="opacity-60">{t('settings.voice.speechRateHint')}</span>
+                    {voice.speechRate.toFixed(1)}× {t('settings.voice.speechRateHint')}
                   </p>
                 </div>
 
@@ -334,8 +333,7 @@ export const VoiceSettingsSection: FC = () => {
                     aria-valuetext={`${Math.round(voice.speechVolume * 100)}%`}
                   />
                   <p className="text-xs text-[var(--sc-text-muted)]">
-                    {Math.round(voice.speechVolume * 100)}%{' '}
-                    <span className="opacity-60">{t('settings.voice.speechVolumeHint')}</span>
+                    {Math.round(voice.speechVolume * 100)}% {t('settings.voice.speechVolumeHint')}
                   </p>
                 </div>
               </>
