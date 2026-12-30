@@ -26,7 +26,7 @@ function MessageBubble({
         }`}
       >
         <p
-          className={`mb-1 text-xs font-medium ${isUser ? 'text-[var(--sc-text-on-accent)]/70' : 'text-[var(--sc-text-muted)]'}`}
+          className={`mb-1 text-xs font-medium ${isUser ? 'text-[var(--sc-text-on-accent)]' : 'text-[var(--sc-text-muted)]'}`}
         >
           {label}
         </p>

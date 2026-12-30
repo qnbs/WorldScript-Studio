@@ -126,7 +126,7 @@ const RevisionItem: FC<{
           <button
             type="button"
             onClick={() => void handleDelete()}
-            className="text-xs px-2 py-1 rounded text-[var(--sc-danger-fg)] hover:text-[var(--sc-danger-fg)]/80"
+            className="text-xs px-2 py-1 rounded text-[var(--sc-danger-fg)] hover:bg-[var(--sc-danger-bg)]"
             aria-label={t('revisions.delete')}
           >
             <Icon name="close" size="sm" aria-hidden="true" />

@@ -165,9 +165,7 @@ const OllamaAccessNotice: FC<{ isDesktop: boolean; browserOllamaEnabled: boolean
         </div>
       )}
       {isDesktop && (
-        <p className="text-xs text-[var(--sc-success-fg)]/90">
-          {t('settings.ai.ollamaTauriBypass')}
-        </p>
+        <p className="text-xs text-[var(--sc-success-fg)]">{t('settings.ai.ollamaTauriBypass')}</p>
       )}
     </>
   );
