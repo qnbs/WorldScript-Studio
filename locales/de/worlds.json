@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "Nummerierte Markierung: überlappende oder nahe Orte bei aktuellem Zoom.",
   "worlds.explorer.selectPrompt": "Wähle einen Ort oder eine Markierung, um Beschreibung, verknüpfte Zeitlinien-Ereignisse und passende Szenen zu sehen.",
   "worlds.explorer.timelineHeading": "Verknüpfte Zeitlinien-Ereignisse",
-  "worlds.explorer.coordinatesReadout": "Breite {{lat}}°, Länge {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "Breite {{lat}}°, Länge {{lng}}°",
+  "worlds.locations.setCoordinates": "Koordinaten festlegen",
+  "worlds.locations.editCoordinates": "Koordinaten bearbeiten",
+  "worlds.locations.clearCoordinates": "Koordinaten löschen",
+  "worlds.locations.latitudeLabel": "Breite (-90 bis 90)",
+  "worlds.locations.longitudeLabel": "Länge (-180 bis 180)",
+  "worlds.locations.invalidCoordinatesError": "Gib gültige Zahlen für Breite (-90 bis 90) und Länge (-180 bis 180) ein.",
+  "worlds.locations.coordinatesOptionalHint": "Optionale fiktive Koordinaten für den 2D-Atlas. Leer lassen, um den Ort unplatziert zu halten."
 }

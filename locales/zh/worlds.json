@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "数字徽章：当前缩放下重叠或邻近的地点。",
   "worlds.explorer.selectPrompt": "选择一个地点或标记，查看其描述、关联时间线事件和对应场景。",
   "worlds.explorer.timelineHeading": "关联时间线事件",
-  "worlds.explorer.coordinatesReadout": "纬度 {{lat}}°，经度 {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "纬度 {{lat}}°，经度 {{lng}}°",
+  "worlds.locations.setCoordinates": "设置坐标",
+  "worlds.locations.editCoordinates": "编辑坐标",
+  "worlds.locations.clearCoordinates": "清除坐标",
+  "worlds.locations.latitudeLabel": "纬度（-90 至 90）",
+  "worlds.locations.longitudeLabel": "经度（-180 至 180）",
+  "worlds.locations.invalidCoordinatesError": "请输入有效的纬度（-90 至 90）和经度（-180 至 180）数值。",
+  "worlds.locations.coordinatesOptionalHint": "供 2D 图集使用的可选虚构坐标。留空则保持该地点未定位。"
 }

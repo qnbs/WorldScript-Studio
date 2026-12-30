@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "Метка с числом: совпадающие или близкие места при текущем масштабе.",
   "worlds.explorer.selectPrompt": "Выберите место или маркер, чтобы увидеть описание, связанные события хронологии и сцены.",
   "worlds.explorer.timelineHeading": "Связанные события хронологии",
-  "worlds.explorer.coordinatesReadout": "Шир. {{lat}}°, Долг. {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "Шир. {{lat}}°, Долг. {{lng}}°",
+  "worlds.locations.setCoordinates": "Задать координаты",
+  "worlds.locations.editCoordinates": "Изменить координаты",
+  "worlds.locations.clearCoordinates": "Очистить координаты",
+  "worlds.locations.latitudeLabel": "Широта (от -90 до 90)",
+  "worlds.locations.longitudeLabel": "Долгота (от -180 до 180)",
+  "worlds.locations.invalidCoordinatesError": "Введите корректные числа для широты (от -90 до 90) и долготы (от -180 до 180).",
+  "worlds.locations.coordinatesOptionalHint": "Необязательные вымышленные координаты для 2D-атласа. Оставьте пустыми, чтобы не размещать место."
 }

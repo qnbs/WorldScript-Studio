@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "Emblema numerado: lugares sobrepostos ou próximos no zoom atual.",
   "worlds.explorer.selectPrompt": "Selecione um lugar ou marcador para ver sua descrição, eventos da linha do tempo associados e cenas correspondentes.",
   "worlds.explorer.timelineHeading": "Eventos da linha do tempo associados",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°",
+  "worlds.locations.setCoordinates": "Definir coordenadas",
+  "worlds.locations.editCoordinates": "Editar coordenadas",
+  "worlds.locations.clearCoordinates": "Limpar coordenadas",
+  "worlds.locations.latitudeLabel": "Latitude (-90 a 90)",
+  "worlds.locations.longitudeLabel": "Longitude (-180 a 180)",
+  "worlds.locations.invalidCoordinatesError": "Informe valores válidos de latitude (-90 a 90) e longitude (-180 a 180).",
+  "worlds.locations.coordinatesOptionalHint": "Coordenadas fictícias opcionais para o atlas 2D. Deixe em branco para manter este lugar sem posição."
 }

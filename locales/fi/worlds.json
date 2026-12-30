@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "Numeroitu merkki: päällekkäiset tai lähekkäiset paikat nykyisellä zoomaustasolla.",
   "worlds.explorer.selectPrompt": "Valitse paikka tai merkki nähdäksesi kuvauksen, liitetyt aikajanan tapahtumat ja vastaavat kohtaukset.",
   "worlds.explorer.timelineHeading": "Liitetyt aikajanan tapahtumat",
-  "worlds.explorer.coordinatesReadout": "Lev {{lat}}°, Pit {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "Lev {{lat}}°, Pit {{lng}}°",
+  "worlds.locations.setCoordinates": "Aseta koordinaatit",
+  "worlds.locations.editCoordinates": "Muokkaa koordinaatteja",
+  "worlds.locations.clearCoordinates": "Tyhjennä koordinaatit",
+  "worlds.locations.latitudeLabel": "Leveysaste (-90 … 90)",
+  "worlds.locations.longitudeLabel": "Pituusaste (-180 … 180)",
+  "worlds.locations.invalidCoordinatesError": "Anna kelvolliset luvut leveysasteelle (-90 … 90) ja pituusasteelle (-180 … 180).",
+  "worlds.locations.coordinatesOptionalHint": "Valinnaiset kuvitteelliset koordinaatit 2D-kartastoon. Jätä tyhjäksi pitääksesi paikan sijoittamattomana."
 }

@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "숫자 배지: 현재 확대 수준에서 겹치거나 인접한 장소.",
   "worlds.explorer.selectPrompt": "장소나 마커를 선택해 설명, 연결된 연표 사건 및 해당 장면을 확인하세요.",
   "worlds.explorer.timelineHeading": "연결된 연표 사건",
-  "worlds.explorer.coordinatesReadout": "위도 {{lat}}°, 경도 {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "위도 {{lat}}°, 경도 {{lng}}°",
+  "worlds.locations.setCoordinates": "좌표 설정",
+  "worlds.locations.editCoordinates": "좌표 편집",
+  "worlds.locations.clearCoordinates": "좌표 지우기",
+  "worlds.locations.latitudeLabel": "위도 (-90 ~ 90)",
+  "worlds.locations.longitudeLabel": "경도 (-180 ~ 180)",
+  "worlds.locations.invalidCoordinatesError": "유효한 위도(-90 ~ 90)와 경도(-180 ~ 180) 숫자를 입력하세요.",
+  "worlds.locations.coordinatesOptionalHint": "2D 아틀라스용 선택적 가상 좌표입니다. 비워 두면 미배치 상태로 유지됩니다."
 }

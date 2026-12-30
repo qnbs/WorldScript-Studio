@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "Zenbakidun bereizgarria: uneko zoomean gainjarritako edo hurbileko lekuak.",
   "worlds.explorer.selectPrompt": "Hautatu leku edo markatzaile bat deskribapena, lotutako kronologia-gertaerak eta eszenak ikusteko.",
   "worlds.explorer.timelineHeading": "Lotutako kronologia-gertaerak",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°",
+  "worlds.locations.setCoordinates": "Koordenatuak ezarri",
+  "worlds.locations.editCoordinates": "Koordenatuak editatu",
+  "worlds.locations.clearCoordinates": "Koordenatuak garbitu",
+  "worlds.locations.latitudeLabel": "Latitudea (-90etik 90era)",
+  "worlds.locations.longitudeLabel": "Longitudea (-180tik 180ra)",
+  "worlds.locations.invalidCoordinatesError": "Sartu baliozko zenbakiak latituderako (-90etik 90era) eta longituderako (-180tik 180ra).",
+  "worlds.locations.coordinatesOptionalHint": "2D atlasarentzako aukerako koordenatu fikziozkoak. Utzi hutsik leku hau kokatu gabe mantentzeko."
 }

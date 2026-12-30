@@ -100,5 +100,12 @@
   "worlds.explorer.legendCluster": "نشان شماره‌دار: مکان‌های هم‌پوشان یا نزدیک در بزرگ‌نمایی فعلی.",
   "worlds.explorer.selectPrompt": "یک مکان یا نشانگر را انتخاب کنید تا توضیح، رویدادهای مرتبط خط زمانی و صحنه‌های منطبق را ببینید.",
   "worlds.explorer.timelineHeading": "رویدادهای مرتبط خط زمانی",
-  "worlds.explorer.coordinatesReadout": "عرض {{lat}}°، طول {{lng}}°"
+  "worlds.explorer.coordinatesReadout": "عرض {{lat}}°، طول {{lng}}°",
+  "worlds.locations.setCoordinates": "تنظیم مختصات",
+  "worlds.locations.editCoordinates": "ویرایش مختصات",
+  "worlds.locations.clearCoordinates": "پاک کردن مختصات",
+  "worlds.locations.latitudeLabel": "عرض جغرافیایی (-90 تا 90)",
+  "worlds.locations.longitudeLabel": "طول جغرافیایی (-180 تا 180)",
+  "worlds.locations.invalidCoordinatesError": "اعداد معتبر برای عرض (-90 تا 90) و طول (-180 تا 180) وارد کنید.",
+  "worlds.locations.coordinatesOptionalHint": "مختصات تخیلی اختیاری برای اطلس دوبعدی. برای بدون مختصات ماندن این مکان خالی بگذارید."
 }
