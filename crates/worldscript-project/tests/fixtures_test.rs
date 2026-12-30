@@ -121,9 +121,24 @@ fn coordinate_edge_cases_and_clear_round_trip_in_rust() {
     );
 
     let reloaded: StoryProject = serde_json::from_str(&serialized).expect("reload edges");
-    assert_eq!(reloaded.worlds[0].locations[0].coordinates, Some(Coordinates { lat: 0.0, lng: 0.0 }));
-    assert_eq!(reloaded.worlds[0].locations[1].coordinates, Some(Coordinates { lat: 90.0, lng: -180.0 }));
-    assert_eq!(reloaded.worlds[0].locations[2].coordinates, Some(Coordinates { lat: -90.0, lng: 180.0 }));
+    assert_eq!(
+        reloaded.worlds[0].locations[0].coordinates,
+        Some(Coordinates { lat: 0.0, lng: 0.0 })
+    );
+    assert_eq!(
+        reloaded.worlds[0].locations[1].coordinates,
+        Some(Coordinates {
+            lat: 90.0,
+            lng: -180.0
+        })
+    );
+    assert_eq!(
+        reloaded.worlds[0].locations[2].coordinates,
+        Some(Coordinates {
+            lat: -90.0,
+            lng: 180.0
+        })
+    );
     assert_eq!(reloaded.worlds[0].locations[3].coordinates, None);
 }
 
