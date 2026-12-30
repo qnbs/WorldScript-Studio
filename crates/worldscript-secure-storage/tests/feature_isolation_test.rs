@@ -13,6 +13,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const TRIAL: &str = "worldscript-encryption-trial";
 const CRATE: &str = "worldscript-secure-storage";
 const TEST_ONLY_FEATURES: [&str; 2] = ["test-support", "test-randomness"];
 const GATE: &str = "#[cfg(feature = \"test-support\")]";
@@ -71,6 +72,7 @@ impl File {
 
 /// One package of a `Cargo.lock`: its name and the names of the packages it depends on.
 struct Package {
+    local: bool,
     name: String,
     dependencies: Vec<String>,
 }
@@ -92,6 +94,7 @@ impl Package {
             .map(str::to_owned)
             .collect();
         Package {
+            local: !chunk.lines().any(|line| line.starts_with("source = ")),
             name: name.to_owned(),
             dependencies,
         }
@@ -129,6 +132,32 @@ impl Lockfile {
             .filter(|package| package.depends_on_the_crate())
             .map(|package| package.name.as_str())
             .collect()
+    }
+
+    fn has_one_local_package(&self, name: &str) -> bool {
+        let mut found = self.packages.iter().filter(|p| p.name == name);
+        found.next().is_some_and(|p| p.local) && found.next().is_none()
+    }
+
+    fn is_isolated(&self, core: bool) -> bool {
+        if self.consumes_trial() {
+            return false;
+        }
+        let consumers = self.dependents_of_the_crate();
+        if core {
+            return consumers == [TRIAL]
+                && self.has_one_local_package(TRIAL)
+                && self.has_one_local_package(CRATE);
+        }
+        consumers.is_empty()
+            && !self.lists_the_crate()
+            && !self.packages.iter().any(|p| p.name == TRIAL)
+    }
+
+    fn consumes_trial(&self) -> bool {
+        self.packages
+            .iter()
+            .any(|p| p.dependencies.iter().any(|dep| dep == TRIAL))
     }
 
     fn lists_the_crate(&self) -> bool {
@@ -176,28 +205,46 @@ fn only_the_isolated_core_trial_depends_on_secure_storage() {
     if !root.join("src-tauri").exists() {
         return;
     }
-    let trial = "worldscript-encryption-trial";
     let paths = lockfiles_of_the_repository();
     let workspace = root.join("crates/Cargo.lock");
     let desktop = root.join("src-tauri/Cargo.lock");
     assert!(paths.contains(&workspace) && paths.contains(&desktop));
     for path in paths {
         let lock = Lockfile::read(&path);
-        if path == workspace {
-            assert_eq!(lock.dependents_of_the_crate(), [trial]);
-        } else {
-            assert!(!lock.lists_the_crate(), "{}", path.display());
-            assert!(
-                lock.dependents_of_the_crate().is_empty(),
-                "{}",
-                path.display()
-            );
-            assert!(!lock.packages.iter().any(|p| p.name == trial));
-        }
-        assert!(!lock
-            .packages
-            .iter()
-            .any(|p| p.dependencies.iter().any(|dep| dep == trial)));
+        assert!(lock.is_isolated(path == workspace), "{}", path.display());
+    }
+}
+
+#[test]
+fn the_exception_cannot_admit_an_app_or_another_core_consumer() {
+    let trial = r#"
+[[package]]
+name = "worldscript-encryption-trial"
+dependencies = ["worldscript-secure-storage"]
+
+[[package]]
+name = "worldscript-secure-storage"
+"#;
+    assert!(Lockfile::parse(trial).is_isolated(true));
+    assert!(!Lockfile::parse(trial).is_isolated(false));
+    for name in [CRATE, TRIAL] {
+        let consumer = format!(
+            r#"
+[[package]]
+name = "unexpected"
+dependencies = ["{name} 0.1.0"]
+"#
+        );
+        assert!(!Lockfile::parse(&format!("{trial}{consumer}")).is_isolated(true));
+    }
+    for name in [CRATE, TRIAL] {
+        let local = format!("name = \"{name}\"");
+        let external = trial.replace(&local, &format!("{local}\nsource = \"registry+external\""));
+        assert!(!Lockfile::parse(&external).is_isolated(true));
+        let duplicate = format!("{trial}\n[[package]]\n{local}\n");
+        assert!(!Lockfile::parse(&duplicate).is_isolated(true));
+        let missing = trial.replace(&local, "name = \"unrelated\"");
+        assert!(!Lockfile::parse(&missing).is_isolated(true));
     }
 }
 

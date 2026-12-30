@@ -6,7 +6,7 @@ mod common;
 
 use common::{decrypted_files, readable_files, TempDir};
 use worldscript_encryption_trial::{
-    free_space, Conversion, EncryptedFolder, Form, Prepared, TrialRoot,
+    free_space, Conversion, EncryptedFolder, Form, Prepared, TrialKey, TrialRoot,
 };
 use worldscript_secure_storage::secure_store::{PlatformSecretStore, SecretStore};
 
@@ -50,5 +50,26 @@ fn the_whole_way_with_the_real_key_store() {
     for used in [&first, &fresh] {
         used.delete(&format!("folder-{folder_id}"))
             .expect("tidied up");
+    }
+}
+
+#[test]
+#[ignore = "uses the key store of the operating system"]
+fn recover_and_reopen_in_separate_test_services() {
+    let prepared = Prepared::new().unwrap();
+    let typed = prepared.recovery_key().in_groups();
+    let keys = prepared.confirm(&typed).unwrap();
+    let id = keys.folder_id();
+    let path = "images/cover";
+    let bytes = keys.key().seal(path, 1, b"test").unwrap();
+    let recovered = keys.package().recover(id, &typed).unwrap();
+    for (name, source) in [("keys-first", &keys), ("keys-fresh", &recovered)] {
+        let store = store(name);
+        source.save(&store).expect("store and check");
+        let result = TrialKey::load(&store, id).and_then(|key| key.open(path, 1, &bytes));
+        store
+            .delete(&format!("folder-{id}"))
+            .expect("test entry removed");
+        assert!(result.is_ok_and(|v| v == b"test"));
     }
 }

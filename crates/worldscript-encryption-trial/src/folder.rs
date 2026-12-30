@@ -9,19 +9,21 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use worldscript_secure_storage::secure_store::SecretStore;
-use worldscript_secure_storage::{
-    open, parse_envelope, seal, Key, RecordClass, RecordContext, RecordMeta, SealTarget,
-};
+use worldscript_secure_storage::{parse_envelope, RecordClass};
 
 use crate::disk;
 use crate::error::TrialError;
-use crate::keys::{Confirmed, FileKey, KeyPackage, RecoveryKey, FIRST};
-use crate::root::{Form, TrialRoot, FOLDERS};
+use crate::keys::{check_schema, Confirmed, FileKey, KeyPackage};
+use crate::records::{class_of, Binding, TrialKey, FOLDERS};
+use crate::root::{Form, TrialRoot};
 
 const INDEX_FILE: &str = "index.wsr";
 const RECOVERY_FILE: &str = "recovery.wsrp";
 const WRAPPED_KEY_FILE: &str = "file-key.wsr";
 const INDEX_ID: &str = "reduced/v1/index";
+/// How an encrypted record and the recovery package begin.
+const RECORD_START: &[u8] = b"WSR1";
+const RECOVERY_START: &[u8] = b"WSRP";
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,52 +40,36 @@ struct Index {
 pub struct EncryptedFolder {
     _writer: std::rc::Rc<fs::File>,
     dir: PathBuf,
-    folder_id: String,
-    key: Key,
+    key: TrialKey,
     index: Index,
 }
 
 /// One encrypted file: its name on disk, and what the encryption binds it to.
 struct Record<'a> {
     name: String,
-    class: RecordClass,
-    id: &'a str,
+    binding: Binding<'a>,
 }
 
 impl Record<'static> {
     fn index() -> Self {
         Record {
             name: INDEX_FILE.to_owned(),
-            class: RecordClass::ProjectMetadata,
-            id: INDEX_ID,
+            binding: Binding {
+                class: RecordClass::ProjectMetadata,
+                id: INDEX_ID,
+            },
         }
     }
 }
 
 impl<'a> Record<'a> {
-    fn file(number: u64, class: RecordClass, path: &'a str) -> Self {
-        Record {
+    /// `None` for a path outside the three folders.
+    fn file(number: u64, path: &'a str) -> Option<Self> {
+        Some(Record {
             name: format!("{number}.wsr"),
-            class,
-            id: path,
-        }
+            binding: Binding::of_file(path)?,
+        })
     }
-}
-
-/// Which kind of record a file is; a path outside the three folders is none.
-fn class_of(path: &str) -> Option<RecordClass> {
-    const CLASSES: [RecordClass; 3] = [
-        RecordClass::Project,
-        RecordClass::Snapshot,
-        RecordClass::Image,
-    ];
-    let (folder, rest) = path.split_once('/')?;
-    let plain = |part: &str| !part.is_empty() && part != "." && part != "..";
-    if !rest.split('/').all(plain) || rest.contains('\\') {
-        return None;
-    }
-    let at = FOLDERS.iter().position(|known| *known == folder)?;
-    Some(CLASSES[at])
 }
 
 fn damaged(what: &str) -> TrialError {
@@ -106,19 +92,17 @@ impl EncryptedFolder {
         typed: &str,
     ) -> Result<Self, TrialError> {
         let folder_id = current(root)?;
-        let recovery_key = RecoveryKey::parse(typed)?;
-        let key = read_package(&root.encrypted_dir(&folder_id))?.open(&recovery_key, &folder_id)?;
-        let folder = Self::with_key(root, folder_id, &key)?;
-        key.save(store, &folder.folder_id)?;
+        let keys = read_package(&root.encrypted_dir(&folder_id))?.recover(&folder_id, typed)?;
+        let folder = Self::with_key(root, folder_id, &keys.file_key)?;
+        keys.save(store)?;
         Ok(folder)
     }
 
     fn with_key(root: &TrialRoot, folder_id: String, key: &FileKey) -> Result<Self, TrialError> {
         let mut folder = EncryptedFolder {
             dir: root.encrypted_dir(&folder_id),
-            folder_id,
             _writer: root.writer()?,
-            key: key.cipher_key(),
+            key: TrialKey::new(folder_id, key.cipher_key()),
             index: Index::default(),
         };
         folder.index = folder.read_index()?;
@@ -130,13 +114,12 @@ impl EncryptedFolder {
         let dir = root.encrypted_dir(&keys.folder_id);
         fs::create_dir(&dir)?;
         disk::sync_parent(&dir)?;
-        disk::create(&dir.join(RECOVERY_FILE), &keys.package.recovery)?;
-        disk::create(&dir.join(WRAPPED_KEY_FILE), &keys.package.wrapped_key)?;
+        disk::create(&dir.join(RECOVERY_FILE), &keys.package().recovery)?;
+        disk::create(&dir.join(WRAPPED_KEY_FILE), &keys.package().wrapped_key)?;
         Ok(EncryptedFolder {
             dir,
-            folder_id: keys.folder_id.clone(),
             _writer: root.writer()?,
-            key: keys.file_key.cipher_key(),
+            key: keys.key(),
             index: Index::default(),
         })
     }
@@ -156,8 +139,8 @@ impl EncryptedFolder {
     pub fn read(&self, path: &str) -> Result<Vec<u8>, TrialError> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         let number = self.index.files.get(path).ok_or_else(missing)?;
-        let class = class_of(path).ok_or_else(|| damaged(path))?;
-        self.unseal(&Record::file(*number, class, path), Some(*number))
+        let record = Record::file(*number, path).ok_or_else(|| damaged(path))?;
+        self.unseal(&record, Some(*number))
     }
 
     fn read_index(&self) -> Result<Index, TrialError> {
@@ -194,14 +177,14 @@ impl EncryptedFolder {
     }
 
     pub(crate) fn write_content(&mut self, path: &str, content: &[u8]) -> Result<(), TrialError> {
-        let class = class_of(path).ok_or_else(|| TrialError::NotARegularFile(path.to_owned()))?;
         let mut number = self.index.next;
         // An interrupted save can leave an uncommitted record. Never reuse or overwrite it.
         while disk::exists(&self.dir.join(format!("{number}.wsr")))? {
             number = number.checked_add(1).ok_or_else(|| damaged(INDEX_FILE))?;
         }
         let generation = number.checked_add(1).ok_or_else(|| damaged(INDEX_FILE))?;
-        let record = Record::file(number, class, path);
+        let record = Record::file(number, path)
+            .ok_or_else(|| TrialError::NotARegularFile(path.to_owned()))?;
         let sealed = self.seal(&record, content, generation)?;
         disk::create(&self.dir.join(record.name), &sealed)?;
         self.index.next = generation;
@@ -235,7 +218,7 @@ impl EncryptedFolder {
             disk::require_layout(dir, &plain)?;
         }
         for (&number, path) in &self.index.records {
-            let record = Record::file(number, class_of(path).ok_or(TrialError::NotTestData)?, path);
+            let record = Record::file(number, path).ok_or(TrialError::NotTestData)?;
             let bytes = self.unseal(&record, Some(number))?;
             sealed.push(record.name);
             if let Some(dir) = readable.filter(|_| number < self.index.original_end) {
@@ -254,39 +237,32 @@ impl EncryptedFolder {
         Ok(disk::replace(&path, &sealed)?)
     }
 
-    fn context<'a>(&'a self, record: &Record<'a>) -> RecordContext<'a> {
-        RecordContext {
-            record_class: record.class,
-            logical_record_id: record.id,
-            project_id: Some(&self.folder_id),
-        }
-    }
-
     fn seal(
         &self,
         record: &Record<'_>,
         content: &[u8],
         generation: u64,
     ) -> Result<Vec<u8>, TrialError> {
-        let target = SealTarget {
-            context: self.context(record),
-            meta: RecordMeta {
-                record_generation: generation,
-                ..FIRST
-            },
-        };
-        seal(&self.key, &target, content)
-            .map_err(|error| TrialError::Io(io::Error::other(format!("{error:?}"))))
+        self.key.seal_as(record.binding, generation, content)
     }
 
     fn unseal(&self, record: &Record<'_>, number: Option<u64>) -> Result<Vec<u8>, TrialError> {
         let bytes = read_own(&self.dir.join(&record.name))?;
-        let envelope = parse_envelope(&bytes).map_err(|_| damaged(record.id))?;
-        crate::keys::check_schema(&envelope)?;
-        if number.is_some_and(|n| n.checked_add(1) != Some(envelope.header().record_generation)) {
-            return Err(damaged(record.id));
-        }
-        open(&self.key, &self.context(record), &envelope).map_err(|_| damaged(record.id))
+        // The number of a file is given once, so it also says which generation belongs under it.
+        let generation = match number {
+            Some(number) => Some(
+                number
+                    .checked_add(1)
+                    .ok_or_else(|| damaged(record.binding.id))?,
+            ),
+            None => None,
+        };
+        self.key
+            .open_as(record.binding, generation, &bytes)
+            .map_err(|error| match error {
+                TrialError::NewerFormat => error,
+                _ => damaged(record.binding.id),
+            })
     }
 }
 
@@ -319,7 +295,7 @@ fn next_generation(path: &Path) -> Result<u64, TrialError> {
     }
     let bytes = read_own(path)?;
     let envelope = parse_envelope(&bytes).map_err(|_| damaged(&path.to_string_lossy()))?;
-    crate::keys::check_schema(&envelope)?;
+    check_schema(&envelope)?;
     Ok(envelope.header().record_generation.saturating_add(1))
 }
 
@@ -345,20 +321,23 @@ pub(crate) fn remove_incomplete(dir: &Path) -> Result<(), TrialError> {
     Ok(fs::remove_dir(dir)?)
 }
 
+/// Ours by its name and its first bytes. The process may have ended while the file was written, so it
+/// may stop anywhere, also before the first byte.
 fn check_staged_file(name: &str, bytes: &[u8]) -> Result<(), TrialError> {
-    if name == RECOVERY_FILE {
-        return if bytes.starts_with(b"WSRP") {
-            Ok(())
-        } else {
-            Err(TrialError::NotTestData)
-        };
-    }
     let numbered = name
         .strip_suffix(".wsr")
-        .and_then(|n| n.parse::<u64>().ok());
-    if !matches!(name, INDEX_FILE | WRAPPED_KEY_FILE | "index.part") && numbered.is_none() {
+        .is_some_and(|n| n.parse::<u64>().is_ok());
+    let start = match name {
+        RECOVERY_FILE => RECOVERY_START,
+        INDEX_FILE | WRAPPED_KEY_FILE | "index.part" => RECORD_START,
+        _ if numbered => RECORD_START,
+        _ => return Err(TrialError::NotTestData),
+    };
+    if !bytes.starts_with(start) && !start.starts_with(bytes) {
         return Err(TrialError::NotTestData);
     }
-    let envelope = parse_envelope(bytes).map_err(|_| damaged(name))?;
-    crate::keys::check_schema(&envelope)
+    match parse_envelope(bytes) {
+        Ok(envelope) => check_schema(&envelope),
+        Err(_) => Ok(()),
+    }
 }

@@ -17,7 +17,7 @@ import { Spinner } from './ui/Spinner';
 // and rendering is split into ManuscriptMobileLayout / ManuscriptDesktopLayout (responsive show/hide).
 const ManuscriptViewUI: FC = () => {
   const dispatch = useAppDispatch();
-  const { project, t } = useManuscriptViewContext();
+  const { project, t, activeSection, onNavigate } = useManuscriptViewContext();
   const enableBinder = useAppSelector(selectEnableBinderResearch);
   const layout = useManuscriptLayout();
   // QNBS-v3: `md` breakpoint (768px) — render one layout at a time so only one ManuscriptEditor mounts.
@@ -43,6 +43,17 @@ const ManuscriptViewUI: FC = () => {
               projectActions.addManuscriptSection({ title: t('outline.result.newSectionTitle') }),
             ),
         }}
+      />
+    );
+  }
+
+  // QNBS-v3: without a unique chapter even the navigator's edit and delete commands would address an arbitrary copy.
+  if (activeSection === undefined) {
+    return (
+      <EmptyState
+        title={t('manuscript.unaddressable.title')}
+        description={t('manuscript.unaddressable.description')}
+        primaryAction={{ label: t('sidebar.dashboard'), onClick: () => onNavigate('dashboard') }}
       />
     );
   }

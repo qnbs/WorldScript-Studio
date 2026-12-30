@@ -142,7 +142,7 @@ export default React.memo(function LoraOnboarding({ onDismiss }: { onDismiss: ()
         <p className="text-sm font-medium text-[var(--sc-success-fg)]">
           {t('lora.onboarding.privacyPromise')}
         </p>
-        <p className="mt-0.5 text-xs text-[var(--sc-success-fg)]/80">
+        <p className="mt-0.5 text-xs text-[var(--sc-success-fg)]">
           {t('lora.onboarding.privacyDetail')}
         </p>
       </div>

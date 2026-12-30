@@ -41,12 +41,8 @@ const WAIVER_EXPIRY = '2027-04-30T00:00:00Z';
 // GHSA-c6wh-w8c3-cv3g (glob) left it on 2026-12-21: the advisory's range was narrowed to >=14.0.0 <14.0.6, and no locked copy is in it.
 // GHSA-mrhx-c7xc-m3w5 (zod 3) left it on 2026-12-23 with the Codecov bundle plugin (#1163).
 // The four glob and minimatch advisories left it on 2026-12-23: overrides moved every affected copy to a fixed major (#1163).
-const REQUALIFIED_WAIVER_IDS = [
-  'RUSTSEC-2026-0370',
-  'RUSTSEC-2026-0371',
-  'RUSTSEC-2026-0372',
-  'RUSTSEC-2026-0543',
-];
+// RUSTSEC-2026-0370/-0371/-0372 left it on 2026-12-27: Core dropped keyring/zbus and Tauri Linux D-Bus plugins moved to zbus >= 6.9.0 (#1571).
+const REQUALIFIED_WAIVER_IDS = ['RUSTSEC-2026-0543'];
 
 // Active `ignoreUntil` values of one [[IgnoredVulns]] block. OSV reads only uncommented keys, so a commented-out line must not satisfy the expiry check.
 // The waiver file uses single-line strings only. A multi-line string (""" or ''') could hide a key-like line or an escaped delimiter, so the guard fails closed instead of parsing TOML string escapes.
@@ -142,7 +138,7 @@ const overriddenAdvisories: Array<
     name: 'minimatch',
     introduced: '7.0.0',
     fixed: '11.0.1',
-    override: ['minimatch@>=7', '>=11.0.8 <12'],
+    override: ['minimatch@>=7', '>=11.0.25 <12'],
     affectedSamples: ['7.0.0', '9.0.9', '10.2.6', '11.0.0'],
     unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1'],
   },
@@ -151,9 +147,18 @@ const overriddenAdvisories: Array<
     name: 'minimatch',
     introduced: '7.4.0',
     fixed: '11.0.8',
-    override: ['minimatch@>=7', '>=11.0.8 <12'],
+    override: ['minimatch@>=7', '>=11.0.25 <12'],
     affectedSamples: ['7.4.0', '9.0.9', '10.2.6', '11.0.7'],
     unaffectedSamples: ['3.1.5', '5.1.9', '7.3.0', '11.0.8'],
+  },
+  {
+    id: 'GHSA-p9q2-3w37-w9wr',
+    name: 'minimatch',
+    introduced: '11.0.0',
+    fixed: '11.0.25',
+    override: ['minimatch@>=7', '>=11.0.25 <12'],
+    affectedSamples: ['11.0.0', '11.0.13', '11.0.24'],
+    unaffectedSamples: ['3.1.5', '5.1.9', '11.0.25'],
   },
   {
     id: 'GHSA-mrhx-c7xc-m3w5',
@@ -374,5 +379,29 @@ describe('OSV npm dependency floors', () => {
       key.startsWith('react-dom@'),
     );
     expect(reactDom?.[1].dependencies?.['react']).toBeDefined();
+  });
+
+  it('keeps vulnerable zbus (<6.9.0) and retired zbus 4/5 sub-crates out of both Rust lockfiles (#1571)', () => {
+    const extractCrateVersions = (cargoLock: string, crateName: string): string[] => {
+      const normalized = cargoLock.replace(/\r\n/g, '\n');
+      const pattern = new RegExp(`^name = "${crateName}"\\nversion = "([^"]+)"`, 'gm');
+      return [...normalized.matchAll(pattern)].map((match) => match[1] ?? '');
+    };
+    const coreLock = readFileSync(resolve(projectRoot, 'crates/Cargo.lock'), 'utf8');
+    const tauriLock = readFileSync(resolve(projectRoot, 'src-tauri/Cargo.lock'), 'utf8');
+
+    for (const retired of ['zbus', 'zvariant', 'zbus_names', 'zvariant_derive']) {
+      expect(extractCrateVersions(coreLock, retired), `crates/Cargo.lock ${retired}`).toEqual([]);
+    }
+    for (const retired of ['zvariant', 'zbus_names', 'zvariant_derive']) {
+      expect(extractCrateVersions(tauriLock, retired), `src-tauri/Cargo.lock ${retired}`).toEqual(
+        [],
+      );
+    }
+    const tauriZbus = extractCrateVersions(tauriLock, 'zbus');
+    expect(tauriZbus.length).toBeGreaterThan(0);
+    for (const version of tauriZbus) {
+      expect(compareNumericVersionTriples(version, '6.9.0')).toBeGreaterThanOrEqual(0);
+    }
   });
 });

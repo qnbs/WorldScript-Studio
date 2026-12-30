@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { rewriteDeployBase } from '../../scripts/deploy-base-patch.mjs';
+import { filterModulePreloadDependencies } from '../../vite.config';
 
 interface ManifestIcon {
   src: string;
@@ -190,5 +191,28 @@ describe('PWA manifest declares only what the product honours', () => {
       expect(handler.action?.startsWith(manifest.scope)).toBe(true);
       expect(Object.keys(handler.accept ?? {}).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Optional 3D rehearsal chunk precache and modulePreload policy (#1561)', () => {
+  it('excludes Rolldown webgl2StageRenderer and scene-rehearsal-3d chunks from default PWA precache while keeping 2D offline', () => {
+    const viteConfig = readFileSync('vite.config.ts', 'utf8');
+    const ignoresBlock = viteConfig.slice(viteConfig.indexOf('globIgnores'));
+    const ignores = ignoresBlock.slice(0, ignoresBlock.indexOf(']'));
+    expect(ignores).toContain("'**/scene-rehearsal-3d*'");
+    expect(ignores).toContain("'**/webgl2StageRenderer*'");
+    expect(ignores).toContain("'**/webgl2Canvas*'");
+    expect(ignores).not.toContain('SceneRehearsalModal');
+  });
+
+  it('prevents speculative modulePreload of lazy 2D/3D scene rehearsal chunks', () => {
+    const filtered = filterModulePreloadDependencies('assets/ManuscriptView-abc.js', [
+      'assets/index-123.js',
+      'assets/SceneRehearsalModal-BQkCd_Jt.js',
+      'assets/webgl2StageRenderer-D7bb1C9A.js',
+      'assets/scene-rehearsal-3d-xyz.js',
+      'assets/webgl2Canvas-abc.js',
+    ]);
+    expect(filtered).toEqual(['assets/index-123.js']);
   });
 });

@@ -1,8 +1,9 @@
 //! Small file operations that must survive the process ending at any moment.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::TrialError;
 
@@ -10,19 +11,25 @@ const UNFINISHED: &str = "part";
 
 /// Writes `bytes` to `path` so that afterwards either the old or the new content is there, never a
 /// part of it, and the new content is on the disk.
+///
+/// The caller holds the folder alone, so new content already lying there is what a process that
+/// ended while writing left behind. It never counted, and it must not block every later save.
 pub(crate) fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    stage(path, bytes)?;
+    let staged = path.with_extension(UNFINISHED);
+    remove_if_there(&staged)?;
+    create(&staged, bytes)?;
     promote(path)
 }
 
-/// The first half of [`replace`]: the new content lies next to `path`, which is unchanged.
-pub(crate) fn stage(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create_new(path.with_extension(UNFINISHED))?;
-    file.write_all(bytes)?;
-    file.sync_all()
+/// Removes one file. A folder of that name is an error, and a link is removed, not followed.
+pub(crate) fn remove_if_there(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
-/// The second half of [`replace`].
+/// The second half of [`replace`]: the new content takes its place.
 pub(crate) fn promote(path: &Path) -> io::Result<()> {
     fs::rename(path.with_extension(UNFINISHED), path)?;
     sync_parent(path)
@@ -127,36 +134,34 @@ pub fn free_space(dir: &Path) -> io::Result<u64> {
 
 /// Destructive operations admit only the exact file and directory set, including empty directories.
 pub(crate) fn require_layout(dir: &Path, expected: &[String]) -> Result<(), TrialError> {
-    let mut entries = layout_paths(dir, expected)?;
-    if !is_dir(dir)? {
-        return Err(TrialError::NotTestData);
+    if is_dir(dir)? && entries_below(dir)? == layout_paths(dir, expected)? {
+        Ok(())
+    } else {
+        Err(TrialError::NotTestData)
     }
+}
+
+/// Every file and folder below `dir`. A link or a device is refused, not followed.
+fn entries_below(dir: &Path) -> Result<BTreeSet<PathBuf>, TrialError> {
+    let mut found = BTreeSet::new();
     let mut pending = vec![dir.to_owned()];
     while let Some(parent) = pending.pop() {
         for entry in fs::read_dir(parent)? {
-            let item = entry?;
-            let ty = item.file_type()?;
-            if !entries.remove(&item.path()) || ty.is_symlink() {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                pending.push(entry.path());
+            } else if !kind.is_file() {
                 return Err(TrialError::NotTestData);
             }
-            if ty.is_dir() {
-                pending.push(item.path());
-            } else if !ty.is_file() {
-                return Err(TrialError::NotTestData);
-            }
+            found.insert(entry.path());
         }
     }
-    if !entries.is_empty() {
-        return Err(TrialError::NotTestData);
-    }
-    Ok(())
+    Ok(found)
 }
 
-fn layout_paths(
-    dir: &Path,
-    expected: &[String],
-) -> Result<std::collections::BTreeSet<std::path::PathBuf>, TrialError> {
-    let mut entries = std::collections::BTreeSet::new();
+fn layout_paths(dir: &Path, expected: &[String]) -> Result<BTreeSet<PathBuf>, TrialError> {
+    let mut entries = BTreeSet::new();
     for file in expected {
         let mut path = Path::new(file);
         while !path.as_os_str().is_empty() {

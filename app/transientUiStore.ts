@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import type { HeuristicFinding } from '../services/copilot/heuristicEngine';
 
+export interface PendingManuscriptTarget {
+  sectionId: string;
+  projectIdentity: string | null;
+}
+
 interface TransientUiState {
   isCommandPaletteOpen: boolean;
   inspectorPanelWidth: number;
@@ -31,7 +36,8 @@ interface TransientUiState {
   setCopilotInsightStatus: (status: 'idle' | 'running') => void;
   // QNBS-v3: Phase 2 — shared active section so InlineAnnotationLayer + apply flow can access it
   activeSectionId: string | null;
-  setActiveSectionId: (id: string | null) => void;
+  activeSectionProjectIdentity: string | null;
+  setActiveSectionId: (id: string | null, projectIdentity?: string | null) => void;
   // QNBS-v3: CodeAnt — badge click must force-expand the InsightSection; a bool in the store
   // bridges InlineAnnotationLayer (setter) and InsightSection (consumer/reset) without prop-drilling.
   copilotInsightExpanded: boolean;
@@ -43,6 +49,9 @@ interface TransientUiState {
   // from the preview's "Export" button, without coupling the two views or a URL query param.
   exportInitialFormat: string | null;
   setExportInitialFormat: (format: string | null) => void;
+  // QNBS-v3: cross-view hand-off to a specific manuscript scene, fenced by project identity so project switches discard stale jumps.
+  pendingManuscriptTarget: PendingManuscriptTarget | null;
+  setPendingManuscriptTarget: (target: PendingManuscriptTarget | null) => void;
 }
 
 export const useTransientUiStore = create<TransientUiState>((set) => ({
@@ -69,11 +78,15 @@ export const useTransientUiStore = create<TransientUiState>((set) => ({
   setCopilotHeuristicsOnly: (value) => set({ copilotHeuristicsOnly: value }),
   setCopilotInsightStatus: (status) => set({ copilotInsightStatus: status }),
   activeSectionId: null,
-  setActiveSectionId: (id) => set({ activeSectionId: id }),
+  activeSectionProjectIdentity: null,
+  setActiveSectionId: (id, projectIdentity = null) =>
+    set({ activeSectionId: id, activeSectionProjectIdentity: projectIdentity }),
   copilotInsightExpanded: false,
   setCopilotInsightExpanded: (value) => set({ copilotInsightExpanded: value }),
   copilotDraftMessage: null,
   setCopilotDraftMessage: (msg) => set({ copilotDraftMessage: msg }),
   exportInitialFormat: null,
   setExportInitialFormat: (format) => set({ exportInitialFormat: format }),
+  pendingManuscriptTarget: null,
+  setPendingManuscriptTarget: (target) => set({ pendingManuscriptTarget: target }),
 }));

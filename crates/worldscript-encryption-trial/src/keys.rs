@@ -112,7 +112,10 @@ impl FileKey {
 
     /// Puts the key into the key store and reads it back: a store that forgets is noticed now.
     pub(crate) fn save(&self, store: &impl SecretStore, folder_id: &str) -> Result<(), TrialError> {
-        store.set(&Self::account(folder_id), self.0.as_slice())?;
+        let account = Self::account(folder_id);
+        if store.get(&account)?.is_none() {
+            store.set(&account, self.0.as_slice())?;
+        }
         self.verify_store(store, folder_id)
     }
 
@@ -121,24 +124,42 @@ impl FileKey {
         store: &impl SecretStore,
         folder_id: &str,
     ) -> Result<(), TrialError> {
-        if Self::load(store, folder_id)?.0 == self.0 {
-            Ok(())
-        } else {
-            Err(TrialError::KeyMissing)
-        }
+        let stored = Self::load(store, folder_id)?;
+        let probe = self.test_record(folder_id)?;
+        stored
+            .check_record(folder_id, &probe)
+            .map_err(|_| TrialError::KeyMissing)
     }
 
     pub(crate) fn forget(store: &impl SecretStore, folder_id: &str) -> Result<(), TrialError> {
         Ok(store.delete(&Self::account(folder_id))?)
+    }
+
+    fn test_record(&self, id: &str) -> Result<Vec<u8>, TrialError> {
+        let target = SealTarget {
+            context: test_context(id),
+            meta: FIRST,
+        };
+        Ok(seal(&self.cipher_key(), &target, TEST_RECORD)?)
+    }
+
+    fn check_record(&self, id: &str, bytes: &[u8]) -> Result<(), TrialError> {
+        let envelope = parse_envelope(bytes)?;
+        check_schema(&envelope)?;
+        let record = open(&self.cipher_key(), &test_context(id), &envelope)?;
+        if record != TEST_RECORD {
+            return Err(TrialError::Damaged("test record".to_owned()));
+        }
+        Ok(())
     }
 }
 
 /// What lies next to the data: the `WSRP` package the recovery key opens, and the file key encrypted
 /// with the secret inside it.
 #[derive(Clone)]
-pub(crate) struct KeyPackage {
-    pub(crate) recovery: Vec<u8>,
-    pub(crate) wrapped_key: Vec<u8>,
+pub struct KeyPackage {
+    pub recovery: Vec<u8>,
+    pub wrapped_key: Vec<u8>,
 }
 
 fn wrapped_key_context(folder_id: &str) -> RecordContext<'_> {
@@ -182,8 +203,7 @@ impl KeyPackage {
         };
         Ok(KeyPackage {
             recovery: wrap_recovery(&recovery_key.0, &material, folder_id)?,
-            wrapped_key: seal(&material_key(&material), &target, file_key.0.as_slice())
-                .map_err(|_| TrialError::NoRandomness)?,
+            wrapped_key: seal(&material_key(&material), &target, file_key.0.as_slice())?,
         })
     }
 
@@ -198,8 +218,11 @@ impl KeyPackage {
         if opened.source_installation_scope_id.as_str() != folder_id {
             return Err(damaged());
         }
-        let envelope = parse_envelope(&self.wrapped_key).map_err(|_| damaged())?;
+        let envelope = parse_envelope(&self.wrapped_key)?;
         check_schema(&envelope)?;
+        if envelope.header().record_generation != FIRST.record_generation {
+            return Err(damaged());
+        }
         let key = open(
             &material_key(&opened.material),
             &wrapped_key_context(folder_id),
@@ -231,12 +254,7 @@ impl Prepared {
         let file_key = FileKey(random()?);
         let recovery_key = RecoveryKey::generate()?;
         let package = KeyPackage::new(&recovery_key, &file_key, &folder_id)?;
-        let target = SealTarget {
-            context: test_context(folder_id.as_str()),
-            meta: FIRST,
-        };
-        let test_record = seal(&file_key.cipher_key(), &target, TEST_RECORD)
-            .map_err(|_| TrialError::NoRandomness)?;
+        let test_record = file_key.test_record(folder_id.as_str())?;
         Ok(Prepared {
             folder_id,
             recovery_key,
@@ -252,21 +270,10 @@ impl Prepared {
     /// Proves that the writer has the recovery key: what they typed opens the copy of the file key,
     /// and that key opens a test record. Only the result can start a conversion.
     pub fn confirm(&self, typed: &str) -> Result<Confirmed, TrialError> {
-        let recovery_key = RecoveryKey::parse(typed)?;
         let id = self.folder_id.as_str();
-        let file_key = self.package.open(&recovery_key, id)?;
-        let opened = parse_envelope(&self.test_record)
-            .and_then(|envelope| open(&file_key.cipher_key(), &test_context(id), &envelope));
-        if opened.is_ok_and(|record| record == TEST_RECORD) {
-            Ok(Confirmed {
-                folder_id: id.to_owned(),
-                recovery_key,
-                package: self.package.clone(),
-                file_key,
-            })
-        } else {
-            Err(TrialError::WrongRecoveryKey)
-        }
+        let confirmed = self.package.recover(id, typed)?;
+        confirmed.file_key.check_record(id, &self.test_record)?;
+        Ok(confirmed)
     }
 }
 
@@ -274,6 +281,43 @@ impl Prepared {
 pub struct Confirmed {
     pub(crate) folder_id: String,
     pub(crate) recovery_key: RecoveryKey,
-    pub(crate) package: KeyPackage,
+    package: KeyPackage,
     pub(crate) file_key: FileKey,
+}
+
+impl Confirmed {
+    pub fn folder_id(&self) -> &str {
+        &self.folder_id
+    }
+
+    pub fn package(&self) -> &KeyPackage {
+        &self.package
+    }
+
+    pub fn key(&self) -> crate::TrialKey {
+        crate::TrialKey::new(self.folder_id.clone(), self.file_key.cipher_key())
+    }
+
+    /// Refuse to replace an unexpected entry, even when it has the right length.
+    pub fn save(&self, store: &impl SecretStore) -> Result<(), TrialError> {
+        self.file_key.save(store, self.folder_id())
+    }
+
+    pub fn verify_store(&self, store: &impl SecretStore) -> Result<(), TrialError> {
+        self.file_key.verify_store(store, self.folder_id())
+    }
+}
+
+impl KeyPackage {
+    /// Recover in memory. A caller must check the recovered records before saving to a new store.
+    pub fn recover(&self, folder_id: &str, typed: &str) -> Result<Confirmed, TrialError> {
+        let recovery_key = RecoveryKey::parse(typed)?;
+        let file_key = self.open(&recovery_key, folder_id)?;
+        Ok(Confirmed {
+            folder_id: folder_id.to_owned(),
+            recovery_key,
+            package: self.clone(),
+            file_key,
+        })
+    }
 }

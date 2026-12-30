@@ -7,9 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!-- release-candidate: v1.29.13 -->
+- **Texts at full contrast:** Hints and descriptions in settings, templates, interviews and app notices are no longer faded below readable contrast, and delete buttons stay readable under the pointer. A test keeps faded text colors out (part of #1588) (PR #1600).
 
-- **Encrypted test project (R-15, reduced), first step:** a new Rust crate encrypts a project with test data, closes it, opens it again and gets it back with the recovery key, also when the process is ended at any step. The app does not use it yet, and it refuses real projects. No change to the app (PR #1556).
+- **One groundwork for 3D views:** The scene rehearsal gives its canvas setup, context loss and release to a shared part that the coming globe uses too, and its drawing follows a change of theme or accent at once (part of #1562) (PR #1598).
+
+- **The colors of the atlas:** The app has a new look: ink at night, white sheets on a tinted table by day, brown ink on paper in sepia, with stronger lines in high contrast. Menu icons use one color. The manuscript page stays exactly as it was, and an own accent color or custom CSS keeps working. Names on character and world cards are now easy to read in every theme (part of #1583) (PR #1594).
+
+- **Coordinates in your language:** The place list of a world and the atlas show where a place lies with the words, digits and decimal sign of the app language, and with up to six decimals instead of two. Places without a position say so, and unusable old values stay untouched (part of #1562) (PR #1596).
+
+- **Dependency security update (`GHSA-p9q2-3w37-w9wr`):** Raised the `minimatch@>=7` override in `pnpm-workspace.yaml` to `>=11.0.25 <12` (with scoped `minimumReleaseAgeExclude` entries for `minimatch@11.0.25` and `@isaacs/nonrecursive-glob-match@1.1.13`) and updated `pnpm-lock.yaml` so `🔒 Security Audit` stays clear of known OSV advisories (refs #1571) (PR #1590).
+
+- **Fictional Atlas & Scene Routes explorer:** Writers can now open a lazy-loaded, offline-ready place list and flat 2D atlas directly from the World Atlas to filter locations and manuscript-order scene routes by world, character, and scene range, inspect overlapping clusters, associated timeline events, gaps, unplaced or invalid coordinates (kept untouched), and `±180°` date-line crossings, and jump straight to any scene in the manuscript (part of #1562, refs #1559) (PR #1579).
+
+- **Rust D-Bus security update (`RUSTSEC-2026-0740`):** Updated `zbus` from `6.9.0` to `6.11.0` in `src-tauri/Cargo.lock` so the desktop dependency lockfile stays free of known OSV advisories (refs #1571) (PR #1580).
+
+- **Exclude optional 3D rehearsal chunk from default PWA precache:** Updated `vite.config.ts` `globIgnores` and `modulePreload.resolveDependencies` to match Vite 8 / Rolldown's `webgl2StageRenderer-*.js` chunk filename so the optional 3D renderer stays out of default offline precache while the 2D rehearsal plan remains available offline (part of #1561, refs #1559) (PR #1578).
+
+- **Scene rehearsal toggle in Advanced Editor and required E2E coverage:** Writers can now disable Scene Rehearsal in Settings → Advanced Editor (enabled by default, without affecting existing projects or manuscript content), and the required Playwright suite now covers zero-byte writing isolation, 2D/3D rehearsal, non-WebGL2 fallback, and disabling the feature (part of #1561, refs #1559) (PR #1577).
+
+- **On-demand 3D scene rehearsal view and renderer ADR:** Scene Rehearsal now includes a lazy-loaded WebGL2 3D perspective stage (zero bytes on the writing path or default PWA precache) with camera presets (perspective, overhead, front, corner), frame-all and keyboard/pointer orbit, deterministic GPU disposal, and automatic fallback to the 2D plan when WebGL2 or the optional 3D chunk is unavailable; the Three.js vs custom WebGL2 qualification is documented in ADR 0023 (part of #1561, refs #1559) (PR #1576).
+
+- **Temporary 2D scene rehearsal stage:** Writers can now open a temporary 2D staging plan directly from Manuscript Chapter Details to position cast members and simple room obstacles (table, chair, door, pillar), rotate facing directions, undo or reset changes, and return to their exact editor cursor and scroll position without altering the manuscript (part of #1561, refs #1559) (PR #1575).
+
+- **Clearer message when no chapter has a unique ID:** When an imported manuscript has only missing or duplicate chapter IDs, the manuscript view now explains in all 20 languages why editing is paused, confirms that the text stays unchanged, and directs the writer to the Dashboard to export a backup or import a fixed copy (part of #1559, refs #1560, refs #1484) (PR #1574).
+
+- **Safer jumps from the World Atlas:** If a chapter link becomes ambiguous while the editor opens, the manuscript keeps a uniquely identifiable chapter selected without moving focus to it. When no chapter can be identified safely, the editor stays closed and offers a return to the dashboard (refs #1560, part of #1559) (PR #1573).
+
+- **Open scenes directly from World Atlas locations:** Each place in the World Atlas Locations tab now lists its assigned scenes in manuscript order and opens the chosen scene directly in the manuscript editor after safely saving pending edits (part of #1560) (PR #1570).
+
+- **Rust D-Bus security update (`RUSTSEC-2026-0724`):** Removed `keyring` and `zbus 4.4.0` from Rust Core secure storage by wiring it directly to the existing native OS keystore crates (preserving Rust 1.77.2 MSRV), moved the Tauri desktop single-instance and notification plugins onto `zbus >= 6.9.0` via temporary scoped vendor patches, and retired the three old `zbus 4/5` OSV waivers (`RUSTSEC-2026-0370`, `-0371`, `-0372`) (part of #1571) (PR #1572).
+
+- **Clear assigned scene location on Plot Board:** Choosing "No linked location" on a scene card now removes its assigned place with full undo/redo support, while unrelated scene edits keep existing or stale location IDs untouched (part of #1560) (PR #1569).
+
+- **Scene location in manuscript details:** Assigning a place to a scene on the Plot Board now resolves that place and its owning world in the manuscript Details and Reference panels, without confusing location IDs with world IDs or hiding independent world links (part of #1560) (PR #1568).
+
+- **Desktop encryption trial** — The first isolated tests check recovery keys and encrypted test records. The app still has no access to the trial and existing projects are unchanged (part of #1520) (PR #1558).
+
+- **Release record for 1.29.13:** The [verification report](docs/RELEASE-V1.29.13-EVIDENCE.md) lists which downloads and upgrade paths were tested and where a manual restart was needed. No change to the app (PR #1557).
+
+- **Encrypted test project (R-15, reduced), first step:** a new Rust crate encrypts a project with test data, closes it, opens it again and gets it back with the recovery key, also when the process is ended at any step. The app does not use it yet, and it refuses real projects. It keeps every confirmed file and key: only one handle can write at a time, a save cut off by the end of the process blocks no later one, a lost state file removes nothing, and deleting checks first that nothing unknown is there. No change to the app (part of #1520) (PR #1556).
 
 ## [1.29.13] — 2026-12-26
 

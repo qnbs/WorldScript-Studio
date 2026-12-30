@@ -2,11 +2,7 @@ import type { FC } from 'react';
 import { useState } from 'react';
 import { analyticsPersistenceAllowedNow } from '../../app/analyticsGate';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import {
-  selectAllCharacters,
-  selectAllWorlds,
-  selectProjectData,
-} from '../../features/project/projectSelectors';
+import { selectAllCharacters, selectProjectData } from '../../features/project/projectSelectors';
 import { projectActions } from '../../features/project/projectSlice';
 import { selectCommentsBySection } from '../../features/sceneComments/sceneCommentsSlice';
 import { statusActions } from '../../features/status/statusSlice';
@@ -16,6 +12,7 @@ import type { StorySection } from '../../types';
 import { Icon } from '../ui/Icon';
 import { CommentsPanel } from './CommentsPanel';
 import { SceneRevisionPanel } from './SceneRevisionPanel';
+import { SceneWorldReferences } from './SceneWorldReferences';
 
 type Tab = 'characters' | 'world' | 'notes' | 'binder' | 'comments' | 'revisions';
 
@@ -75,40 +72,9 @@ const CharactersTab: FC<{ section: StorySection }> = ({ section }) => {
 
 // ── World Tab ─────────────────────────────────────────────────────────────────
 
-const WorldTab: FC<{ section: StorySection }> = ({ section }) => {
-  const { t } = useTranslation();
-  const worlds = useAppSelector(selectAllWorlds);
-  const linked = worlds.filter(
-    (w) => w.id === section.sceneLocationId || section.worldIds?.includes(w.id),
-  );
-
-  if (linked.length === 0) {
-    return (
-      <p className="text-sm text-[var(--sc-text-secondary)] text-center py-4">
-        {t('reference.world.empty')}
-      </p>
-    );
-  }
-
-  return (
-    <ul className="space-y-2 p-2">
-      {linked.map((w) => (
-        <li
-          key={w.id}
-          className="p-2 rounded-lg border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)]"
-        >
-          <p className="text-sm font-semibold text-[var(--sc-text-primary)]">{w.name}</p>
-          {w.description && (
-            <p className="text-xs text-[var(--sc-text-secondary)] mt-1 line-clamp-3">
-              {w.description.slice(0, 120)}
-              {w.description.length > 120 ? '…' : ''}
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-};
+const WorldTab: FC<{ section: StorySection }> = ({ section }) => (
+  <SceneWorldReferences section={section} showEmptyState />
+);
 
 // ── Notes Tab ─────────────────────────────────────────────────────────────────
 

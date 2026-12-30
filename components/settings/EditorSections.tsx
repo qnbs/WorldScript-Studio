@@ -239,6 +239,16 @@ export const AdvancedEditorSection: FC = () => {
                 })
               }
             />
+            <ToggleSwitch
+              label={t('manuscript.rehearsal.title')}
+              checked={advancedEditor.sceneRehearsal ?? true}
+              onChange={(v) =>
+                handleSettingChange('advancedEditor', {
+                  ...advancedEditor,
+                  sceneRehearsal: v,
+                })
+              }
+            />
           </div>
           <div className="border-t border-[var(--sc-border-subtle)] pt-4">
             <h3 className="text-lg font-semibold text-[var(--sc-text-primary)] mb-4">

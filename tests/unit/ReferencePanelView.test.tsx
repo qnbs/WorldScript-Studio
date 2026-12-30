@@ -29,26 +29,32 @@ const { mockDispatch, mockCharacters, mockWorlds, mockProjectData, mockComments 
 // Mocks
 // ---------------------------------------------------------------------------
 
-const MOCK_STATE = {
-  project: {
-    present: {
-      data: {
-        id: 'proj1',
-        characters: { ids: [], entities: {} },
-        worlds: { ids: [], entities: {} },
-        manuscript: [],
-        binderNodes: [],
+function createMockState(
+  worlds: { ids: string[]; entities: Record<string, unknown> } = { ids: [], entities: {} },
+) {
+  return {
+    project: {
+      present: {
+        data: {
+          id: 'proj1',
+          characters: { ids: [], entities: {} },
+          worlds,
+          manuscript: [],
+          binderNodes: [],
+        },
       },
     },
-  },
-  featureFlags: { enableDuckDbAnalytics: false },
-  sceneComments: { comments: { ids: [], entities: {} } },
-};
+    featureFlags: { enableDuckDbAnalytics: false },
+    sceneComments: { comments: { ids: [], entities: {} } },
+  };
+}
+
+let mockState = createMockState();
 
 vi.mock('../../app/hooks', () => ({
   useAppDispatch: vi.fn(() => mockDispatch),
   useAppSelector: vi.fn((selector: (s: import('../../app/store').RootState) => unknown) =>
-    selector(MOCK_STATE as unknown as import('../../app/store').RootState),
+    selector(mockState as unknown as import('../../app/store').RootState),
   ),
 }));
 
@@ -110,6 +116,7 @@ describe('ReferencePanelView', () => {
     mockWorlds.length = 0;
     mockComments.length = 0;
     mockProjectData['binderNodes'] = [];
+    mockState = createMockState();
   });
 
   it('renders the tab bar with all tabs', () => {
@@ -151,7 +158,17 @@ describe('ReferencePanelView', () => {
 
   it('shows world name when world is linked', async () => {
     const user = userEvent.setup();
-    mockWorlds.push({ id: 'world-1', name: 'Middle Earth', description: 'A vast world' });
+    const world = {
+      id: 'world-1',
+      name: 'Middle Earth',
+      description: 'A vast world',
+      locations: [],
+    };
+    mockWorlds.push(world);
+    mockState = createMockState({
+      ids: [world.id],
+      entities: { [world.id]: world },
+    });
     const section = { ...SECTION, worldIds: ['world-1'] };
     render(<ReferencePanelView section={section} />);
     await user.click(screen.getByRole('tab', { name: 'reference.tabs.world' }));

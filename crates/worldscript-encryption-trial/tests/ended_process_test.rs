@@ -134,3 +134,29 @@ fn regression_state_loss_immediately_after_switch_preserves_recovery() {
     let root = TrialRoot::open(&dir.0, &store).expect("reopen");
     assert!(EncryptedFolder::restore(&root, &store, &shown).is_ok());
 }
+
+/// The process can also end in the middle of a file. Every file of the unfinished copy is cut at the
+/// start, inside its first bytes and in the middle; the readable project opens all the same.
+#[test]
+fn a_file_cut_off_while_it_was_written_never_blocks_the_next_start() {
+    let dir = TempDir::with_test_data("cut-off");
+    let before = readable_files(&dir.0);
+    for part in 0..4 {
+        convert_and_kill_after(&dir.0, Step::Copied);
+        fs::remove_file(dir.0.with_extension("paper")).expect("collected");
+        let copy = names(&dir.0)
+            .into_iter()
+            .find(|name| name.starts_with("encrypted-"))
+            .expect("the unfinished copy");
+        for name in names(&dir.0.join(&copy)) {
+            let path = dir.0.join(&copy).join(name);
+            let bytes = fs::read(&path).expect("read");
+            let end = [0, 2, 9, bytes.len() / 2][part];
+            fs::write(&path, &bytes[..end]).expect("cut off");
+        }
+        let root = TrialRoot::open(&dir.0, &MemorySecretStore::new()).expect("opens");
+        assert_eq!(root.form().expect("form"), Form::Readable);
+        assert_eq!(readable_files(&dir.0), before);
+        assert!(!names(&dir.0).contains(&copy), "tidied up");
+    }
+}

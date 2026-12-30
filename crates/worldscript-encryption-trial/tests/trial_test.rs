@@ -152,9 +152,13 @@ fn a_missing_key_and_a_wrong_one_change_nothing() {
 
     let other = Prepared::new().expect("keys").recovery_key().in_groups();
     assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-missing");
-    for typed in [other.as_str(), "", "ABCD", "ÄÖÜ!"] {
-        let restored = EncryptedFolder::restore(&root, &empty, typed);
-        assert_eq!(code(restored), "wrong-recovery-key");
+    for (typed, answer) in [
+        (other.as_str(), "recovery-failed"),
+        ("", "wrong-recovery-key"),
+        ("ABCD", "wrong-recovery-key"),
+        ("ÄÖÜ!", "wrong-recovery-key"),
+    ] {
+        assert_eq!(code(EncryptedFolder::restore(&root, &empty, typed)), answer);
     }
     empty.set_unavailable(true);
     assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-store");
@@ -168,7 +172,7 @@ fn nothing_starts_before_the_recovery_key_was_typed_back() {
     let prepared = Prepared::new().expect("keys");
     let other = Prepared::new().expect("keys");
     let wrong = other.recovery_key().in_groups();
-    assert_eq!(code(prepared.confirm(&wrong)), "wrong-recovery-key");
+    assert_eq!(code(prepared.confirm(&wrong)), "recovery-failed");
     assert_eq!(code(prepared.confirm("")), "wrong-recovery-key");
     assert!(prepared
         .confirm(&prepared.recovery_key().in_groups())
@@ -639,5 +643,63 @@ mod regressions {
         fs::write(&path, &bytes).expect("future index");
         assert_eq!(code(EncryptedFolder::open(&root, &store)), "newer-format");
         assert!(fs::read(path).expect("preserved") == bytes);
+    }
+    #[test]
+    fn regression_a_save_cut_off_by_the_end_of_the_process_does_not_block_later_saves() {
+        let dir = TempDir::with_test_data("cut-save");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let copy = active_copy(&root);
+        // What is there when the process ends while the new list is written.
+        let list = fs::read(copy.join("index.wsr")).expect("list");
+        fs::write(copy.join("index.part"), &list[..list.len() / 2]).expect("cut off");
+        let mut folder = EncryptedFolder::open(&root, &store).expect("the old list counts");
+        folder.write("images/later", b"later").expect("saved");
+        drop(folder);
+        let folder = EncryptedFolder::open(&root, &store).expect("reopen");
+        assert!(folder.read("images/later").is_ok_and(|b| b == b"later"));
+        assert!(!copy.join("index.part").exists());
+    }
+
+    #[test]
+    fn regression_a_state_cut_off_while_staged_is_removed_only_when_nothing_was_built_on_it() {
+        let dir = TempDir::with_test_data("cut-state");
+        let store = MemorySecretStore::new();
+        let staged = dir.0.join("encryption-state.part");
+        for cut in ["", "{\"format\":"] {
+            fs::write(&staged, cut).expect("cut off");
+            let root = TrialRoot::open(&dir.0, &store).expect("opens");
+            assert_eq!(root.form().expect("form"), Form::Readable);
+            assert!(!staged.exists());
+        }
+        // With a copy beside it, nobody can say whether that copy counts.
+        let copy = dir.0.join("encrypted-unknown");
+        fs::create_dir(&copy).expect("copy");
+        fs::write(&staged, "").expect("cut off");
+        assert_eq!(code(TrialRoot::open(&dir.0, &store)), "damaged");
+        assert!(copy.is_dir() && staged.is_file());
+    }
+
+    #[test]
+    fn regression_an_unfinished_copy_with_a_foreign_file_is_kept() {
+        let dir = TempDir::with_test_data("foreign-in-copy");
+        let store = MemorySecretStore::new();
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let failed = convert(&root, &store, &confirmed(), |step| {
+            if step == Step::Compared {
+                fs::write(dir.0.join("images/late"), b"late").expect("stops the conversion");
+            }
+        });
+        assert_eq!(code(failed), "changed-meanwhile");
+        drop(root);
+        let copy = names(&dir.0)
+            .into_iter()
+            .find(|name| name.starts_with("encrypted-"))
+            .expect("copy");
+        let foreign = dir.0.join(copy).join("7000.wsr");
+        fs::write(&foreign, b"a letter").expect("foreign");
+        assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
+        assert!(fs::read(&foreign).is_ok_and(|bytes| bytes == b"a letter"));
     }
 }

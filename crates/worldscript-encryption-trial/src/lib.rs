@@ -17,11 +17,13 @@ mod disk;
 mod error;
 mod folder;
 mod keys;
+mod records;
 mod root;
 
 pub use convert::{Conversion, Step};
 pub use disk::free_space;
 pub use error::TrialError;
 pub use folder::EncryptedFolder;
-pub use keys::{Confirmed, Prepared, RecoveryKey};
-pub use root::{Form, TrialRoot, FOLDERS, TEST_PROJECT_PREFIX, WRITERS_LOCK_FILE};
+pub use keys::{Confirmed, KeyPackage, Prepared, RecoveryKey};
+pub use records::{TrialKey, FOLDERS};
+pub use root::{Form, TrialRoot, TEST_PROJECT_PREFIX, WRITERS_LOCK_FILE};

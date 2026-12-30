@@ -9,13 +9,12 @@ use serde::{Deserialize, Serialize};
 use worldscript_secure_storage::secure_store::SecretStore;
 use worldscript_secure_storage::InstallationScopeId;
 
-use crate::disk;
+use crate::disk::{self, remove_if_there};
 use crate::error::TrialError;
 use crate::folder::EncryptedFolder;
 use crate::keys::FileKey;
+use crate::records::FOLDERS;
 
-/// The folders of the app data that hold the writer's work.
-pub const FOLDERS: [&str; 3] = ["projects", "snapshots", "images"];
 /// Every project of a trial is named like this; any other name is refused.
 pub const TEST_PROJECT_PREFIX: &str = "encryption-trial-";
 /// The lock every version since 1.29.7 needs before it reads or writes
@@ -286,12 +285,11 @@ impl TrialRoot {
         for folder in FOLDERS {
             self.move_aside(folder_id, folder)?;
         }
-        remove_if_there(
-            &self
-                .dir
-                .join(WRITERS_LOCK_FILE)
-                .with_extension("lock-before"),
-        )
+        let before = self
+            .dir
+            .join(WRITERS_LOCK_FILE)
+            .with_extension("lock-before");
+        Ok(remove_if_there(&before)?)
     }
 
     pub(crate) fn move_aside(&self, folder_id: &str, folder: &str) -> Result<(), TrialError> {
@@ -316,13 +314,12 @@ impl TrialRoot {
     /// Before the switch only the unfinished copy, its key and the shut-out are ours to remove.
     fn remove_unfinished(&self, store: &impl SecretStore) -> Result<(), TrialError> {
         let staged = self.dir.join(STATE_FILE).with_extension("part");
-        let pending = if disk::exists(&staged)? {
-            Some(Self::state_id(&fs::read(&staged)?)?)
-        } else {
-            None
-        };
+        let pending = Self::staged_id(&staged)?;
         self.check_unfinished(pending.as_deref())?;
-        let Some(id) = pending else { return Ok(()) };
+        let Some(id) = pending else {
+            // At most the beginning of the staged state is there, and nothing was built on it yet.
+            return Ok(remove_if_there(&staged)?);
+        };
         let dir = self.encrypted_dir(&id);
         if disk::exists(&dir)? {
             crate::folder::remove_incomplete(&dir)?;
@@ -333,7 +330,19 @@ impl TrialRoot {
             fs::remove_dir(&lock)?;
         }
         remove_if_there(&lock.with_extension("lock-before"))?;
-        remove_if_there(&staged)
+        Ok(remove_if_there(&staged)?)
+    }
+
+    /// The folder an unfinished conversion was writing. A state cut off while it was written names none.
+    fn staged_id(staged: &Path) -> Result<Option<String>, TrialError> {
+        if !disk::exists(staged)? {
+            return Ok(None);
+        }
+        match Self::state_id(&fs::read(staged)?) {
+            Ok(id) => Ok(Some(id)),
+            Err(TrialError::Damaged(_)) => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     fn check_unfinished(&self, pending: Option<&str>) -> Result<(), TrialError> {
@@ -344,16 +353,19 @@ impl TrialRoot {
                 return Err(TrialError::Damaged(STATE_FILE.to_owned()));
             }
         }
-        // A promoted state consumes the staged name. Without that proof a missing state is ambiguous.
+        self.check_no_other_copy(pending)
+    }
+
+    /// A promoted state consumes the staged name. Without that proof a missing state is ambiguous.
+    fn check_no_other_copy(&self, pending: Option<&str>) -> Result<(), TrialError> {
         for entry in fs::read_dir(&self.dir)? {
             let entry = entry?;
             let name = entry.file_name();
             let name = name.to_str().ok_or(TrialError::NotTestData)?;
-            if name.starts_with(PLAIN_PREFIX)
-                || name
-                    .strip_prefix(ENCRYPTED_PREFIX)
-                    .is_some_and(|id| Some(id) != pending)
-            {
+            let other_copy = name
+                .strip_prefix(ENCRYPTED_PREFIX)
+                .is_some_and(|id| Some(id) != pending);
+            if other_copy || name.starts_with(PLAIN_PREFIX) {
                 return Err(TrialError::Damaged(STATE_FILE.to_owned()));
             }
         }
@@ -380,13 +392,6 @@ pub(crate) fn size_of(dir: &Path, files: &[String]) -> Result<u64, TrialError> {
     files.iter().try_fold(0u64, |sum, path| {
         Ok(sum.saturating_add(fs::metadata(dir.join(path))?.len()))
     })
-}
-
-fn remove_if_there(path: &Path) -> Result<(), TrialError> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
-        _ => Ok(()),
-    }
 }
 
 /// Holds an exclusive lock on `path` for as long as the returned file lives.

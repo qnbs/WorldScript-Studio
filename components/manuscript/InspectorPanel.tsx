@@ -1,6 +1,7 @@
-import { type FC, memo } from 'react';
+import { type FC, lazy, memo, Suspense, useCallback, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { useManuscriptViewContext } from '../../contexts/ManuscriptViewContext';
+import { getProjectTargetIdentity } from '../../features/project/projectIdentity';
 import { projectActions } from '../../features/project/projectSlice';
 import { partialStorySectionFromSnapshot } from '../../features/project/sectionRestoreHelpers';
 import {
@@ -14,8 +15,22 @@ import { DebouncedInput } from '../ui/DebouncedInput';
 import { DebouncedTextarea } from '../ui/DebouncedTextarea';
 import { AiHelpPanel } from './AiHelpPanel';
 import { PanelTabs } from './PanelTabs';
+import { SceneWorldReferences } from './SceneWorldReferences';
 
 const HEADING = 'text-sm font-semibold text-[var(--sc-text-primary)]';
+
+// QNBS-v3 (#1561): load scene rehearsal lazily on explicit request so the default writing path pays zero bytes.
+const LazySceneRehearsalModal = lazy(() =>
+  import('./SceneRehearsalModal').then((m) => ({ default: m.SceneRehearsalModal })),
+);
+
+interface SavedEditorCursor {
+  scrollTop: number;
+  scrollLeft: number;
+  selectionStart: number;
+  selectionEnd: number;
+  selectionDirection: 'forward' | 'backward' | 'none';
+}
 
 const Figures: FC = () => {
   const { t, language, activeSectionStats } = useManuscriptViewContext();
@@ -108,16 +123,86 @@ const EarlierVersions: FC<{ chapter: StorySection }> = ({ chapter }) => {
   );
 };
 
-/** What belongs to the open chapter: its figures and its earlier versions. */
+const SceneRehearsalAction: FC<{ chapter: StorySection }> = ({ chapter }) => {
+  const { t, editorRef } = useManuscriptViewContext();
+  const projectIdentity = useAppSelector((state) =>
+    getProjectTargetIdentity(state.project?.present),
+  );
+  const [isRehearsalOpen, setIsRehearsalOpen] = useState(false);
+  const savedCursorRef = useRef<SavedEditorCursor | null>(null);
+
+  const openRehearsal = useCallback(() => {
+    const editor = editorRef.current;
+    savedCursorRef.current = editor
+      ? {
+          scrollTop: editor.scrollTop,
+          scrollLeft: editor.scrollLeft,
+          selectionStart: editor.selectionStart,
+          selectionEnd: editor.selectionEnd,
+          selectionDirection: editor.selectionDirection ?? 'none',
+        }
+      : null;
+    setIsRehearsalOpen(true);
+  }, [editorRef]);
+
+  const closeRehearsal = useCallback(() => {
+    setIsRehearsalOpen(false);
+    const saved = savedCursorRef.current;
+    savedCursorRef.current = null;
+    if (!saved) return;
+    // QNBS-v3: restore focus, cursor, and scroll after Modal tears down its focus trap.
+    requestAnimationFrame(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus({ preventScroll: true });
+      editor.setSelectionRange(saved.selectionStart, saved.selectionEnd, saved.selectionDirection);
+      editor.scrollTop = saved.scrollTop;
+      editor.scrollLeft = saved.scrollLeft;
+    });
+  }, [editorRef]);
+
+  return (
+    <section className="border-t border-[var(--sc-border-subtle)] pt-5">
+      <Button variant="secondary" size="sm" className="min-h-touch w-full" onClick={openRehearsal}>
+        {t('manuscript.rehearsal.openButton')}
+      </Button>
+      {isRehearsalOpen && (
+        <Suspense fallback={null}>
+          <LazySceneRehearsalModal
+            isOpen={isRehearsalOpen}
+            onClose={closeRehearsal}
+            section={chapter}
+            projectIdentity={projectIdentity}
+          />
+        </Suspense>
+      )}
+    </section>
+  );
+};
+
+/** What belongs to the open chapter: its figures, linked place and earlier versions. */
 const ChapterDetails: FC = () => {
-  const { activeSection } = useManuscriptViewContext();
+  const { t, activeSection } = useManuscriptViewContext();
   // QNBS-v3 (#818): Settings → Advanced Editor → Writing Statistics shows or hides the figures.
   const showsFigures = useAppSelector(
     (state) => state.settings.advancedEditor?.writingStats ?? true,
   );
+  // QNBS-v3 (#1561): Settings → Advanced Editor → Scene rehearsal lets writers disable the entry without touching projects.
+  const showsRehearsal = useAppSelector(
+    (state) => state.settings.advancedEditor?.sceneRehearsal ?? true,
+  );
   return (
     <div className="space-y-5 p-4">
       {showsFigures && <Figures />}
+      {activeSection && (
+        <SceneWorldReferences
+          section={activeSection}
+          heading={t('sceneboard.timeline.locationLabel')}
+          worldsHeading={t('manuscript.location.linkedWorlds')}
+          className="space-y-3 border-t border-[var(--sc-border-subtle)] pt-5"
+        />
+      )}
+      {activeSection && showsRehearsal && <SceneRehearsalAction chapter={activeSection} />}
       {activeSection && <EarlierVersions chapter={activeSection} />}
     </div>
   );
