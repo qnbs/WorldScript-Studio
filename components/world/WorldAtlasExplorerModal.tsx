@@ -695,6 +695,32 @@ function resolveSelectedPlaces(
   return single ? [single] : [];
 }
 
+interface MapSection {
+  readonly worldId: string | null;
+  readonly viewport: ViewportState;
+}
+
+/**
+ * The world on the map and the visible section. The section is kept with its world: it means nothing
+ * in another one, so that one starts with the whole map, also when a filter switches the world.
+ */
+function useMapView(projection: AtlasProjection) {
+  const [chosenWorldId, showWorld] = useState<string | null>(null);
+  const [section, setSection] = useState<MapSection | null>(null);
+  const worldMap = useMemo(
+    () => buildWorldMap(projection, chosenWorldId),
+    [projection, chosenWorldId],
+  );
+  const worldId = worldMap?.worldId ?? null;
+  const viewport = section?.worldId === worldId ? section.viewport : DEFAULT_VIEWPORT;
+  const clusters = useMemo(
+    () => clusterPlacedLocations(worldMap?.places ?? [], viewport.zoom),
+    [worldMap, viewport.zoom],
+  );
+  const setViewport = (next: ViewportState) => setSection({ worldId, viewport: next });
+  return { worldMap, clusters, viewport, setViewport, showWorld, setSection };
+}
+
 function useExplorerSession() {
   const worlds = useAppSelector(selectAllWorlds);
   const characters = useAppSelector(selectAllCharacters);
@@ -708,37 +734,27 @@ function useExplorerSession() {
   const [scopedIdentity, setScopedIdentity] = useState<string | null>(projectIdentity);
   const [filter, setFilter] = useState<AtlasFilter>(DEFAULT_ATLAS_FILTER);
   const [mode, setMode] = useState<ExplorerMode>('list');
-  const [viewport, setViewport] = useState<ViewportState>(DEFAULT_VIEWPORT);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [activeClusterIds, setActiveClusterIds] = useState<readonly string[]>([]);
-  const [mapWorldId, setMapWorldId] = useState<string | null>(null);
+
+  const projection = useMemo(
+    () => buildAtlasProjection({ projectIdentity, worlds, manuscript, filter }),
+    [projectIdentity, worlds, manuscript, filter],
+  );
+  const { setSection, ...mapView } = useMapView(projection);
+  const { showWorld } = mapView;
 
   // QNBS-v3 (#1562): reset ephemeral selection/viewport on project identity change so reused IDs never leak state.
   useEffect(() => {
     if (scopedIdentity === projectIdentity) return;
     setScopedIdentity(projectIdentity);
     setFilter(DEFAULT_ATLAS_FILTER);
-    setViewport(DEFAULT_VIEWPORT);
+    setSection(null);
     setSelectedKey(null);
     setActiveClusterIds([]);
-    setMapWorldId(null);
-  }, [projectIdentity, scopedIdentity]);
+    showWorld(null);
+  }, [projectIdentity, scopedIdentity, setSection, showWorld]);
 
-  const projection = useMemo(
-    () => buildAtlasProjection({ projectIdentity, worlds, manuscript, filter }),
-    [projectIdentity, worlds, manuscript, filter],
-  );
-  const worldMap = useMemo(() => buildWorldMap(projection, mapWorldId), [projection, mapWorldId]);
-  // A section of one world means nothing in another, so a new world starts with the whole map.
-  const showWorld = (worldId: string) => {
-    if (worldId === worldMap?.worldId) return;
-    setMapWorldId(worldId);
-    setViewport(DEFAULT_VIEWPORT);
-  };
-  const clusters = useMemo(
-    () => clusterPlacedLocations(worldMap?.places ?? [], viewport.zoom),
-    [worldMap, viewport.zoom],
-  );
   const selectedPlaces = useMemo(
     () => resolveSelectedPlaces(activeClusterIds, selectedKey, projection.placesByKey),
     [activeClusterIds, projection.placesByKey, selectedKey],
@@ -751,15 +767,11 @@ function useExplorerSession() {
     setFilter,
     mode,
     setMode,
-    viewport,
-    setViewport,
+    ...mapView,
     selectedKey,
     setSelectedKey,
     setActiveClusterIds,
-    showWorld,
     projection,
-    worldMap,
-    clusters,
     selectedPlaces,
   };
 }
@@ -827,7 +839,7 @@ const ExplorerMap: FC<
         viewport={viewport}
         selectedKey={selectedKey}
         onSelectCluster={onSelectCluster}
-        onZoomChange={(zoom) => setViewport((prev) => ({ ...prev, zoom }))}
+        onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
         onZoomToSelection={() => {
           if (!selectedPoint) return;
           setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint });

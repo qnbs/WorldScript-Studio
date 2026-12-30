@@ -367,6 +367,25 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect((store.getState() as RootState).project).toBe(beforeProject);
   });
 
+  it('stays in the world of the chosen place when a filter goes away', async () => {
+    const user = userEvent.setup();
+    const { worlds, manuscript } = buildEdgeCaseFixture();
+    renderWorldViewWithProject(worlds, manuscript);
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, { timeout: 5000 });
+    await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
+    const mapWorld = () => screen.getByRole('combobox', { name: 'World on the map' });
+    await user.selectOptions(mapWorld(), 'w2');
+    await user.selectOptions(mapWorld(), 'w1');
+
+    // The filter leaves only the other world, and the writer chooses a place there.
+    const filter = screen.getByRole('combobox', { name: enWorlds['worlds.explorer.filterWorld'] });
+    await user.selectOptions(filter, 'w2');
+    await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
+    await user.selectOptions(filter, 'all');
+    expect(mapWorld()).toHaveValue('w2');
+  });
+
   it('works cleanly when a fantasy project has zero coordinates', async () => {
     const user = userEvent.setup();
     const fantasyWorld = makeWorld({
