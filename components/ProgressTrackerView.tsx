@@ -329,7 +329,7 @@ const ProgressTrackerInner: FC = () => {
               className={`px-4 py-3 min-h-[44px] rounded-lg text-sm font-semibold transition-colors ${
                 isSessionActive
                   ? 'bg-[var(--sc-danger-bg)] hover:bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)]'
-                  : 'bg-[var(--sc-accent)] hover:bg-[var(--sc-accent-hover)] text-[white]'
+                  : 'bg-[var(--sc-accent)] hover:bg-[var(--sc-accent-hover)] text-[var(--sc-text-on-accent)]'
               }`}
               aria-label={
                 isSessionActive ? t('progress.session.stop') : t('progress.session.start')
