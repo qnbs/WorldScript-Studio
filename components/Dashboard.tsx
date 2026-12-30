@@ -38,7 +38,7 @@ const StatCard: FC<{
     style={{ '--index': animationIndex } as React.CSSProperties}
   >
     {/* QNBS-v3 (Visual Maturity #D, DS-6): --sc-border-subtle replaces --glass-border — this chip has no blur/glass surface, just a border color, so it belongs in the same semantic border family as the rest of the app. */}
-    <div className="p-4 rounded-2xl mr-5 flex-shrink-0 border border-[var(--sc-border-subtle)] group-hover:scale-110 transition-transform duration-300 shadow-sm text-[var(--sc-accent)] bg-[var(--sc-accent-subtle)]">
+    <div className="p-4 rounded-2xl me-5 flex-shrink-0 border border-[var(--sc-border-subtle)] group-hover:scale-110 transition-transform duration-300 shadow-sm text-[var(--sc-accent)] bg-[var(--sc-accent-subtle)]">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         fill="none"

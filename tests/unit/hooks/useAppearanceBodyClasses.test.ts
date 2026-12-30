@@ -41,29 +41,17 @@ interface Props {
   page?: boolean;
 }
 
-function renderWith(
-  settings: TestSettings,
-  isPortalActive = false,
-  language: 'en' | 'de' | 'ar' = 'en',
-  enableRtlLayout = false,
-  isWritingPage = false,
-) {
+function renderWith(settings: TestSettings, others: Partial<Omit<Props, 's'>> = {}) {
+  const initialProps: Props = { s: settings, portal: false, lang: 'en', rtl: false, ...others };
   return renderHook(
-    ({ s, portal, lang, rtl, page = isWritingPage }: Props) =>
+    ({ s, portal, lang, rtl, page = others.page ?? false }: Props) =>
       useAppearanceBodyClasses({
         settings: s as unknown as Settings,
         screen: { currentView: page ? 'manuscript' : 'dashboard', isPortalActive: portal },
         language: lang,
         enableRtlLayout: rtl,
       }),
-    {
-      initialProps: {
-        s: settings,
-        portal: isPortalActive,
-        lang: language,
-        rtl: enableRtlLayout,
-      } as Props,
-    },
+    { initialProps },
   );
 }
 
@@ -177,12 +165,12 @@ describe('useAppearanceBodyClasses — presentation toggles', () => {
   });
 
   it('toggles portal-active from isPortalActive', () => {
-    renderWith(buildSettings(), true);
+    renderWith(buildSettings(), { portal: true });
     expect(document.body.classList.contains('portal-active')).toBe(true);
   });
 
   it('removes portal-active on unmount so a later mount never inherits stale decoration', () => {
-    const { unmount } = renderWith(buildSettings(), true);
+    const { unmount } = renderWith(buildSettings(), { portal: true });
     expect(document.body.classList.contains('portal-active')).toBe(true);
     unmount();
     expect(document.body.classList.contains('portal-active')).toBe(false);
@@ -262,19 +250,19 @@ describe('useAppearanceBodyClasses — accessibility', () => {
 
 describe('useAppearanceBodyClasses — locale', () => {
   it('sets lang and ltr dir for a non-RTL locale', () => {
-    renderWith(buildSettings(), false, 'en');
+    renderWith(buildSettings());
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
   });
 
   it('sets rtl dir for a genuinely RTL locale', () => {
-    renderWith(buildSettings(), false, 'ar');
+    renderWith(buildSettings(), { lang: 'ar' });
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
   });
 
   it('forces rtl when enableRtlLayout overrides a non-RTL locale', () => {
-    renderWith(buildSettings(), false, 'en', true);
+    renderWith(buildSettings(), { rtl: true });
     expect(document.documentElement.dir).toBe('rtl');
   });
 });
@@ -400,7 +388,7 @@ describe('useAppearanceBodyClasses — approved manuscript view', () => {
 
   it('keeps its own colors while it is open and gives them back on leaving', () => {
     const s = buildSettings({ theme: 'light' });
-    const { rerender } = renderWith(s, false, 'en', false, true);
+    const { rerender } = renderWith(s, { page: true });
     expect(document.body.classList.contains('writing-page')).toBe(true);
     expect(chromeColor()).toBe('#ffffff');
 
@@ -410,7 +398,7 @@ describe('useAppearanceBodyClasses — approved manuscript view', () => {
   });
 
   it('does not claim the welcome screen when the manuscript was the last view', () => {
-    renderWith(buildSettings({ theme: 'dark' }), true, 'en', false, true);
+    renderWith(buildSettings({ theme: 'dark' }), { portal: true, page: true });
     expect(document.body.classList.contains('writing-page')).toBe(false);
     expect(chromeColor()).toBe('#111322');
   });

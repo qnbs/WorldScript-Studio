@@ -33,12 +33,10 @@ export function useAppearanceBodyClasses(params: UseAppearanceBodyClassesParams)
   useMotorAndScreenReaderClasses(settings.accessibility);
   useColorBlindAttribute(settings.accessibility.colorBlindMode);
   useDocumentLocale(language, enableRtlLayout);
-  // Runs on every render of the caller, after the classes above are in place.
-  useEffect(syncThemeColorMeta);
 }
 
 // QNBS-v3 (#702): index.html ships one theme-color per prefers-color-scheme; the app's own theme can differ from the OS scheme, so every tag must carry it.
-// QNBS-v3 (#1583): read from the stylesheet, so a theme, a custom background, high contrast and the manuscript's own palette all reach the browser chrome without a second list of colors.
+// QNBS-v3 (#1583): read from the stylesheet, so a theme, a custom background, high contrast and the manuscript's own palette all reach the browser chrome without a second list of colors. Every effect that changes the base surface calls it, the last one with the final result.
 function syncThemeColorMeta(): void {
   const color = getComputedStyle(document.body).getPropertyValue('--sc-surface-base').trim();
   if (!color) return;
@@ -134,6 +132,7 @@ function useThemeCustomization(
 ): void {
   useEffect(() => {
     applyThemeCustomization(normalizeThemeCustomization(themeCustomization), highContrast);
+    syncThemeColorMeta();
   }, [themeCustomization, highContrast]);
 }
 
@@ -141,6 +140,7 @@ function useThemeCustomization(
 function useSepiaClass(appearancePreset: Settings['appearancePreset']): void {
   useEffect(() => {
     document.body.classList.toggle('appearance-sepia', appearancePreset === 'sepia');
+    syncThemeColorMeta();
   }, [appearancePreset]);
 }
 
@@ -148,6 +148,7 @@ function useSepiaClass(appearancePreset: Settings['appearancePreset']): void {
 function useWritingPageClass(isWritingPage: boolean): void {
   useLayoutEffect(() => {
     document.body.classList.toggle('writing-page', isWritingPage);
+    syncThemeColorMeta();
   }, [isWritingPage]);
 }
 
@@ -169,6 +170,7 @@ function useWritingSurfacePlainClass(writingSurfaceStyle: Settings['writingSurfa
 function useHighContrastClass(highContrast: boolean): void {
   useEffect(() => {
     document.body.classList.toggle('accessibility-high-contrast', highContrast);
+    syncThemeColorMeta();
   }, [highContrast]);
 }
 
