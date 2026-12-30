@@ -22,15 +22,12 @@ export const AtlasPins: FC<AtlasPinsProps> = ({ pins, selectedKey, onSelectClust
     <>
       {pins.map(({ cluster, leftPct, topPct }) => {
         const isSelected = cluster.places.some((p) => p.occurrenceKey === selectedKey);
-        const first = cluster.places[0];
-        const label =
-          cluster.places.length === 1 && first
-            ? `${first.location.name || t('manuscript.location.untitled')} (${first.worldName})`
-            : t('worlds.explorer.clusterLabel', { count: String(cluster.places.length) });
-        const pinText =
-          cluster.places.length > 1
-            ? String(cluster.places.length)
-            : first?.location.name.slice(0, 12) || '?';
+        const count = String(cluster.places.length);
+        const single = cluster.places.length === 1 ? cluster.places[0] : undefined;
+        const label = single
+          ? `${single.location.name || t('manuscript.location.untitled')} (${single.worldName})`
+          : t('worlds.explorer.clusterLabel', { count });
+        const pinText = single ? single.location.name.slice(0, 12) || '?' : count;
         return (
           <button
             key={cluster.id}

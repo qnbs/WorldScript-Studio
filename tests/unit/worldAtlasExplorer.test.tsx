@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 import { type RootState, setupStore } from '../../app/store';
 import { ToastProvider } from '../../components/ui/Toast';
 import { WorldView } from '../../components/WorldView';
-import { projectActions } from '../../features/project/projectSlice';
+import { importProjectThunk, projectActions } from '../../features/project/projectSlice';
 import {
   buildAtlasProjection,
   classifyLocationCoordinates,
@@ -33,9 +33,13 @@ vi.mock('../../hooks/useTranslation', () => ({
   }),
 }));
 
-vi.mock('../../app/persistedStateFlush', () => ({
+vi.mock('../../app/persistedStateFlush', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/persistedStateFlush')>()),
   flushPersistedState: vi.fn().mockResolvedValue(true),
 }));
+
+/** The window is loaded on demand, which takes a while on a busy machine. */
+const LAZY = { timeout: 15_000 };
 
 function makeWorld(partial: Partial<World> & { id: string; name: string }): World {
   return {
@@ -335,7 +339,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     const dialog = await screen.findByRole(
       'dialog',
       { name: /Fictional Atlas & Scene Routes/i },
-      { timeout: 5000 },
+      LAZY,
     );
     expect(dialog).toBeVisible();
 
@@ -372,7 +376,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     const { worlds, manuscript } = buildEdgeCaseFixture();
     renderWorldViewWithProject(worlds, manuscript);
     await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
-    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, { timeout: 5000 });
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
     await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
     const mapWorld = () => screen.getByRole('combobox', { name: 'World on the map' });
     await user.selectOptions(mapWorld(), 'w2');
@@ -384,6 +388,54 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
     await user.selectOptions(filter, 'all');
     expect(mapWorld()).toHaveValue('w2');
+  });
+
+  it('zooms, moves to the chosen place, and starts over in another project', async () => {
+    const user = userEvent.setup();
+    const single = makeWorld({
+      id: 'w-one',
+      name: 'Cloudreach',
+      locations: [
+        { id: 'l1', name: '', description: '', type: 'castle', coordinates: { lat: 45, lng: 90 } },
+        { id: 'l2', name: 'Mist Citadel', description: '', type: 'castle' },
+      ],
+    });
+    const { store } = renderWorldViewWithProject([single], []);
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
+    // One world needs no picker, and a story without a change of world no line about it.
+    expect(screen.queryByRole('combobox', { name: 'World on the map' })).toBeNull();
+    expect(screen.queryByText(/into another world/i)).toBeNull();
+
+    const map = within(screen.getByRole('region', { name: /Fictional planar atlas/i }));
+    const pin = () => map.getByRole('button', { name: /\(Cloudreach\)$/ });
+    const left = () => Number.parseFloat(pin().style.left);
+    const tool = (name: RegExp) => screen.getByRole('button', { name });
+    expect(pin()).toHaveTextContent('?');
+    expect(left()).toBe(75);
+    await user.click(tool(/^Zoom in$/i));
+    expect(left()).toBe(100);
+
+    // A place without a position is chosen, but the map has nothing to move to.
+    await user.click(tool(/Mist Citadel/));
+    expect(tool(/Zoom to selection/i)).toBeDisabled();
+    await user.click(tool(/Reset/i));
+    expect(left()).toBe(75);
+    await user.click(pin());
+    await user.click(tool(/Zoom to selection/i));
+    expect(left()).toBe(50);
+
+    const { data } = (store.getState() as RootState).project.present;
+    act(() => {
+      store.dispatch(
+        importProjectThunk.fulfilled({ ...data }, 'r1', new File([], 'other.json'), {
+          replacementCarrier: null,
+        }),
+      );
+    });
+    await waitFor(() => expect(left()).toBe(75));
+    expect(pin()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('works cleanly when a fantasy project has zero coordinates', async () => {
@@ -399,7 +451,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
-    await screen.findByRole('dialog', { name: /Fictional Atlas & Scene Routes/i });
+    await screen.findByRole('dialog', { name: /Fictional Atlas & Scene Routes/i }, LAZY);
     expect(screen.getByText(/Unplaced locations \(1\)/i)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));

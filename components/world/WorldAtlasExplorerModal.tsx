@@ -16,6 +16,7 @@ import type {
 import {
   type AtlasFilter,
   type AtlasPlace,
+  type AtlasProjection,
   buildAtlasProjection,
   clusterPlacedLocations,
   computePlanarLineGeometry,
@@ -200,11 +201,11 @@ const RouteLineOverlay: FC<{
 
 const AtlasZoomToolbar: FC<{
   zoom: number;
-  canZoomToSelection: boolean;
   onZoomChange: (nextZoom: number) => void;
-  onZoomToSelection: () => void;
+  /** Missing while no place on the map is chosen. */
+  onZoomToSelection: (() => void) | undefined;
   onResetViewport: () => void;
-}> = ({ zoom, canZoomToSelection, onZoomChange, onZoomToSelection, onResetViewport }) => {
+}> = ({ zoom, onZoomChange, onZoomToSelection, onResetViewport }) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -230,7 +231,7 @@ const AtlasZoomToolbar: FC<{
         size="sm"
         variant="secondary"
         className="min-h-touch"
-        disabled={!canZoomToSelection}
+        disabled={!onZoomToSelection}
         onClick={onZoomToSelection}
       >
         {t('worlds.explorer.zoomSelection')}
@@ -249,9 +250,8 @@ const FlatAtlasCanvas: FC<{
   selectedKey: string | null;
   onSelectCluster: (cluster: PlaceCluster) => void;
   onZoomChange: (nextZoom: number) => void;
-  onZoomToSelection: () => void;
+  onZoomToSelection: (() => void) | undefined;
   onResetViewport: () => void;
-  canZoomToSelection: boolean;
 }> = ({
   clusters,
   segments,
@@ -261,14 +261,12 @@ const FlatAtlasCanvas: FC<{
   onZoomChange,
   onZoomToSelection,
   onResetViewport,
-  canZoomToSelection,
 }) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <AtlasZoomToolbar
         zoom={viewport.zoom}
-        canZoomToSelection={canZoomToSelection}
         onZoomChange={onZoomChange}
         onZoomToSelection={onZoomToSelection}
         onResetViewport={onResetViewport}
@@ -840,12 +838,11 @@ const ExplorerMap: FC<
         selectedKey={selectedKey}
         onSelectCluster={onSelectCluster}
         onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
-        onZoomToSelection={() => {
-          if (!selectedPoint) return;
-          setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint });
-        }}
+        onZoomToSelection={
+          selectedPoint &&
+          (() => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint }))
+        }
         onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
-        canZoomToSelection={Boolean(selectedPoint)}
       />
       <MapLegend worldChanges={worldMap.worldChanges} />
     </div>
