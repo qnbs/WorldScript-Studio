@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { ActionCreators } from 'redux-undo';
@@ -14,6 +14,7 @@ import {
   readCoordinateEdit,
   withCoordinatesAt,
 } from '../../features/worldAtlas/locationCoordinates';
+import { useCoordinateWriter } from '../../hooks/useCoordinateWriter';
 import { LOCALE_CODES } from '../../i18n/locales';
 import enCommon from '../../locales/en/common.json';
 import enManuscript from '../../locales/en/manuscript.json';
@@ -184,7 +185,7 @@ describe('finding the place again before writing', () => {
     const renamed = { ...edited, name: 'A2' };
     const moved = { ...edited, coordinates: { lat: 2, lng: 1 } };
     expect(findCoordinateTarget([renamed], edited)).toEqual({ status: 'found', index: 0 });
-    expect(findCoordinateTarget([moved], edited)).toEqual({ status: 'changed', index: 0 });
+    expect(findCoordinateTarget([moved], edited)).toEqual({ status: 'changed', current: moved });
   });
 
   it('never picks a neighbor when an id repeats or is gone', () => {
@@ -350,6 +351,39 @@ describe('LocationCoordinatesEditor (#1562)', () => {
     expect(fields.lng).toHaveValue('3');
     await save(user);
     expect(locationsOf(store)).toStrictEqual([{ ...HARBOR, coordinates: { lat: 7, lng: 3 } }]);
+  });
+
+  it('says which place a button belongs to, also without a name', async () => {
+    const { user } = await openLocationsTab([{ ...HARBOR, name: '' }]);
+    const fields = await openEditor(user, enBundle['manuscript.location.untitled']);
+    expect(fields.lat).toHaveFocus();
+  });
+
+  it('shows the new position when a place moved before it was to be deleted', async () => {
+    const placed = { ...HARBOR, coordinates: { lat: 1, lng: 2 } };
+    const { user, store } = await openLocationsTab([placed]);
+    const fields = await openEditor(user);
+    const moved = [{ ...HARBOR, coordinates: { lat: 7, lng: 8 } }];
+    act(() => {
+      store.dispatch(projectActions.updateWorld({ id: 'w-1', changes: { locations: moved } }));
+    });
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(locationsOf(store)).toStrictEqual(moved);
+    expect(fields.lat).toHaveValue('7');
+  });
+
+  it('writes nothing while no world is open', () => {
+    const store = setupStore();
+    store.dispatch(projectActions.addWorld(makeWorld([HARBOR])));
+    const onWrite = vi.fn();
+    const { result } = renderHook(
+      () => useCoordinateWriter({ selectedWorld: null, onWrite, onWorldChange: vi.fn() }),
+      { wrapper: ({ children }) => <Provider store={store}>{children}</Provider> },
+    );
+    const { openCoordinates, writeCoordinates } = result.current;
+    expect(writeCoordinates(openCoordinates(HARBOR), { lat: 1, lng: 2 }).status).toBe('gone');
+    expect(onWrite).not.toHaveBeenCalled();
+    expect(locationsOf(store)).toStrictEqual([HARBOR]);
   });
 
   it('writes to no other place when the edited one is gone', async () => {

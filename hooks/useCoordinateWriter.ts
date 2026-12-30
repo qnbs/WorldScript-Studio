@@ -74,8 +74,7 @@ export function useCoordinateWriter(args: UseCoordinateWriterArgs) {
     onWrite();
     if (target.status === 'changed') {
       onWorldChange(world);
-      const current = world.locations[target.index];
-      return current ? { status: 'changed', current } : GONE;
+      return target;
     }
     const locations = withCoordinatesAt(world.locations, target.index, point);
     onWorldChange({ ...world, locations });

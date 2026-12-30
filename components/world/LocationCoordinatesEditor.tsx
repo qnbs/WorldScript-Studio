@@ -211,8 +211,8 @@ function useCoordinatesEdit(location: WorldLocation, onClosed: () => void) {
     const target = openCoordinates(location);
     setEdit({ target, opened: draft, draft, invalid: NO_ERRORS, refused: null });
   };
-  const changeDraft = (draft: CoordinateDraft) =>
-    setEdit((now) => now && { ...now, draft, invalid: NO_ERRORS });
+  const changeDraft = (state: EditState, draft: CoordinateDraft) =>
+    setEdit({ ...state, draft, invalid: NO_ERRORS });
 
   const finish = (state: EditState, result: CoordinateWriteResult) => {
     if (result.status === 'saved') return close();
@@ -226,20 +226,17 @@ function useCoordinatesEdit(location: WorldLocation, onClosed: () => void) {
       refused: 'changed',
     });
   };
-  const save = (): CoordinateAxis | null => {
-    if (!edit) return null;
-    const read = readCoordinateEdit(edit.target.location.coordinates, edit);
+  const save = (state: EditState): CoordinateAxis | null => {
+    const read = readCoordinateEdit(state.target.location.coordinates, state);
     if (read.kind === 'invalid') {
-      setEdit({ ...edit, invalid: read.fields });
+      setEdit({ ...state, invalid: read.fields });
       return read.fields.lat ? 'lat' : 'lng';
     }
     if (read.kind === 'unchanged') close();
-    else finish(edit, writeCoordinates(edit.target, read.point));
+    else finish(state, writeCoordinates(state.target, read.point));
     return null;
   };
-  const remove = () => {
-    if (edit) finish(edit, writeCoordinates(edit.target, null));
-  };
+  const remove = (state: EditState) => finish(state, writeCoordinates(state.target, null));
 
   return { edit, open, close, changeDraft, save, remove };
 }
@@ -258,7 +255,8 @@ export const LocationCoordinatesEditor: FC<LocationCoordinatesEditorProps> = ({
   const formId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const editing = useCoordinatesEdit(location, () => triggerRef.current?.focus());
-  const isOpen = editing.edit !== null;
+  const { edit } = editing;
+  const isOpen = edit !== null;
   const heading = t('worlds.locations.coordinatesHeading');
   // Starts with the visible word, so voice control and screen readers find the same button.
   const label = `${heading}: ${location.name || t('manuscript.location.untitled')}`;
@@ -281,16 +279,16 @@ export const LocationCoordinatesEditor: FC<LocationCoordinatesEditorProps> = ({
         <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size="sm" aria-hidden />
       </Button>
       <LocationCoordinatesReadout coordinates={location.coordinates} />
-      {editing.edit && (
+      {edit && (
         <CoordinatesForm
           id={formId}
           label={label}
-          edit={editing.edit}
+          edit={edit}
           disabled={disabled}
-          onDraftChange={editing.changeDraft}
-          onSave={editing.save}
+          onDraftChange={(draft) => editing.changeDraft(edit, draft)}
+          onSave={() => editing.save(edit)}
           onClose={editing.close}
-          onDelete={editing.remove}
+          onDelete={() => editing.remove(edit)}
         />
       )}
     </div>

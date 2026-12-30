@@ -101,7 +101,8 @@ export function readCoordinateEdit(
 }
 
 export type CoordinateTarget =
-  | { readonly status: 'found' | 'changed'; readonly index: number }
+  | { readonly status: 'found'; readonly index: number }
+  | { readonly status: 'changed'; readonly current: WorldLocation }
   | { readonly status: 'gone' };
 
 /**
@@ -115,11 +116,11 @@ export function findCoordinateTarget(
 ): CoordinateTarget {
   const exact = locations.indexOf(edited);
   if (exact >= 0) return { status: 'found', index: exact };
-  const index = locations.findIndex((location) => location.id === edited.id);
-  const isRepeated = locations.findLastIndex((location) => location.id === edited.id) !== index;
-  if (index < 0 || isRepeated) return { status: 'gone' };
-  const isSame = isSamePosition(locations[index]?.coordinates, edited.coordinates);
-  return { status: isSame ? 'found' : 'changed', index };
+  const [current, ...repeated] = locations.filter((location) => location.id === edited.id);
+  if (!current || repeated.length > 0) return { status: 'gone' };
+  return isSamePosition(current.coordinates, edited.coordinates)
+    ? { status: 'found', index: locations.indexOf(current) }
+    : { status: 'changed', current };
 }
 
 /** `null` removes the position together with its key; every other field stays as it is. */
