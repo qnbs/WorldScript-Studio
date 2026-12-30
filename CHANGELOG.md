@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Fictional Atlas & Scene Routes explorer:** Writers can now open a lazy-loaded, offline-ready place list and flat 2D atlas directly from the World Atlas to filter locations and manuscript-order scene routes by world, character, and scene range, inspect overlapping clusters, associated timeline events, gaps, unplaced or invalid coordinates (kept untouched), and `±180°` date-line crossings, and jump straight to any scene in the manuscript (part of #1562, refs #1559) (PR #1579).
 
+- **Rust D-Bus security update (`RUSTSEC-2026-0740`):** Updated `zbus` from `6.9.0` to `6.11.0` in `src-tauri/Cargo.lock` so the desktop dependency lockfile stays free of known OSV advisories (refs #1571) (PR #1580).
+
 - **Exclude optional 3D rehearsal chunk from default PWA precache:** Updated `vite.config.ts` `globIgnores` and `modulePreload.resolveDependencies` to match Vite 8 / Rolldown's `webgl2StageRenderer-*.js` chunk filename so the optional 3D renderer stays out of default offline precache while the 2D rehearsal plan remains available offline (part of #1561, refs #1559) (PR #1578).
 
 - **Scene rehearsal toggle in Advanced Editor and required E2E coverage:** Writers can now disable Scene Rehearsal in Settings → Advanced Editor (enabled by default, without affecting existing projects or manuscript content), and the required Playwright suite now covers zero-byte writing isolation, 2D/3D rehearsal, non-WebGL2 fallback, and disabling the feature (part of #1561, refs #1559) (PR #1577).
