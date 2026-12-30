@@ -27,7 +27,8 @@ export interface OpenCoordinates {
 }
 
 export type CoordinateWriteResult =
-  | { readonly status: 'saved' | 'gone' }
+  | { readonly status: 'saved' }
+  | { readonly status: 'gone' }
   | { readonly status: 'changed'; readonly current: WorldLocation };
 
 const GONE: CoordinateWriteResult = { status: 'gone' };
