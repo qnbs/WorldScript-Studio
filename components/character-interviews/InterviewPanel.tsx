@@ -26,7 +26,7 @@ function MessageBubble({
         }`}
       >
         <p
-          className={`mb-1 text-xs font-medium ${isUser ? 'text-[var(--sc-text-on-accent)]/70' : 'text-[var(--sc-text-muted)]'}`}
+          className={`mb-1 text-xs font-medium ${isUser ? 'text-[var(--sc-text-on-accent)]' : 'text-[var(--sc-text-muted)]'}`}
         >
           {label}
         </p>
@@ -90,7 +90,7 @@ export function InterviewPanel() {
           <button
             type="button"
             onClick={stopStreaming}
-            className="rounded-full bg-[var(--sc-danger-bg)] px-4 py-1 text-xs text-[var(--sc-danger-fg)] transition-colors hover:opacity-80"
+            className="rounded-full bg-[var(--sc-danger-bg)] px-4 py-1 text-xs text-[var(--sc-danger-fg)] transition-colors hover:underline"
           >
             {t('characterInterviews.stopGeneration')}
           </button>

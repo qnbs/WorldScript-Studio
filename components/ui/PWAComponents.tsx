@@ -45,7 +45,7 @@ export const OfflineIndicator: FC = () => {
         </span>
         <span className="font-semibold">{t('pwa.offlineBadgeTitle')}</span>
       </div>
-      <p className="text-[var(--sc-warning-fg)]/80 leading-tight">
+      <p className="leading-tight">
         {t('pwa.offlineAiUnavailable')}
         <br />
         {t('pwa.offlineWorksContinue')}
