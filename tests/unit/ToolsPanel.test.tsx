@@ -223,6 +223,14 @@ describe('ToolsPanel', () => {
     expect(screen.getByText('A revealing passage.')).toBeInTheDocument();
   });
 
+  it('draws the symbol of the chosen tool beside its heading', () => {
+    render(<ToolsPanel />);
+    const heading = screen.getByTestId('writer-tool-options').querySelector('h3');
+    // A path outside an svg stays invisible.
+    expect(heading?.querySelector('svg path')).not.toBeNull();
+    expect(heading?.querySelector('h3 > path')).toBeNull();
+  });
+
   it('renders ToolInputs component', () => {
     render(<ToolsPanel />);
     expect(screen.getByTestId('tool-inputs')).toBeInTheDocument();

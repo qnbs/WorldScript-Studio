@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The three acts of the scene board are one green that gets stronger. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was (part of #1583).
+- **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The three acts of the scene board are one green that gets stronger. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was (part of #1583). The scene board has calm lanes with one green edge that gets stronger from act to act. The counts on the start page no longer cover their labels, buttons on the accent color are readable at night, and the AI Writing Studio shows the symbol beside the name of the chosen tool.
 
 - **Texts at full contrast:** Hints and descriptions in settings, templates, interviews and app notices are no longer faded below readable contrast, and delete buttons stay readable under the pointer. A test keeps faded text colors out (part of #1588) (PR #1600).
 
