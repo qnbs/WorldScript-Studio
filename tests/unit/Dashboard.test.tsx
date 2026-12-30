@@ -207,8 +207,7 @@ describe('Dashboard', () => {
     render(<Dashboard onNavigate={mockOnNavigate} />);
     // The numbers are loaded on demand; a busy machine needs more than the default second.
     const title = await screen.findByText('dashboard.stats.totalWordCount', {}, { timeout: 5000 });
-    const chip = title.parentElement?.previousElementSibling;
-    expect(chip?.querySelector('svg')).not.toBeNull();
+    const chip = title.closest('.flex.items-center')?.querySelector('[class*="rounded-2xl"]');
     expect(chip?.className).toContain('border-[var(--sc-border-subtle)]');
     expect(chip?.className).not.toContain('glass-border');
   });

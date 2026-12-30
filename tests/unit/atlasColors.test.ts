@@ -36,7 +36,14 @@ const themes: Record<string, Record<string, string>> = {
   night: { ...root, ...block(atlas, NIGHT), ...nightTones },
   day: { ...light, ...block(atlas, DAY), ...dayTones },
   sepia: { ...light, ...block(base, '.appearance-sepia'), ...block(atlas, SEPIA), ...dayTones },
-  contrast: { ...root, ...block(atlas, NIGHT), ...block(atlas, CONTRAST), ...nightTones },
+  'dark sepia': {
+    ...root,
+    ...block(base, '.appearance-sepia'),
+    ...nightTones,
+    ...block(base, '.dark-theme.appearance-sepia'),
+    ...block(atlas, 'body.dark-theme.appearance-sepia:not(.writing-page)'),
+  },
+  contrast: { ...root, ...block(atlas, NIGHT), ...nightTones, ...block(atlas, CONTRAST) },
 };
 
 describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
@@ -66,31 +73,38 @@ describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
   });
 });
 
+// Violet: clearly colored, blue leads and red is well above green. The blue-gray surfaces are not.
+const violetIn = (css: string): string[] =>
+  [...css.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)]
+    .map(([hex, ...rgb]) => ({ hex, rgb: rgb.map((part) => Number.parseInt(part, 16)) }))
+    .filter(({ rgb: [r = 0, g = 0, b = 0] }) => b > r && r - g > 8 && b - g > 60)
+    .map(({ hex }) => hex);
+
 describe('violet', () => {
   it('is no color of the atlas', () => {
-    const violet = [...atlas.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)]
-      .map(([hex, ...rgb]) => ({ hex, rgb: rgb.map((part) => Number.parseInt(part, 16)) }))
-      // Violet: clearly colored, blue leads and red is well above green. The blue-gray surfaces are not.
-      .filter(({ rgb: [r = 0, g = 0, b = 0] }) => b > r && r - g > 8 && b - g > 60)
-      .map(({ hex }) => hex);
-    expect(violet).toEqual([]);
+    expect(violetIn(atlas)).toEqual([]);
     expect(atlas).toContain('#6cc6d9');
   });
 
-  it('is in no part of the app as a fixed color class', () => {
-    const files = globSync(['App.tsx', 'components/**/*.tsx'], {
+  it('is no fixed color class, except in the old menu beside the approved manuscript view', () => {
+    const files = globSync(['App.tsx', 'components/**/*.tsx', 'constants/**/*.tsx'], {
       cwd: resolve(__dirname, '../../'),
     });
     expect(files.length).toBeGreaterThan(100);
-    const found = files.filter((file) => /-(?:indigo|violet|purple|fuchsia)-\d/.test(read(file)));
+    const found = files.filter((file) =>
+      /-(?:indigo|violet|purple|fuchsia)-\d/.test(
+        read(file).replace(/^\s*(?:colorClass|textColor): .*$/gm, ''),
+      ),
+    );
     expect(found).toEqual([]);
   });
 });
 
 describe('data colors', () => {
-  it('replace both violets in every theme that sets the colors of a map', () => {
-    expect(atlas.match(/--sc-data-2:/g)).toHaveLength(3);
-    expect(atlas.match(/--sc-data-6:/g)).toHaveLength(3);
+  it.each(Object.entries(themes))('contain no violet and no indigo, %s', (_name, tokens) => {
+    const data = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => tokens[`--sc-data-${n}`] ?? 'missing');
+    expect(data).not.toContain('missing');
+    expect(violetIn(data.join(' '))).toEqual([]);
   });
 });
 

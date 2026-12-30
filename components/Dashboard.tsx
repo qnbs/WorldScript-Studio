@@ -34,11 +34,12 @@ const StatCard: FC<{
   animationIndex: number;
 }> = React.memo(({ title, value, section, animationIndex }) => (
   <Card
-    className="animate-in p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors group"
+    className="animate-in flex items-center p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors group"
     style={{ '--index': animationIndex } as React.CSSProperties}
   >
+    {/* QNBS-v3 (Visual Maturity #D, DS-6): --sc-border-subtle replaces --glass-border — this chip has no blur/glass surface, just a border color, so it belongs in the same semantic border family as the rest of the app. */}
     <div
-      className={`mb-4 self-start p-3 rounded-2xl flex-shrink-0 border border-[var(--sc-border-subtle)] bg-current/12 ${APP_SECTIONS[section].tone}`}
+      className={`p-4 rounded-2xl me-5 flex-shrink-0 border border-[var(--sc-border-subtle)] group-hover:scale-110 transition-transform duration-300 shadow-sm bg-current/12 ${APP_SECTIONS[section].tone}`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -46,13 +47,13 @@ const StatCard: FC<{
         viewBox="0 0 24 24"
         strokeWidth={1.5}
         stroke="currentColor"
-        className="w-6 h-6"
+        className="w-7 h-7"
       >
         {APP_SECTIONS[section].icon}
       </svg>
     </div>
-    {/* QNBS-v3: Card lays its children out in a column. break-words + hyphens wrap long German
-          compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card */}
+    {/* QNBS-v3: min-w-0 lets the text column shrink inside the flex row; break-words + hyphens
+          wrap long German compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card */}
     <div className="min-w-0">
       <p className="text-xs text-[var(--sc-text-muted)] uppercase tracking-wider font-bold mb-1 break-words hyphens-auto">
         {title}

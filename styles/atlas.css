@@ -100,6 +100,11 @@ body.light-theme:not(.writing-page) {
   --sc-data-2: #2563eb;
   --sc-data-6: #8a6a00;
 }
+/* Dark sepia sets its own data colors in index.css with a stronger selector than the night rule. */
+body.dark-theme.appearance-sepia:not(.writing-page) {
+  --sc-data-2: #3b82f6;
+  --sc-data-6: #b5a642;
+}
 
 /* Glow belongs to the welcome screen, see docs/DESIGN.md */
 body:not(.writing-page, .portal-active),
