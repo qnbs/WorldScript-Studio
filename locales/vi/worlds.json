@@ -56,6 +56,9 @@
   "worlds.heuristic.geography": "Phác thảo các vùng chính, khí hậu và đặc điểm tự nhiên của {{concept}}.",
   "worlds.heuristic.magicSystem": "Xác định các quy tắc, chi phí và giới hạn quyền lực trong {{concept}}.",
   "worlds.heuristic.culture": "Mô tả con người, niềm tin và cuộc sống hàng ngày được hình thành bởi {{concept}}.",
+  "worlds.locations.coordinatesHeading": "Tọa độ",
+  "worlds.locations.latitude": "Vĩ độ",
+  "worlds.locations.longitude": "Kinh độ",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "Nét đứt: có cảnh chưa đặt tọa độ, chưa gán, thiếu, lỗi hoặc mơ hồ ở giữa.",
   "worlds.explorer.legendCluster": "Huy hiệu số: các địa điểm trùng nhau hoặc ở gần ở mức thu phóng hiện tại.",
   "worlds.explorer.selectPrompt": "Chọn một địa điểm hoặc điểm đánh dấu để xem mô tả, sự kiện dòng thời gian liên kết và các cảnh tương ứng.",
-  "worlds.explorer.timelineHeading": "Sự kiện dòng thời gian liên kết",
-  "worlds.explorer.coordinatesReadout": "Vĩ độ {{lat}}°, Kinh độ {{lng}}°"
+  "worlds.explorer.timelineHeading": "Sự kiện dòng thời gian liên kết"
 }

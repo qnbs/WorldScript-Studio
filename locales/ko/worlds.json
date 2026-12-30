@@ -56,6 +56,9 @@
   "worlds.title": "월드 아틀라스",
   "worlds.uploadImage": "이미지 업로드",
   "worlds.yourWorlds": "당신의 세계",
+  "worlds.locations.coordinatesHeading": "좌표",
+  "worlds.locations.latitude": "위도",
+  "worlds.locations.longitude": "경도",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "점선: 배치된 지점 사이에 미배치·미할당·누락·잘못됨·모호한 장면이 있음.",
   "worlds.explorer.legendCluster": "숫자 배지: 현재 확대 수준에서 겹치거나 인접한 장소.",
   "worlds.explorer.selectPrompt": "장소나 마커를 선택해 설명, 연결된 연표 사건 및 해당 장면을 확인하세요.",
-  "worlds.explorer.timelineHeading": "연결된 연표 사건",
-  "worlds.explorer.coordinatesReadout": "위도 {{lat}}°, 경도 {{lng}}°"
+  "worlds.explorer.timelineHeading": "연결된 연표 사건"
 }
