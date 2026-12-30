@@ -18,20 +18,62 @@ interface SidebarProps {
   enableLora?: boolean;
 }
 
+interface NavLook {
+  /** Active row of the bar, the mark in it, and the mark under an active tab. */
+  row: string;
+  rowMark: React.ReactNode;
+  tabMark: string;
+  icon: string;
+  activeIcon: string;
+  tabIcon: string;
+  activeTabIcon: string;
+}
+
+const ATLAS_LOOK: NavLook = {
+  row: 'bg-[var(--nav-background-active)] text-[var(--nav-text-active)] font-semibold',
+  rowMark: <span className="absolute start-0 h-full top-0 w-1 bg-[var(--nav-border-active)]" />,
+  tabMark: 'bg-[var(--nav-border-active)]',
+  icon: 'text-[var(--sc-text-muted)]',
+  activeIcon: '',
+  tabIcon: '',
+  activeTabIcon: '',
+};
+
+/** The menu beside the manuscript, as approved in #1434. */
+const MANUSCRIPT_LOOK: NavLook = {
+  row: 'bg-gradient-to-r from-[var(--nav-background-active)] to-transparent text-[var(--nav-text-active)] shadow-sm font-semibold',
+  rowMark: (
+    <>
+      <span className="absolute start-0 h-full top-0 w-1 bg-[var(--nav-border-active)] shadow-[0_0_15px_2px_var(--nav-border-active)]"></span>
+      <span className="absolute inset-0 bg-gradient-to-r from-[var(--nav-border-active)]/10 to-transparent pointer-events-none"></span>
+    </>
+  ),
+  tabMark: 'bg-[var(--nav-border-active)] shadow-[0_0_8px_1px_var(--nav-border-active)]',
+  icon: 'text-[var(--sc-text-muted)]',
+  activeIcon: 'bg-[var(--nav-border-active)]/15 text-[var(--nav-text-active)]',
+  tabIcon: '',
+  activeTabIcon: '',
+};
+
+// QNBS-v3 (#1583): an entry has the color of its view everywhere, active or not; the approved manuscript view keeps its own look.
+const navLookOn =
+  (currentView: View) =>
+  (id: string): NavLook => {
+    const { tone, colorClass, textColor } = APP_SECTIONS[id as View];
+    return currentView === 'manuscript'
+      ? { ...MANUSCRIPT_LOOK, icon: colorClass, tabIcon: textColor }
+      : { ...ATLAS_LOOK, icon: tone, activeIcon: tone, tabIcon: tone, activeTabIcon: tone };
+  };
+
 const NavItem: React.FC<{
   icon: React.ReactNode;
   label: string;
   isActive: boolean;
   onClick: () => void;
-  /** Section whose own icon color is shown; only beside the manuscript, which stays as approved. */
-  sectionId?: View | undefined;
+  look?: NavLook;
   /** Spotlight tour anchor (`data-tour`) */
   dataTour?: string;
-}> = React.memo(({ icon, label, isActive, onClick, sectionId, dataTour }) => {
-  const iconColorClass = sectionId
-    ? APP_SECTIONS[sectionId].colorClass
-    : 'text-[var(--sc-text-muted)] bg-transparent';
-
+}> = React.memo(({ icon, label, isActive, onClick, look = ATLAS_LOOK, dataTour }) => {
   return (
     <button
       type="button"
@@ -39,24 +81,16 @@ const NavItem: React.FC<{
       data-tour={dataTour}
       className={`relative flex items-center w-full px-3 py-2.5 text-start rounded-xl transition-all duration-300 group touch-manipulation outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] overflow-hidden ${
         isActive
-          ? 'bg-gradient-to-r from-[var(--nav-background-active)] to-transparent text-[var(--nav-text-active)] shadow-sm font-semibold'
+          ? look.row
           : 'text-[var(--sc-text-secondary)] hover:bg-[var(--nav-background-hover)] hover:text-[var(--sc-text-primary)] font-medium'
       }`}
       aria-current={isActive ? 'page' : undefined}
     >
-      {isActive && (
-        <>
-          <span className="absolute start-0 h-full top-0 w-1 bg-[var(--nav-border-active)] shadow-[0_0_15px_2px_var(--nav-border-active)]"></span>
-          <span className="absolute inset-0 bg-gradient-to-r from-[var(--nav-border-active)]/10 to-transparent pointer-events-none"></span>
-        </>
-      )}
+      {isActive && look.rowMark}
       <div className="relative z-10 flex items-center gap-3">
-        {/* QNBS-v3: active state dims to nav accent */}
         <div
           className={`p-1.5 rounded-lg flex-shrink-0 transition-all duration-300 ${
-            isActive
-              ? 'bg-[var(--nav-border-active)]/15 text-[var(--nav-text-active)]'
-              : `${iconColorClass} group-hover:scale-105`
+            isActive ? look.activeIcon : `${look.icon} group-hover:scale-105`
           }`}
           aria-hidden="true"
         >
@@ -79,12 +113,10 @@ const BottomTabItem: React.FC<{
   label: string;
   isActive: boolean;
   onClick: () => void;
-  sectionId?: View | undefined;
+  look?: NavLook;
   // QNBS-v3: stable data-tour anchor lets E2E recovery navigation find this button without matching translated label text
   dataTour?: string;
-}> = React.memo(({ icon, label, isActive, onClick, sectionId, dataTour }) => {
-  const iconColor = sectionId && !isActive ? APP_SECTIONS[sectionId].textColor : '';
-
+}> = React.memo(({ icon, label, isActive, onClick, look = ATLAS_LOOK, dataTour }) => {
   return (
     <button
       type="button"
@@ -96,7 +128,7 @@ const BottomTabItem: React.FC<{
       aria-current={isActive ? 'page' : undefined}
     >
       <CustomIcon
-        className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'scale-110' : iconColor}`}
+        className={`w-5 h-5 transition-transform duration-200 ${isActive ? `scale-110 ${look.activeTabIcon}` : look.tabIcon}`}
         strokeWidth={isActive ? 2 : 1.5}
         aria-hidden="true"
       >
@@ -108,7 +140,9 @@ const BottomTabItem: React.FC<{
         {label}
       </span>
       {isActive && (
-        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 rounded-full bg-[var(--nav-border-active)] shadow-[0_0_8px_1px_var(--nav-border-active)]" />
+        <span
+          className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 rounded-full ${look.tabMark}`}
+        />
       )}
     </button>
   );
@@ -168,12 +202,6 @@ const MOBILE_TAB_IDS: ReadonlySet<string> = new Set([
   'sceneboard',
 ]);
 
-// QNBS-v3 (#1583): the approved manuscript view keeps its colored icons; every other view has icons in one color.
-const ownColorsOn =
-  (currentView: View) =>
-  (id: string): View | undefined =>
-    currentView === 'manuscript' ? (id as View) : undefined;
-
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
@@ -184,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const barStyle = useBarStyle(currentView);
-  const ownColor = ownColorsOn(currentView);
+  const lookOf = navLookOn(currentView);
 
   const handleNavigation = (view: View) => {
     onNavigate(view);
@@ -247,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             label={item.label}
             isActive={currentView === item.id}
             onClick={() => handleNavigation(item.id as View)}
-            sectionId={ownColor(item.id)}
+            look={lookOf(item.id)}
           />
         ))}
         {/* "More" button opens the bottom sheet */}
@@ -302,7 +330,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label={item.label}
               isActive={currentView === item.id}
               onClick={() => handleNavigation(item.id as View)}
-              sectionId={ownColor(item.id)}
+              look={lookOf(item.id)}
               {...(item.id === 'settings' ? { dataTour: 'nav-settings' as const } : {})}
             />
           ))}
@@ -327,7 +355,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 label={item.label}
                 isActive={currentView === item.id}
                 onClick={() => handleNavigation(item.id as View)}
-                sectionId={ownColor(item.id)}
+                look={lookOf(item.id)}
               />
             ))}
           </nav>
@@ -343,7 +371,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label={item.label}
               isActive={currentView === item.id}
               onClick={() => handleNavigation(item.id as View)}
-              sectionId={ownColor(item.id)}
+              look={lookOf(item.id)}
               {...(item.id === 'settings' ? { dataTour: 'nav-settings' as const } : {})}
             />
           ))}

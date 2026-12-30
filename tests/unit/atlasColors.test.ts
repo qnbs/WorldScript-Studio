@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../services/themeCustomization';
@@ -29,12 +29,14 @@ const CONTRAST =
   'body.accessibility-high-contrast:not(.writing-page, .light-theme, .appearance-sepia)';
 
 const root = block(base, ':root');
+const nightTones = block(atlas, 'body:not(.writing-page)');
+const dayTones = block(atlas, 'body.light-theme:not(.writing-page)');
 const light = { ...root, ...block(base, '.light-theme') };
 const themes: Record<string, Record<string, string>> = {
-  night: { ...root, ...block(atlas, NIGHT) },
-  day: { ...light, ...block(atlas, DAY) },
-  sepia: { ...light, ...block(base, '.appearance-sepia'), ...block(atlas, SEPIA) },
-  contrast: { ...root, ...block(atlas, NIGHT), ...block(atlas, CONTRAST) },
+  night: { ...root, ...block(atlas, NIGHT), ...nightTones },
+  day: { ...light, ...block(atlas, DAY), ...dayTones },
+  sepia: { ...light, ...block(base, '.appearance-sepia'), ...block(atlas, SEPIA), ...dayTones },
+  contrast: { ...root, ...block(atlas, NIGHT), ...block(atlas, CONTRAST), ...nightTones },
 };
 
 describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
@@ -47,6 +49,7 @@ describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
   it('keeps every text color at 4.5 to 1 or better on every surface', () => {
     const texts = ['text-primary', 'text-secondary', 'text-muted', 'accent'].concat(
       ['danger', 'success', 'warning', 'info'].map((status) => `${status}-fg`),
+      ['write', 'people', 'place', 'plan'].map((tone) => `tone-${tone}`),
     );
     const weak = texts.flatMap((text) =>
       ['base', 'raised', 'overlay']
@@ -60,6 +63,27 @@ describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
     expect(ratio('--sc-text-on-accent', '--sc-accent')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('--sc-text-on-accent', '--sc-accent-hover')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('--nav-text-active', '--nav-background-active')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('violet', () => {
+  it('is no color of the atlas', () => {
+    const violet = [...atlas.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)]
+      .map(([hex, ...rgb]) => ({ hex, rgb: rgb.map((part) => Number.parseInt(part, 16)) }))
+      // Violet: clearly colored, blue leads and red is well above green. The blue-gray surfaces are not.
+      .filter(({ rgb: [r = 0, g = 0, b = 0] }) => b > r && r - g > 8 && b - g > 60)
+      .map(({ hex }) => hex);
+    expect(violet).toEqual([]);
+    expect(atlas).toContain('#6cc6d9');
+  });
+
+  it('is in no part of the app as a fixed color class', () => {
+    const files = globSync(['App.tsx', 'components/**/*.tsx'], {
+      cwd: resolve(__dirname, '../../'),
+    });
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.filter((file) => /-(?:indigo|violet|purple|fuchsia)-\d/.test(read(file)));
+    expect(found).toEqual([]);
   });
 });
 

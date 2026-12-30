@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The three acts of the scene board are one green that gets stronger. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was (part of #1583).
+
 - **One groundwork for 3D views:** The scene rehearsal gives its canvas setup, context loss and release to a shared part that the coming globe uses too, and its drawing follows a change of theme or accent at once (part of #1562) (PR #1598).
 
 - **The colors of the atlas:** The app has a new look: ink at night, white sheets on a tinted table by day, brown ink on paper in sepia, with stronger lines in high contrast. Menu icons use one color. The manuscript page stays exactly as it was, and an own accent color or custom CSS keeps working. Names on character and world cards are now easy to read in every theme (part of #1583) (PR #1594).

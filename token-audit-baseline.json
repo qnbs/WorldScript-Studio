@@ -1,7 +1,7 @@
 {
-  "total": 207,
+  "total": 199,
   "summary": {
-    "raw-hex": 81,
+    "raw-hex": 73,
     "raw-rgb": 1,
     "raw-hsl": 0,
     "dark-prefix": 0,
@@ -10,5 +10,5 @@
     "ambient-glass-token": 24,
     "undefined-sc-token": 0
   },
-  "updatedAt": "2026-12-30T18:24:16.003Z"
+  "updatedAt": "2026-12-30T20:56:39.482Z"
 }

@@ -11,15 +11,16 @@ body:not(.writing-page, .light-theme, .appearance-sepia) {
   --sc-text-muted: #a7acd9;
   --sc-text-on-accent: #111322;
   --sc-text-on-status: #111322;
-  --sc-accent: #9b8cff;
-  --sc-accent-hover: #b1a5ff;
-  --sc-accent-subtle: rgba(155, 140, 255, 0.14);
+  --sc-accent: #6cc6d9;
+  --sc-accent-hover: #8fd6e4;
+  --sc-accent-subtle: rgba(108, 198, 217, 0.14);
+  --sc-accent-glow: 0 0 40px -10px rgba(108, 198, 217, 0.35);
   --sc-border-subtle: #2c2f4d;
   --sc-border-strong: #45496f;
-  --sc-border-focus: #9b8cff;
-  --sc-ring-focus: rgba(155, 140, 255, 0.6);
+  --sc-border-focus: #6cc6d9;
+  --sc-ring-focus: rgba(108, 198, 217, 0.6);
   --nav-background-active: #262844;
-  --nav-text-active: #cfc8ff;
+  --nav-text-active: #8fd6e4;
   --background-gradient-overlay-start: rgba(17, 19, 34, 0);
   /* :root resolves these aliases before the values above exist, so they are named again. */
   --sc-bg: var(--sc-surface-base);
@@ -43,18 +44,19 @@ body.light-theme:not(.writing-page, .appearance-sepia) {
   --sc-text-primary: #171a33;
   --sc-text-secondary: #4d5475;
   --sc-text-muted: #4d5475;
-  --sc-accent: #4a3fd6;
-  --sc-accent-hover: #3a30b8;
-  --sc-accent-subtle: rgba(74, 63, 214, 0.1);
+  --sc-accent: #0b5a70;
+  --sc-accent-hover: #084657;
+  --sc-accent-subtle: rgba(11, 90, 112, 0.1);
+  --sc-accent-glow: 0 0 24px -6px rgba(11, 90, 112, 0.18);
   --sc-border-subtle: #d6dce9;
   --sc-border-strong: #b9c1d5;
-  --sc-border-focus: #4a3fd6;
-  --sc-ring-focus: rgba(74, 63, 214, 0.6);
+  --sc-border-focus: #0b5a70;
+  --sc-ring-focus: rgba(11, 90, 112, 0.6);
   --sc-danger-fg: #b91c1c;
   --sc-success-fg: #166534;
   --sc-warning-fg: #9a3412;
   --nav-background-active: #e4e8f2;
-  --nav-text-active: #3a30b8;
+  --nav-text-active: #084657;
   --background-gradient-overlay-start: rgba(239, 242, 247, 0);
 }
 
@@ -79,6 +81,21 @@ body.light-theme.appearance-sepia:not(.writing-page) {
   --nav-text-active: #7a3a0c;
 }
 
+/* The colors of a map: what a view is about has the same color in the menu, its title and its card.
+   The manuscript view does not set them; there the icons fall back to the quiet text color. */
+body:not(.writing-page) {
+  --sc-tone-write: #ff8a80;
+  --sc-tone-people: #f0b45a;
+  --sc-tone-place: #6cc6d9;
+  --sc-tone-plan: #8ccf9a;
+}
+body.light-theme:not(.writing-page) {
+  --sc-tone-write: #b0201c;
+  --sc-tone-people: #8a5200;
+  --sc-tone-place: #0b5a70;
+  --sc-tone-plan: #2f6b3f;
+}
+
 /* Glow belongs to the welcome screen, see docs/DESIGN.md */
 body:not(.writing-page, .portal-active),
 body.dark-theme.appearance-sepia:not(.writing-page, .portal-active) {
@@ -94,8 +111,8 @@ body.accessibility-high-contrast:not(.writing-page, .light-theme, .appearance-se
   --sc-text-primary: #ffffff;
   --sc-text-secondary: #e3e5f8;
   --sc-text-muted: #d3d6f2;
-  --sc-accent: #c9c1ff;
-  --sc-accent-hover: #ded9ff;
+  --sc-accent: #a5e6f3;
+  --sc-accent-hover: #c5f0f8;
   --sc-border-subtle: #8b8fb8;
   --sc-border-strong: #b9bde0;
 }

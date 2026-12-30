@@ -1,4 +1,4 @@
-// QNBS-v3: icon of a view from APP_SECTIONS (SSOT); one quiet color for all views, no tinted square (#1583)
+// QNBS-v3: icon of a view from APP_SECTIONS (SSOT); the color says what the view is about, no tinted square (#1583)
 import type { FC } from 'react';
 import { APP_SECTIONS } from '../../constants/sections';
 import type { View } from '../../types';
@@ -22,7 +22,7 @@ interface SectionIconProps {
 
 export const SectionIcon: FC<SectionIconProps> = ({ section, size = 'md', className = '' }) => (
   <CustomIcon
-    className={`${SIZE_CLASSES[size]} flex-shrink-0 text-[var(--sc-text-muted)] ${className}`}
+    className={`${SIZE_CLASSES[size]} flex-shrink-0 ${APP_SECTIONS[section].tone} ${className}`}
     aria-hidden="true"
   >
     {APP_SECTIONS[section].icon}

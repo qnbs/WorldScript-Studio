@@ -186,7 +186,7 @@ const ViewLoader: FC = () => {
       aria-label={t('common.loading')}
       className="flex h-full w-full items-center justify-center"
     >
-      <Spinner className="w-10 h-10 text-indigo-500" label={t('common.loading')} />
+      <Spinner className="w-10 h-10" label={t('common.loading')} />
     </div>
   );
 };
