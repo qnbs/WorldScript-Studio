@@ -62,7 +62,7 @@ function filterLanguages(query: string, t: Translate): Language[] {
 function BetaMark({ meta, as: Tag = 'span' }: { meta: LanguageMeta; as?: 'span' | 'sup' }) {
   if (!meta.isBeta) return null;
   return (
-    <Tag className="text-[0.6em] opacity-70 px-1" aria-hidden="true">
+    <Tag className="text-[0.6em] px-1" aria-hidden="true">
       β
     </Tag>
   );
