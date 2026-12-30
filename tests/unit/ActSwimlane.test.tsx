@@ -97,9 +97,11 @@ describe('ActSwimlane', () => {
     expect(onAddSection).toHaveBeenCalledWith(1);
   });
 
-  it('applies different gradient for act 2', () => {
+  it('colors the acts in rising steps of one green', () => {
     const { container } = render(<ActSwimlane {...BASE_PROPS} act={2} />);
-    expect((container.firstChild as HTMLElement).className).toContain('from-purple-500');
+    expect((container.firstChild as HTMLElement).className).toContain(
+      'border-t-[var(--sc-tone-plan)]/65',
+    );
   });
 
   it('applies focus border class when isOver=true', () => {
