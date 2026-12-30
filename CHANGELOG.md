@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Dependency security update (`GHSA-p9q2-3w37-w9wr`):** Raised the `minimatch@>=7` override in `pnpm-workspace.yaml` to `>=11.0.25 <12` (with scoped `minimumReleaseAgeExclude` entries for `minimatch@11.0.25` and `@isaacs/nonrecursive-glob-match@1.1.13`) and updated `pnpm-lock.yaml` so `🔒 Security Audit` stays clear of known OSV advisories (refs #1571) (PR #1590).
+
 - **Fictional Atlas & Scene Routes explorer:** Writers can now open a lazy-loaded, offline-ready place list and flat 2D atlas directly from the World Atlas to filter locations and manuscript-order scene routes by world, character, and scene range, inspect overlapping clusters, associated timeline events, gaps, unplaced or invalid coordinates (kept untouched), and `±180°` date-line crossings, and jump straight to any scene in the manuscript (part of #1562, refs #1559) (PR #1579).
 
 - **Rust D-Bus security update (`RUSTSEC-2026-0740`):** Updated `zbus` from `6.9.0` to `6.11.0` in `src-tauri/Cargo.lock` so the desktop dependency lockfile stays free of known OSV advisories (refs #1571) (PR #1580).
