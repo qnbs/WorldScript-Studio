@@ -186,14 +186,14 @@ export const PipelineReviewPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleAcceptAll}
-            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-success-bg)] text-[var(--sc-success-fg)] hover:opacity-80 transition-opacity"
+            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-success-bg)] text-[var(--sc-success-fg)] hover:underline"
           >
             {t('proforge.review.acceptAll')}
           </button>
           <button
             type="button"
             onClick={handleRejectAll}
-            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:opacity-80 transition-opacity"
+            className="px-2.5 py-1 text-xs rounded-sc-md bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:underline"
           >
             {t('proforge.review.rejectAll')}
           </button>
@@ -216,7 +216,7 @@ export const PipelineReviewPanel: React.FC = () => {
             <button
               type="button"
               onClick={handleAcceptAllCritical}
-              className="px-2 py-0.5 text-xs rounded-sc-sm bg-[var(--sc-danger-fg)] text-[var(--sc-text-on-status)] hover:opacity-80 transition-opacity"
+              className="px-2 py-0.5 text-xs rounded-sc-sm bg-[var(--sc-danger-fg)] text-[var(--sc-text-on-status)] hover:underline"
             >
               {t('proforge.review.acceptAllCritical')}
             </button>
@@ -227,7 +227,7 @@ export const PipelineReviewPanel: React.FC = () => {
             </div>
           ))}
           {criticalPending.length > 3 && (
-            <div className="text-xs text-[var(--sc-danger-fg)] mt-1 opacity-70">
+            <div className="text-xs text-[var(--sc-danger-fg)] mt-1">
               {t('proforge.review.moreCritical', { count: criticalPending.length - 3 })}
             </div>
           )}
