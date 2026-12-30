@@ -25,6 +25,14 @@ support Vitest 5: it rated mutants as survived without running a test, and every
 - **Limit of the evidence:** open Stryker reports (6335, 6370) describe killed mutants listed as
   survived, so a survivor needs a look at the code before it counts as a missing test.
 
+**2026-12-30 Four npm advisories published the same evening.** `ws` 8.23.1 -> 8.23.4 (override `>=8.23.2 <9`,
+`GHSA-rx28-c24h-x234` and `GHSA-w7p6-25gg-jppr`, high; production path through `@google/genai`), `js-yaml` 4.3.2 ->
+4.3.3 (`GHSA-2xrw-5p2q-h55j`, high; development only) and `glob` 14.0.9 -> 15.0.10 (override `>=15.0.5 <16`,
+`GHSA-ph72-6qx5-m2gq`, medium; development and build only). All versions are older than the 7-day floor. `glob` 15 is
+outside every parent's range, so the override forces it. Its major change removes the stream functions, which no parent
+calls. `workbox-build` `getManifest` (42 files) and `test-exclude` (275 files) selected the same files of this repository
+with 14.0.9 and 15.0.10; a sample of patterns, not a proof for all of them.
+
 **2026-12-23 Four `glob` and `minimatch` waivers retired through overrides (#1163).**
 `GHSA-3g3m-2fjr-6pw4`, `GHSA-qxr8-q827-836c` (`glob`), `GHSA-g3hv-75wg-m249` and `GHSA-c859-jr93-m5j4`
 (`minimatch`) are fixed in `glob` 14.0.6 and `minimatch` 11.0.8. No parent's range admits those majors
