@@ -17,7 +17,7 @@ pub(crate) fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// The first half of [`replace`]: the new content lies next to `path`, which is unchanged.
 pub(crate) fn stage(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path.with_extension(UNFINISHED))?;
+    let mut file = File::create_new(path.with_extension(UNFINISHED))?;
     file.write_all(bytes)?;
     file.sync_all()
 }
@@ -123,4 +123,63 @@ pub fn free_space(dir: &Path) -> io::Result<u64> {
     } else {
         Ok(free)
     }
+}
+
+/// Destructive operations admit only the exact file and directory set, including empty directories.
+pub(crate) fn require_layout(dir: &Path, expected: &[String]) -> Result<(), TrialError> {
+    let mut entries = layout_paths(dir, expected)?;
+    if !is_dir(dir)? {
+        return Err(TrialError::NotTestData);
+    }
+    let mut pending = vec![dir.to_owned()];
+    while let Some(parent) = pending.pop() {
+        for entry in fs::read_dir(parent)? {
+            let item = entry?;
+            let ty = item.file_type()?;
+            if !entries.remove(&item.path()) || ty.is_symlink() {
+                return Err(TrialError::NotTestData);
+            }
+            if ty.is_dir() {
+                pending.push(item.path());
+            } else if !ty.is_file() {
+                return Err(TrialError::NotTestData);
+            }
+        }
+    }
+    if !entries.is_empty() {
+        return Err(TrialError::NotTestData);
+    }
+    Ok(())
+}
+
+fn layout_paths(
+    dir: &Path,
+    expected: &[String],
+) -> Result<std::collections::BTreeSet<std::path::PathBuf>, TrialError> {
+    let mut entries = std::collections::BTreeSet::new();
+    for file in expected {
+        let mut path = Path::new(file);
+        while !path.as_os_str().is_empty() {
+            entries.insert(dir.join(path));
+            path = path.parent().ok_or(TrialError::NotTestData)?;
+        }
+    }
+    Ok(entries)
+}
+
+pub(crate) fn require_entries(dir: &Path, allowed: &[String]) -> Result<(), TrialError> {
+    let mut missing = allowed.len();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_symlink()
+            || !allowed.iter().any(|a| entry.file_name() == a.as_str())
+        {
+            return Err(TrialError::NotTestData);
+        }
+        missing -= 1;
+    }
+    if missing != 0 {
+        return Err(TrialError::NotTestData);
+    }
+    Ok(())
 }

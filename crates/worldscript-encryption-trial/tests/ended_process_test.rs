@@ -104,3 +104,33 @@ fn the_whole_project_is_there_after_the_process_ended_at_any_step() {
         }
     }
 }
+
+#[test]
+fn regression_state_loss_immediately_after_switch_preserves_recovery() {
+    let dir = TempDir::with_test_data("lost-state");
+    convert_and_kill_after(&dir.0, Step::Switched);
+    let paper = dir.0.with_extension("paper");
+    let shown = fs::read_to_string(&paper).expect("recovery");
+    fs::remove_file(paper).expect("collected");
+    let state = dir.0.join("encryption-state.json");
+    let saved = fs::read(&state).expect("state");
+    fs::remove_file(&state).expect("state lost");
+    let copy = names(&dir.0)
+        .into_iter()
+        .find(|n| n.starts_with("encrypted-"))
+        .expect("copy");
+    let package = dir.0.join(copy).join("recovery.wsrp");
+    let bytes = fs::read(&package).expect("package");
+    let store = MemorySecretStore::new();
+    for _ in 0..2 {
+        let result = TrialRoot::open(&dir.0, &store);
+        assert!(
+            fs::read(&package).is_ok_and(|current| current == bytes),
+            "lost package"
+        );
+        assert!(result.is_err());
+    }
+    fs::write(state, saved).expect("restore original state");
+    let root = TrialRoot::open(&dir.0, &store).expect("reopen");
+    assert!(EncryptedFolder::restore(&root, &store, &shown).is_ok());
+}

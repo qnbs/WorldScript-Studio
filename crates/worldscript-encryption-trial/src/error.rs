@@ -1,7 +1,7 @@
 use std::fmt;
 use std::io;
 
-use worldscript_secure_storage::{KeyProviderError, RecoveryError};
+use worldscript_secure_storage::{KdfError, KeyProviderError, RecoveryError};
 
 /// Why a step did not happen. Every variant leaves the readable data as it was.
 #[derive(Debug)]
@@ -94,8 +94,13 @@ impl From<RecoveryError> for TrialError {
     fn from(error: RecoveryError) -> Self {
         match error {
             RecoveryError::RandomnessUnavailable => TrialError::NoRandomness,
-            RecoveryError::UnsupportedFormat => TrialError::NewerFormat,
-            _ => TrialError::WrongRecoveryKey,
+            RecoveryError::UnsupportedFormat | RecoveryError::Kdf(KdfError::UnsupportedProfile) => {
+                TrialError::NewerFormat
+            }
+            RecoveryError::Corrupt(_) | RecoveryError::Kdf(_) => {
+                TrialError::Damaged("recovery.wsrp".to_owned())
+            }
+            RecoveryError::WrongPassphraseOrTampered => TrialError::WrongRecoveryKey,
         }
     }
 }

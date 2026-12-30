@@ -113,6 +113,14 @@ impl FileKey {
     /// Puts the key into the key store and reads it back: a store that forgets is noticed now.
     pub(crate) fn save(&self, store: &impl SecretStore, folder_id: &str) -> Result<(), TrialError> {
         store.set(&Self::account(folder_id), self.0.as_slice())?;
+        self.verify_store(store, folder_id)
+    }
+
+    pub(crate) fn verify_store(
+        &self,
+        store: &impl SecretStore,
+        folder_id: &str,
+    ) -> Result<(), TrialError> {
         if Self::load(store, folder_id)?.0 == self.0 {
             Ok(())
         } else {
@@ -146,6 +154,16 @@ pub(crate) const FIRST: RecordMeta = RecordMeta {
     record_generation: 1,
     record_schema: 1,
 };
+
+pub(crate) fn check_schema(
+    envelope: &worldscript_secure_storage::ParsedEnvelope<'_>,
+) -> Result<(), TrialError> {
+    let header = envelope.header();
+    if header.record_schema != FIRST.record_schema || header.key_epoch != FIRST.key_epoch {
+        return Err(TrialError::NewerFormat);
+    }
+    Ok(())
+}
 
 fn material_key(material: &RecoveryMaterial) -> Key {
     Key::from_bytes(&mut Zeroizing::new(*material.expose_secret()))
@@ -181,6 +199,7 @@ impl KeyPackage {
             return Err(damaged());
         }
         let envelope = parse_envelope(&self.wrapped_key).map_err(|_| damaged())?;
+        check_schema(&envelope)?;
         let key = open(
             &material_key(&opened.material),
             &wrapped_key_context(folder_id),

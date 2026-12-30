@@ -12,7 +12,9 @@ use worldscript_encryption_trial::{
     free_space, Conversion, EncryptedFolder, Form, Prepared, RecoveryKey, Step, TrialError,
     TrialRoot, FOLDERS, WRITERS_LOCK_FILE,
 };
-use worldscript_secure_storage::secure_store::{MemorySecretStore, SecretStore};
+use worldscript_secure_storage::secure_store::MemorySecretStore;
+#[cfg(unix)]
+use worldscript_secure_storage::secure_store::SecretStore;
 
 const PROJECT_FILE: &str = "projects/encryption-trial-1/project.json";
 
@@ -83,7 +85,7 @@ fn neither_text_nor_names_can_be_read_without_the_key() {
     let store = MemorySecretStore::new();
     let shown = encrypt(&dir.0, &store);
     TrialRoot::open(&dir.0, &store)
-        .and_then(|root| root.delete_readable_copy())
+        .and_then(|root| root.delete_readable_copy(&store))
         .expect("the readable copy goes when asked");
 
     let mut everything = Vec::new();
@@ -112,7 +114,7 @@ fn neither_text_nor_names_can_be_read_without_the_key() {
         let found = everything
             .windows(secret.len())
             .any(|window| window == secret.as_bytes());
-        assert!(!found, "{secret} is readable");
+        assert!(!found, "sensitive data is readable");
     }
 }
 
@@ -135,6 +137,7 @@ fn the_recovery_key_opens_the_folder_on_a_new_computer() {
         .replace('1', "l");
     let folder = EncryptedFolder::restore(&root, &store, &typed).expect("restored");
     assert_eq!(decrypted_files(&folder), before);
+    drop(folder);
     let folder = EncryptedFolder::open(&root, &store).expect("the key is back in the store");
     assert_eq!(decrypted_files(&folder), before);
 }
@@ -151,7 +154,7 @@ fn a_missing_key_and_a_wrong_one_change_nothing() {
     assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-missing");
     for typed in [other.as_str(), "", "ABCD", "ÄÖÜ!"] {
         let restored = EncryptedFolder::restore(&root, &empty, typed);
-        assert_eq!(code(restored), "wrong-recovery-key", "{typed}");
+        assert_eq!(code(restored), "wrong-recovery-key");
     }
     empty.set_unavailable(true);
     assert_eq!(code(EncryptedFolder::open(&root, &empty)), "key-store");
@@ -341,6 +344,7 @@ fn damage_is_said_and_never_read_as_an_empty_project() {
     let results: Vec<_> = folder.files().map(|path| code(folder.read(path))).collect();
     assert_eq!(results.iter().filter(|code| **code == "damaged").count(), 1);
 
+    drop(folder);
     fs::remove_file(encrypted.join("index.wsr")).expect("remove");
     assert_eq!(code(EncryptedFolder::open(&root, &store)), "damaged");
 }
@@ -381,7 +385,7 @@ fn the_readable_copy_is_shown_with_its_size_and_goes_only_when_asked() {
         size,
         before.values().map(|file| file.len() as u64).sum::<u64>()
     );
-    root.delete_readable_copy().expect("deleted");
+    root.delete_readable_copy(&store).expect("deleted");
     assert!(root.readable_copy().expect("read").is_none());
     let folder = EncryptedFolder::open(&root, &store).expect("open");
     assert_eq!(decrypted_files(&folder), before);
@@ -438,4 +442,202 @@ fn a_link_is_not_followed() {
     let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
     assert_eq!(code(refused), "not-a-regular-file");
     assert!(store.get("anything").expect("reachable").is_none());
+}
+
+mod regressions {
+    use super::*;
+    use worldscript_secure_storage::secure_store::SecretStore;
+
+    fn active_copy(root: &TrialRoot) -> std::path::PathBuf {
+        let Form::Encrypted { folder_id } = root.form().expect("form") else {
+            panic!("encrypted")
+        };
+        root.dir().join(format!("encrypted-{folder_id}"))
+    }
+
+    #[test]
+    fn regression_removal_rechecks_contents_before_forgetting_the_key() {
+        let dir = TempDir::with_test_data("unexpected");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let foreign = root
+            .readable_copy()
+            .expect("copy")
+            .expect("present")
+            .0
+            .join("projects/foreign");
+        fs::create_dir(&foreign).expect("new project");
+        fs::write(foreign.join("project.json"), b"foreign").expect("write");
+        let result = root.remove(&store);
+        assert!(foreign.join("project.json").is_file(), "foreign data lost");
+        assert!(!store.accounts().is_empty(), "key lost");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn regression_wrong_stored_key_blocks_switch() {
+        let dir = TempDir::with_test_data("wrong-stored");
+        let store = MemorySecretStore::new();
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let before = readable_files(&dir.0);
+        let result = convert(&root, &store, &confirmed(), |step| {
+            if step == Step::Compared {
+                store
+                    .set(&store.accounts()[0], &[0; 32])
+                    .expect("replace in test store");
+            }
+        });
+        assert!(result.is_err(), "switched with an unrelated key");
+        assert_eq!(root.form().expect("form"), Form::Readable);
+        assert!(readable_files(&dir.0) == before);
+    }
+
+    #[test]
+    fn regression_retry_really_publishes_the_index() {
+        let dir = TempDir::with_test_data("retry");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let mut folder = EncryptedFolder::open(&root, &store).expect("open");
+        let block = active_copy(&root).join("index.part");
+        fs::create_dir(&block).expect("block index staging");
+        assert!(folder.write("images/retry", b"first").is_err());
+        fs::remove_dir(block).expect("unblock index staging");
+        folder.write("images/retry", b"second").expect("retry");
+        drop(folder);
+        drop(root);
+        let fresh = TrialRoot::open(&dir.0, &store).expect("reopen");
+        let folder = EncryptedFolder::open(&fresh, &store).expect("reopen");
+        assert!(folder
+            .read("images/retry")
+            .is_ok_and(|bytes| bytes == b"second"));
+    }
+
+    #[test]
+    fn regression_writers_cannot_lose_confirmed_files() {
+        let dir = TempDir::with_test_data("two-writers");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let mut first = EncryptedFolder::open(&root, &store).expect("open");
+        let second = EncryptedFolder::open(&root, &store);
+        first.write("images/one", b"one").expect("saved one");
+        let wrote_two = second.is_ok_and(|mut other| other.write("images/two", b"two").is_ok());
+        drop(first);
+        drop(root);
+        let fresh = TrialRoot::open(&dir.0, &store).expect("reopen");
+        let folder = EncryptedFolder::open(&fresh, &store).expect("reopen");
+        assert!(folder.read("images/one").is_ok_and(|bytes| bytes == b"one"));
+        if wrote_two {
+            assert!(folder.read("images/two").is_ok_and(|bytes| bytes == b"two"));
+        }
+    }
+
+    #[test]
+    fn regression_writer_keeps_exclusive_access_until_drop() {
+        let dir = TempDir::with_test_data("writer-lock");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let mut live = EncryptedFolder::open(&root, &store).expect("folder");
+        drop(root);
+        let second = TrialRoot::open(&dir.0, &store);
+        assert!(second.is_err() || live.write("images/stale", b"old").is_err());
+        drop(live);
+        drop(second);
+        assert!(TrialRoot::open(&dir.0, &store).is_ok());
+    }
+
+    #[test]
+    fn regression_unknown_recovery_profile_is_not_a_typo() {
+        let dir = TempDir::with_test_data("profile");
+        let store = MemorySecretStore::new();
+        let shown = encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let path = active_copy(&root).join("recovery.wsrp");
+        let mut bytes = fs::read(&path).expect("read");
+        bytes[8..12].copy_from_slice(&u32::MAX.to_be_bytes());
+        fs::write(&path, &bytes).expect("unsupported profile");
+        let fresh = MemorySecretStore::new();
+        assert_eq!(
+            code(EncryptedFolder::restore(&root, &fresh, &shown)),
+            "newer-format"
+        );
+        assert!(fresh.accounts().is_empty());
+        assert!(fs::read(path).expect("preserved") == bytes);
+    }
+
+    #[test]
+    fn regression_an_old_file_under_the_new_index_is_not_a_whole_rollback() {
+        let dir = TempDir::with_test_data("mixed-state");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let copy = active_copy(&root);
+        let mut folder = EncryptedFolder::open(&root, &store).expect("folder");
+        let old = fs::read(copy.join("0.wsr")).expect("first image");
+        folder.write("images/cover.bin", b"updated").expect("save");
+        drop(folder);
+        let current = names(&copy)
+            .into_iter()
+            .filter_map(|n| n.strip_suffix(".wsr")?.parse::<u64>().ok())
+            .max()
+            .expect("content");
+        let changed = if fs::read(copy.join("0.wsr")).is_ok_and(|bytes| bytes != old) {
+            0
+        } else {
+            current
+        };
+        fs::write(copy.join(format!("{changed}.wsr")), old).expect("replace just the image");
+        let read = EncryptedFolder::open(&root, &store).and_then(|f| f.read("images/cover.bin"));
+        assert_eq!(code(read), "damaged");
+    }
+
+    #[test]
+    fn regression_removal_refuses_a_late_unknown_file() {
+        let dir = TempDir::with_test_data("foreign-file");
+        let store = MemorySecretStore::new();
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let file = root.dir().join("unrelated");
+        fs::write(&file, b"unknown").expect("external file");
+        let refused = root.remove(&store);
+        assert!(file.is_file() && refused.is_err());
+    }
+
+    #[test]
+    fn regression_future_index_schema_is_preserved_and_refused() {
+        use worldscript_secure_storage::{
+            seal, Key, RecordClass, RecordContext, RecordMeta, SealTarget,
+        };
+        let dir = TempDir::with_test_data("schema");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let Form::Encrypted { folder_id } = root.form().expect("form") else {
+            panic!("encrypted")
+        };
+        let mut raw = store
+            .get(&store.accounts()[0])
+            .expect("store")
+            .expect("test key");
+        let key = Key::from_bytes(raw.as_mut_slice().try_into().expect("key size"));
+        let target = SealTarget {
+            context: RecordContext {
+                record_class: RecordClass::ProjectMetadata,
+                logical_record_id: "reduced/v1/index",
+                project_id: Some(&folder_id),
+            },
+            meta: RecordMeta {
+                key_epoch: 1,
+                record_generation: 2,
+                record_schema: 2,
+            },
+        };
+        let bytes = seal(&key, &target, br#"{"next":0,"files":{}}"#).expect("seal test index");
+        let path = active_copy(&root).join("index.wsr");
+        fs::write(&path, &bytes).expect("future index");
+        assert_eq!(code(EncryptedFolder::open(&root, &store)), "newer-format");
+        assert!(fs::read(path).expect("preserved") == bytes);
+    }
 }

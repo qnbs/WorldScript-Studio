@@ -40,6 +40,7 @@ fn the_whole_way_with_the_real_key_store() {
     let folder = EncryptedFolder::open(&root, &first).expect("the key is in the key store");
     assert_eq!(decrypted_files(&folder), before);
 
+    drop(folder);
     let fresh = store("fresh");
     let missing = EncryptedFolder::open(&root, &fresh).err();
     assert_eq!(missing.map(|error| error.code()), Some("key-missing"));

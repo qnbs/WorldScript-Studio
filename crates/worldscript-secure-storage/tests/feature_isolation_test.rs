@@ -2,11 +2,9 @@
 //! handle-relative I/O (H1) closes the check-then-use windows. These checks keep it behind the test-only
 //! `test-support` feature, and they do it without trusting a hand-written reading of Cargo manifests:
 //!
-//! - No package in the resolved dependency graph of the repository (every `Cargo.lock`, which `--locked`
-//!   keeps equal to what Cargo resolves from the manifests, so renames, aliases, optional and target
-//!   dependencies are all covered) depends on this crate. Nothing can therefore request one of its
-//!   features, directly or through an alias. A legitimate production dependency (Gate 5) must replace
-//!   this rule with a feature-graph check against `cargo metadata`, not widen it silently.
+//! - Only the isolated encryption trial may depend on this crate in the Core workspace. No package
+//!   may consume the trial, and neither crate belongs in the desktop app's lockfile. A production
+//!   dependency requires a feature-graph check against `cargo metadata`.
 //! - `default` enables no test-only feature, directly or through other features.
 //! - Every export or definition of the sweep carries the feature gate, so a build without the feature
 //!   cannot name the sweep at all.
@@ -173,23 +171,34 @@ fn lockfiles_of_the_repository() -> Vec<PathBuf> {
 }
 
 #[test]
-fn no_package_of_the_repository_depends_on_the_crate() {
-    if !crate_dir().join("../../src-tauri").exists() {
+fn only_the_isolated_core_trial_depends_on_secure_storage() {
+    let root = crate_dir().join("../..");
+    if !root.join("src-tauri").exists() {
         return;
     }
-    let lockfiles = lockfiles_of_the_repository();
-    assert!(lockfiles.len() >= 2, "{lockfiles:?}");
-    let offenders: Vec<String> = lockfiles
-        .iter()
-        .flat_map(|path| {
-            Lockfile::read(path)
-                .dependents_of_the_crate()
-                .into_iter()
-                .map(|name| format!("{}: {name}", path.display()))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(offenders.is_empty(), "{offenders:?}");
+    let trial = "worldscript-encryption-trial";
+    let paths = lockfiles_of_the_repository();
+    let workspace = root.join("crates/Cargo.lock");
+    let desktop = root.join("src-tauri/Cargo.lock");
+    assert!(paths.contains(&workspace) && paths.contains(&desktop));
+    for path in paths {
+        let lock = Lockfile::read(&path);
+        if path == workspace {
+            assert_eq!(lock.dependents_of_the_crate(), [trial]);
+        } else {
+            assert!(!lock.lists_the_crate(), "{}", path.display());
+            assert!(
+                lock.dependents_of_the_crate().is_empty(),
+                "{}",
+                path.display()
+            );
+            assert!(!lock.packages.iter().any(|p| p.name == trial));
+        }
+        assert!(!lock
+            .packages
+            .iter()
+            .any(|p| p.dependencies.iter().any(|dep| dep == trial)));
+    }
 }
 
 #[test]

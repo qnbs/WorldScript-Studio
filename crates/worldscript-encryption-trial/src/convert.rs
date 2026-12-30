@@ -8,7 +8,7 @@ use worldscript_secure_storage::secure_store::SecretStore;
 
 use crate::error::TrialError;
 use crate::folder::EncryptedFolder;
-use crate::keys::{Confirmed, FileKey};
+use crate::keys::Confirmed;
 use crate::root::{files_in, size_of, Form, TrialRoot, FOLDERS};
 
 /// Kept free beyond the copy itself.
@@ -80,6 +80,8 @@ impl<S: SecretStore> Conversion<'_, S> {
         self.check_space(&files)?;
         after(Step::Alone);
 
+        let id = &self.keys.folder_id;
+        self.root.stage_switch(id)?;
         self.copy(&files, &mut after)?;
         self.compare()?;
         after(Step::Compared);
@@ -89,10 +91,9 @@ impl<S: SecretStore> Conversion<'_, S> {
         self.compare()?;
         after(Step::ShutOut);
 
-        let id = &self.keys.folder_id;
-        self.root.stage_switch(id)?;
         after(Step::SwitchPrepared);
-        self.root.switch()?;
+        self.compare()?;
+        self.root.switch(id)?;
         after(Step::Switched);
 
         self.root.move_aside(id, FOLDERS[0])?;
@@ -123,7 +124,7 @@ impl<S: SecretStore> Conversion<'_, S> {
                 after(Step::FirstFileCopied);
             }
         }
-        folder.write_index()?;
+        folder.commit_original()?;
         after(Step::Copied);
         Ok(())
     }
@@ -132,7 +133,9 @@ impl<S: SecretStore> Conversion<'_, S> {
     fn compare(&self) -> Result<(), TrialError> {
         let folder = EncryptedFolder::reopen(self.root, self.keys)?;
         // The key store must know the same key, or the next start could not open the folder.
-        FileKey::load(self.store, &self.keys.folder_id)?;
+        self.keys
+            .file_key
+            .verify_store(self.store, &self.keys.folder_id)?;
         let files = files_in(self.root.dir())?;
         if !folder.files().eq(files.iter().map(String::as_str)) {
             return Err(TrialError::ChangedMeanwhile("the list of files".to_owned()));
