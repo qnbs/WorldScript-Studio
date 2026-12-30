@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps (part of #1562) (PR #1581).
 
+- **One groundwork for 3D views:** The scene rehearsal gives its canvas setup, context loss and release to a shared part that the coming globe uses too, and its drawing follows a change of theme or accent at once (part of #1562) (PR #1598).
+
 - **The colors of the atlas:** The app has a new look: ink at night, white sheets on a tinted table by day, brown ink on paper in sepia, with stronger lines in high contrast. Menu icons use one color. The manuscript page stays exactly as it was, and an own accent color or custom CSS keeps working. Names on character and world cards are now easy to read in every theme (part of #1583) (PR #1594).
 
 - **Coordinates in your language:** The place list of a world and the atlas show where a place lies with the words, digits and decimal sign of the app language, and with up to six decimals instead of two. Places without a position say so, and unusable old values stay untouched (part of #1562) (PR #1596).

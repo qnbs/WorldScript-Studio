@@ -1,13 +1,15 @@
-import type { FC, PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import type { FC, PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAnnounce } from '../../contexts/LiveRegionContext';
 import type { StageCameraPreset, StageItem } from '../../features/sceneRehearsal/stageModel';
-import type {
-  StageRenderRequest,
-  Webgl2StageRenderer,
-} from '../../features/sceneRehearsal/webgl2StageRenderer';
+import type { StageRenderRequest } from '../../features/sceneRehearsal/webgl2StageRenderer';
 import { useTranslation } from '../../hooks/useTranslation';
-import { createLogger } from '../../services/logger';
+import {
+  type FailedViewportStatus,
+  isFailedStatus,
+  useWebgl2Viewport,
+  type ViewportStatus,
+} from '../../hooks/useWebgl2Viewport';
 import { Button } from '../ui/Button';
 
 export type Webgl2RendererModule =
@@ -24,11 +26,6 @@ export interface Stage3dViewportProps {
   readonly onFallbackTo2d: () => void;
   readonly loadRendererModule?: () => Promise<Webgl2RendererModule>;
 }
-
-type ViewportStatus = 'loading' | 'ready' | 'no-webgl' | 'context-lost' | 'chunk-error';
-type FailedViewportStatus = Exclude<ViewportStatus, 'ready' | 'loading'>;
-
-const logger = createLogger('sceneRehearsal3d');
 
 const CAMERA_PRESETS: ReadonlyArray<{ readonly id: StageCameraPreset; readonly key: string }> = [
   { id: 'perspective', key: 'manuscript.rehearsal.cameraPerspective' },
@@ -47,145 +44,6 @@ function statusMessageKey(status: FailedViewportStatus): string {
   if (status === 'no-webgl') return 'manuscript.rehearsal.errorNoWebgl';
   if (status === 'context-lost') return 'manuscript.rehearsal.errorContextLost';
   return 'manuscript.rehearsal.errorChunkLoad';
-}
-
-function isFailedStatus(status: ViewportStatus): status is FailedViewportStatus {
-  return status === 'no-webgl' || status === 'context-lost' || status === 'chunk-error';
-}
-
-function attachViewportObservers(canvas: HTMLCanvasElement, onRedraw: () => void): () => void {
-  let observer: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(onRedraw);
-    observer.observe(canvas);
-  }
-  const onVisibilityChange = () => {
-    if (!document.hidden) onRedraw();
-  };
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  return () => {
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    observer?.disconnect();
-  };
-}
-
-function createInitialRenderer(
-  mod: Webgl2RendererModule,
-  canvas: HTMLCanvasElement,
-  callbacks: {
-    readonly onContextLost: () => void;
-    readonly onContextRestored: () => void;
-  },
-): Webgl2StageRenderer | null {
-  try {
-    return mod.createWebgl2StageRenderer({
-      canvas,
-      onContextLost: callbacks.onContextLost,
-      onContextRestored: callbacks.onContextRestored,
-    });
-  } catch (error) {
-    logger.warn('Failed to initialize WebGL2 stage renderer', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-}
-
-async function loadRendererModuleSafe(
-  loadRendererModule: () => Promise<Webgl2RendererModule>,
-): Promise<Webgl2RendererModule | null> {
-  try {
-    return await loadRendererModule();
-  } catch (error) {
-    logger.warn('Failed to load optional 3D scene rehearsal chunk', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-}
-
-interface MountStageParams {
-  readonly canvas: HTMLCanvasElement;
-  readonly loadRendererModule: () => Promise<Webgl2RendererModule>;
-  readonly isCancelled: () => boolean;
-  readonly redraw: () => void;
-  readonly onStatus: (next: ViewportStatus) => void;
-  readonly onReady: (instance: Webgl2StageRenderer, detachObservers: () => void) => void;
-}
-
-async function mountStageRenderer(params: MountStageParams): Promise<void> {
-  const mod = await loadRendererModuleSafe(params.loadRendererModule);
-  if (params.isCancelled()) return;
-  if (!mod) {
-    params.onStatus('chunk-error');
-    return;
-  }
-
-  const instance = createInitialRenderer(mod, params.canvas, {
-    onContextLost: () => {
-      if (!params.isCancelled()) params.onStatus('context-lost');
-    },
-    onContextRestored: () => {
-      if (params.isCancelled()) return;
-      params.onStatus('ready');
-      params.redraw();
-    },
-  });
-  if (!instance) {
-    params.onStatus('no-webgl');
-    return;
-  }
-
-  params.onReady(instance, attachViewportObservers(params.canvas, params.redraw));
-}
-
-function useWebgl2Viewport(
-  canvasRef: RefObject<HTMLCanvasElement | null>,
-  request: StageRenderRequest,
-  loadRendererModule: () => Promise<Webgl2RendererModule>,
-): ViewportStatus {
-  const rendererRef = useRef<Webgl2StageRenderer | null>(null);
-  const latestRequestRef = useRef<StageRenderRequest>(request);
-  const [status, setStatus] = useState<ViewportStatus>('loading');
-
-  const { items, selectedId, preset, orbitYawDeg } = request;
-  useEffect(() => {
-    const nextRequest: StageRenderRequest = { items, selectedId, preset, orbitYawDeg };
-    latestRequestRef.current = nextRequest;
-    if (status === 'ready') rendererRef.current?.render(nextRequest);
-  }, [status, items, selectedId, preset, orbitYawDeg]);
-
-  // QNBS-v3: load optional 3D WebGL2 chunk on demand and cancel/dispose deterministically on unmount or view switch.
-  useEffect(() => {
-    let cancelled = false;
-    let detachObservers: (() => void) | null = null;
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-
-    const redraw = () => rendererRef.current?.render(latestRequestRef.current);
-
-    void mountStageRenderer({
-      canvas,
-      loadRendererModule,
-      isCancelled: () => cancelled,
-      redraw,
-      onStatus: setStatus,
-      onReady: (instance, detach) => {
-        rendererRef.current = instance;
-        detachObservers = detach;
-        setStatus('ready');
-      },
-    });
-
-    return () => {
-      cancelled = true;
-      detachObservers?.();
-      rendererRef.current?.dispose();
-      rendererRef.current = null;
-    };
-  }, [canvasRef, loadRendererModule]);
-
-  return status;
 }
 
 function useOrbitDrag(onOrbitDelta: (deltaDeg: number) => void) {
@@ -307,11 +165,15 @@ export const Stage3dViewport: FC<Stage3dViewportProps> = ({
 }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const status = useWebgl2Viewport(
-    canvasRef,
-    { items, selectedId, preset, orbitYawDeg },
-    loadRendererModule,
+  const request = useMemo<StageRenderRequest>(
+    () => ({ items, selectedId, preset, orbitYawDeg }),
+    [items, selectedId, preset, orbitYawDeg],
   );
+  const load = useCallback(
+    () => loadRendererModule().then((stage) => stage.createWebgl2StageRenderer),
+    [loadRendererModule],
+  );
+  const status = useWebgl2Viewport(canvasRef, request, load);
   const orbitHandlers = useOrbitDrag(onOrbitDelta);
   useAnnounceViewportStatus(status);
   const failed = isFailedStatus(status);
