@@ -839,8 +839,9 @@ const ExplorerMap: FC<
         onSelectCluster={onSelectCluster}
         onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
         onZoomToSelection={
-          selectedPoint &&
-          (() => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint }))
+          selectedPoint
+            ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
+            : undefined
         }
         onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
       />
