@@ -1,0 +1,29 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sketch B</title><link rel="stylesheet" href="sketch.css">
+<style>
+/* Direction B, the book block: the story as the thing it will become. The pages lie on the table; a layer is as thick as its chapter is long. */
+:root{--title:Merriweather,NotoNaskh,NotoJP,serif}
+h1,h2,h3{font-weight:400}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 470px;flex:1;min-height:800px}
+.page{background:var(--sheet);padding:64px 72px 40px;display:flex;flex-direction:column;border-inline-end:1px solid var(--line)}
+.page .ttl{color:var(--ink2);font-size:15px}.page h1{font-size:30px;line-height:1.3;margin:4px 0 34px}
+.page q{quotes:none;font:400 25px/1.75 var(--prose);max-width:27em}.page q::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--act);vertical-align:-.18em;margin-inline-start:5px}
+.page .go{margin-top:36px;align-self:flex-start}.page .foot{margin-top:auto;border-top:1px solid var(--line)}
+.block2{padding:40px 30px 30px;display:flex;flex-direction:column}
+.ly{display:grid;grid-template-columns:186px 1fr;gap:16px;align-items:center;margin-bottom:2px}
+.ly .pg{position:relative;border-block:1px solid var(--ink);border-inline-start:5px solid var(--ink);border-start-start-radius:3px;border-end-start-radius:3px;background:repeating-linear-gradient(var(--sheet) 0 2px,var(--line) 2px 3px)}
+.ly.p .pg{background:none;border:1px dashed var(--ink2);border-inline-start-width:1px;height:13px;opacity:.7}
+.ly .tb{position:absolute;inset-block:3px;width:11px}
+.ly b{font:400 14px/1.35 var(--ui)}
+.ly.now .pg{margin-inline-start:-22px;margin-inline-end:22px;border-color:var(--act)}.ly.now b{color:var(--act)}
+.ly.now b{font-weight:600}.ly.p b{color:var(--ink2)}
+.kn{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:22px;font-size:14px}.kn span{display:flex;gap:7px;align-items:center}
+@media(max-width:767px){.desk{display:block}.page{padding:26px 20px 24px;border:0}.page h1{font-size:23px;margin-bottom:20px}.page q{font-size:19px}.page .go{margin-top:24px;align-self:stretch}.page .foot{margin-top:24px}.block2{padding:24px 20px;border-top:1px solid var(--line)}.ly{grid-template-columns:120px 1fr}.ly.now .pg{margin-inline:-10px 10px}}
+</style></head><body><script type="module">
+import { COLORS, mark } from './map.js';
+import { ch, draw, num, say, shell, story, textOf, total, VIEWS } from './views.js';
+
+VIEWS.start = () => { const c = ch[story.now - 1];
+  return shell(0, `<div class="desk"><section class="page"><p class="ttl">${textOf(story.title)}, ${say('of', { n: story.now, m: ch.length })}</p><h1>${c.t}</h1><q>${textOf(story.last)}</q><button class="go">${say('cont')}</button><div class="foot"><span class="dim">${say('goal', { n: story.goal })}. ${say('pace', { n: story.goal - total, d: story.perDay, x: textOf(story.done) })}</span><button class="quiet">${say('backupGo')}</button><button class="quiet">${say('details')}</button></div></section>
+  <section class="block2">${ch.map((x) => `<div class="ly ${x.w ? '' : 'p'} ${x.n === story.now ? 'now' : ''}"><div class="pg" style="${x.w ? `height:${Math.round(9 + x.w / 105)}px` : ''}">${x.w ? x.who.map((p) => `<i class="tb" style="inset-inline-end:${8 + story.people.indexOf(p) * 17}px;background:${COLORS[p.m[1]]}"></i>`).join('') : ''}</div><b>${num(x.n)} ${x.t}</b></div>`).join('')}<div class="kn">${story.people.map((p) => `<span>${mark(p.m, 20)}${textOf(p.n)}</span>`).join('')}</div></section></div>`); };
+draw();
+</script></body></html>
