@@ -146,7 +146,9 @@ test('the fields fit a phone', async ({ page }) => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
   }
   await form.getByLabel('Latitude').fill('95');
+  await form.getByLabel('Longitude').fill('10');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form.getByLabel('Latitude')).toBeFocused();
+  await expect(form.getByRole('alert')).toHaveCount(1);
   await expect(form.getByRole('alert')).toBeVisible();
 });
