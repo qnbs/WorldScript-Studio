@@ -47,10 +47,10 @@ const themes: Record<string, Record<string, string>> = {
 };
 
 describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
-  const ratio = (foreground: string, background: string) =>
+  const ratio = ({ text, on }: { text: string; on: string }) =>
     contrastRatio({
-      foreground: tokens[foreground] ?? '#000000',
-      background: tokens[background] ?? '#000000',
+      foreground: tokens[text] ?? '#000000',
+      background: tokens[on] ?? '#000000',
     });
 
   it('keeps every text color at 4.5 to 1 or better on every surface', () => {
@@ -60,29 +60,44 @@ describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
     );
     const weak = texts.flatMap((text) =>
       ['base', 'raised', 'overlay']
-        .filter((surface) => ratio(`--sc-${text}`, `--sc-surface-${surface}`) < 4.5)
+        .filter((surface) => ratio({ text: `--sc-${text}`, on: `--sc-surface-${surface}` }) < 4.5)
         .map((surface) => `${text} on ${surface}`),
     );
     expect(weak).toEqual([]);
   });
 
   it('keeps labels readable on filled buttons and on the active menu item', () => {
-    expect(ratio('--sc-text-on-accent', '--sc-accent')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio('--sc-text-on-accent', '--sc-accent-hover')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio('--nav-text-active', '--nav-background-active')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio({ text: '--sc-text-on-accent', on: '--sc-accent' })).toBeGreaterThanOrEqual(4.5);
+    expect(ratio({ text: '--sc-text-on-accent', on: '--sc-accent-hover' })).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      ratio({ text: '--nav-text-active', on: '--nav-background-active' }),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 
+interface HexColor {
+  readonly hex: string;
+  readonly rgb: readonly number[];
+}
+const hexColors = (css: string): HexColor[] =>
+  [...css.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)].map(([hex, ...rgb]) => ({
+    hex,
+    rgb: rgb.map((part) => Number.parseInt(part, 16)),
+  }));
 // Violet: clearly colored, blue leads and red is well above green. The blue-gray surfaces are not.
-const violetIn = (css: string): string[] =>
-  [...css.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)]
-    .map(([hex, ...rgb]) => ({ hex, rgb: rgb.map((part) => Number.parseInt(part, 16)) }))
-    .filter(({ rgb: [r = 0, g = 0, b = 0] }) => b > r && r - g > 8 && b - g > 60)
-    .map(({ hex }) => hex);
+const isViolet = ({ rgb: [r = 0, g = 0, b = 0] }: HexColor) => b > r && r - g > 8 && b - g > 60;
+/** The color at 15 percent on a card, like the small labels of objects. */
+const tintOn = (card: HexColor, { rgb }: HexColor): string =>
+  `#${rgb
+    .map((part, at) => Math.round(part * 0.15 + (card.rgb[at] ?? 0) * 0.85))
+    .map((part) => part.toString(16).padStart(2, '0'))
+    .join('')}`;
 
 describe('violet', () => {
   it('is no color of the atlas', () => {
-    expect(violetIn(atlas)).toEqual([]);
+    expect(hexColors(atlas).filter(isViolet)).toEqual([]);
     expect(atlas).toContain('#6cc6d9');
   });
 
@@ -104,8 +119,23 @@ describe('data colors', () => {
   it.each(Object.entries(themes))('contain no violet and no indigo, %s', (_name, tokens) => {
     const data = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => tokens[`--sc-data-${n}`] ?? 'missing');
     expect(data).not.toContain('missing');
-    expect(violetIn(data.join(' '))).toEqual([]);
+    expect(hexColors(data.join(' ')).filter(isViolet)).toEqual([]);
   });
+
+  it.each(Object.entries(themes))(
+    'stay readable as text on their own tint, %s',
+    (_name, tokens) => {
+      const [card, ...data] = hexColors(
+        [tokens['--sc-surface-raised'], tokens['--sc-data-2'], tokens['--sc-data-6']].join(' '),
+      );
+      if (!card) throw new Error('no card color');
+      expect(data).toHaveLength(2);
+      const weak = data.filter(
+        (color) => contrastRatio({ foreground: color.hex, background: tintOn(card, color) }) < 4.5,
+      );
+      expect(weak).toEqual([]);
+    },
+  );
 });
 
 describe('labels on the accent color', () => {

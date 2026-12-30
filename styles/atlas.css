@@ -89,7 +89,7 @@ body:not(.writing-page) {
   --sc-tone-place: #6cc6d9;
   --sc-tone-plan: #8ccf9a;
   /* Blue and olive in place of the two violets among the data colors. */
-  --sc-data-2: #3b82f6;
+  --sc-data-2: #60a5fa;
   --sc-data-6: #b5a642;
 }
 body.light-theme:not(.writing-page) {
@@ -97,12 +97,12 @@ body.light-theme:not(.writing-page) {
   --sc-tone-people: #8a5200;
   --sc-tone-place: #0b5a70;
   --sc-tone-plan: #2f6b3f;
-  --sc-data-2: #2563eb;
-  --sc-data-6: #8a6a00;
+  --sc-data-2: #1d4ed8;
+  --sc-data-6: #745800;
 }
 /* Dark sepia sets its own data colors in index.css with a stronger selector than the night rule. */
 body.dark-theme.appearance-sepia:not(.writing-page) {
-  --sc-data-2: #3b82f6;
+  --sc-data-2: #60a5fa;
   --sc-data-6: #b5a642;
 }
 

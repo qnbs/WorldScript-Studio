@@ -37,19 +37,6 @@ function getRelationshipColor(type: string): string {
 type GraphNode = NodeObject & { id: string; name: string; role: string };
 type GraphLink = LinkObject & { type: string; strength: number };
 
-/** Colors of the canvas from the active theme; the night colors of the atlas stand in when none is set. */
-function readPaintColors() {
-  const style = getComputedStyle(document.body);
-  const read = (token: string, fallback: string) =>
-    style.getPropertyValue(token).trim() || fallback;
-  return {
-    fill: read('--sc-accent', '#6cc6d9'),
-    stroke: read('--sc-text-secondary', '#c3c7e6'),
-    label: read('--sc-text-secondary', '#c3c7e6'),
-    textOnAccent: read('--sc-text-on-accent', '#111322'),
-  };
-}
-
 // ForceGraph2D-basierte Darstellung mit Physics-Layout
 const CharacterForceGraph: FC = () => {
   const { t, characters, relationships } = useCharacterGraphViewContext();
@@ -57,12 +44,41 @@ const CharacterForceGraph: FC = () => {
   const appearancePreset = useAppSelector((s) => s.settings?.appearancePreset ?? 'default');
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 500 });
-  const [paintColors, setPaintColors] = useState(readPaintColors);
+  // QNBS-v3: Paint colors come from the theme's CSS variables, so the first canvas frame already matches.
+  function resolvePaintColors(): {
+    fill: string;
+    stroke: string;
+    label: string;
+    textOnAccent: string;
+  } {
+    if (typeof document === 'undefined') {
+      return { fill: '#6366f1', stroke: '#a5b4fc', label: '#e2e8f0', textOnAccent: '#fff' };
+    }
+    const body = document.body;
+    return {
+      fill: getComputedStyle(body).getPropertyValue('--sc-accent').trim() || '#6366f1',
+      stroke: getComputedStyle(body).getPropertyValue('--sc-text-secondary').trim() || '#a5b4fc',
+      label: getComputedStyle(body).getPropertyValue('--sc-text-secondary').trim() || '#e2e8f0',
+      textOnAccent: getComputedStyle(body).getPropertyValue('--sc-text-on-accent').trim() || '#fff',
+    };
+  }
+
+  const [paintColors, setPaintColors] = useState(resolvePaintColors);
 
   // QNBS-v3: Canvas nodes follow DS accent — refresh after body theme/preset classes update.
   // biome-ignore lint/correctness/useExhaustiveDependencies: theme/preset are intentional triggers; effect reads computed CSS after App updates body.
   useEffect(() => {
-    const id = requestAnimationFrame(() => setPaintColors(readPaintColors()));
+    if (typeof document === 'undefined') return;
+    const id = requestAnimationFrame(() => {
+      const body = document.body;
+      setPaintColors({
+        fill: getComputedStyle(body).getPropertyValue('--sc-accent').trim() || '#6366f1',
+        stroke: getComputedStyle(body).getPropertyValue('--sc-text-secondary').trim() || '#a5b4fc',
+        label: getComputedStyle(body).getPropertyValue('--sc-text-secondary').trim() || '#e2e8f0',
+        textOnAccent:
+          getComputedStyle(body).getPropertyValue('--sc-text-on-accent').trim() || '#fff',
+      });
+    });
     return () => cancelAnimationFrame(id);
   }, [theme, appearancePreset]);
 
