@@ -38,7 +38,7 @@ const StatCard: FC<{
     style={{ '--index': animationIndex } as React.CSSProperties}
   >
     <div
-      className={`p-4 rounded-2xl me-5 flex-shrink-0 bg-current/12 ${APP_SECTIONS[section].tone}`}
+      className={`p-4 rounded-2xl me-5 flex-shrink-0 border border-[var(--sc-border-subtle)] bg-current/12 ${APP_SECTIONS[section].tone}`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
