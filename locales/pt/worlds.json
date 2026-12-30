@@ -56,6 +56,9 @@
   "worlds.title": "Mundo Atlas",
   "worlds.uploadImage": "Carregar imagem",
   "worlds.yourWorlds": "Seus mundos",
+  "worlds.locations.coordinatesHeading": "Coordenadas",
+  "worlds.locations.latitude": "Latitude",
+  "worlds.locations.longitude": "Longitude",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "Linha tracejada: cena(s) sem posição, sem atribuição, ausente(s), inválida(s) ou ambígua(s) entre paradas.",
   "worlds.explorer.legendCluster": "Emblema numerado: lugares sobrepostos ou próximos no zoom atual.",
   "worlds.explorer.selectPrompt": "Selecione um lugar ou marcador para ver sua descrição, eventos da linha do tempo associados e cenas correspondentes.",
-  "worlds.explorer.timelineHeading": "Eventos da linha do tempo associados",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°"
+  "worlds.explorer.timelineHeading": "Eventos da linha do tempo associados"
 }

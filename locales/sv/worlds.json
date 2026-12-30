@@ -56,6 +56,9 @@
   "worlds.title": "Världsatlas",
   "worlds.uploadImage": "Ladda upp bild",
   "worlds.yourWorlds": "Dina världar",
+  "worlds.locations.coordinatesHeading": "Koordinater",
+  "worlds.locations.latitude": "Latitud",
+  "worlds.locations.longitude": "Longitud",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "Streckad linje: oplacerade, otilldelade, saknade, ogiltiga eller tvetydiga scener mellan stoppen.",
   "worlds.explorer.legendCluster": "Numrerat märke: överlappande eller närliggande platser vid aktuell zoom.",
   "worlds.explorer.selectPrompt": "Välj en plats eller markör för att se beskrivning, kopplade tidslinjehändelser och matchande scener.",
-  "worlds.explorer.timelineHeading": "Kopplade tidslinjehändelser",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Long {{lng}}°"
+  "worlds.explorer.timelineHeading": "Kopplade tidslinjehändelser"
 }

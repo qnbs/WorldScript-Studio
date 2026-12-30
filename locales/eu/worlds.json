@@ -56,6 +56,9 @@
   "worlds.title": "Munduko Atlasa",
   "worlds.uploadImage": "Igo irudia",
   "worlds.yourWorlds": "Zure Munduak",
+  "worlds.locations.coordinatesHeading": "Koordenatuak",
+  "worlds.locations.latitude": "Latitudea",
+  "worlds.locations.longitude": "Longitudea",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "Marra etena: kokatu gabeko, esleitu gabeko, falta diren, baliogabeak edo anbiguoak diren eszenak tartean.",
   "worlds.explorer.legendCluster": "Zenbakidun bereizgarria: uneko zoomean gainjarritako edo hurbileko lekuak.",
   "worlds.explorer.selectPrompt": "Hautatu leku edo markatzaile bat deskribapena, lotutako kronologia-gertaerak eta eszenak ikusteko.",
-  "worlds.explorer.timelineHeading": "Lotutako kronologia-gertaerak",
-  "worlds.explorer.coordinatesReadout": "Lat {{lat}}°, Lon {{lng}}°"
+  "worlds.explorer.timelineHeading": "Lotutako kronologia-gertaerak"
 }
