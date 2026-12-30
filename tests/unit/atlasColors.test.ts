@@ -87,6 +87,29 @@ describe('violet', () => {
   });
 });
 
+describe('data colors', () => {
+  it('replace both violets in every theme that sets the colors of a map', () => {
+    expect(atlas.match(/--sc-data-2:/g)).toHaveLength(3);
+    expect(atlas.match(/--sc-data-6:/g)).toHaveLength(3);
+  });
+});
+
+describe('labels on the accent color', () => {
+  it('use the text color made for it, because white is too weak on the light accent at night', () => {
+    const files = globSync(['App.tsx', 'components/**/*.tsx'], {
+      cwd: resolve(__dirname, '../../'),
+    });
+    const white = /text-(?:white|\[white\])/;
+    const found = files.flatMap((file) =>
+      read(file)
+        .split(/['"`]/)
+        .filter((part) => /bg-\[var\(--sc-accent\)\]/.test(part) && white.test(part))
+        .map((part) => `${file}: ${part}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
 describe('approved manuscript view', () => {
   it('is left out by every rule of the atlas', () => {
     const selectors = [...atlas.matchAll(/([^{};]+)\{\s*--/g)]

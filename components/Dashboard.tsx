@@ -34,11 +34,11 @@ const StatCard: FC<{
   animationIndex: number;
 }> = React.memo(({ title, value, section, animationIndex }) => (
   <Card
-    className="animate-in flex items-center p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors group"
+    className="animate-in p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors group"
     style={{ '--index': animationIndex } as React.CSSProperties}
   >
     <div
-      className={`p-4 rounded-2xl me-5 flex-shrink-0 border border-[var(--sc-border-subtle)] bg-current/12 ${APP_SECTIONS[section].tone}`}
+      className={`mb-4 self-start p-3 rounded-2xl flex-shrink-0 border border-[var(--sc-border-subtle)] bg-current/12 ${APP_SECTIONS[section].tone}`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -46,13 +46,13 @@ const StatCard: FC<{
         viewBox="0 0 24 24"
         strokeWidth={1.5}
         stroke="currentColor"
-        className="w-7 h-7"
+        className="w-6 h-6"
       >
         {APP_SECTIONS[section].icon}
       </svg>
     </div>
-    {/* QNBS-v3: min-w-0 lets the text column shrink inside the flex row; break-words + hyphens
-          wrap long German compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card */}
+    {/* QNBS-v3: Card lays its children out in a column. break-words + hyphens wrap long German
+          compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card */}
     <div className="min-w-0">
       <p className="text-xs text-[var(--sc-text-muted)] uppercase tracking-wider font-bold mb-1 break-words hyphens-auto">
         {title}

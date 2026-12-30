@@ -100,7 +100,7 @@ describe('ActSwimlane', () => {
   it('colors the acts in rising steps of one green', () => {
     const { container } = render(<ActSwimlane {...BASE_PROPS} act={2} />);
     expect((container.firstChild as HTMLElement).className).toContain(
-      'bg-[var(--sc-tone-plan)]/12',
+      'border-t-[var(--sc-tone-plan)]/65',
     );
   });
 

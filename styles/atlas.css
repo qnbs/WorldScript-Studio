@@ -88,12 +88,17 @@ body:not(.writing-page) {
   --sc-tone-people: #f0b45a;
   --sc-tone-place: #6cc6d9;
   --sc-tone-plan: #8ccf9a;
+  /* Blue and olive in place of the two violets among the data colors. */
+  --sc-data-2: #3b82f6;
+  --sc-data-6: #b5a642;
 }
 body.light-theme:not(.writing-page) {
   --sc-tone-write: #b0201c;
   --sc-tone-people: #8a5200;
   --sc-tone-place: #0b5a70;
   --sc-tone-plan: #2f6b3f;
+  --sc-data-2: #2563eb;
+  --sc-data-6: #8a6a00;
 }
 
 /* Glow belongs to the welcome screen, see docs/DESIGN.md */
@@ -115,6 +120,8 @@ body.accessibility-high-contrast:not(.writing-page, .light-theme, .appearance-se
   --sc-accent-hover: #c5f0f8;
   --sc-border-subtle: #8b8fb8;
   --sc-border-strong: #b9bde0;
+  --sc-data-2: #60a5fa;
+  --sc-data-6: #c8c85a;
 }
 body.light-theme.accessibility-high-contrast:not(.writing-page) {
   --sc-border-subtle: #626a8a;

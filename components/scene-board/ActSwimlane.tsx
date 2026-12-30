@@ -17,11 +17,11 @@ interface ActSwimlaneProps {
   isOver?: boolean;
 }
 
-// QNBS-v3 (#1583): the acts rise like heights on a map, one green that gets stronger.
+// QNBS-v3 (#1583): the acts rise like heights on a map. The edge on top gets stronger, the lane keeps a quiet ground so the cards stand out.
 const ACT_CLASSES: Record<number, string> = {
-  1: 'bg-[var(--sc-tone-plan)]/6',
-  2: 'bg-[var(--sc-tone-plan)]/12',
-  3: 'bg-[var(--sc-tone-plan)]/18',
+  1: 'border-t-[var(--sc-tone-plan)]/35',
+  2: 'border-t-[var(--sc-tone-plan)]/65',
+  3: 'border-t-[var(--sc-tone-plan)]',
 };
 
 export const ActSwimlane: FC<ActSwimlaneProps> = ({
@@ -52,7 +52,7 @@ export const ActSwimlane: FC<ActSwimlaneProps> = ({
 
   return (
     <div
-      className={`flex flex-col min-w-[280px] max-w-[320px] rounded-xl border p-3 transition-colors duration-sc-fast ${isOver ? 'border-[var(--sc-border-focus)] bg-[var(--sc-accent-subtle)]' : `border-[var(--sc-border-subtle)] ${ACT_CLASSES[act]}`}`}
+      className={`flex flex-col min-w-[280px] max-w-[320px] rounded-xl border border-t-4 p-3 transition-colors duration-sc-fast ${isOver ? 'border-[var(--sc-border-focus)] bg-[var(--sc-accent-subtle)]' : `border-[var(--sc-border-subtle)] bg-[var(--sc-surface-overlay)]/50 ${ACT_CLASSES[act]}`}`}
     >
       <div className="flex items-center justify-between mb-3">
         <div>
@@ -97,7 +97,7 @@ export const ActSwimlane: FC<ActSwimlaneProps> = ({
           ))}
           {sections.length === 0 && (
             <li style={{ listStyle: 'none' }}>
-              <div className="text-center py-6 text-xs text-[var(--sc-text-muted)] border-2 border-dashed border-[var(--sc-border-subtle)] rounded-lg transition-colors">
+              <div className="text-center py-6 text-xs text-[var(--sc-text-muted)] border-2 border-dashed border-[var(--sc-border-strong)] rounded-lg transition-colors">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   fill="none"
