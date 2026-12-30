@@ -6,6 +6,19 @@ The rules for how WorldScript Studio looks, reads and behaves. One page on purpo
 
 A quiet editorial workspace, not an AI dashboard. The text is the loudest thing on the screen.
 
+## The atlas and the page
+
+A story is written on the page and planned on the map. This section is the target for everything around the manuscript; the views move there one by one (#1589). The manuscript view itself stays as approved in #1434, with its own colors: `body.writing-page` keeps the values of `index.css`, and `styles/atlas.css` colors everything else.
+
+- **One route.** The story is one line through its scenes: on the start page, the scene board, the outline and the atlas. Written parts are drawn through, planned parts are dotted. A filled station marks where the writer is.
+- **Land comes from text.** The ground rises where text exists and stays blank where nothing is written. It is computed from the project, never drawn for effect. The same project always gets the same land.
+- **A sheet, not cards.** A view is one sheet with a title and its key. Inside it, space and alignment separate things, not boxes.
+- **Signs.** A character has a way sign: a white plate with one shape in one color, the same in every theme and view. A place has a line symbol in water blue, and its name is slanted. The name always stands with the sign, or the sign has an accessible name.
+- **Type.** Titles use Commissioner with flared ends; Arabic, Hebrew, Persian and CJK use their Noto face at the same size. Controls use Inter, prose uses Merriweather.
+- **Color.** Indigo acts, red is the route, blue is a place, green is land. No other color carries meaning in the shell.
+
+Not allowed: parchment, compass roses, fantasy lettering, coastlines nobody entered, icons in tinted squares, a row of big numbers, the same rounded card for everything, gradients or glow as decoration, small capitals above headings.
+
 ## Rules
 
 1. **The manuscript comes first.** Controls step back while someone writes. Nothing covers the text or takes the focus uninvited.

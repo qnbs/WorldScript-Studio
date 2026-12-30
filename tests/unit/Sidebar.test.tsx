@@ -63,6 +63,19 @@ describe('Sidebar', () => {
     expect(() => render(<Sidebar {...defaultProps} />)).not.toThrow();
   });
 
+  it('colors the icons only beside the approved manuscript view', () => {
+    const { container, rerender } = render(<Sidebar {...defaultProps} currentView="world" />);
+    // The desktop bar, the bottom tabs and the phone sheet are separate trees.
+    const colored = () =>
+      [...container.querySelectorAll('nav')].map(
+        (nav) => nav.querySelectorAll('[class*="-500"]').length,
+      );
+    expect(colored().length).toBeGreaterThan(1);
+    expect(colored().every((count) => count === 0)).toBe(true);
+    rerender(<Sidebar {...defaultProps} currentView="manuscript" />);
+    expect(colored().every((count) => count > 0)).toBe(true);
+  });
+
   it('is narrow only in the manuscript, and every entry keeps its name', () => {
     const { container, rerender } = render(<Sidebar {...defaultProps} />);
     const bar = () => container.querySelector('#sidebar') as HTMLElement;

@@ -334,6 +334,24 @@ describe('LocationCoordinatesEditor (#1562)', () => {
     expect(locationsOf(store)).toStrictEqual([{ ...HARBOR, coordinates: { lat: 1, lng: 2 } }]);
   });
 
+  it('never brings back the old number of a field nobody touched', async () => {
+    const placed = { ...HARBOR, coordinates: { lat: 1, lng: 2 } };
+    const { user, store } = await openLocationsTab([placed]);
+    const fields = await openEditor(user);
+    await user.clear(fields.lng);
+    await user.type(fields.lng, '3');
+    const moved = [{ ...HARBOR, coordinates: { lat: 7, lng: 8 } }];
+    act(() => {
+      store.dispatch(projectActions.updateWorld({ id: 'w-1', changes: { locations: moved } }));
+    });
+    await save(user);
+    expect(locationsOf(store)).toStrictEqual(moved);
+    expect(fields.lat).toHaveValue('7');
+    expect(fields.lng).toHaveValue('3');
+    await save(user);
+    expect(locationsOf(store)).toStrictEqual([{ ...HARBOR, coordinates: { lat: 7, lng: 3 } }]);
+  });
+
   it('writes to no other place when the edited one is gone', async () => {
     const other = { ...HARBOR, id: 'l-2' };
     const { user, store } = await openLocationsTab([HARBOR]);

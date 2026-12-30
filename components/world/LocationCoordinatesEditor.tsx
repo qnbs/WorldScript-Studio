@@ -17,6 +17,7 @@ import {
   formatDegrees,
   openCoordinateDraft,
   readCoordinateEdit,
+  reopenCoordinateFields,
 } from '../../features/worldAtlas/locationCoordinates';
 import type { CoordinateWriteResult, OpenCoordinates } from '../../hooks/useCoordinateWriter';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -221,7 +222,7 @@ function useCoordinatesEdit(location: WorldLocation, onClosed: () => void) {
     setEdit({
       ...state,
       target: { ...state.target, location: current },
-      opened: openCoordinateDraft(current.coordinates, language),
+      ...reopenCoordinateFields(state, current.coordinates, language),
       refused: 'changed',
     });
   };

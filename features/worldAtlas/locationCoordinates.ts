@@ -61,6 +61,18 @@ export interface CoordinateFields {
   readonly draft: CoordinateDraft;
 }
 
+/** The place moved while its fields were open: typed fields stay, the others show the new position. */
+export function reopenCoordinateFields(
+  { opened, draft }: CoordinateFields,
+  coordinates: WorldLocation['coordinates'],
+  language: string,
+): CoordinateFields {
+  const next = openCoordinateDraft(coordinates, language);
+  const keepTyped = (axis: CoordinateAxis) =>
+    draft[axis] === opened[axis] ? next[axis] : draft[axis];
+  return { opened: next, draft: { lat: keepTyped('lat'), lng: keepTyped('lng') } };
+}
+
 /** A field nobody touched keeps its stored number, so rounding never reaches the project. */
 function readField(axis: CoordinateAxis, stored: GeoPoint | null, fields: CoordinateFields) {
   const isUntouched = fields.draft[axis] === fields.opened[axis];
