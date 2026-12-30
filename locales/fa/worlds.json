@@ -56,6 +56,9 @@
   "worlds.title": "اطلس جهانی",
   "worlds.uploadImage": "آپلود تصویر",
   "worlds.yourWorlds": "دنیاهای شما",
+  "worlds.locations.coordinatesHeading": "مختصات",
+  "worlds.locations.latitude": "عرض جغرافیایی",
+  "worlds.locations.longitude": "طول جغرافیایی",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "خط‌چین: صحنه‌های بدون مختصات، تعیین‌نشده، مفقود، نامعتبر یا مبهم بین توقف‌ها.",
   "worlds.explorer.legendCluster": "نشان شماره‌دار: مکان‌های هم‌پوشان یا نزدیک در بزرگ‌نمایی فعلی.",
   "worlds.explorer.selectPrompt": "یک مکان یا نشانگر را انتخاب کنید تا توضیح، رویدادهای مرتبط خط زمانی و صحنه‌های منطبق را ببینید.",
-  "worlds.explorer.timelineHeading": "رویدادهای مرتبط خط زمانی",
-  "worlds.explorer.coordinatesReadout": "عرض {{lat}}°، طول {{lng}}°"
+  "worlds.explorer.timelineHeading": "رویدادهای مرتبط خط زمانی"
 }

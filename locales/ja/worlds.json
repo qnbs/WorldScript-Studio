@@ -56,6 +56,9 @@
   "worlds.title": "世界 Atlas",
   "worlds.uploadImage": "画像をアップロードする",
   "worlds.yourWorlds": "あなたの世界",
+  "worlds.locations.coordinatesHeading": "座標",
+  "worlds.locations.latitude": "緯度",
+  "worlds.locations.longitude": "経度",
   "worlds.locations.scenesHeading": "Scenes at this location",
   "worlds.locations.scenesEmpty": "No scenes assigned to this location yet.",
   "worlds.locations.openScene": "Open in manuscript",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "破線: 配置済み地点の間に未配置・未設定・欠落・無効・曖昧なシーンがあります。",
   "worlds.explorer.legendCluster": "数字バッジ: 現在のズームで重なる、または近接する場所。",
   "worlds.explorer.selectPrompt": "場所またはマーカーを選択すると、説明・関連する年表イベント・該当シーンを表示します。",
-  "worlds.explorer.timelineHeading": "関連する年表イベント",
-  "worlds.explorer.coordinatesReadout": "緯度 {{lat}}°, 経度 {{lng}}°"
+  "worlds.explorer.timelineHeading": "関連する年表イベント"
 }

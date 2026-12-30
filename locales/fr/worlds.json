@@ -56,6 +56,9 @@
   "worlds.title": "Atlas des mondes",
   "worlds.uploadImage": "Télécharger une image",
   "worlds.yourWorlds": "Vos mondes",
+  "worlds.locations.coordinatesHeading": "Coordonnées",
+  "worlds.locations.latitude": "Latitude",
+  "worlds.locations.longitude": "Longitude",
   "worlds.locations.scenesHeading": "Scènes dans ce lieu",
   "worlds.locations.scenesEmpty": "Aucune scène n’est encore associée à ce lieu.",
   "worlds.locations.openScene": "Ouvrir dans le manuscrit",
@@ -99,6 +102,5 @@
   "worlds.explorer.legendGap": "Ligne pointillée : scène(s) non placée(s), non attribuée(s), manquante(s), invalide(s) ou ambiguë(s) entre deux étapes.",
   "worlds.explorer.legendCluster": "Badge numéroté : lieux superposés ou proches au zoom actuel.",
   "worlds.explorer.selectPrompt": "Sélectionnez un lieu ou un repère pour afficher sa description, ses événements de chronologie associés et ses scènes.",
-  "worlds.explorer.timelineHeading": "Événements de chronologie associés",
-  "worlds.explorer.coordinatesReadout": "Lat. {{lat}}°, Long. {{lng}}°"
+  "worlds.explorer.timelineHeading": "Événements de chronologie associés"
 }

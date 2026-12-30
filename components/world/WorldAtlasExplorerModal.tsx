@@ -30,6 +30,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import type { Character, StorySection, World } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { LocationCoordinatesReadout } from './LocationCoordinatesReadout';
 
 export interface WorldAtlasExplorerModalProps {
   readonly isOpen: boolean;
@@ -612,23 +613,6 @@ const ClusterMemberPicker: FC<{
   );
 };
 
-const PlaceCoordinatesLine: FC<{ place: AtlasPlace }> = ({ place }) => {
-  const { t } = useTranslation();
-  if (place.point) {
-    return (
-      <p className="text-xs tabular-nums text-[var(--sc-text-secondary)]">
-        {t('worlds.explorer.coordinatesReadout', {
-          lat: place.point.lat.toFixed(2),
-          lng: place.point.lng.toFixed(2),
-        })}
-      </p>
-    );
-  }
-  const statusKey =
-    place.status === 'invalid' ? 'worlds.explorer.statusInvalid' : 'worlds.explorer.statusUnplaced';
-  return <p className="text-xs text-[var(--sc-warning-fg)]">{t(statusKey)}</p>;
-};
-
 const PlaceTimelineSection: FC<{ place: AtlasPlace }> = ({ place }) => {
   const { t } = useTranslation();
   if (place.timelineEvents.length === 0) return null;
@@ -683,7 +667,7 @@ const SelectedPlaceDetails: FC<{
             · {primary.worldName}
           </span>
         </h3>
-        <PlaceCoordinatesLine place={primary} />
+        <LocationCoordinatesReadout coordinates={primary.location.coordinates} />
         {primary.location.description && (
           <p className="text-xs text-[var(--sc-text-secondary)] whitespace-pre-wrap">
             {primary.location.description}
