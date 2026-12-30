@@ -1,0 +1,118 @@
+/* QNBS-v3 (#1583): colors of the atlas. They leave out body.writing-page, so the approved manuscript view keeps the values of index.css. */
+
+/* Night, also before the theme class is set */
+body:not(.writing-page, .light-theme, .appearance-sepia) {
+  --sc-surface-base: #111322;
+  --sc-surface-raised: #1a1b2e;
+  --sc-surface-overlay: #262844;
+  --sc-surface-inverse: #f5f7ff;
+  --sc-text-primary: #f5f7ff;
+  --sc-text-secondary: #c3c7e6;
+  --sc-text-muted: #a7acd9;
+  --sc-text-on-accent: #111322;
+  --sc-text-on-status: #111322;
+  --sc-accent: #9b8cff;
+  --sc-accent-hover: #b1a5ff;
+  --sc-accent-subtle: rgba(155, 140, 255, 0.14);
+  --sc-border-subtle: #2c2f4d;
+  --sc-border-strong: #45496f;
+  --sc-border-focus: #9b8cff;
+  --sc-ring-focus: rgba(155, 140, 255, 0.6);
+  --nav-background-active: #262844;
+  --nav-text-active: #cfc8ff;
+  --background-gradient-overlay-start: rgba(17, 19, 34, 0);
+  /* :root resolves these aliases before the values above exist, so they are named again. */
+  --sc-bg: var(--sc-surface-base);
+  --sc-fg: var(--sc-text-primary);
+  --sc-muted: var(--sc-text-muted);
+  --sc-prose-bg: var(--sc-surface-base);
+  --sc-prose-fg: var(--sc-text-primary);
+  --sc-heat-0: var(--sc-surface-overlay);
+  --sc-button-primary-border: color-mix(in srgb, var(--sc-accent) 20%, transparent);
+  --border-interactive: var(--sc-border-focus);
+  --ring-focus: var(--sc-ring-focus);
+  --nav-border-active: var(--sc-accent);
+}
+
+/* Day: a tinted table with white sheets on it */
+body.light-theme:not(.writing-page, .appearance-sepia) {
+  --sc-surface-base: #eff2f7;
+  --sc-surface-raised: #ffffff;
+  --sc-surface-overlay: #e4e8f2;
+  --sc-surface-inverse: #171a33;
+  --sc-text-primary: #171a33;
+  --sc-text-secondary: #4d5475;
+  --sc-text-muted: #4d5475;
+  --sc-accent: #4a3fd6;
+  --sc-accent-hover: #3a30b8;
+  --sc-accent-subtle: rgba(74, 63, 214, 0.1);
+  --sc-border-subtle: #d6dce9;
+  --sc-border-strong: #b9c1d5;
+  --sc-border-focus: #4a3fd6;
+  --sc-ring-focus: rgba(74, 63, 214, 0.6);
+  --sc-danger-fg: #b91c1c;
+  --sc-success-fg: #166534;
+  --sc-warning-fg: #9a3412;
+  --nav-background-active: #e4e8f2;
+  --nav-text-active: #3a30b8;
+  --background-gradient-overlay-start: rgba(239, 242, 247, 0);
+}
+
+/* Sepia by day; sepia by night keeps its warm values from index.css */
+body.light-theme.appearance-sepia:not(.writing-page) {
+  --sc-surface-base: #efe6cf;
+  --sc-surface-raised: #f8f1df;
+  --sc-surface-overlay: #e6dbc0;
+  --sc-surface-inverse: #33291c;
+  --sc-text-primary: #33291c;
+  --sc-text-secondary: #5f5340;
+  --sc-text-muted: #5f5340;
+  --sc-text-on-accent: #fff8e8;
+  --sc-accent: #7a3a0c;
+  --sc-accent-hover: #5f2c08;
+  --sc-accent-subtle: rgba(122, 58, 12, 0.12);
+  --sc-border-subtle: #ddd1b3;
+  --sc-border-strong: #c3b48f;
+  --sc-border-focus: #7a3a0c;
+  --sc-ring-focus: rgba(122, 58, 12, 0.6);
+  --nav-background-active: #e6dbc0;
+  --nav-text-active: #7a3a0c;
+}
+
+/* Glow belongs to the welcome screen, see docs/DESIGN.md */
+body:not(.writing-page, .portal-active),
+body.dark-theme.appearance-sepia:not(.writing-page, .portal-active) {
+  --sc-accent-glow: 0 0 #0000;
+  --sc-button-primary-shadow: 0 0 #0000;
+  --sc-button-primary-shadow-hover: 0 0 #0000;
+}
+
+/* High contrast: the switch in the app */
+body.accessibility-high-contrast:not(.writing-page, .light-theme, .appearance-sepia) {
+  --sc-surface-base: #000000;
+  --sc-surface-raised: #0b0c18;
+  --sc-text-primary: #ffffff;
+  --sc-text-secondary: #e3e5f8;
+  --sc-text-muted: #d3d6f2;
+  --sc-accent: #c9c1ff;
+  --sc-accent-hover: #ded9ff;
+  --sc-border-subtle: #8b8fb8;
+  --sc-border-strong: #b9bde0;
+}
+body.light-theme.accessibility-high-contrast:not(.writing-page) {
+  --sc-border-subtle: #626a8a;
+  --sc-border-strong: #3b4262;
+}
+
+/* High contrast: the wish of the operating system */
+@media (prefers-contrast: more) {
+  body:not(.writing-page, .light-theme, .appearance-sepia) {
+    --sc-border-subtle: #8b8fb8;
+    --sc-border-strong: #b9bde0;
+  }
+  body.light-theme:not(.writing-page),
+  body.light-theme.appearance-sepia:not(.writing-page) {
+    --sc-border-subtle: #626a8a;
+    --sc-border-strong: #3b4262;
+  }
+}
