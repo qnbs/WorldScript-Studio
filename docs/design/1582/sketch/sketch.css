@@ -390,7 +390,7 @@ main {
   background: var(--sheet);
   border-inline-end: 1px solid var(--line);
   border-block-end: 1px solid var(--line);
-  padding: 30px 32px 30px;
+  padding: 30px 32px;
   border-end-end-radius: 3px;
 }
 .block h1 {
@@ -837,7 +837,7 @@ main {
     position: static;
     width: auto;
     border: 0;
-    padding: 20px 18px 20px;
+    padding: 20px 18px;
   }
   .block h1 {
     font-size: 34px;
