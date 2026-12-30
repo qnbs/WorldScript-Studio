@@ -184,22 +184,30 @@ describe('finding the place again before writing', () => {
 
   it('follows a place that moved to another row', () => {
     const [a, b] = [gate('a', 'A'), gate('b', 'B')];
-    expect(findCoordinateTarget([b, a], a)).toEqual({ status: 'found', index: 1 });
+    expect(findCoordinateTarget([b, a], a, false)).toEqual({ status: 'found', index: 1 });
   });
 
   it('accepts a new name but not a new position', () => {
     const edited = { ...gate('a', 'A'), coordinates: { lat: 1, lng: 1 } };
     const renamed = { ...edited, name: 'A2' };
     const moved = { ...edited, coordinates: { lat: 2, lng: 1 } };
-    expect(findCoordinateTarget([renamed], edited)).toEqual({ status: 'found', index: 0 });
-    expect(findCoordinateTarget([moved], edited)).toEqual({ status: 'changed', current: moved });
+    expect(findCoordinateTarget([renamed], edited, false)).toEqual({ status: 'found', index: 0 });
+    expect(findCoordinateTarget([moved], edited, false)).toEqual({
+      status: 'changed',
+      current: moved,
+    });
   });
 
   it('never picks a neighbor when an id repeats or is gone', () => {
     const [first, second] = [gate('dup', 'Gate'), gate('dup', 'Gate')];
-    expect(findCoordinateTarget([first, second], second)).toEqual({ status: 'found', index: 1 });
-    expect(findCoordinateTarget([{ ...first }, { ...second }], second).status).toBe('gone');
-    expect(findCoordinateTarget([first], gate('other', 'Gate')).status).toBe('gone');
+    expect(findCoordinateTarget([first, second], second, false)).toEqual({
+      status: 'found',
+      index: 1,
+    });
+    expect(findCoordinateTarget([{ ...first }, { ...second }], second, false).status).toBe('gone');
+    expect(findCoordinateTarget([first], gate('other', 'Gate'), false).status).toBe('gone');
+    // Only the neighbor is left, and nothing in the list shows that the id was repeated before.
+    expect(findCoordinateTarget([first], second, true).status).toBe('gone');
   });
 
   it('changes one row, keeps unknown fields and removes the key on delete', () => {
@@ -412,6 +420,23 @@ describe('LocationCoordinatesEditor (#1562)', () => {
     expect(locationsOf(store)).toStrictEqual([other]);
     expect(screen.getByRole('alert')).toHaveTextContent('Missing place');
     expect(fields.lat).toHaveValue('1');
+  });
+
+  it('does not give the draft to a place that shared the id of the one that is gone', async () => {
+    const [north, south] = [
+      { ...HARBOR, name: 'North' },
+      { ...HARBOR, name: 'South' },
+    ];
+    const { user, store } = await openLocationsTab([north, south]);
+    const fields = await openEditor(user, 'South');
+    await user.type(fields.lat, '1');
+    await user.type(fields.lng, '2');
+    act(() => {
+      store.dispatch(projectActions.updateWorld({ id: 'w-1', changes: { locations: [north] } }));
+    });
+    await save(user);
+    expect(locationsOf(store)).toStrictEqual([north]);
+    expect(screen.getByRole('alert')).toHaveTextContent('Missing place');
   });
 
   it('writes nothing into another project with the same ids', async () => {

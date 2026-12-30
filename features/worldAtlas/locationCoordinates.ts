@@ -105,19 +105,25 @@ export type CoordinateTarget =
   | { readonly status: 'changed'; readonly current: WorldLocation }
   | { readonly status: 'gone' };
 
+export const hasRepeatedId = (locations: readonly WorldLocation[], id: string): boolean =>
+  locations.filter((location) => location.id === id).length > 1;
+
 /**
  * Finds the edited place in the current list. The row number alone is not enough: places can be
  * added, removed or restored by undo while the fields are open, and imported ids can repeat.
- * A repeated id cannot say which place was meant, so it counts as gone.
+ * A repeated id cannot say which place was meant, so it counts as gone. That also holds when the id
+ * was repeated only while the fields were opened: the one left over may be the neighbor.
  */
 export function findCoordinateTarget(
   locations: readonly WorldLocation[],
   edited: WorldLocation,
+  wasRepeated: boolean,
 ): CoordinateTarget {
   const exact = locations.indexOf(edited);
   if (exact >= 0) return { status: 'found', index: exact };
-  const [current, ...repeated] = locations.filter((location) => location.id === edited.id);
-  if (!current || repeated.length > 0) return { status: 'gone' };
+  const isUnique = !wasRepeated && !hasRepeatedId(locations, edited.id);
+  const current = isUnique && locations.find((location) => location.id === edited.id);
+  if (!current) return { status: 'gone' };
   return isSamePosition(current.coordinates, edited.coordinates)
     ? { status: 'found', index: locations.indexOf(current) }
     : { status: 'changed', current };
