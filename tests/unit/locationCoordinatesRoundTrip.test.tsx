@@ -165,6 +165,13 @@ describe('reading the two fields (#1562)', () => {
     expect(blank).toEqual(EMPTY);
     expect(readCoordinateEdit(broken, { opened: blank, draft: blank }).kind).toBe('unchanged');
   });
+
+  it('writes nothing when the same number is only typed in another way', () => {
+    const stored = { lat: 10, lng: -2.5 };
+    const opened = openCoordinateDraft(stored, 'de');
+    const draft = { lat: '+10,0°', lng: '-2.50' };
+    expect(readCoordinateEdit(stored, { opened, draft })).toEqual({ kind: 'unchanged' });
+  });
 });
 
 describe('finding the place again before writing', () => {
@@ -288,17 +295,23 @@ describe('LocationCoordinatesEditor (#1562)', () => {
     expect((store.getState() as RootState).project).toBe(before);
   });
 
-  it('names the wrong field, moves there and writes nothing', async () => {
+  it.each([
+    { lat: '10', lng: '195', wrong: ['lng'] as const },
+    { lat: '95', lng: '195', wrong: ['lat', 'lng'] as const },
+  ])('names $wrong as wrong, moves to the first one and writes nothing', async (typedIn) => {
     const { user, store } = await openLocationsTab([HARBOR]);
     const before = (store.getState() as RootState).project;
     const fields = await openEditor(user);
-    await user.type(fields.lat, '10');
-    await user.type(fields.lng, '195');
+    await user.type(fields.lat, typedIn.lat);
+    await user.type(fields.lng, typedIn.lng);
     await save(user);
-    expect(fields.lng).toHaveFocus();
-    expect(fields.lng).toBeInvalid();
-    expect(fields.lat).toBeValid();
-    expect(screen.getByRole('alert')).toHaveTextContent('Invalid coordinates');
+    const invalid = (['lat', 'lng'] as const).filter(
+      (axis) => fields[axis].getAttribute('aria-invalid') === 'true',
+    );
+    expect(invalid).toEqual(typedIn.wrong);
+    expect(fields[typedIn.wrong[0]]).toHaveFocus();
+    expect(screen.getAllByRole('alert')).toHaveLength(typedIn.wrong.length);
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Invalid coordinates');
     expect((store.getState() as RootState).project).toBe(before);
   });
 
