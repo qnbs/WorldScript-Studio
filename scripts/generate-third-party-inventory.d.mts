@@ -14,6 +14,13 @@ export interface InventoryComponent {
   /** Copyright holders from the package metadata (cargo `authors`, npm `author`). */
   authors?: string[];
   texts: LicenseText[];
+  /** Set for a modified copy of third-party code kept in this repository; names the original. */
+  copy?: { directory: string; name: string; version: string };
+}
+
+export interface WorkspaceManifest {
+  license?: string;
+  upstream?: { name: string; version: string; homepage?: string };
 }
 
 /** Returns the canonical SPDX text for a license id, or null when none is pinned. */
@@ -21,6 +28,8 @@ export type ReadCanonicalText = (id: string) => string | null;
 
 export interface InventoryContext {
   version: string;
+  /** SPDX expression of the app itself, from package.json. */
+  license: string;
   commit: string;
   target: string;
   timestamp: string;
@@ -88,6 +97,12 @@ export function readLicenseTexts(
   extraFiles?: string[],
 ): LicenseText[];
 export function productionPackageKeys(lockfile: PnpmLockfile): Set<string>;
+export function linkedWorkspaceDirectories(lockfile: PnpmLockfile): string[];
+export function collectWorkspaceCopies(
+  directories: Iterable<string>,
+  readManifest: (directory: string) => WorkspaceManifest,
+  readTexts?: ReadLicenseTexts,
+): InventoryComponent[];
 export function collectJsComponents(
   pnpmLicenses: Record<string, PnpmLicenseEntry[]>,
   readTexts?: ReadLicenseTexts,
@@ -96,6 +111,7 @@ export function collectJsComponents(
 export function collectRustComponents(
   metadata: CargoMetadata,
   readTexts?: ReadLicenseTexts,
+  repositoryRoot?: string,
 ): InventoryComponent[];
 export function compareComponents(a: InventoryComponent, b: InventoryComponent): number;
 export function licenseIdsOf(expression: string | null): string[];

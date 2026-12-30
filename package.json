@@ -4,6 +4,7 @@
   "version": "1.29.13",
   "description": "WorldScript Studio — offline-first, AI-powered creative writing application.",
   "author": "QNBS",
+  "license": "MIT",
   "keywords": [
     "worldscript",
     "worldscript-studio",

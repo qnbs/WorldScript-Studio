@@ -9,11 +9,12 @@
  *
  * Scope (stated in both outputs, never implied as a legal conclusion):
  *   - Rust: crates reachable from the desktop crate through normal (non-dev, non-build)
- *     dependency edges for the target, excluding first-party path crates and proc-macro crates
+ *     dependency edges for the target, excluding the project's own crates and proc-macro crates
  *     (compile-time only, not linked into the binary);
  *   - JavaScript: the production dependency graph in pnpm-lock.yaml (`dependencies` and
  *     `optionalDependencies` of the app and of the workspace packages it links, transitively) as
- *     installed on the build host, a documented superset of the modules Vite actually bundles.
+ *     installed on the build host, a documented superset of the modules Vite actually bundles;
+ *   - copies of foreign code kept in this repository (VENDOR-FORKS.md) count as third-party.
  *
  * A component without any license metadata fails the run. Licenses outside the permissive
  * auto-accepted set, non-SPDX identifiers, and packages without a license text are listed for
@@ -22,7 +23,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix, resolve } from 'node:path';
+import { dirname, join, posix, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseAllDocuments } from 'yaml';
@@ -67,8 +68,9 @@ const NOTICE_FILE_PATTERN = /^notice(?:[-._].*)?$/i;
 
 const SCOPE_STATEMENT = [
   'Rust scope: crates linked into the desktop binary for this target (normal dependencies;',
-  '  first-party path crates and compile-time-only proc-macro crates excluded).',
+  '  the crates of this project and compile-time-only proc-macro crates excluded).',
   'JavaScript scope: the pnpm production dependency graph (including optional and workspace-package dependencies), a superset of the bundled modules.',
+  'Copies of third-party code kept in the WorldScript Studio repository are included and marked as modified.',
   'Where a package ships no license file, the unmodified canonical SPDX text of each license in its',
   '  expression is included and marked as such, with the copyright holders from its metadata.',
   'Source code of the MPL-2.0 components is available from the homepages listed with them.',
@@ -226,6 +228,15 @@ function runtimeDependencies(node) {
  * package's own importer. devDependencies are never entered.
  */
 export function productionPackageKeys(lockfile) {
+  return walkProductionGraph(lockfile).keys;
+}
+
+/** Directories of the workspace packages the app links, directly or through each other. */
+export function linkedWorkspaceDirectories(lockfile) {
+  return [...walkProductionGraph(lockfile).importers].filter((directory) => directory !== '.');
+}
+
+function walkProductionGraph(lockfile) {
   const snapshots = new Map(
     Object.entries(lockfile.snapshots ?? {}).map(([key, node]) => [key.split('(')[0], node]),
   );
@@ -253,7 +264,7 @@ export function productionPackageKeys(lockfile) {
       );
     }
   }
-  return keys;
+  return { keys, importers };
 }
 
 /**
@@ -314,7 +325,26 @@ function linkedPackageIds(metadata, packages) {
   return linked;
 }
 
-function rustComponent(pkg, readTexts) {
+const OWN_CRATE_DIRECTORIES = [/^src-tauri$/, /^crates\/[^/]+$/];
+const FOREIGN_CRATE_DIRECTORY = /^src-tauri\/vendor\/[^/]+$/;
+
+/**
+ * The repository directory of a copied third-party crate, or null for the project's own crates.
+ * cargo reports both without a source, so only the place of the code tells them apart (#1597). A
+ * crate in any other place has no known origin and must not ship unnoticed.
+ */
+function foreignCrateDirectory(pkg, repositoryRoot) {
+  const directory = relative(repositoryRoot, dirname(pkg.manifest_path)).replaceAll('\\', '/');
+  if (OWN_CRATE_DIRECTORIES.some((pattern) => pattern.test(directory))) return null;
+  if (FOREIGN_CRATE_DIRECTORY.test(directory)) return directory;
+  throw new Error(
+    `cannot tell who owns the local crate ${pkg.name} in ${directory}: ` +
+      'own crates live in src-tauri or crates/, copies of foreign ones in src-tauri/vendor/',
+  );
+}
+
+function rustComponent(pkg, readTexts, repositoryRoot) {
+  const directory = pkg.source === null ? foreignCrateDirectory(pkg, repositoryRoot) : null;
   return {
     ecosystem: 'cargo',
     name: pkg.name,
@@ -323,16 +353,44 @@ function rustComponent(pkg, readTexts) {
     homepage: pkg.homepage ?? pkg.repository ?? null,
     authors: Array.isArray(pkg.authors) ? pkg.authors.map(String) : [],
     texts: readTexts(dirname(pkg.manifest_path), pkg.license_file ? [pkg.license_file] : []),
+    ...(directory && { copy: { directory, name: pkg.name, version: pkg.version } }),
   };
 }
 
 /** Components for the crates linked into the desktop binary for the metadata's target. */
-export function collectRustComponents(metadata, readTexts = readLicenseTexts) {
+export function collectRustComponents(
+  metadata,
+  readTexts = readLicenseTexts,
+  repositoryRoot = root,
+) {
   const packages = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
   return [...linkedPackageIds(metadata, packages)]
     .map((id) => packages.get(id))
-    .filter((pkg) => pkg.source !== null) // path/workspace crates are WorldScript itself
-    .map((pkg) => rustComponent(pkg, readTexts));
+    .filter((pkg) => pkg.source !== null || foreignCrateDirectory(pkg, repositoryRoot) !== null)
+    .map((pkg) => rustComponent(pkg, readTexts, repositoryRoot));
+}
+
+/**
+ * Copies of npm packages kept as workspace packages. pnpm lists no workspace package, so a copy
+ * names its original in the `upstream` field of its own package.json.
+ */
+export function collectWorkspaceCopies(directories, readManifest, readTexts = readLicenseTexts) {
+  return [...directories].flatMap((directory) => {
+    const { license, upstream } = readManifest(directory);
+    if (!upstream) return [];
+    return [
+      {
+        ecosystem: 'npm',
+        name: upstream.name,
+        version: upstream.version,
+        license: normalizeLicenseExpression(license),
+        homepage: upstream.homepage ?? null,
+        authors: [],
+        texts: readTexts(join(root, directory)),
+        copy: { directory, name: upstream.name, version: upstream.version },
+      },
+    ];
+  });
 }
 
 export function compareComponents(a, b) {
@@ -411,12 +469,16 @@ function fallbackLines(component, readCanonical) {
 function componentLines(component, firstSeen, readCanonical) {
   const id = `${component.ecosystem}:${component.name}@${component.version}`;
   const homepage = component.homepage ? [`Homepage: ${component.homepage}`] : [];
+  const copy = component.copy
+    ? [`Modified copy, kept in the WorldScript Studio repository: ${component.copy.directory}`]
+    : [];
   const fallback = fallbackLines(component, readCanonical);
   return [
     '-'.repeat(78),
     id,
     `License: ${component.license}`,
     ...homepage,
+    ...copy,
     ...fallback.holders,
     ...licenseTextLines(id, [...component.texts, ...fallback.texts], firstSeen),
     '',
@@ -473,6 +535,19 @@ export function renderSbom(components, context) {
       version: component.version,
       purl,
       licenses: licenseEntry(component.license),
+      ...(component.copy && {
+        pedigree: {
+          ancestors: [
+            {
+              type: 'library',
+              name: component.copy.name,
+              version: component.copy.version,
+              purl,
+            },
+          ],
+          notes: `Modified copy, kept in the WorldScript Studio repository: ${component.copy.directory}`,
+        },
+      }),
     };
   });
   const body = JSON.stringify(bomComponents);
@@ -498,7 +573,7 @@ export function renderSbom(components, context) {
           'bom-ref': 'worldscript-studio',
           name: 'worldscript-studio',
           version: context.version,
-          licenses: [{ license: { id: 'MIT' } }],
+          licenses: licenseEntry(context.license),
         },
         properties: [
           { name: 'worldscript:commit', value: context.commit },
@@ -524,6 +599,9 @@ function run(command, args) {
   });
 }
 
+const readManifestIn = (directory) =>
+  JSON.parse(readFileSync(join(root, directory, 'package.json'), 'utf8'));
+
 const OPTION_KEYS = { '--out': 'out', '--target': 'target' };
 
 function parseArgs(argv) {
@@ -539,10 +617,11 @@ function parseArgs(argv) {
 function resolveContext(requestedTarget) {
   const target = requestedTarget ?? /host: (\S+)/.exec(run('rustc', ['-vV']))?.[1];
   if (!target) throw new Error('cannot determine the Rust host target triple');
-  const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+  const { version, license } = readManifestIn('.');
+  if (!normalizeLicenseExpression(license)) throw new Error('package.json names no license');
   const commit = process.env.GITHUB_SHA || run('git', ['rev-parse', 'HEAD']).trim();
   const epoch = Number(run('git', ['log', '-1', '--format=%ct', commit]).trim());
-  return { version, commit, target, timestamp: new Date(epoch * 1000).toISOString() };
+  return { version, license, commit, target, timestamp: new Date(epoch * 1000).toISOString() };
 }
 
 function collectAllComponents(target) {
@@ -556,6 +635,7 @@ function collectAllComponents(target) {
   const pnpmLicenses = JSON.parse(run('pnpm', ['-r', 'licenses', 'list', '--json']));
   return [
     ...collectRustComponents(JSON.parse(run('cargo', cargoArgs))),
+    ...collectWorkspaceCopies(linkedWorkspaceDirectories(lockfile), readManifestIn),
     ...collectJsComponents(pnpmLicenses, readLicenseTexts, (name, version) =>
       shipped.has(`${name}@${version}`),
     ),

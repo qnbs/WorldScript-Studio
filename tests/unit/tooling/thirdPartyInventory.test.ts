@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import type {
@@ -15,9 +15,11 @@ import {
   classifyComponents,
   collectJsComponents,
   collectRustComponents,
+  collectWorkspaceCopies,
   isAutoAccepted,
   licenseEntry,
   licenseIdsOf,
+  linkedWorkspaceDirectories,
   normalizeLicenseExpression,
   packageUrl,
   productionPackageKeys,
@@ -25,8 +27,11 @@ import {
   renderSbom,
 } from '../../../scripts/generate-third-party-inventory.mjs';
 
+const REPOSITORY = resolve(__dirname, '../../..');
+
 const context: InventoryContext = {
   version: '1.29.0',
+  license: 'MIT',
   commit: 'a'.repeat(40),
   target: 'x86_64-unknown-linux-gnu',
   timestamp: '2026-09-29T00:00:00.000Z',
@@ -83,22 +88,23 @@ describe('license expressions', () => {
   });
 });
 
+const pkg = (id: string, overrides: Partial<CargoMetadata['packages'][number]> = {}) => ({
+  id,
+  name: id,
+  version: '1.0.0',
+  source: 'registry+https://github.com/rust-lang/crates.io-index',
+  license: 'MIT',
+  manifest_path: `/registry/${id}/Cargo.toml`,
+  targets: [{ kind: ['lib'] }],
+  ...overrides,
+});
+
 describe('component collection', () => {
   it('follows only normal edges, never through a proc-macro, and skips first-party crates', () => {
-    const pkg = (id: string, overrides: Partial<CargoMetadata['packages'][number]> = {}) => ({
-      id,
-      name: id,
-      version: '1.0.0',
-      source: 'registry+https://github.com/rust-lang/crates.io-index',
-      license: 'MIT',
-      manifest_path: `/registry/${id}/Cargo.toml`,
-      targets: [{ kind: ['lib'] }],
-      ...overrides,
-    });
     const normal = [{ kind: null }];
     const metadata: CargoMetadata = {
       packages: [
-        pkg('app', { source: null }),
+        pkg('app', { source: null, manifest_path: '/repo/src-tauri/Cargo.toml' }),
         pkg('linked'),
         pkg('transitive', { license: 'MIT/Apache-2.0' }),
         pkg('macro', { targets: [{ kind: ['proc-macro'] }] }),
@@ -106,7 +112,7 @@ describe('component collection', () => {
         pkg('shared'),
         pkg('dev-only'),
         pkg('build-only'),
-        pkg('first-party', { source: null }),
+        pkg('first-party', { source: null, manifest_path: '/repo/crates/first/Cargo.toml' }),
       ],
       resolve: {
         root: 'app',
@@ -145,14 +151,76 @@ describe('component collection', () => {
       },
     };
     const seen: Array<string | undefined> = [];
-    const result = collectRustComponents(metadata, (directory) => {
-      seen.push(directory);
-      return [];
-    });
+    const result = collectRustComponents(
+      metadata,
+      (directory) => {
+        seen.push(directory);
+        return [];
+      },
+      '/repo',
+    );
     // macro-helper is reachable only through the proc-macro; shared is also linked via `linked`.
     expect(result.map((entry) => entry.name).sort()).toEqual(['linked', 'shared', 'transitive']);
     expect(result.find((entry) => entry.name === 'transitive')?.license).toBe('MIT OR Apache-2.0');
     expect(seen.sort()).toEqual(['/registry/linked', '/registry/shared', '/registry/transitive']);
+  });
+
+  const localCrates = (manifestPath: string): CargoMetadata => ({
+    packages: [
+      pkg('app', { source: null, manifest_path: '/repo/src-tauri/Cargo.toml' }),
+      pkg('local', { source: null, manifest_path: manifestPath, version: '2.5.5' }),
+    ],
+    resolve: {
+      root: 'app',
+      nodes: [
+        { id: 'app', deps: [{ pkg: 'local', dep_kinds: [{ kind: null }] }] },
+        { id: 'local', deps: [] },
+      ],
+    },
+  });
+
+  // #1597: cargo reports a copied plugin exactly like the project's own crates, without a source.
+  it('lists a copied foreign crate, leaves out an own one, and refuses an unknown place', () => {
+    const texts = () => [{ file: 'LICENSE_MIT', text: 'Copyright Tauri' }];
+    const collect = (path: string) => collectRustComponents(localCrates(path), texts, '/repo');
+    expect(collect('/repo/crates/local/Cargo.toml')).toEqual([]);
+    const [copy, ...others] = collect('/repo/src-tauri/vendor/local/Cargo.toml');
+    expect(others).toEqual([]);
+    expect(copy?.copy?.directory).toBe('src-tauri/vendor/local');
+    expect(() => collect('/repo/somewhere/local/Cargo.toml')).toThrow(/who owns the local crate/);
+
+    const notices = renderNotices(copy ? [copy] : [], context);
+    expect(notices).toContain('Modified copy, kept in the WorldScript Studio repository');
+    expect(notices).toContain('Copyright Tauri');
+    const [entry] = JSON.parse(renderSbom(copy ? [copy] : [], context)).components;
+    expect(entry.purl).toBe('pkg:cargo/local@2.5.5');
+    expect(entry.pedigree.notes).toContain('src-tauri/vendor/local');
+  });
+
+  it('names the original of every copied package in this repository, with its license text', () => {
+    const read = (file: string) => readFileSync(join(REPOSITORY, file), 'utf8');
+    const lockfile = parseAllDocuments(read('pnpm-lock.yaml'))
+      .map((document) => document.toJS() as PnpmLockfile)
+      .find((document) => document?.importers);
+    const linked = linkedWorkspaceDirectories(lockfile ?? {});
+    expect(linked).toContain('packages/collab-transport');
+    const copies = collectWorkspaceCopies(linked, (directory) =>
+      JSON.parse(read(`${directory}/package.json`)),
+    );
+    expect(copies.map(({ name, version, license }) => [name, version, license])).toEqual([
+      ['y-webrtc', '10.3.0', 'MIT'],
+    ]);
+    expect(copies[0]?.texts[0]?.text).toContain('Copyright (c) 2014 Kevin Jahns');
+
+    const vendored = readdirSync(join(REPOSITORY, 'src-tauri/vendor'));
+    expect(vendored.length).toBeGreaterThan(0);
+    for (const directory of [
+      'packages/collab-transport',
+      ...vendored.map((name) => `src-tauri/vendor/${name}`),
+    ]) {
+      expect(read('VENDOR-FORKS.md')).toContain(`\`${directory}\``);
+      expect(readdirSync(join(REPOSITORY, directory)).join(' ')).toMatch(/LICENSE/);
+    }
   });
 
   it('reads each npm version from its own store directory', () => {
@@ -317,6 +385,10 @@ describe('classification and rendering', () => {
     expect(sbom.bomFormat).toBe('CycloneDX');
     expect(sbom.specVersion).toBe('1.5');
     expect(sbom.metadata.timestamp).toBe(context.timestamp);
+    // The license of the app follows its metadata, so a change of license cannot miss the SBOM.
+    expect(sbom.metadata.component.licenses).toEqual([{ license: { id: 'MIT' } }]);
+    const relicensed = JSON.parse(renderSbom(components, { ...context, license: 'Apache-2.0' }));
+    expect(relicensed.metadata.component.licenses).toEqual([{ license: { id: 'Apache-2.0' } }]);
     expect(sbom.metadata.properties).toContainEqual({
       name: 'worldscript:commit',
       value: context.commit,
