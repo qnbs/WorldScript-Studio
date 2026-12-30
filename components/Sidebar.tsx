@@ -161,6 +161,19 @@ function useCloseSidebarOnEscape(isOpen: boolean, setIsOpen: (open: boolean) => 
   }, [isOpen, setIsOpen]);
 }
 
+const MOBILE_TAB_IDS: ReadonlySet<string> = new Set([
+  'dashboard',
+  'manuscript',
+  'writer',
+  'sceneboard',
+]);
+
+// QNBS-v3 (#1583): the approved manuscript view keeps its colored icons; every other view has icons in one color.
+const ownColorsOn =
+  (currentView: View) =>
+  (id: string): View | undefined =>
+    currentView === 'manuscript' ? (id as View) : undefined;
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
@@ -171,8 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const barStyle = useBarStyle(currentView);
-  // QNBS-v3 (#1583): the approved manuscript view keeps its colored icons; every other view has icons in one color.
-  const ownColor = (id: string) => (currentView === 'manuscript' ? (id as View) : undefined);
+  const ownColor = ownColorsOn(currentView);
 
   const handleNavigation = (view: View) => {
     onNavigate(view);
@@ -212,12 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const desktopBottomItems = allNavItems.filter((i) => i.id === 'settings' || i.id === 'help');
 
   // Mobile bottom tab bar: 4 key views + "More" button (desktop sidebar unchanged)
-  const mobileTabBarItems = [
-    { id: 'dashboard', label: t('sidebar.dashboard'), icon: ICONS.DASHBOARD },
-    { id: 'manuscript', label: t('sidebar.manuscript'), icon: ICONS.WRITER },
-    { id: 'writer', label: t('sidebar.writer'), icon: ICONS.SPARKLES },
-    { id: 'sceneboard', label: t('sidebar.sceneboard'), icon: ICONS.SCENEBOARD },
-  ];
+  const mobileTabBarItems = allNavItems.filter((item) => MOBILE_TAB_IDS.has(item.id));
 
   // Check if current view is one of the tab bar views
   const isTabBarView = mobileTabBarItems.some((item) => item.id === currentView);

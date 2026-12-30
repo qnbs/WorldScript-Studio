@@ -2,13 +2,12 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { RTL_LOCALES } from '../contexts/I18nContext';
 import type { Language } from '../i18n/locales';
 import { buildThemeOverrides, normalizeThemeCustomization } from '../services/themeCustomization';
-import type { Settings, ThemeCustomization } from '../types';
+import type { Settings, ThemeCustomization, View } from '../types';
 
 export interface UseAppearanceBodyClassesParams {
   settings: Settings;
-  isPortalActive: boolean;
-  /** The manuscript view is open; it keeps its approved colors. */
-  isWritingPage: boolean;
+  /** What is on screen: the manuscript view keeps its approved colors. */
+  screen: { readonly currentView: View; readonly isPortalActive: boolean };
   language: Language;
   enableRtlLayout: boolean;
 }
@@ -16,8 +15,9 @@ export interface UseAppearanceBodyClassesParams {
 // QNBS-v3: extracted from App.tsx (CodeScene "Complex Method" hotspot) — every one of these effects reads settings/portal/language and syncs a DOM class or attribute; none touch component-local state, so grouping them here keeps App's own function from growing with each new appearance toggle.
 /** Syncs theme/appearance/accessibility/portal-decoration settings onto document body/html classes and attributes. */
 export function useAppearanceBodyClasses(params: UseAppearanceBodyClassesParams): void {
-  const { settings, isPortalActive, isWritingPage, language, enableRtlLayout } = params;
-  useWritingPageClass(isWritingPage && !isPortalActive);
+  const { settings, language, enableRtlLayout } = params;
+  const { currentView, isPortalActive } = params.screen;
+  useWritingPageClass(currentView === 'manuscript' && !isPortalActive);
   useThemeClass(settings.theme);
   const prefersMoreContrast = usePrefersMoreContrast();
   useThemeCustomization(

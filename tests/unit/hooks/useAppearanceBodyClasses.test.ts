@@ -52,8 +52,7 @@ function renderWith(
     ({ s, portal, lang, rtl, page = isWritingPage }: Props) =>
       useAppearanceBodyClasses({
         settings: s as unknown as Settings,
-        isPortalActive: portal,
-        isWritingPage: page,
+        screen: { currentView: page ? 'manuscript' : 'dashboard', isPortalActive: portal },
         language: lang,
         enableRtlLayout: rtl,
       }),
