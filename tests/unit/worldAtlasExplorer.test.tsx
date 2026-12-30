@@ -390,6 +390,27 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(mapWorld()).toHaveValue('w2');
   });
 
+  it('says why a step into another world has no line on the map', async () => {
+    const user = userEvent.setup();
+    const at = (world: string, id: string, lat: number) =>
+      makeWorld({
+        id: world,
+        name: world,
+        locations: [{ id, name: id, description: '', type: 'city', coordinates: { lat, lng: 0 } }],
+      });
+    renderWorldViewWithProject(
+      [at('Aethel', 'Quay', 10), at('Boreal', 'Ridge', 20)],
+      [
+        makeSection({ id: 's1', title: 'Departure', sceneLocationId: 'Quay' }),
+        makeSection({ id: 's2', title: 'Arrival', sceneLocationId: 'Ridge' }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
+    expect(screen.getByText(/into another world.*: 1$/i)).toBeVisible();
+  });
+
   it('zooms, moves to the chosen place, and starts over in another project', async () => {
     const user = userEvent.setup();
     const single = makeWorld({
