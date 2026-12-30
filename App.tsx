@@ -357,6 +357,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
   useAppearanceBodyClasses({
     settings,
     isPortalActive,
+    isWritingPage: currentView === 'manuscript',
     language,
     enableRtlLayout: featureFlags.enableRtlLayout,
   });

@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio } from '../../services/themeCustomization';
+
+/** Colors of the atlas (#1583): readable in every theme, and never in the approved manuscript view. */
+
+const read = (file: string) => readFileSync(resolve(__dirname, '../../', file), 'utf8');
+const atlas = read('styles/atlas.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const base = read('index.css');
+
+const colors = (body: string): Record<string, string> =>
+  Object.fromEntries(
+    [...body.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map(([, name = '', hex = '']) => [
+      name,
+      hex,
+    ]),
+  );
+const block = (css: string, selector: string): Record<string, string> => {
+  const start = css.indexOf(`\n${selector} {`);
+  expect(start, selector).toBeGreaterThanOrEqual(0);
+  return colors(css.slice(start, css.indexOf('\n}', start)));
+};
+
+const NIGHT = 'body:not(.writing-page, .light-theme, .appearance-sepia)';
+const DAY = 'body.light-theme:not(.writing-page, .appearance-sepia)';
+const SEPIA = 'body.light-theme.appearance-sepia:not(.writing-page)';
+const CONTRAST =
+  'body.accessibility-high-contrast:not(.writing-page, .light-theme, .appearance-sepia)';
+
+const root = block(base, ':root');
+const light = { ...root, ...block(base, '.light-theme') };
+const themes: Record<string, Record<string, string>> = {
+  night: { ...root, ...block(atlas, NIGHT) },
+  day: { ...light, ...block(atlas, DAY) },
+  sepia: { ...light, ...block(base, '.appearance-sepia'), ...block(atlas, SEPIA) },
+  contrast: { ...root, ...block(atlas, NIGHT), ...block(atlas, CONTRAST) },
+};
+
+describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
+  const ratio = (foreground: string, background: string) =>
+    contrastRatio({
+      foreground: tokens[foreground] ?? '#000000',
+      background: tokens[background] ?? '#000000',
+    });
+
+  it('keeps every text color at 4.5 to 1 or better on every surface', () => {
+    const texts = ['text-primary', 'text-secondary', 'text-muted', 'accent'].concat(
+      ['danger', 'success', 'warning', 'info'].map((status) => `${status}-fg`),
+    );
+    const weak = texts.flatMap((text) =>
+      ['base', 'raised', 'overlay']
+        .filter((surface) => ratio(`--sc-${text}`, `--sc-surface-${surface}`) < 4.5)
+        .map((surface) => `${text} on ${surface}`),
+    );
+    expect(weak).toEqual([]);
+  });
+
+  it('keeps labels readable on filled buttons and on the active menu item', () => {
+    expect(ratio('--sc-text-on-accent', '--sc-accent')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('--sc-text-on-accent', '--sc-accent-hover')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('--nav-text-active', '--nav-background-active')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('approved manuscript view', () => {
+  it('is left out by every rule of the atlas', () => {
+    const selectors = [...atlas.matchAll(/([^{};]+)\{\s*--/g)]
+      .flatMap(([, list = '']) => list.split(/,(?![^(]*\))/))
+      .map((selector) => selector.trim());
+    expect(selectors.length).toBeGreaterThan(6);
+    expect(selectors.filter((s) => !/^body\S*:not\(\.writing-page[,)]/.test(s))).toEqual([]);
+  });
+});

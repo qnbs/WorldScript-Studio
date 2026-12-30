@@ -33,17 +33,27 @@ function buildSettings(overrides: Partial<TestSettings> = {}): TestSettings {
   };
 }
 
+interface Props {
+  s: TestSettings;
+  portal: boolean;
+  lang: 'en' | 'de' | 'ar';
+  rtl: boolean;
+  page?: boolean;
+}
+
 function renderWith(
   settings: TestSettings,
   isPortalActive = false,
   language: 'en' | 'de' | 'ar' = 'en',
   enableRtlLayout = false,
+  isWritingPage = false,
 ) {
   return renderHook(
-    ({ s, portal, lang, rtl }) =>
+    ({ s, portal, lang, rtl, page = isWritingPage }: Props) =>
       useAppearanceBodyClasses({
         settings: s as unknown as Settings,
         isPortalActive: portal,
+        isWritingPage: page,
         language: lang,
         enableRtlLayout: rtl,
       }),
@@ -53,13 +63,23 @@ function renderWith(
   );
 }
 
+// Stand-in for index.css and styles/atlas.css: the browser chrome takes its color from the stylesheet.
+const SURFACES = `
+  body { --sc-surface-base: #111322; }
+  body.light-theme { --sc-surface-base: #eff2f7; }
+  body.dark-theme.appearance-sepia { --sc-surface-base: #1c1308; }
+  body.light-theme.appearance-sepia { --sc-surface-base: #efe6cf; }
+  body.light-theme.writing-page { --sc-surface-base: #ffffff; }
+`;
+
 beforeEach(() => {
   document.body.className = '';
   document.documentElement.className = '';
   document.documentElement.removeAttribute('lang');
   document.documentElement.removeAttribute('dir');
   document.documentElement.removeAttribute('data-colorblind');
-  document.head.innerHTML = '<meta name="theme-color" content="#000000">';
+  document.body.removeAttribute('style');
+  document.head.innerHTML = `<meta name="theme-color" content="#000000"><style>${SURFACES}</style>`;
   localStorage.clear();
 });
 
@@ -74,7 +94,7 @@ describe('useAppearanceBodyClasses — theme', () => {
     expect(document.body.classList.contains('dark-theme')).toBe(true);
     expect(document.body.classList.contains('light-theme')).toBe(false);
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#020617',
+      '#111322',
     );
     expect(localStorage.getItem('worldscript-theme')).toBe('dark');
   });
@@ -83,7 +103,7 @@ describe('useAppearanceBodyClasses — theme', () => {
     renderWith(buildSettings({ theme: 'light' }));
     expect(document.body.classList.contains('light-theme')).toBe(true);
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#ffffff',
+      '#eff2f7',
     );
     expect(localStorage.getItem('worldscript-theme')).toBe('light');
   });
@@ -101,7 +121,7 @@ describe('useAppearanceBodyClasses — theme', () => {
       rtl: false,
     });
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#f4ecd8',
+      '#efe6cf',
     );
   });
 
@@ -301,7 +321,7 @@ describe('theme customization (#702)', () => {
       removeEventListener: vi.fn(),
     })) as unknown as typeof window.matchMedia;
     try {
-      renderWith(custom({ primaryColor: '#1e3a8a', backgroundColor: '#ffffff' }));
+      renderWith(custom({ primaryColor: '#1e3a8a', backgroundColor: '#eff2f7' }));
       expect(document.body.style.getPropertyValue('--sc-accent')).toBe('');
       expect(document.body.style.getPropertyValue('--sc-border-focus')).toBe('');
     } finally {
@@ -312,8 +332,8 @@ describe('theme customization (#702)', () => {
   it('pauses custom colors for high contrast but keeps the user stylesheet', () => {
     renderWith({
       ...custom({
-        primaryColor: '#ffffff',
-        backgroundColor: '#ffffff',
+        primaryColor: '#eff2f7',
+        backgroundColor: '#eff2f7',
         accentColor: '#dda15e',
         customCss: '.p { color: red; }',
       }),
@@ -365,7 +385,29 @@ describe('theme customization (#702)', () => {
     const { rerender } = renderWith({ ...custom({ backgroundColor: '#fefae0' }), theme: 'light' });
     expect(meta.getAttribute('content')).toBe('#fefae0');
     rerender({ s: { ...custom({}), theme: 'light' }, portal: false, lang: 'en', rtl: false });
-    expect(meta.getAttribute('content')).toBe('#ffffff');
+    expect(meta.getAttribute('content')).toBe('#eff2f7');
     meta.remove();
+  });
+});
+
+describe('useAppearanceBodyClasses — approved manuscript view', () => {
+  const chromeColor = () =>
+    document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+
+  it('keeps its own colors while it is open and gives them back on leaving', () => {
+    const s = buildSettings({ theme: 'light' });
+    const { rerender } = renderWith(s, false, 'en', false, true);
+    expect(document.body.classList.contains('writing-page')).toBe(true);
+    expect(chromeColor()).toBe('#ffffff');
+
+    rerender({ s, portal: false, lang: 'en', rtl: false, page: false });
+    expect(document.body.classList.contains('writing-page')).toBe(false);
+    expect(chromeColor()).toBe('#eff2f7');
+  });
+
+  it('does not claim the welcome screen when the manuscript was the last view', () => {
+    renderWith(buildSettings({ theme: 'dark' }), true, 'en', false, true);
+    expect(document.body.classList.contains('writing-page')).toBe(false);
+    expect(chromeColor()).toBe('#111322');
   });
 });

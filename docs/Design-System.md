@@ -30,10 +30,7 @@ Runtime styling is **CSS-first** (`index.css`); TypeScript mirrors live in `@dom
 
 ### Contrast compliance (WCAG 2.2)
 
-`--sc-text-muted` is set per-theme for AAA compliance:
-
-- **Dark** (`#94a3b8`): 7.97:1 on `--sc-surface-base` — AAA ✓
-- **Light** (`#4b5563`): 7.39:1 on `#ffffff` — AAA ✓
+`tests/unit/atlasColors.test.ts` measures every text color of `styles/atlas.css` on every surface, by day, at night, in sepia and in high contrast: at least 4.5 to 1.
 
 ## ⚠️ DEPRECATED bridge variables
 
@@ -60,9 +57,10 @@ These aliases still exist in `index.css` but must not be used in new or modified
 
 ## Theme mechanics
 
-1. **Light/dark**: `body` classes `.light-theme` / `.dark-theme` (from `settings.theme` and `App.tsx`).
-2. **Creative palettes**: `settings.appearancePreset` adds `appearance-sepia`, or none for the standard `default` preset (`fantasy`/`romance` were removed in v1.22).
-3. **Accessibility presets**: `settings.accessibility` drives body classes — see `features/settings/accessibilitySchema.ts` for all 5 presets.
+1. **Two palettes**: `styles/atlas.css` holds the colors of the app. `index.css` holds the approved colors of the manuscript view; they apply while `body` has the class `writing-page` and as defaults for tokens the atlas does not set.
+2. **Light/dark**: `body` classes `.light-theme` / `.dark-theme` (from `settings.theme` and `App.tsx`).
+3. **Creative palettes**: `settings.appearancePreset` adds `appearance-sepia`, or none for the standard `default` preset (`fantasy`/`romance` were removed in v1.22).
+4. **Accessibility presets**: `settings.accessibility` drives body classes — see `features/settings/accessibilitySchema.ts` for all 5 presets.
 
 ## Tailwind v4
 
