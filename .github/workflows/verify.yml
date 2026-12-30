@@ -16,7 +16,11 @@ jobs:
   verify:
     name: 🧭 Walk the flow
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,16 +31,21 @@ jobs:
         timeout-minutes: 15
         run: bash scripts/ci/playwright-install.sh chromium
 
-      - name: Walk the flow in eight presentations
-        run: pnpm exec playwright test --config playwright.verify.config.ts
+      - name: Repeat the update test
+        env:
+          LOAD: ${{ matrix.part }}
+        run: |
+          # Two parts run beside a busy process, like a full shard.
+          if [ "$LOAD" -gt 2 ]; then (while :; do :; done) & (while :; do :; done) & fi
+          pnpm exec playwright test tests/e2e/update-reload-safety.spec.ts --project=chromium --repeat-each=25 --retries=0 --trace=retain-on-failure --reporter=line,html
 
-      - name: Upload screenshots and report
+      - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-report
+          name: update-probe-${{ matrix.part }}
           path: |
-            test-results/verify/
+            test-results/
             tests/e2e/html-report/
           if-no-files-found: warn
           retention-days: 7
