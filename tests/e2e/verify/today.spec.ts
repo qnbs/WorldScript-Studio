@@ -115,6 +115,13 @@ test('photograph every view', async ({ page }, info) => {
       }
     }
     if (inventory) found[name] = await controls(page);
+    // A symbol drawn outside an svg stays invisible; say where it is.
+    const stray = await page.evaluate(() =>
+      [...document.querySelectorAll('*')]
+        .filter((el) => el.localName === 'path' && el.namespaceURI?.endsWith('xhtml'))
+        .map((el) => el.parentElement?.parentElement?.outerHTML.slice(0, 400) ?? ''),
+    );
+    for (const html of new Set(stray)) problems.push(`${name}: path outside an svg in ${html}`);
   };
   /** One failing step must not cost the remaining pictures. */
   const step = async (name: string, run: () => Promise<void>) => {
@@ -175,7 +182,13 @@ test('photograph every view', async ({ page }, info) => {
       location.hash = '#/world';
     });
     const atlas = page.getByRole('button', {
-      name: /Orte & Routen erkunden|Explore places & routes/,
+      name:
+        (
+          JSON.parse(readFileSync(`locales/${language}/worlds.json`, 'utf8')) as Record<
+            string,
+            string
+          >
+        )['worlds.explorer.openButton'] ?? '',
     });
     await shoot('07b-world-list', false);
     await page
