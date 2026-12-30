@@ -90,7 +90,7 @@ export function InterviewPanel() {
           <button
             type="button"
             onClick={stopStreaming}
-            className="rounded-full bg-[var(--sc-danger-bg)] px-4 py-1 text-xs text-[var(--sc-danger-fg)] transition-colors hover:opacity-80"
+            className="rounded-full bg-[var(--sc-danger-bg)] px-4 py-1 text-xs text-[var(--sc-danger-fg)] transition-colors hover:underline"
           >
             {t('characterInterviews.stopGeneration')}
           </button>

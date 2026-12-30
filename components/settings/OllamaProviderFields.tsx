@@ -144,7 +144,7 @@ const OllamaAccessNotice: FC<{ isDesktop: boolean; browserOllamaEnabled: boolean
             href="https://github.com/qnbs/WorldScript-Studio/releases"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
+            className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:no-underline"
           >
             <Icon name="download" size="sm" aria-hidden="true" />
             {t('settings.ai.downloadDesktopCta')}
@@ -238,7 +238,7 @@ const LocalEndpointScanPanel: FC<{ scan: LocalEndpointScan }> = ({ scan }) => {
                 <button
                   type="button"
                   onClick={() => scan.adoptUrl(row.baseUrl)}
-                  className="min-h-touch px-2 py-1 underline underline-offset-2 text-[var(--sc-accent)] hover:opacity-80"
+                  className="min-h-touch px-2 py-1 underline underline-offset-2 text-[var(--sc-accent)] hover:no-underline"
                 >
                   {t('settings.ai.scanUseUrl')}
                 </button>
