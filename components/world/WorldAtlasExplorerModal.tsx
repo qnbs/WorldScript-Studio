@@ -18,6 +18,7 @@ import {
   type AtlasPlace,
   type AtlasProjection,
   buildAtlasProjection,
+  changesWorld,
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
@@ -395,6 +396,27 @@ const PlaceGroupList: FC<{
   );
 };
 
+/** How the route reached this stop, in words: the same facts the lines of the map show. */
+const IncomingStepNotes: FC<{ step: RouteSegment }> = ({ step }) => {
+  const { t } = useTranslation();
+  const isFromOtherWorld = changesWorld(step);
+  return (
+    <>
+      {step.hasGapBefore && (
+        <span className="text-[var(--sc-warning-fg)]">· {t('worlds.explorer.gapBadge')}</span>
+      )}
+      {isFromOtherWorld && (
+        <span className="text-[var(--sc-text-muted)]">
+          · {t('worlds.explorer.otherWorldBadge')}
+        </span>
+      )}
+      {!isFromOtherWorld && step.crossesAntimeridian && (
+        <span className="text-[var(--sc-text-muted)]">· {t('worlds.explorer.dateLineBadge')}</span>
+      )}
+    </>
+  );
+};
+
 const RouteStopLocationBadges: FC<{
   stop: RouteStop;
   incoming: RouteSegment | undefined;
@@ -415,12 +437,7 @@ const RouteStopLocationBadges: FC<{
         </button>
       )}
       {badge && <span className="text-[var(--sc-warning-fg)]">{badge}</span>}
-      {incoming?.hasGapBefore && (
-        <span className="text-[var(--sc-warning-fg)]">· {t('worlds.explorer.gapBadge')}</span>
-      )}
-      {incoming?.crossesAntimeridian && (
-        <span className="text-[var(--sc-text-muted)]">· {t('worlds.explorer.dateLineBadge')}</span>
-      )}
+      {incoming && <IncomingStepNotes step={incoming} />}
     </div>
   );
 };

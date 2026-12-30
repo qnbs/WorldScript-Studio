@@ -2,7 +2,13 @@
  * What a map can show at once (#1562): the places of one world. Two worlds share no coordinates, so
  * a map must not put them next to each other or draw a line between them.
  */
-import type { AtlasPlace, AtlasProjection, RouteSegment } from './atlasRouteModel';
+import {
+  type AtlasPlace,
+  type AtlasProjection,
+  changesWorld,
+  type RouteSegment,
+  touchesWorld,
+} from './atlasRouteModel';
 
 export interface WorldMap {
   readonly worldId: string;
@@ -18,6 +24,12 @@ export interface MapWorldOption {
   readonly name: string;
 }
 
+/** Leaving the world and coming back are two steps, also when nothing between has a position. */
+const countWorldChanges = (segment: RouteSegment): number => {
+  if (!changesWorld(segment)) return 0;
+  return segment.fromStop.worldId === segment.toStop.worldId ? 2 : 1;
+};
+
 export function listMapWorlds(projection: AtlasProjection): readonly MapWorldOption[] {
   const names = new Map(projection.placedPlaces.map((place) => [place.worldId, place.worldName]));
   return [...names].map(([id, name]) => ({ id, name }));
@@ -31,15 +43,12 @@ export function buildWorldMap(
   const options = listMapWorlds(projection);
   const world = options.find((option) => option.id === wantedWorldId) ?? options[0];
   if (!world) return null;
-  const touching = projection.routeSegments.filter(
-    ({ fromStop, toStop }) => fromStop.worldId === world.id || toStop.worldId === world.id,
-  );
-  const segments = touching.filter(({ fromStop, toStop }) => fromStop.worldId === toStop.worldId);
+  const touching = projection.routeSegments.filter((segment) => touchesWorld(segment, world.id));
   return {
     worldId: world.id,
     worldName: world.name,
     places: projection.placedPlaces.filter((place) => place.worldId === world.id),
-    segments,
-    worldChanges: touching.length - segments.length,
+    segments: touching.filter((segment) => !changesWorld(segment)),
+    worldChanges: touching.reduce((sum, segment) => sum + countWorldChanges(segment), 0),
   };
 }

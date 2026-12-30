@@ -403,12 +403,22 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
       [
         makeSection({ id: 's1', title: 'Departure', sceneLocationId: 'Quay' }),
         makeSection({ id: 's2', title: 'Arrival', sceneLocationId: 'Ridge' }),
+        makeSection({ id: 's3', title: 'Return', sceneLocationId: 'Quay' }),
       ],
     );
     await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
     await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
     await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
-    expect(screen.getByText(/into another world.*: 1$/i)).toBeVisible();
+    const badges = () => screen.getAllByText(/comes from another world/i);
+    expect(screen.getByText(/into another world.*: 2$/i)).toBeVisible();
+    expect(badges()).toHaveLength(2);
+
+    // The filter hides the scene in the other world, not the fact that the story went there.
+    const filter = screen.getByRole('combobox', { name: enWorlds['worlds.explorer.filterWorld'] });
+    await user.selectOptions(filter, 'Aethel');
+    expect(screen.queryByText(/Arrival/)).toBeNull();
+    expect(screen.getByText(/into another world.*: 2$/i)).toBeVisible();
+    expect(badges()).toHaveLength(1);
   });
 
   it('zooms, moves to the chosen place, and starts over in another project', async () => {
