@@ -448,6 +448,21 @@ fn a_link_is_not_followed() {
     assert!(store.get("anything").expect("reachable").is_none());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_in_place_of_a_whole_folder_is_no_empty_folder() {
+    let dir = TempDir::with_test_data("folder-link");
+    let store = MemorySecretStore::new();
+    let elsewhere = dir.0.with_extension("elsewhere");
+    fs::rename(dir.0.join("images"), &elsewhere).expect("moved");
+    std::os::unix::fs::symlink(&elsewhere, dir.0.join("images")).expect("link");
+    let refused = TrialRoot::open(&dir.0, &store)
+        .and_then(|root| convert(&root, &store, &confirmed(), |_| panic!("no step may run")));
+    assert!(refused.is_err());
+    assert!(!names(&elsewhere).is_empty());
+    fs::remove_dir_all(&elsewhere).expect("tidied up");
+}
+
 mod regressions {
     use super::*;
     use worldscript_secure_storage::secure_store::SecretStore;
@@ -701,5 +716,18 @@ mod regressions {
         fs::write(&foreign, b"a letter").expect("foreign");
         assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
         assert!(fs::read(&foreign).is_ok_and(|bytes| bytes == b"a letter"));
+    }
+    #[test]
+    fn regression_an_index_that_never_took_its_place_does_not_block_deleting() {
+        let dir = TempDir::with_test_data("staged-index");
+        let store = MemorySecretStore::new();
+        encrypt(&dir.0, &store);
+        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let copy = active_copy(&root);
+        fs::copy(copy.join("index.wsr"), copy.join("index.part")).expect("staged");
+        root.delete_readable_copy(&store).expect("deleted");
+        assert!(!copy.join("index.part").exists());
+        root.remove(&store).expect("removed");
+        assert!(!dir.0.exists());
     }
 }

@@ -106,6 +106,8 @@ impl EncryptedFolder {
             index: Index::default(),
         };
         folder.index = folder.read_index()?;
+        // An index that never took its place does not count, and this handle is the only writer.
+        disk::remove_if_there(&folder.dir.join(INDEX_FILE).with_extension("part"))?;
         Ok(folder)
     }
 

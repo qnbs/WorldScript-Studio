@@ -80,6 +80,8 @@ pub(crate) fn files_below(root: &Path, folder: &str) -> Result<Vec<String>, Tria
     let mut found = Vec::new();
     if is_dir(&root.join(folder))? {
         collect(root, folder, &mut found)?;
+    } else if exists(&root.join(folder))? {
+        return Err(TrialError::NotARegularFile(folder.to_owned()));
     }
     Ok(found)
 }
