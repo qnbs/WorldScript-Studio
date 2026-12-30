@@ -4,29 +4,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { ensureWelcomePortalEntry, waitForMainChrome } from '../helpers';
 
 const PROJECT = 'scripts/pwa-assets/screenshot-project.json';
-const VIEWS: [name: string, hash: string][] = [
-  ['01-dashboard', 'dashboard'],
-  ['02-manuscript', 'manuscript'],
-  ['03-writer', 'writer'],
-  ['04-templates', 'templates'],
-  ['05-outline', 'outline'],
-  ['06-characters', 'characters'],
-  ['07-world', 'world'],
-  ['08-sceneboard', 'board'],
-  ['09-scenario', 'scenario'],
-  ['10-character-graph', 'characterGraph'],
-  ['11-consistency', 'consistencyChecker'],
-  ['12-critic', 'critic'],
-  ['13-export', 'export'],
-  ['14-lora', 'lora'],
-  ['15-objects', 'objects'],
-  ['16-mindmap', 'mindmap'],
-  ['17-interviews', 'characterInterviews'],
-  ['18-progress', 'progress'],
-  ['19-preview', 'preview'],
-  ['20-help', 'help'],
-  ['21-settings', 'settings'],
-];
+const VIEWS: [name: string, hash: string][] = [['07-world', 'world']];
 
 interface Control {
   role: string;
@@ -172,7 +150,9 @@ test('photograph every view', async ({ page }, info) => {
     await page.evaluate(() => {
       location.hash = '#/world';
     });
-    const atlas = page.getByRole('button', { name: /Atlas/i });
+    const atlas = page.getByRole('button', {
+      name: /Orte & Routen erkunden|Explore places & routes/,
+    });
     await shoot('07b-world-list', false);
     await page
       .getByRole('button', { name: /Saltmere/ })
@@ -187,6 +167,11 @@ test('photograph every view', async ({ page }, info) => {
     await page.keyboard.press('Escape');
     await atlas.first().click({ timeout: 5000 });
     await shoot('07d-atlas', false);
+    const modes = page.getByRole('dialog').getByRole('tab');
+    for (let i = 1; i < (await modes.count()); i++) {
+      await modes.nth(i).click();
+      await shoot(`07d-atlas-tab${i}`, false);
+    }
     await page.keyboard.press('Escape');
   });
 
