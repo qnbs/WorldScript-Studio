@@ -73,7 +73,7 @@ export const InlineAnnotationLayer: FC<InlineAnnotationLayerProps> = ({ sectionT
       type="button"
       onClick={handleClick}
       aria-label={t('copilot.annotationCount', { count: relevant.length })}
-      className={`absolute bottom-2 end-2 z-10 flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-sm backdrop-blur-sm transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${severityColor(topSeverity)}`}
+      className={`absolute bottom-2 end-2 z-10 flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-sm backdrop-blur-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${severityColor(topSeverity)}`}
     >
       <Icon name="info" size="sm" className="h-3 w-3" aria-hidden />
       {t('copilot.annotationCount', { count: relevant.length })}

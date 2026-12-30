@@ -135,7 +135,7 @@ const CommentThread: FC<{ comment: SceneComment }> = ({ comment }) => {
         <button
           type="button"
           onClick={handleDelete}
-          className="text-xs text-[var(--sc-danger-fg)] hover:text-[var(--sc-danger-fg)]/80"
+          className="text-xs text-[var(--sc-danger-fg)] hover:underline"
           aria-label={t('comments.delete')}
         >
           {t('comments.delete')}
