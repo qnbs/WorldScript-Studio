@@ -352,6 +352,11 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     // Selecting an ambiguous duplicate place shows the explicit ambiguity warning
     await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
     expect(screen.getByText(/More than one location matches this saved link/i)).toBeVisible();
+    // The map followed into the other world and shows none of the first one's places any more.
+    const mapWorld = screen.getByRole('combobox', { name: 'World on the map' });
+    expect(mapWorld).toHaveValue('w2');
+    expect(screen.queryByRole('button', { name: /2 places at this point/i })).toBeNull();
+    await user.selectOptions(mapWorld, 'w1');
     await user.click(screen.getByRole('button', { name: /2 places at this point/i }));
 
     const openButtons = screen.getAllByRole('button', { name: /Open in manuscript/i });
