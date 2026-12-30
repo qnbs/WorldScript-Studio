@@ -72,3 +72,13 @@ describe('approved manuscript view', () => {
     expect(selectors.filter((s) => !/^body\S*:not\(\.writing-page[,)]/.test(s))).toEqual([]);
   });
 });
+
+describe('names on picture cards', () => {
+  // The label color of filled buttons is dark at night, so it must not be used on a card.
+  it.each(['CharacterView', 'WorldView'])('%s uses the normal text color', (view) => {
+    const source = read(`components/${view}.tsx`);
+    const card = source.slice(source.indexOf('absolute bottom-0 left-0 right-0'));
+    expect(card.slice(0, 400)).toContain('text-[var(--sc-text-primary)] truncate');
+    expect(source).not.toContain('text-lg text-[var(--sc-text-on-accent)]');
+  });
+});
