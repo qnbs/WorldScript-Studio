@@ -23,10 +23,10 @@ export function MindMapEdgeLayer({ nodes, edges, selectedEdgeId, onSelectEdge }:
     <g>
       <defs>
         <marker id="mm-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L8,3 z" className="fill-indigo-500" />
+          <path d="M0,0 L0,6 L8,3 z" className="fill-[var(--sc-text-muted)]" />
         </marker>
         <marker id="mm-arrow-sel" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L0,6 L8,3 z" className="fill-indigo-400" />
+          <path d="M0,0 L0,6 L8,3 z" className="fill-[var(--sc-accent)]" />
         </marker>
       </defs>
 

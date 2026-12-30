@@ -45,7 +45,7 @@ const TocSidebar: FC<{ activeId: string | null; onScrollTo: (id: string) => void
               aria-current={activeId === s.id ? 'true' : undefined}
               className={`w-full text-left px-2 py-1.5 rounded text-sm transition-colors truncate ${
                 activeId === s.id
-                  ? 'bg-[var(--sc-accent)] text-[white]'
+                  ? 'bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)]'
                   : 'text-[var(--sc-text-primary)] hover:bg-[var(--sc-surface-overlay)]'
               }`}
             >

@@ -15,7 +15,7 @@ A story is written on the page and planned on the map. This section is the targe
 - **A sheet, not cards.** A view is one sheet with a title and its key. Inside it, space and alignment separate things, not boxes.
 - **Signs.** A character has a way sign: a white plate with one shape in one color, the same in every theme and view. A place has a line symbol in water blue, and its name is slanted. The name always stands with the sign, or the sign has an accessible name.
 - **Type.** Titles use Commissioner with flared ends; Arabic, Hebrew, Persian and CJK use their Noto face at the same size. Controls use Inter, prose uses Merriweather.
-- **Color.** Indigo acts, red is the route, blue is a place, green is land. No other color carries meaning in the shell.
+- **Color.** Petrol acts: buttons, links, selection. A view has the color of what it is about, in the menu, in its title and on its card: red for writing, amber for people, petrol for places, green for planning, gray for tools (`tone` in `constants/sections.tsx`, values in `styles/atlas.css`). On a map red is the route and green is land. The three acts are one green that gets stronger. No violet, and no other color carries meaning in the shell.
 
 Not allowed: parchment, compass roses, fantasy lettering, coastlines nobody entered, icons in tinted squares, a row of big numbers, the same rounded card for everything, gradients or glow as decoration, small capitals above headings.
 
