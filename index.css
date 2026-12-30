@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/motion.css";
+@import "./styles/atlas.css";
 
 /* ── Fonts (self-hosted via @fontsource — see index.tsx) ── */
 

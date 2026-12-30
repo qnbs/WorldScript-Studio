@@ -871,10 +871,8 @@ const WorldCard: FC<{ world: World; animationIndex: number }> = React.memo(
             </svg>
           )}
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[var(--background-gradient-overlay-start)] via-[var(--card-gradient-overlay)] to-transparent">
-          <h3 className="font-bold text-lg text-[var(--sc-text-on-accent)] truncate">
-            {world.name}
-          </h3>
+        <div className="absolute bottom-0 left-0 right-0 p-4 pt-10 bg-gradient-to-t from-[var(--sc-surface-raised)] via-[var(--sc-surface-raised)]/85 via-60% to-transparent">
+          <h3 className="font-bold text-lg text-[var(--sc-text-primary)] truncate">{world.name}</h3>
           <p className="text-sm text-[var(--sc-text-secondary)] truncate">{world.description}</p>
         </div>
       </Card>
