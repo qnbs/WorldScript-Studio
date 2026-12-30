@@ -54,7 +54,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
           </CustomIcon>
         </button>
         <div className="flex items-center gap-3">
-          {/* QNBS-v3: dynamic section icon — color derives from APP_SECTIONS SSOT per currentView */}
+          {/* QNBS-v3: dynamic section icon — derives from APP_SECTIONS SSOT per currentView */}
           <span className="hidden sm:flex">
             <SectionIcon section={currentView} size="sm" />
           </span>

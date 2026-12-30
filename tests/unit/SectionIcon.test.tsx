@@ -17,47 +17,27 @@ describe('SectionIcon', () => {
     expect(badge).toBeTruthy();
   });
 
-  it('applies size xs classes correctly', () => {
-    const { container } = render(<SectionIcon section="outline" size="xs" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('rounded-lg');
+  it('grows with its size', () => {
+    const width = (size: 'xs' | 'xl') =>
+      render(<SectionIcon section="outline" size={size} />)
+        .container.querySelector('svg')
+        ?.getAttribute('class');
+    expect(width('xs')).toContain('w-4');
+    expect(width('xl')).toContain('w-8');
   });
 
-  it('applies size xl classes correctly', () => {
-    const { container } = render(<SectionIcon section="world" size="xl" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('rounded-2xl');
-  });
-
-  it('uses colorClass from APP_SECTIONS for characters (blue)', () => {
-    const { container } = render(<SectionIcon section="characters" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    // colorClass includes blue-500
-    expect(badge?.className).toContain('blue-500');
-  });
-
-  it('uses colorClass from APP_SECTIONS for worlds (purple)', () => {
-    const { container } = render(<SectionIcon section="world" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('purple-500');
-  });
-
-  it('uses colorClass from APP_SECTIONS for outline (amber)', () => {
-    const { container } = render(<SectionIcon section="outline" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('amber-500');
-  });
-
-  it('uses colorClass from APP_SECTIONS for manuscript (emerald)', () => {
-    const { container } = render(<SectionIcon section="manuscript" />);
-    const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('emerald-500');
+  it('shows every view in the same color and without a tinted square', () => {
+    const looks = (Object.keys(APP_SECTIONS) as Array<keyof typeof APP_SECTIONS>).map((section) =>
+      render(<SectionIcon section={section} />).container.firstElementChild?.getAttribute('class'),
+    );
+    expect(new Set(looks).size).toBe(1);
+    expect(looks[0]).not.toMatch(/\bbg-/);
   });
 
   it('passes through custom className', () => {
     const { container } = render(<SectionIcon section="critic" className="my-custom-class" />);
     const badge = container.querySelector('[aria-hidden="true"]');
-    expect(badge?.className).toContain('my-custom-class');
+    expect(badge?.getAttribute('class')).toContain('my-custom-class');
   });
 
   it('renders an SVG inside the badge', () => {
@@ -67,11 +47,10 @@ describe('SectionIcon', () => {
   });
 
   it('APP_SECTIONS covers all View values', () => {
-    // Every section key must have a colorClass, textColor, icon and accentColor
+    // Every section key must have a colorClass, textColor and icon
     for (const [, config] of Object.entries(APP_SECTIONS)) {
       expect(config.colorClass).toBeTruthy();
       expect(config.textColor).toBeTruthy();
-      expect(config.accentColor).toBeTruthy();
       expect(config.icon).toBeDefined();
     }
   });
