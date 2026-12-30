@@ -26,7 +26,7 @@ const FIRST_PARTY_CHUNK_RULES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const MODULE_PRELOAD_EXCLUDED_RE =
-  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer|WorldAtlasExplorerModal/;
+  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer|webgl2Canvas|WorldAtlasExplorerModal/;
 
 // QNBS-v3 (#1561): exported so unit tests verify optional 2D/3D rehearsal chunks are never speculatively modulePreloaded.
 export function filterModulePreloadDependencies(_filename: string, deps: string[]): string[] {
@@ -96,6 +96,7 @@ export default defineConfig({
           // QNBS-v3 (#1561): optional WebGL2 scene rehearsal renderer loads only on explicit 3D request, never in default PWA precache.
           '**/scene-rehearsal-3d*',
           '**/webgl2StageRenderer*',
+          '**/webgl2Canvas*',
           '**/*.wasm',
           // QNBS-v3 (F-09): self-hosted duckdb-wasm *.worker.js (scripts/copy-duckdb-assets.mjs) matches the **/*.js allowlist above unlike the already-excluded *.wasm — exclude explicitly, same feature-flag-gated reasoning as vendor-duckdb*.
           '**/duckdb/**',

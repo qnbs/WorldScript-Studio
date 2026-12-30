@@ -25,11 +25,9 @@ import {
   selectStageItem,
   undoStage,
 } from '../../features/sceneRehearsal/stageModel';
-import {
-  type CreateWebgl2StageRendererOptions,
-  createWebgl2StageRenderer,
-} from '../../features/sceneRehearsal/webgl2StageRenderer';
+import { createWebgl2StageRenderer } from '../../features/sceneRehearsal/webgl2StageRenderer';
 import { settingsActions } from '../../features/settings/settingsSlice';
+import type { Webgl2CanvasOptions } from '../../features/webgl/webgl2Canvas';
 import type { Character, StorySection, World } from '../../types';
 
 vi.mock('../../hooks/useTranslation', () => ({
@@ -520,7 +518,7 @@ describe('webgl2StageRenderer and Stage3dViewport resilience', () => {
     } = { canvas: null, callbacks: null };
     const renderSpy = vi.fn();
     const restoreLoader = vi.fn(async () => ({
-      createWebgl2StageRenderer: vi.fn((opts: CreateWebgl2StageRendererOptions) => {
+      createWebgl2StageRenderer: vi.fn((opts: Webgl2CanvasOptions) => {
         holder.canvas = opts.canvas;
         holder.callbacks = {
           onContextLost: opts.onContextLost,

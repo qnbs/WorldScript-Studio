@@ -1,4 +1,12 @@
 import {
+  createProgram,
+  createWebgl2Renderer,
+  parseCssColor,
+  type Rgb,
+  type Webgl2CanvasOptions,
+  type Webgl2Renderer,
+} from '../webgl/webgl2Canvas';
+import {
   computeCameraPose,
   MAX_STAGE_ITEMS,
   ROOM_HALF_D,
@@ -8,7 +16,6 @@ import {
 } from './stageModel';
 
 type Vec3 = readonly [number, number, number];
-type Rgb = readonly [number, number, number];
 
 interface BoxTransform {
   readonly position: Vec3;
@@ -52,21 +59,6 @@ export interface StageRenderRequest {
   readonly preset: StageCameraPreset;
   readonly orbitYawDeg: number;
 }
-
-export interface Webgl2StageRenderer {
-  readonly render: (request: StageRenderRequest) => void;
-  readonly resize: () => void;
-  readonly dispose: () => void;
-}
-
-export interface CreateWebgl2StageRendererOptions {
-  readonly canvas: HTMLCanvasElement;
-  readonly onContextLost: () => void;
-  readonly onContextRestored?: () => void;
-}
-
-const MAX_CANVAS_W = 1280;
-const MAX_CANVAS_H = 720;
 
 const VERT_SRC = `#version 300 es
 precision mediump float;
@@ -219,20 +211,6 @@ function mat4Transform(transform: BoxTransform): Float32Array {
   ]);
 }
 
-function parseCssColor(raw: string, fallback: Rgb): Rgb {
-  const trimmed = raw.trim();
-  const hexMatch = /^#([0-9a-f]{6})$/i.exec(trimmed);
-  if (hexMatch?.[1]) {
-    const num = Number.parseInt(hexMatch[1], 16);
-    return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
-  }
-  const numMatch = /(\d+)\s*[,\s]\s*(\d+)\s*[,\s]\s*(\d+)/.exec(trimmed);
-  if (numMatch) {
-    return [Number(numMatch[1]) / 255, Number(numMatch[2]) / 255, Number(numMatch[3]) / 255];
-  }
-  return fallback;
-}
-
 function readStagePalette(canvas: HTMLCanvasElement): StagePalette {
   const style = window.getComputedStyle(canvas);
   const read = (token: string, fallback: Rgb) =>
@@ -246,47 +224,6 @@ function readStagePalette(canvas: HTMLCanvasElement): StagePalette {
     selected: read('--sc-warning-fg', [0.95, 0.72, 0.2]),
     facing: read('--sc-text-primary', [0.95, 0.97, 1.0]),
   };
-}
-
-function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error('Failed to allocate WebGL2 shader');
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const info = gl.getShaderInfoLog(shader) ?? 'compile error';
-    gl.deleteShader(shader);
-    throw new Error(info);
-  }
-  return shader;
-}
-
-function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-  let fs: WebGLShader;
-  try {
-    fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-  } catch (error) {
-    gl.deleteShader(vs);
-    throw error;
-  }
-  const program = gl.createProgram();
-  if (!program) {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    throw new Error('Failed to allocate WebGL2 program');
-  }
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const info = gl.getProgramInfoLog(program) ?? 'link error';
-    gl.deleteProgram(program);
-    throw new Error(info);
-  }
-  return program;
 }
 
 function createGeometryVao(gl: WebGL2RenderingContext, data: Float32Array): GeometryVao {
@@ -314,8 +251,7 @@ function deleteGeometryVao(gl: WebGL2RenderingContext, geo: GeometryVao | null):
   gl.deleteVertexArray(geo.vao);
 }
 
-function deleteGpuResources(gl: WebGL2RenderingContext, gpu: GpuResources | null): void {
-  if (!gpu) return;
+function deleteGpuResources(gl: WebGL2RenderingContext, gpu: GpuResources): void {
   deleteGeometryVao(gl, gpu.cube);
   deleteGeometryVao(gl, gpu.grid);
   gl.deleteProgram(gpu.program);
@@ -326,7 +262,7 @@ function allocateGpuResources(gl: WebGL2RenderingContext): GpuResources {
   let cube: GeometryVao | null = null;
   let grid: GeometryVao | null = null;
   try {
-    program = createProgram(gl);
+    program = createProgram(gl, VERT_SRC, FRAG_SRC);
     cube = createGeometryVao(gl, CUBE_VERTS);
     grid = createGeometryVao(gl, buildGridVertices());
     return {
@@ -433,35 +369,6 @@ function drawStageItem(
   });
 }
 
-function resizeCanvasViewport(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const rect = canvas.getBoundingClientRect();
-  const rawW = Math.max(1, rect.width * dpr);
-  const rawH = Math.max(1, rect.height * dpr);
-  // QNBS-v3: scale both axes uniformly so high-DPI resolution capping preserves the CSS aspect ratio.
-  const scale = Math.min(1, MAX_CANVAS_W / rawW, MAX_CANVAS_H / rawH);
-  const width = Math.max(1, Math.round(rawW * scale));
-  const height = Math.max(1, Math.round(rawH * scale));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  gl.viewport(0, 0, canvas.width, canvas.height);
-}
-
-function acquireWebgl2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
-  try {
-    return canvas.getContext('webgl2', {
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: false,
-      powerPreference: 'low-power',
-    });
-  } catch {
-    return null;
-  }
-}
-
 function drawSceneFrame(
   gl: WebGL2RenderingContext,
   canvas: HTMLCanvasElement,
@@ -517,69 +424,11 @@ function drawSceneFrame(
 }
 
 export function createWebgl2StageRenderer(
-  options: CreateWebgl2StageRendererOptions,
-): Webgl2StageRenderer | null {
-  const { canvas, onContextLost, onContextRestored } = options;
-  const gl = acquireWebgl2Context(canvas);
-  if (!gl) return null;
-
-  let disposed = false;
-  let contextLost = false;
-  let gpu: GpuResources | null = null;
-  try {
-    gpu = allocateGpuResources(gl);
-  } catch (error) {
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    throw error;
-  }
-
-  const onLost = (event: Event) => {
-    event.preventDefault();
-    contextLost = true;
-    gpu = null;
-    onContextLost();
-  };
-  const onRestored = () => {
-    if (disposed) return;
-    try {
-      gpu = allocateGpuResources(gl);
-      contextLost = false;
-      onContextRestored?.();
-    } catch {
-      gpu = null;
-      contextLost = true;
-      onContextLost();
-    }
-  };
-  canvas.addEventListener('webglcontextlost', onLost);
-  canvas.addEventListener('webglcontextrestored', onRestored);
-
-  const isUnavailable = () => disposed || contextLost;
-
-  const resize = () => {
-    if (isUnavailable()) return;
-    resizeCanvasViewport(canvas, gl);
-  };
-
-  const render = (request: StageRenderRequest) => {
-    if (isUnavailable()) return;
-    if (!gpu) return;
-    if (document.hidden) return;
-    resizeCanvasViewport(canvas, gl);
-    drawSceneFrame(gl, canvas, gpu, request);
-  };
-
-  // QNBS-v3: deterministically release GPU resources and context on close so repeated open/exit never leaks contexts.
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    canvas.removeEventListener('webglcontextlost', onLost);
-    canvas.removeEventListener('webglcontextrestored', onRestored);
-    deleteGpuResources(gl, gpu);
-    gpu = null;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-  };
-
-  resize();
-  return { render, resize, dispose };
+  options: Webgl2CanvasOptions,
+): Webgl2Renderer<StageRenderRequest> | null {
+  return createWebgl2Renderer(options, {
+    allocate: allocateGpuResources,
+    release: deleteGpuResources,
+    draw: drawSceneFrame,
+  });
 }
