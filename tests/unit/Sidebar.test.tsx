@@ -63,6 +63,14 @@ describe('Sidebar', () => {
     expect(() => render(<Sidebar {...defaultProps} />)).not.toThrow();
   });
 
+  it('colors the icons only beside the approved manuscript view', () => {
+    const { container, rerender } = render(<Sidebar {...defaultProps} currentView="world" />);
+    const colored = () => container.querySelectorAll('[class*="-500"]').length;
+    expect(colored()).toBe(0);
+    rerender(<Sidebar {...defaultProps} currentView="manuscript" />);
+    expect(colored()).toBeGreaterThan(20);
+  });
+
   it('is narrow only in the manuscript, and every entry keeps its name', () => {
     const { container, rerender } = render(<Sidebar {...defaultProps} />);
     const bar = () => container.querySelector('#sidebar') as HTMLElement;

@@ -58,7 +58,12 @@ function renderWith(
         enableRtlLayout: rtl,
       }),
     {
-      initialProps: { s: settings, portal: isPortalActive, lang: language, rtl: enableRtlLayout },
+      initialProps: {
+        s: settings,
+        portal: isPortalActive,
+        lang: language,
+        rtl: enableRtlLayout,
+      } as Props,
     },
   );
 }
