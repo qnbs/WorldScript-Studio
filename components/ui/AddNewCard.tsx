@@ -37,8 +37,7 @@ export const AddNewCard: React.FC<AddNewCardProps> = ({
   const descriptionClasses = {
     default:
       'text-sm text-[var(--sc-text-muted)] group-hover:text-[var(--sc-text-secondary)] transition-colors',
-    primary:
-      'text-sm text-[var(--sc-accent)]/80 group-hover:text-[var(--sc-accent)] transition-colors',
+    primary: 'text-sm text-[var(--sc-accent)]',
   };
 
   return (

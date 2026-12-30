@@ -23,15 +23,13 @@ const NavItem: React.FC<{
   label: string;
   isActive: boolean;
   onClick: () => void;
-  /** Section id for colored icon badge */
-  sectionId?: string;
+  /** Section whose own icon color is shown; only beside the manuscript, which stays as approved. */
+  sectionId?: View | undefined;
   /** Spotlight tour anchor (`data-tour`) */
   dataTour?: string;
 }> = React.memo(({ icon, label, isActive, onClick, sectionId, dataTour }) => {
-  // QNBS-v3: per-section color from SSOT; fallback to muted for unlisted sections
-  const sectionConfig = sectionId ? APP_SECTIONS[sectionId as keyof typeof APP_SECTIONS] : null;
-  const iconColorClass = sectionConfig
-    ? sectionConfig.colorClass
+  const iconColorClass = sectionId
+    ? APP_SECTIONS[sectionId].colorClass
     : 'text-[var(--sc-text-muted)] bg-transparent';
 
   return (
@@ -53,7 +51,7 @@ const NavItem: React.FC<{
         </>
       )}
       <div className="relative z-10 flex items-center gap-3">
-        {/* QNBS-v3: colored icon badge per section SSOT; active state dims to nav accent */}
+        {/* QNBS-v3: active state dims to nav accent */}
         <div
           className={`p-1.5 rounded-lg flex-shrink-0 transition-all duration-300 ${
             isActive
@@ -81,13 +79,11 @@ const BottomTabItem: React.FC<{
   label: string;
   isActive: boolean;
   onClick: () => void;
-  sectionId?: string;
+  sectionId?: View | undefined;
   // QNBS-v3: stable data-tour anchor lets E2E recovery navigation find this button without matching translated label text
   dataTour?: string;
 }> = React.memo(({ icon, label, isActive, onClick, sectionId, dataTour }) => {
-  // QNBS-v3: colored icon dot for mobile tab bar via section SSOT
-  const sectionConfig = sectionId ? APP_SECTIONS[sectionId as keyof typeof APP_SECTIONS] : null;
-  const iconColor = sectionConfig && !isActive ? sectionConfig.textColor : '';
+  const iconColor = sectionId && !isActive ? APP_SECTIONS[sectionId].textColor : '';
 
   return (
     <button
@@ -165,6 +161,19 @@ function useCloseSidebarOnEscape(isOpen: boolean, setIsOpen: (open: boolean) => 
   }, [isOpen, setIsOpen]);
 }
 
+const MOBILE_TAB_IDS: ReadonlySet<string> = new Set([
+  'dashboard',
+  'manuscript',
+  'writer',
+  'sceneboard',
+]);
+
+// QNBS-v3 (#1583): the approved manuscript view keeps its colored icons; every other view has icons in one color.
+const ownColorsOn =
+  (currentView: View) =>
+  (id: string): View | undefined =>
+    currentView === 'manuscript' ? (id as View) : undefined;
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
@@ -175,6 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const barStyle = useBarStyle(currentView);
+  const ownColor = ownColorsOn(currentView);
 
   const handleNavigation = (view: View) => {
     onNavigate(view);
@@ -214,12 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const desktopBottomItems = allNavItems.filter((i) => i.id === 'settings' || i.id === 'help');
 
   // Mobile bottom tab bar: 4 key views + "More" button (desktop sidebar unchanged)
-  const mobileTabBarItems = [
-    { id: 'dashboard', label: t('sidebar.dashboard'), icon: ICONS.DASHBOARD },
-    { id: 'manuscript', label: t('sidebar.manuscript'), icon: ICONS.WRITER },
-    { id: 'writer', label: t('sidebar.writer'), icon: ICONS.SPARKLES },
-    { id: 'sceneboard', label: t('sidebar.sceneboard'), icon: ICONS.SCENEBOARD },
-  ];
+  const mobileTabBarItems = allNavItems.filter((item) => MOBILE_TAB_IDS.has(item.id));
 
   // Check if current view is one of the tab bar views
   const isTabBarView = mobileTabBarItems.some((item) => item.id === currentView);
@@ -242,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             label={item.label}
             isActive={currentView === item.id}
             onClick={() => handleNavigation(item.id as View)}
-            sectionId={item.id}
+            sectionId={ownColor(item.id)}
           />
         ))}
         {/* "More" button opens the bottom sheet */}
@@ -297,7 +302,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label={item.label}
               isActive={currentView === item.id}
               onClick={() => handleNavigation(item.id as View)}
-              sectionId={item.id}
+              sectionId={ownColor(item.id)}
               {...(item.id === 'settings' ? { dataTour: 'nav-settings' as const } : {})}
             />
           ))}
@@ -322,7 +327,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 label={item.label}
                 isActive={currentView === item.id}
                 onClick={() => handleNavigation(item.id as View)}
-                sectionId={item.id}
+                sectionId={ownColor(item.id)}
               />
             ))}
           </nav>
@@ -338,7 +343,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               label={item.label}
               isActive={currentView === item.id}
               onClick={() => handleNavigation(item.id as View)}
-              sectionId={item.id}
+              sectionId={ownColor(item.id)}
               {...(item.id === 'settings' ? { dataTour: 'nav-settings' as const } : {})}
             />
           ))}

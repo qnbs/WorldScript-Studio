@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { RTL_LOCALES } from '../contexts/I18nContext';
 import type { Language } from '../i18n/locales';
 import { buildThemeOverrides, normalizeThemeCustomization } from '../services/themeCustomization';
-import type { Settings, ThemeCustomization } from '../types';
+import type { Settings, ThemeCustomization, View } from '../types';
 
 export interface UseAppearanceBodyClassesParams {
   settings: Settings;
-  isPortalActive: boolean;
+  /** What is on screen: the manuscript view keeps its approved colors. */
+  screen: { readonly currentView: View; readonly isPortalActive: boolean };
   language: Language;
   enableRtlLayout: boolean;
 }
@@ -14,8 +15,10 @@ export interface UseAppearanceBodyClassesParams {
 // QNBS-v3: extracted from App.tsx (CodeScene "Complex Method" hotspot) — every one of these effects reads settings/portal/language and syncs a DOM class or attribute; none touch component-local state, so grouping them here keeps App's own function from growing with each new appearance toggle.
 /** Syncs theme/appearance/accessibility/portal-decoration settings onto document body/html classes and attributes. */
 export function useAppearanceBodyClasses(params: UseAppearanceBodyClassesParams): void {
-  const { settings, isPortalActive, language, enableRtlLayout } = params;
-  useThemeClass(settings.theme, settings.appearancePreset);
+  const { settings, language, enableRtlLayout } = params;
+  const { currentView, isPortalActive } = params.screen;
+  useWritingPageClass(currentView === 'manuscript' && !isPortalActive);
+  useThemeClass(settings.theme);
   const prefersMoreContrast = usePrefersMoreContrast();
   useThemeCustomization(
     settings.themeCustomization,
@@ -32,32 +35,20 @@ export function useAppearanceBodyClasses(params: UseAppearanceBodyClassesParams)
   useDocumentLocale(language, enableRtlLayout);
 }
 
-// QNBS-v3 (#702): set by the customization effect so the auto-theme listener keeps a custom background in the browser chrome.
-let customThemeColor: string | null = null;
-// QNBS-v3 (#702): the theme's own chrome color, so clearing a custom background can restore it without waiting for a theme switch.
-let themeChromeColor: string | null = null;
-
-function resolveThemeColor(
-  appearancePreset: Settings['appearancePreset'],
-  isDark: boolean,
-): string {
-  if (appearancePreset === 'sepia') return isDark ? '#1c1308' : '#f4ecd8';
-  return isDark ? '#020617' : '#ffffff';
-}
-
 // QNBS-v3 (#702): index.html ships one theme-color per prefers-color-scheme; the app's own theme can differ from the OS scheme, so every tag must carry it.
-function setThemeColorMeta(color: string): void {
+// QNBS-v3 (#1583): read from the stylesheet, so a theme, a custom background, high contrast and the manuscript's own palette all reach the browser chrome without a second list of colors. Every effect that changes the base surface calls it, the last one with the final result.
+function syncThemeColorMeta(): void {
+  const color = getComputedStyle(document.body).getPropertyValue('--sc-surface-base').trim();
+  if (!color) return;
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     meta.setAttribute('content', color);
   }
 }
 
-function applyThemeClass(appearancePreset: Settings['appearancePreset'], isDark: boolean): void {
+function applyThemeClass(isDark: boolean): void {
   document.body.classList.remove('light-theme', 'dark-theme');
   document.body.classList.add(isDark ? 'dark-theme' : 'light-theme');
-  // QNBS-v3: reflect the theme color in mobile browser chrome so the status bar matches the app shell.
-  themeChromeColor = resolveThemeColor(appearancePreset, isDark);
-  setThemeColorMeta(customThemeColor ?? themeChromeColor);
+  syncThemeColorMeta();
   try {
     localStorage.setItem('worldscript-theme', isDark ? 'dark' : 'light');
   } catch {
@@ -66,21 +57,18 @@ function applyThemeClass(appearancePreset: Settings['appearancePreset'], isDark:
 }
 
 // QNBS-v3: split to its own function (CodeScene) — the only effect here with real branching (auto/dark/light + a live matchMedia listener), everything else in this file is a one-line class toggle.
-function useThemeClass(
-  theme: Settings['theme'],
-  appearancePreset: Settings['appearancePreset'],
-): void {
+function useThemeClass(theme: Settings['theme']): void {
   useEffect(() => {
     if (theme !== 'auto') {
-      applyThemeClass(appearancePreset, theme === 'dark');
+      applyThemeClass(theme === 'dark');
       return undefined;
     }
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    applyThemeClass(appearancePreset, mq.matches);
-    const handler = (e: MediaQueryListEvent) => applyThemeClass(appearancePreset, e.matches);
+    applyThemeClass(mq.matches);
+    const handler = (e: MediaQueryListEvent) => applyThemeClass(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, [theme, appearancePreset]);
+  }, [theme]);
 }
 
 const USER_CSS_ELEMENT_ID = 'worldscript-user-css';
@@ -117,9 +105,6 @@ function applyThemeCustomization(customization: ThemeCustomization, highContrast
     'data-custom-highlight',
     !highContrast && customization.accentColor !== '',
   );
-  customThemeColor = highContrast ? null : customization.backgroundColor || null;
-  const chromeColor = customThemeColor ?? themeChromeColor;
-  if (chromeColor) setThemeColorMeta(chromeColor);
   applyUserCss(customization.customCss);
 }
 
@@ -140,13 +125,14 @@ function usePrefersMoreContrast(): boolean {
   return prefersMore;
 }
 
-// QNBS-v3 (#702/#818): inline body tokens outrank the theme/preset classes and survive class switches; the browser-chrome color follows via customThemeColor.
+// QNBS-v3 (#702/#818): inline body tokens outrank the theme/preset classes and survive class switches; the browser-chrome color follows via syncThemeColorMeta.
 function useThemeCustomization(
   themeCustomization: Settings['themeCustomization'] | undefined,
   highContrast: boolean,
 ): void {
   useEffect(() => {
     applyThemeCustomization(normalizeThemeCustomization(themeCustomization), highContrast);
+    syncThemeColorMeta();
   }, [themeCustomization, highContrast]);
 }
 
@@ -154,7 +140,16 @@ function useThemeCustomization(
 function useSepiaClass(appearancePreset: Settings['appearancePreset']): void {
   useEffect(() => {
     document.body.classList.toggle('appearance-sepia', appearancePreset === 'sepia');
+    syncThemeColorMeta();
   }, [appearancePreset]);
+}
+
+// QNBS-v3 (#1583): layout effect, so the manuscript never flashes in the colors of the atlas.
+function useWritingPageClass(isWritingPage: boolean): void {
+  useLayoutEffect(() => {
+    document.body.classList.toggle('writing-page', isWritingPage);
+    syncThemeColorMeta();
+  }, [isWritingPage]);
 }
 
 // QNBS-v3 (Visual Maturity #A): Aurora/noise are a Welcome Portal brand moment, not a global whole-app ambience — cleanup removes the class on unmount so a stale mount can never leave decoration on outside the portal (unlike the other classes here, this one is a transient "currently showing" flag, not durable document state).
@@ -175,6 +170,7 @@ function useWritingSurfacePlainClass(writingSurfaceStyle: Settings['writingSurfa
 function useHighContrastClass(highContrast: boolean): void {
   useEffect(() => {
     document.body.classList.toggle('accessibility-high-contrast', highContrast);
+    syncThemeColorMeta();
   }, [highContrast]);
 }
 
