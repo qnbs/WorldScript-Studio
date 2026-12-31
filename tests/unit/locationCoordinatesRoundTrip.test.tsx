@@ -468,8 +468,8 @@ describe('LocationCoordinatesEditor (#1562)', () => {
         }),
       );
     });
-    await save(user);
+    // The window belongs to the project that is gone, so it closes with the unsaved fields.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(locationsOf(store)?.[0]?.coordinates).toBeUndefined();
-    expect(screen.getByRole('alert')).toHaveTextContent('Missing place');
   });
 });

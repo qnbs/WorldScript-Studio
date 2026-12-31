@@ -31,6 +31,7 @@ import { logger } from '../services/logger';
 import { storageService } from '../services/storageService';
 import type { View, World, WorldLocation, WorldTimelineEvent } from '../types';
 import { type LiveStateReader, useCoordinateWriter, useLiveStore } from './useCoordinateWriter';
+import { useProjectBoundState } from './useProjectBoundState';
 import { useTranslation } from './useTranslation';
 
 export type { OpenSceneTarget };
@@ -271,7 +272,7 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
   );
   const toast = useToast();
 
-  const [selectedWorld, setSelectedWorldState] = useState<World | null>(null);
+  const [selectedWorld, setSelectedWorldState, changeSelectedWorld] = useProjectBoundState<World>();
   const [isAtlasOpen, setIsAtlasOpenState] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [aiConcept, setAiConcept] = useState('');
@@ -305,7 +306,7 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
       invalidatePendingSceneJump();
       setSelectedWorldState(world);
     },
-    [invalidatePendingSceneJump],
+    [invalidatePendingSceneJump, setSelectedWorldState],
   );
 
   const setWorldToDelete = useCallback((world: World | null) => {
@@ -379,14 +380,13 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
 
   const handleFieldChange = useCallback(
     (field: keyof World, value: string | WorldTimelineEvent[] | WorldLocation[]) => {
-      if (selectedWorld) {
-        invalidatePendingSceneJump();
-        const changes = { [field]: value };
-        setSelectedWorldState((w) => (w ? { ...w, ...changes } : null));
-        dispatch(projectActions.updateWorld({ id: selectedWorld.id, changes }));
-      }
+      const changes = { [field]: value };
+      const world = changeSelectedWorld(changes);
+      if (!world) return;
+      invalidatePendingSceneJump();
+      dispatch(projectActions.updateWorld({ id: world.id, changes }));
     },
-    [dispatch, invalidatePendingSceneJump, selectedWorld],
+    [changeSelectedWorld, dispatch, invalidatePendingSceneJump],
   );
 
   const handleRegenerateField = useCallback(
@@ -429,7 +429,7 @@ export const useWorldView = ({ onNavigate }: UseWorldViewOptions = {}) => {
       toast.error(t('worlds.error.imageFailed'));
     }
     setIsGeneratingImage(false);
-  }, [dispatch, selectedWorld, language, t, toast]);
+  }, [dispatch, selectedWorld, setSelectedWorldState, language, t, toast]);
 
   const handleRefineImage = useCallback(async () => {
     if (!selectedWorld || !refinementPrompt) return;

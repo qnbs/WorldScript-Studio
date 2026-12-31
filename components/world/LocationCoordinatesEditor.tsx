@@ -75,7 +75,7 @@ const CoordinateField: FC<{
       </p>
       {isInvalid && (
         <p id={errorId} role="alert" className="text-[var(--sc-danger-fg)]">
-          {t('worlds.explorer.statusInvalid')}
+          {label}: {t('worlds.explorer.statusInvalid')}
         </p>
       )}
     </div>
@@ -90,7 +90,10 @@ const RefusedNotice: FC<{ edit: EditState }> = ({ edit }) => {
       {edit.refused === 'gone' ? (
         <p>{t('worlds.explorer.statusMissing')}</p>
       ) : (
-        <LocationCoordinatesReadout coordinates={edit.target.location.coordinates} />
+        <>
+          <p>{t('worlds.locations.coordinatesChanged')}</p>
+          <LocationCoordinatesReadout coordinates={edit.target.location.coordinates} />
+        </>
       )}
     </div>
   );
