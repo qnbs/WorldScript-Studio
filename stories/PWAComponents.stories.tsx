@@ -46,7 +46,7 @@ const InstallBanner = ({
       <button
         type="button"
         onClick={onInstall}
-        className="flex-1 text-xs py-1.5 rounded-sc-md bg-[var(--sc-accent)] text-white hover:bg-[var(--sc-accent-hover)]"
+        className="flex-1 text-xs py-1.5 rounded-sc-md bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] hover:bg-[var(--sc-accent-hover)]"
       >
         Install
       </button>
