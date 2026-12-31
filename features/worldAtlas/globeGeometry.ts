@@ -4,7 +4,13 @@
  * Axes of the unit sphere: x points to 90° east, y to the north pole, z to latitude 0, longitude 0.
  * Points are in degrees (`GeoPoint`), angles in radians unless the name ends in `Deg`.
  */
-import type { AtlasPlace, GeoPoint, PlaceCluster, RouteSegment } from './atlasRouteModel';
+import {
+  type AtlasPlace,
+  changesWorld,
+  type GeoPoint,
+  type PlaceCluster,
+  type RouteSegment,
+} from './atlasRouteModel';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -100,9 +106,10 @@ export function buildGlobeRoute(segments: readonly RouteSegment[]): GlobeRoute {
   const lines: GlobeRouteLine[] = [];
   const oppositeIds: string[] = [];
   const worldChangeIds: string[] = [];
-  for (const { id, fromStop, toStop, hasGapBefore } of segments) {
+  for (const segment of segments) {
+    const { id, fromStop, toStop, hasGapBefore } = segment;
     if (!fromStop.point || !toStop.point) continue;
-    if (fromStop.worldId !== toStop.worldId) {
+    if (changesWorld(segment)) {
       worldChangeIds.push(id);
       continue;
     }

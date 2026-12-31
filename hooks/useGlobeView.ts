@@ -54,6 +54,35 @@ function useTurningView(start: GlobeView) {
   return { view, viewRef, show, stop, turnTo };
 }
 
+type CanvasPointer = ReactPointerEvent<HTMLCanvasElement>;
+
+/** Reports the way of the pointer that came first. A second finger belongs to the browser's own zoom. */
+function useDrag(
+  onStart: () => void,
+  onMove: (event: CanvasPointer, x: number, y: number) => void,
+) {
+  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const onPointerEnd = ({ pointerId }: CanvasPointer) => {
+    if (dragRef.current?.id === pointerId) dragRef.current = null;
+  };
+  return {
+    onPointerDown: (event: CanvasPointer) => {
+      if (dragRef.current) return;
+      onStart();
+      dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    },
+    onPointerMove: (event: CanvasPointer) => {
+      const last = dragRef.current;
+      if (last?.id !== event.pointerId) return;
+      dragRef.current = { id: last.id, x: event.clientX, y: event.clientY };
+      onMove(event, event.clientX - last.x, event.clientY - last.y);
+    },
+    onPointerUp: onPointerEnd,
+    onPointerCancel: onPointerEnd,
+  };
+}
+
 /**
  * The view of the globe: it starts at the selected place or at `home`, follows the selection, and
  * turns by pointer. A finger turns it sideways only, so moving up and down still scrolls the page.
@@ -63,7 +92,6 @@ export function useGlobeView(home: GeoPoint, selected: GeoPoint | null) {
     center: selected ?? home,
     zoom: 1,
   });
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
 
   // By value: the project may hand over a new object for the same point.
   const lat = (selected ?? home).lat;
@@ -75,33 +103,17 @@ export function useGlobeView(home: GeoPoint, selected: GeoPoint | null) {
     turnTo({ center: { lat, lng }, zoom: viewRef.current.zoom });
   }, [lat, lng, turnTo, viewRef]);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    stop();
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const last = dragRef.current;
-    if (!last) return;
-    dragRef.current = { x: event.clientX, y: event.clientY };
+  const dragHandlers = useDrag(stop, (event, x, y) => {
     const radius =
       (Math.max(1, event.currentTarget.clientWidth) / 2) * GLOBE_RADIUS * viewRef.current.zoom;
     const degPerPx = RAD_TO_DEG / radius;
-    const down = event.pointerType === 'touch' ? 0 : event.clientY - last.y;
-    show(turnGlobe(viewRef.current, (last.x - event.clientX) * degPerPx, down * degPerPx));
-  };
-  const onPointerEnd = () => {
-    dragRef.current = null;
-  };
+    const down = event.pointerType === 'touch' ? 0 : y;
+    show(turnGlobe(viewRef.current, -x * degPerPx, down * degPerPx));
+  });
 
   return {
     view,
-    dragHandlers: {
-      onPointerDown,
-      onPointerMove,
-      onPointerUp: onPointerEnd,
-      onPointerCancel: onPointerEnd,
-    },
+    dragHandlers,
     turnBy: (eastDeg: number, northDeg: number) =>
       turnTo(turnGlobe(viewRef.current, eastDeg, northDeg)),
     zoomBy: (factor: number) => turnTo(zoomGlobe(viewRef.current, factor)),

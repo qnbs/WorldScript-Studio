@@ -176,6 +176,19 @@ describe('AtlasGlobe (#1562)', () => {
     expect(canvas()).toHaveAttribute('data-center', turned);
   });
 
+  it('does not jump when a second finger comes down to zoom the page', async () => {
+    render(<Atlas />);
+    await ready();
+    fireEvent.pointerDown(canvas(), { clientX: 0, pointerId: 1, pointerType: 'touch' });
+    const before = canvas().getAttribute('data-center');
+    fireEvent.pointerDown(canvas(), { clientX: 200, pointerId: 2, pointerType: 'touch' });
+    fireEvent.pointerMove(canvas(), { clientX: 190, pointerId: 2, pointerType: 'touch' });
+    fireEvent.pointerUp(canvas(), { pointerId: 2, pointerType: 'touch' });
+    expect(canvas()).toHaveAttribute('data-center', before);
+    fireEvent.pointerMove(canvas(), { clientX: -0.1, pointerId: 1, pointerType: 'touch' });
+    expect(canvas()).not.toHaveAttribute('data-center', before);
+  });
+
   it('walks the route in manuscript order and follows it into another world', async () => {
     const user = userEvent.setup();
     render(<Atlas />);
@@ -211,6 +224,7 @@ describe('AtlasGlobe (#1562)', () => {
     const options = renderer.create.mock.calls.at(-1)?.[0] as Webgl2CanvasOptions;
     act(() => options.onContextLost());
     expect(screen.getByText(/The drawing of the globe was interrupted/)).toBeVisible();
+    expect(canvas()).toHaveAttribute('aria-hidden', 'true');
     act(() => options.onContextRestored?.());
     await ready();
   });

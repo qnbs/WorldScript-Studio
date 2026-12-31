@@ -33,8 +33,8 @@ export interface AtlasGlobeProps {
 
 const TURN_STEP_DEG = 30;
 const SELECTION_ZOOM = 3;
-/** Distance below which places share a marker, as a share of the globe's radius. */
-const MARKER_RADIUS = 0.3;
+/** Distance below which places share a marker, as a share of the globe's radius: one marker (44 px) also on the smallest globe, 252 px in a phone held sideways. */
+const MARKER_RADIUS = 0.4;
 
 const TURNS: ReadonlyArray<{ icon: IconName; key: string; east: number; north: number }> = [
   { icon: 'chevron-left', key: 'worlds.explorer.turnWest', east: -1, north: 0 },
@@ -115,6 +115,7 @@ const GlobeStage: FC<
         <canvas
           ref={canvasRef}
           aria-label={t('worlds.explorer.modeGlobe')}
+          aria-hidden={failed}
           data-testid="atlas-globe-canvas"
           data-status={status}
           data-center={`${view.center.lat.toFixed(1)},${view.center.lng.toFixed(1)}`}

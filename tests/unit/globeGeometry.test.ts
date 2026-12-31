@@ -143,8 +143,9 @@ describe('buildGlobeRoute', () => {
     const route = buildGlobeRoute([
       link(stop(1, at(0, 0), 'w1'), stop(2, at(10, 10), 'w2')),
       link(stop(3, at(0, 0)), stop(4, at(0, 180))),
+      { ...link(stop(5, at(0, 0)), stop(7, at(5, 5))), passesOtherWorld: true },
     ]);
-    expect(route).toEqual({ lines: [], worldChangeIds: ['1->2'], oppositeIds: ['3->4'] });
+    expect(route).toEqual({ lines: [], worldChangeIds: ['1->2', '5->7'], oppositeIds: ['3->4'] });
   });
 
   it('draws nothing when two scenes share a place', () => {
