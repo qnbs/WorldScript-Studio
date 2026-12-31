@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Lưới hư cấu và thứ tự bản thảo — không dùng bản đồ thực, mã hóa địa lý hay suy đoán tốc độ di chuyển.",
   "worlds.explorer.modeList": "Danh sách địa điểm & tuyến",
   "worlds.explorer.modeAtlas": "Bản đồ phẳng 2D",
+  "worlds.explorer.filters": "Bộ lọc",
   "worlds.explorer.filterWorld": "Thế giới",
   "worlds.explorer.filterAllWorlds": "Tất cả thế giới",
   "worlds.explorer.filterCharacter": "Nhân vật",

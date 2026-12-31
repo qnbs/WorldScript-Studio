@@ -100,11 +100,32 @@ async function countPixels(page: Page, canvas: Locator, token: string): Promise<
   );
 }
 
-test.describe('Atlas globe (#1562)', () => {
-  test.beforeEach(({ page: _page }) => {
-    test.skip(!isCI, 'CI-only E2E suite');
-  });
+test.beforeEach(({ page: _page }) => {
+  test.skip(!isCI, 'CI-only E2E suite');
+});
 
+test.describe('Atlas on a phone (#1582)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('shows the whole map on a phone without scrolling', async ({ page }) => {
+    const dialog = await openAtlas(page);
+    for (const [mode, region] of [
+      ['Flat 2D atlas', /Fictional planar atlas/i],
+      ['Globe', /Globe of Aethel/i],
+    ] as const) {
+      await dialog.getByRole('button', { name: mode, exact: true }).click();
+      await expect(dialog.getByRole('region', { name: region })).toBeInViewport({ ratio: 1 });
+    }
+    // The place a writer taps is described right below the map, before the long lists.
+    await marker(dialog, 'Harbor (Aethel)').click();
+    const chosen = dialog.getByRole('heading', { name: /Harbor/ }).first();
+    const lists = dialog.getByText(/^Placed locations/);
+    const top = async (part: Locator) => (await part.boundingBox())?.y ?? Number.NaN;
+    expect(await top(chosen)).toBeLessThan(await top(lists));
+  });
+});
+
+test.describe('Atlas globe (#1562)', () => {
   test('loads on request, draws the route with WebGL2 and follows it into the scene', async ({
     page,
   }) => {

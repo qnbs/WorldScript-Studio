@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Fictional grid & manuscript sequence — no real-world map, geocoding, or inferred travel speed.",
   "worlds.explorer.modeList": "Place list & route",
   "worlds.explorer.modeAtlas": "Flat 2D atlas",
+  "worlds.explorer.filters": "Filters",
   "worlds.explorer.filterWorld": "World",
   "worlds.explorer.filterAllWorlds": "All worlds",
   "worlds.explorer.filterCharacter": "Character",

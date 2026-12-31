@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "Вымышленная сетка и порядок рукописи — без реальных карт, геокодирования и расчёта скорости перемещения.",
   "worlds.explorer.modeList": "Список мест и маршрут",
   "worlds.explorer.modeAtlas": "Плоский 2D-атлас",
+  "worlds.explorer.filters": "Фильтры",
   "worlds.explorer.filterWorld": "Мир",
   "worlds.explorer.filterAllWorlds": "Все миры",
   "worlds.explorer.filterCharacter": "Персонаж",

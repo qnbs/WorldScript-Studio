@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "Fiktivt rutnät och manusordning — ingen riktig karta, geokodning eller antagen reshastighet.",
   "worlds.explorer.modeList": "Platslista och rutt",
   "worlds.explorer.modeAtlas": "Platt 2D-atlas",
+  "worlds.explorer.filters": "Filter",
   "worlds.explorer.filterWorld": "Värld",
   "worlds.explorer.filterAllWorlds": "Alla världar",
   "worlds.explorer.filterCharacter": "Karaktär",

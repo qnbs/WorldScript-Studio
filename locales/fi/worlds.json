@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Kuvitteellinen ruudukko ja käsikirjoitusjärjestys — ei oikeaa karttaa, geokoodausta tai oletettua matkanopeutta.",
   "worlds.explorer.modeList": "Paikkaluettelo ja reitti",
   "worlds.explorer.modeAtlas": "Litteä 2D-kartasto",
+  "worlds.explorer.filters": "Suodattimet",
   "worlds.explorer.filterWorld": "Maailma",
   "worlds.explorer.filterAllWorlds": "Kaikki maailmat",
   "worlds.explorer.filterCharacter": "Hahmo",

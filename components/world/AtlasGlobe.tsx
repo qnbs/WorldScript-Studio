@@ -271,7 +271,6 @@ export const AtlasGlobe: FC<AtlasGlobeProps> = ({
 
   return (
     <div className="space-y-2">
-      <GlobeToolbar globe={globe} hasSelection={selected !== null} />
       <GlobeStage
         key={attempt}
         map={map}
@@ -284,6 +283,7 @@ export const AtlasGlobe: FC<AtlasGlobeProps> = ({
         onRetry={() => setAttempt((count) => count + 1)}
       />
       <RouteStepper stops={stops} selectedKey={selectedKey} onSelectPlace={onSelectPlace} />
+      <GlobeToolbar globe={globe} hasSelection={selected !== null} />
       {route.oppositeIds.length > 0 && (
         <p className="text-xs text-[var(--sc-text-secondary)]">
           {t('worlds.explorer.globeOpposite', { count: String(route.oppositeIds.length) })}

@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Kitalált rács és kézirati sorrend — nincs valódi térkép, geokódolás vagy becsült utazási sebesség.",
   "worlds.explorer.modeList": "Helylista és útvonal",
   "worlds.explorer.modeAtlas": "Sík 2D atlasz",
+  "worlds.explorer.filters": "Szűrők",
   "worlds.explorer.filterWorld": "Világ",
   "worlds.explorer.filterAllWorlds": "Minden világ",
   "worlds.explorer.filterCharacter": "Szereplő",

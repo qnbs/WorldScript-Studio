@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "Fikziozko sareta eta eskuizkribuaren ordena — ez dago benetako maparik, geokodetzerik edo bidaia-abiadurarik.",
   "worlds.explorer.modeList": "Lekuen zerrenda eta ibilbidea",
   "worlds.explorer.modeAtlas": "2D atlas laua",
+  "worlds.explorer.filters": "Iragazkiak",
   "worlds.explorer.filterWorld": "Mundua",
   "worlds.explorer.filterAllWorlds": "Mundu guztiak",
   "worlds.explorer.filterCharacter": "Pertsonaia",

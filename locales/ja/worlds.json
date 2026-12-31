@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "架空のグリッドと原稿順の表示です。実世界の地図、ジオコーディング、移動速度の推測は行いません。",
   "worlds.explorer.modeList": "場所一覧と経路",
   "worlds.explorer.modeAtlas": "平面2Dアトラス",
+  "worlds.explorer.filters": "フィルター",
   "worlds.explorer.filterWorld": "世界",
   "worlds.explorer.filterAllWorlds": "すべての世界",
   "worlds.explorer.filterCharacter": "キャラクター",

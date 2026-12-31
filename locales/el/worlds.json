@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Φανταστικό πλέγμα και σειρά χειρογράφου — χωρίς πραγματικό χάρτη, γεωκωδικοποίηση ή εκτίμηση ταχύτητας ταξιδιού.",
   "worlds.explorer.modeList": "Λίστα τόπων & διαδρομή",
   "worlds.explorer.modeAtlas": "Επίπεδος 2D άτλας",
+  "worlds.explorer.filters": "Φίλτρα",
   "worlds.explorer.filterWorld": "Κόσμος",
   "worlds.explorer.filterAllWorlds": "Όλοι οι κόσμοι",
   "worlds.explorer.filterCharacter": "Χαρακτήρας",

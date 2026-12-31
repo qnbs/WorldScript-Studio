@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "基于虚构网格与手稿顺序——不使用真实地图、地理编码或推断行进速度。",
   "worlds.explorer.modeList": "地点列表与路线",
   "worlds.explorer.modeAtlas": "平面 2D 图集",
+  "worlds.explorer.filters": "筛选",
   "worlds.explorer.filterWorld": "世界",
   "worlds.explorer.filterAllWorlds": "全部世界",
   "worlds.explorer.filterCharacter": "角色",

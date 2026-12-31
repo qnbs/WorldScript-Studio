@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "가상 격자와 원고 순서 기준이며 실제 지도, 지오코딩 또는 이동 속도 추정을 사용하지 않습니다.",
   "worlds.explorer.modeList": "장소 목록 및 경로",
   "worlds.explorer.modeAtlas": "평면 2D 아틀라스",
+  "worlds.explorer.filters": "필터",
   "worlds.explorer.filterWorld": "세계",
   "worlds.explorer.filterAllWorlds": "모든 세계",
   "worlds.explorer.filterCharacter": "등장인물",
