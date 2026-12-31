@@ -30,6 +30,11 @@ describe('a project nobody has worked in', () => {
     expect(isUntouchedProject(loaded, STARTER)).toBe(true);
   });
 
+  it('is also one whose file has no manuscript', () => {
+    const { manuscript: _none, ...bare } = freshProject();
+    expect(isUntouchedProject(bare as ReturnType<typeof freshProject>, STARTER)).toBe(true);
+  });
+
   it('is also one that was started before the language of the app was changed', () => {
     const german = {
       ...freshProject(),

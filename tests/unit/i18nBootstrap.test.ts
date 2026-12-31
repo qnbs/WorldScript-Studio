@@ -1,11 +1,21 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  bootstrapTextsInEveryLanguage,
   bootstrapTranslation,
   I18N_BOOTSTRAP,
   isKnownPersistedTranslationKey,
   resolveTranslation,
 } from '../../services/i18nBootstrap';
+
+describe('bootstrapTextsInEveryLanguage', () => {
+  it('lists a text once per language, and nothing for a key no language has', () => {
+    const titles = bootstrapTextsInEveryLanguage('initialProject.title');
+    expect(titles).toHaveLength(Object.keys(I18N_BOOTSTRAP).length);
+    expect(titles).toContain('Meine unbenannte Geschichte');
+    expect(bootstrapTextsInEveryLanguage('completely.unknown')).toEqual([]);
+  });
+});
 
 describe('bootstrapTranslation', () => {
   it('returns German initial project title before bundle load', () => {

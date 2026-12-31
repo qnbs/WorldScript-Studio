@@ -284,11 +284,19 @@ describe('library backup and restore', () => {
     vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
     const meta = { mimeType: 'text/plain', originalFileName: 'mine.txt', byteSize: 1 };
     await storageService.saveBinderAsset('session', 'a1', new Uint8Array([7]).buffer, meta);
+    const codex = {
+      projectId: 'session',
+      extractedAt: '2026-12-30',
+      entities: [],
+      summary: 'Mine',
+    };
+    await storageService.saveStoryCodex(codex);
     const importFile = () => Promise.reject(new Error('disk full'));
     await expect(
       restoreLibraryProject({ payload, index: 0, keepOpen: null, importFile }),
     ).rejects.toThrow('disk full');
     expect((await storageService.getBinderAsset('session', 'a1'))?.meta).toEqual(meta);
+    expect(await storageService.getStoryCodex('session')).toMatchObject(codex);
   });
 
   it('brings a research file back when writing the new one breaks off halfway', async () => {
@@ -339,6 +347,17 @@ describe('library backup and restore', () => {
     expect(await storageService.getStoryCodexStrict(asset)).toBeNull();
     vi.spyOn(dbService, 'getStoryCodex').mockResolvedValueOnce({} as never);
     await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
+  });
+
+  it('asks the desktop storage itself, which knows a damaged file from a missing one', async () => {
+    const asset = { projectId: 'novel', assetId: 'a1' };
+    vi.mocked(storageService.getBinderAssetStrict).mockRestore();
+    const damaged = vi.fn().mockRejectedValue(new Error('damaged'));
+    const desktop = { getBinderAssetStrict: damaged, getStoryCodexStrict: damaged };
+    vi.spyOn(storageService as never, 'getBackend').mockResolvedValue(desktop as never);
+    await expect(storageService.getBinderAssetStrict(asset)).rejects.toThrow('damaged');
+    await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
+    expect(damaged.mock.calls).toEqual([[asset], [asset]]);
   });
 
   it('gives a shared id its picture only where the project shows one', async () => {
