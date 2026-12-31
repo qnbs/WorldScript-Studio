@@ -16,12 +16,17 @@ import {
 import { prefersReducedMotion } from '../services/reducedMotion';
 
 const TURN_MS = 450;
+const SELECTION_ZOOM = 3;
+/** Near a pole a small movement would otherwise spin the globe many times. */
+const MIN_PARALLEL = 0.2;
 const RAD_TO_DEG = 180 / Math.PI;
 
 /** Turns to `target` in a short movement, or at once when the writer asks for less motion. */
 function useTurningView(start: GlobeView) {
   const [view, setView] = useState(start);
   const viewRef = useRef(start);
+  // Where a movement under way ends: the next step counts from there, not from a frame in between.
+  const goalRef = useRef(start);
   const frameRef = useRef(0);
 
   const stop = useCallback(() => cancelAnimationFrame(frameRef.current), []);
@@ -31,13 +36,22 @@ function useTurningView(start: GlobeView) {
   }, []);
   useEffect(() => stop, [stop]);
 
-  const turnTo = useCallback(
+  const jumpTo = useCallback(
     (target: GlobeView) => {
       stop();
+      goalRef.current = target;
+      show(target);
+    },
+    [show, stop],
+  );
+  const turnTo = useCallback(
+    (target: GlobeView) => {
       if (prefersReducedMotion()) {
-        show(target);
+        jumpTo(target);
         return;
       }
+      stop();
+      goalRef.current = target;
       const from = viewRef.current;
       let startedAt: number | null = null;
       const step = (now: number) => {
@@ -48,10 +62,10 @@ function useTurningView(start: GlobeView) {
       };
       frameRef.current = requestAnimationFrame(step);
     },
-    [show, stop],
+    [jumpTo, show, stop],
   );
 
-  return { view, viewRef, show, stop, turnTo };
+  return { view, viewRef, goalRef, jumpTo, turnTo };
 }
 
 type CanvasPointer = ReactPointerEvent<HTMLCanvasElement>;
@@ -88,7 +102,7 @@ function useDrag(
  * turns by pointer. A finger turns it sideways only, so moving up and down still scrolls the page.
  */
 export function useGlobeView(home: GeoPoint, selected: GeoPoint | null, key: string | null) {
-  const { view, viewRef, show, stop, turnTo } = useTurningView({
+  const { view, viewRef, goalRef, jumpTo, turnTo } = useTurningView({
     center: selected ?? home,
     zoom: 1,
   });
@@ -100,23 +114,33 @@ export function useGlobeView(home: GeoPoint, selected: GeoPoint | null, key: str
   useEffect(() => {
     if (shownRef.current === target) return;
     shownRef.current = target;
-    turnTo({ center: { lat, lng }, zoom: viewRef.current.zoom });
-  }, [lat, lng, target, turnTo, viewRef]);
+    turnTo({ center: { lat, lng }, zoom: goalRef.current.zoom });
+  }, [lat, lng, target, turnTo, goalRef]);
 
-  const dragHandlers = useDrag(stop, (event, x, y) => {
-    const radius =
-      (Math.max(1, event.currentTarget.clientWidth) / 2) * GLOBE_RADIUS * viewRef.current.zoom;
-    const degPerPx = RAD_TO_DEG / radius;
-    const down = event.pointerType === 'touch' ? 0 : y;
-    show(turnGlobe(viewRef.current, -x * degPerPx, down * degPerPx));
-  });
+  const dragHandlers = useDrag(
+    () => jumpTo(viewRef.current),
+    (event, x, y) => {
+      const { center, zoom } = viewRef.current;
+      const radius = (Math.max(1, event.currentTarget.clientWidth) / 2) * GLOBE_RADIUS * zoom;
+      const degPerPx = RAD_TO_DEG / radius;
+      const down = event.pointerType === 'touch' ? 0 : y;
+      // A degree of longitude gets shorter towards the poles.
+      const parallel = Math.max(MIN_PARALLEL, Math.cos(center.lat / RAD_TO_DEG));
+      jumpTo(turnGlobe(viewRef.current, (-x * degPerPx) / parallel, down * degPerPx));
+    },
+  );
 
   return {
     view,
     dragHandlers,
-    turnBy: (eastDeg: number, northDeg: number) =>
-      turnTo(turnGlobe(viewRef.current, eastDeg, northDeg)),
-    zoomBy: (factor: number) => turnTo(zoomGlobe(viewRef.current, factor)),
-    centerOn: (center: GeoPoint, zoom: number) => turnTo({ center, zoom }),
+    /** Degrees at zoom 1; closer up the step is smaller, so it looks the same. */
+    turnBy: (eastDeg: number, northDeg: number) => {
+      const { current: goal } = goalRef;
+      turnTo(turnGlobe(goal, eastDeg / goal.zoom, northDeg / goal.zoom));
+    },
+    zoomBy: (factor: number) => turnTo(zoomGlobe(goalRef.current, factor)),
+    showHome: () => turnTo({ center: home, zoom: 1 }),
+    showSelected: () =>
+      turnTo({ center: { lat, lng }, zoom: Math.max(SELECTION_ZOOM, goalRef.current.zoom) }),
   };
 }

@@ -148,8 +148,9 @@ describe('buildGlobeRoute', () => {
     expect(route).toEqual({ lines: [], worldChangeIds: ['1->2', '5->7'], oppositeIds: ['3->4'] });
   });
 
-  it('draws nothing when two scenes share a place', () => {
-    const route = buildGlobeRoute([link(stop(1, at(5, 5)), stop(2, at(5, 5)))]);
+  it('draws nothing when two scenes share a place or a scene has none', () => {
+    const last = stop(2, at(5, 5));
+    const route = buildGlobeRoute([link(stop(1, at(5, 5)), last), link(last, stop(3, null))]);
     expect(route).toEqual({ lines: [], worldChangeIds: [], oppositeIds: [] });
   });
 });
@@ -178,7 +179,12 @@ describe('view of the globe', () => {
 describe('buildGlobeMarkers', () => {
   it('leaves out places on the back and at the edge', () => {
     const markers = buildGlobeMarkers(
-      [place('front', at(0, 0)), place('edge', at(0, 90)), place('back', at(0, 180))],
+      [
+        place('front', at(0, 0)),
+        place('edge', at(0, 90)),
+        place('back', at(0, 180)),
+        { ...place('unplaced', at(0, 0)), point: null },
+      ],
       GLOBE_HOME,
       0.1,
     );

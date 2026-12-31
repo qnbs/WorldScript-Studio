@@ -131,10 +131,9 @@ export function routeRibbon(lines: readonly GlobeRouteLine[]): Float32Array {
   for (const { kind, points } of lines) {
     const gap = kind === 'gap' ? 1 : 0;
     let along = 0;
-    for (let index = 1; index < points.length; index += 1) {
-      const from = points[index - 1];
-      const to = points[index];
-      if (!from || !to) continue;
+    for (const [index, from] of points.entries()) {
+      const to = points[index + 1];
+      if (!to) break;
       const side = unit(cross(from, to));
       const next = along + angleBetween(from, to);
       const corner = (point: Vec3, sign: 1 | -1, at: number) =>

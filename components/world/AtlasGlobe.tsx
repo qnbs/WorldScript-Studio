@@ -32,7 +32,6 @@ export interface AtlasGlobeProps {
 }
 
 const TURN_STEP_DEG = 30;
-const SELECTION_ZOOM = 3;
 /** Distance below which places share a marker, as a share of the globe's radius: one marker (44 px) also on the smallest globe, 252 px in a phone held sideways. */
 const MARKER_RADIUS = 0.4;
 
@@ -146,9 +145,8 @@ const GlobeStage: FC<
 
 const GlobeToolbar: FC<{
   globe: ReturnType<typeof useGlobeView>;
-  home: AtlasGlobePoint;
-  selected: AtlasGlobePoint | null;
-}> = ({ globe, home, selected }) => {
+  hasSelection: boolean;
+}> = ({ globe, hasSelection }) => {
   const { t } = useTranslation();
   const { zoom } = globe.view;
   return (
@@ -161,9 +159,7 @@ const GlobeToolbar: FC<{
           className="min-h-touch min-w-touch"
           aria-label={t(key)}
           title={t(key)}
-          onClick={() =>
-            globe.turnBy((east * TURN_STEP_DEG) / zoom, (north * TURN_STEP_DEG) / zoom)
-          }
+          onClick={() => globe.turnBy(east * TURN_STEP_DEG, north * TURN_STEP_DEG)}
         >
           <Icon name={icon} size="sm" aria-hidden="true" />
         </Button>
@@ -190,24 +186,17 @@ const GlobeToolbar: FC<{
         size="sm"
         variant="secondary"
         className="min-h-touch"
-        disabled={!selected}
-        onClick={() => selected && globe.centerOn(selected, Math.max(SELECTION_ZOOM, zoom))}
+        disabled={!hasSelection}
+        onClick={globe.showSelected}
       >
         {t('worlds.explorer.zoomSelection')}
       </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="min-h-touch"
-        onClick={() => globe.centerOn(home, 1)}
-      >
+      <Button size="sm" variant="ghost" className="min-h-touch" onClick={globe.showHome}>
         {t('worlds.explorer.zoomReset')}
       </Button>
     </div>
   );
 };
-
-type AtlasGlobePoint = GlobeView['center'];
 
 /** Walks the placed scenes in manuscript order; a stop in another world switches the map to it. */
 const RouteStepper: FC<Pick<AtlasGlobeProps, 'stops' | 'selectedKey' | 'onSelectPlace'>> = ({
@@ -282,7 +271,7 @@ export const AtlasGlobe: FC<AtlasGlobeProps> = ({
 
   return (
     <div className="space-y-2">
-      <GlobeToolbar globe={globe} home={home} selected={selected} />
+      <GlobeToolbar globe={globe} hasSelection={selected !== null} />
       <GlobeStage
         key={attempt}
         map={map}

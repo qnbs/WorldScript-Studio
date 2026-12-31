@@ -175,6 +175,40 @@ describe('AtlasGlobe (#1562)', () => {
     await user.click(button('Turn east'));
     await user.click(button('Harbor (Aethel)'));
     expect(canvas()).toHaveAttribute('data-center', '0.0,0.0');
+    await user.click(button('Zoom to selection'));
+    expect(lastRequest().view.zoom).toBe(3);
+    await user.click(button('Zoom out'));
+    expect(lastRequest().view.zoom).toBe(1.5);
+  });
+
+  it('counts quick clicks from where the movement will end', async () => {
+    document.body.className = '';
+    render(<Atlas />);
+    await ready();
+    for (const name of ['Zoom in', 'Zoom in', 'Turn east', 'Turn east']) {
+      fireEvent.click(button(name));
+    }
+    const end = { center: { lat: 0, lng: 15 }, zoom: 4 };
+    await waitFor(() => expect(lastRequest().view).toEqual(end), { timeout: 3000 });
+  });
+
+  it('names stops opposite each other, and needs no route', async () => {
+    const show = (manuscript: StorySection[]) => {
+      const worlds = [world('Aethel', [place('Harbor', 0, 0), place('Far', 0, 180)])];
+      const filter = DEFAULT_ATLAS_FILTER;
+      const own = buildAtlasProjection({ projectIdentity: 'p', worlds, manuscript, filter });
+      const map = buildWorldMap(own, null);
+      if (!map) throw new Error('the fixture has placed places');
+      const ignore = () => undefined;
+      const props = { onSelectPlace: ignore, onSelectCluster: ignore, onShowList: ignore };
+      return <AtlasGlobe map={map} stops={own.routeStops} selectedKey={null} {...props} />;
+    };
+    const { rerender } = render(show([scene('1', 'Harbor'), scene('2', 'Far')]));
+    expect(screen.getByText(/exactly opposite each other .*: 1/)).toBeVisible();
+    rerender(show([]));
+    expect(screen.queryByRole('button', { name: 'Next stop' })).toBeNull();
+    await ready();
+    expect(canvas()).toHaveAttribute('data-center', '0.0,0.0');
   });
 
   it('turns with the mouse in every direction, with a finger only sideways', async () => {
@@ -194,6 +228,11 @@ describe('AtlasGlobe (#1562)', () => {
     const turned = canvas().getAttribute('data-center');
     fireEvent.pointerMove(canvas(), { clientX: -50, clientY: 0, pointerId: 1 });
     expect(canvas()).toHaveAttribute('data-center', turned);
+    // Far from the equator the same way on the screen is more degrees: 12.7 / cos 45°.
+    for (let stop = 1; stop <= 3; stop += 1) fireEvent.click(button('Next stop'));
+    expect(canvas()).toHaveAttribute('data-center', '45.0,90.0');
+    drag('touch');
+    expect(canvas()).toHaveAttribute('data-center', '45.0,108.0');
   });
 
   it('does not jump when a second finger comes down to zoom the page', async () => {

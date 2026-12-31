@@ -3,19 +3,19 @@ import type { GlobeRouteLine } from '../../features/worldAtlas/globeGeometry';
 import { createWebgl2GlobeRenderer } from '../../features/worldAtlas/webgl2GlobeRenderer';
 
 /** Counts what a renderer creates and deletes, without a graphics driver. */
-function fakeContext(failAt: Partial<Record<'createProgram' | 'createBuffer', number>> = {}) {
+type Created = 'createProgram' | 'createBuffer' | 'createVertexArray';
+function fakeContext(failAt: Partial<Record<Created, number>> = {}) {
   const calls: Record<string, number> = {};
   const count = (name: string) => {
     calls[name] = (calls[name] ?? 0) + 1;
     return calls[name];
   };
-  const create = (name: 'createProgram' | 'createBuffer') => () =>
-    count(name) === failAt[name] ? null : {};
+  const create = (name: Created) => () => (count(name) === failAt[name] ? null : {});
   const loseContext = vi.fn();
   const known: Record<string, unknown> = {
     createProgram: create('createProgram'),
     createBuffer: create('createBuffer'),
-    createVertexArray: () => ({ id: count('createVertexArray') }),
+    createVertexArray: create('createVertexArray'),
     createShader: () => ({ id: count('createShader') }),
     getShaderParameter: () => true,
     getProgramParameter: () => true,
@@ -90,23 +90,25 @@ describe('webgl2GlobeRenderer (#1562)', () => {
     expect(context.uniforms['uDirect']).toEqual([0, 0, 1]);
   });
 
-  it.each([{ createProgram: 2 }, { createBuffer: 1 }, { createBuffer: 2 }])(
-    'releases everything when a step of the setup fails: %o',
-    (failAt) => {
-      const context = fakeContext(failAt);
-      expect(() => start(context)).toThrow(/Failed to allocate/);
-      const { calls } = context;
-      const failed = (name: keyof typeof failAt) => (failAt[name] ? 1 : 0);
-      expect(calls['deleteProgram'] ?? 0).toBe(
-        (calls['createProgram'] ?? 0) - failed('createProgram'),
-      );
-      expect(calls['deleteBuffer'] ?? 0).toBe(
-        (calls['createBuffer'] ?? 0) - failed('createBuffer'),
-      );
-      expect(calls['deleteVertexArray'] ?? 0).toBe(calls['createVertexArray'] ?? 0);
-      expect(context.loseContext).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([
+    { createProgram: 2 },
+    { createBuffer: 1 },
+    { createBuffer: 2 },
+    { createVertexArray: 1 },
+  ])('releases everything when a step of the setup fails: %o', (failAt) => {
+    const context = fakeContext(failAt);
+    expect(() => start(context)).toThrow(/Failed to allocate/);
+    const { calls } = context;
+    const failed = (name: Created) => ((failAt as Partial<Record<Created, number>>)[name] ? 1 : 0);
+    expect(calls['deleteProgram'] ?? 0).toBe(
+      (calls['createProgram'] ?? 0) - failed('createProgram'),
+    );
+    expect(calls['deleteBuffer'] ?? 0).toBe((calls['createBuffer'] ?? 0) - failed('createBuffer'));
+    expect(calls['deleteVertexArray'] ?? 0).toBe(
+      (calls['createVertexArray'] ?? 0) - failed('createVertexArray'),
+    );
+    expect(context.loseContext).toHaveBeenCalledTimes(1);
+  });
 
   it('releases every program and buffer when the globe is closed', () => {
     const context = fakeContext();
