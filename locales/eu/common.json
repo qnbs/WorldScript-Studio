@@ -196,7 +196,7 @@
   "error.mic.noSpeech": "Ez da hizketarik hauteman. Mesedez, saiatu berriro.",
   "error.mic.unsupported": "Arakatzaileak ez du hizkuntza onartzen.",
   "error.ollama.unreachable": "Ollama ezin da iritsi ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "Ollama ezin da iritsi ({{url}}). Ziurtatu Ollama martxan dagoela: ollama sakea",
+  "error.ollama.unreachableHint": "Ollama ezin da iritsi ({{url}}). Ziurtatu Ollama martxan dagoela: ollama serve",
   "error.snapshotError": "Argazkiaren errorea",
   "export.epubExport": "Esportatu EPUB 3.0",
   "export.section": "{{index}} atala",

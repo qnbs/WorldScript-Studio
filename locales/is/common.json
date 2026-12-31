@@ -196,7 +196,7 @@
   "error.mic.noSpeech": "Ekkert tal fannst. Vinsamlegast reyndu aftur.",
   "error.mic.unsupported": "Tungumál er ekki stutt af vafranum.",
   "error.ollama.unreachable": "Ollama ekki náðist ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "Ollama ekki náðist ({{url}}). Gakktu úr skugga um að Ollama sé í gangi: ollama þjóna",
+  "error.ollama.unreachableHint": "Ollama ekki náðist ({{url}}). Gakktu úr skugga um að Ollama sé í gangi: ollama serve",
   "error.snapshotError": "Skyndimynd villa",
   "export.epubExport": "Flytja út EPUB 3.0",
   "export.section": "Hluti {{index}}",

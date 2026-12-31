@@ -196,7 +196,7 @@
   "error.mic.noSpeech": "گفتاری شناسایی نشد. لطفا دوباره امتحان کنید.",
   "error.mic.unsupported": "زبان توسط مرورگر پشتیبانی نمی شود.",
   "error.ollama.unreachable": "Ollama در دسترس نیست ({{url}}): {{message}}",
-  "error.ollama.unreachableHint": "Ollama در دسترس نیست ({{url}}). مطمئن شوید که Ollama در حال اجرا است: olama خدمت کنید",
+  "error.ollama.unreachableHint": "Ollama در دسترس نیست ({{url}}). مطمئن شوید که Ollama در حال اجرا است: ollama serve",
   "error.snapshotError": "خطای عکس فوری",
   "export.epubExport": "صادرات EPUB 3.0",
   "export.section": "بخش {{index}}",
