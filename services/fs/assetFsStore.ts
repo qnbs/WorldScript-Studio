@@ -8,6 +8,7 @@ import { logger } from '../logger';
 import type {
   BinderAssetMeta,
   BinderAssetPayload,
+  BinderAssetRef,
   ImageDeleteAdmission,
   ImageWriteAdmission,
 } from '../storageBackend';
@@ -260,32 +261,35 @@ export class FsAssetStore extends FsSnapshotStore {
 
   async getBinderAsset(projectId: string, assetId: string): Promise<BinderAssetPayload | null> {
     try {
-      return await this.withLegacyRoutingOperation(async () => {
-        const apis = await this.getApis();
-        const { binFile, metaFile } = await this.binderAssetPaths(projectId, assetId);
-        if (!(await apis.exists(binFile)) || !(await apis.exists(metaFile))) return null;
-        const [bytes, metaRaw] = await Promise.all([
-          retryFs(() => apis.readFile(binFile)),
-          retryFs(() => apis.readTextFile(metaFile)),
-        ]);
-        const meta = JSON.parse(metaRaw) as BinderAssetMeta;
-        // QNBS-v3: binary + metadata are two independent atomic writes, not one transaction — a byteSize mismatch is the cheapest reliable signal that a partial failure paired a new generation with a stale one.
-        if (meta.byteSize !== bytes.byteLength) {
-          logger.warn('getBinderAsset: byteSize/binary mismatch — treating pair as corrupt', {
-            projectId,
-            assetId,
-            expected: meta.byteSize,
-            actual: bytes.byteLength,
-          });
-          return null;
-        }
-        const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-        return { data: copy, meta };
-      });
+      return await this.getBinderAssetStrict({ projectId, assetId });
     } catch (error) {
       logger.warn('getBinderAsset failed:', error);
       return null;
     }
+  }
+
+  /** Null only when neither of the two files is there; anything that cannot be read throws. */
+  async getBinderAssetStrict({
+    projectId,
+    assetId,
+  }: BinderAssetRef): Promise<BinderAssetPayload | null> {
+    return this.withLegacyRoutingOperation(async () => {
+      const { apis, binFile, metaFile } = await this.binderAssetPaths(projectId, assetId);
+      const [hasBytes, hasMeta] = [await apis.exists(binFile), await apis.exists(metaFile)];
+      if (!hasBytes && !hasMeta) return null;
+      if (!hasBytes || !hasMeta) throw new Error('One half of the research file is missing.');
+      const [bytes, metaRaw] = await Promise.all([
+        retryFs(() => apis.readFile(binFile)),
+        retryFs(() => apis.readTextFile(metaFile)),
+      ]);
+      const meta = JSON.parse(metaRaw) as BinderAssetMeta;
+      // QNBS-v3: binary + metadata are two independent atomic writes, not one transaction — a byteSize mismatch is the cheapest reliable signal that a partial failure paired a new generation with a stale one.
+      if (meta.byteSize !== bytes.byteLength) {
+        throw new Error(`Expected ${meta.byteSize} bytes, found ${bytes.byteLength}.`);
+      }
+      const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      return { data: copy, meta };
+    });
   }
 
   async deleteBinderAsset(projectId: string, assetId: string): Promise<void> {
