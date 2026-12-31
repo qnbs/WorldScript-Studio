@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Reference pictures:** The automatic picture comparison now also covers the start page of an open project, on desktop and phone (PR #1610, part of #1582).
 
+- **Scene rehearsal with two fingers:** A second finger on the stage no longer pulls the held figure to another place or turns the 3D view (PR #1609, part of #1562).
+
 - **Objects stay in their project:** An open form for an object or a group closes when another project is opened, for example a restored backup. Before, saving it could change an entry with the same id in the new project (PR #1607, part of #1199).
 
 - **Count cards and small labels:** On the start page the symbol of a count card no longer covers its label. The small labels of objects and groups are readable in every theme, also with a pale color, and the character graph no longer falls back to violet. A long project title is no longer cut off on a phone (PR #1606, part of #1583).

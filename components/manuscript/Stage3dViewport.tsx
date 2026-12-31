@@ -1,8 +1,9 @@
-import type { FC, PointerEvent as ReactPointerEvent } from 'react';
+import type { FC } from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAnnounce } from '../../contexts/LiveRegionContext';
 import type { StageCameraPreset, StageItem } from '../../features/sceneRehearsal/stageModel';
 import type { StageRenderRequest } from '../../features/sceneRehearsal/webgl2StageRenderer';
+import { usePointerDrag } from '../../hooks/usePointerDrag';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
   type FailedViewportStatus,
@@ -44,29 +45,6 @@ function statusMessageKey(status: FailedViewportStatus): string {
   if (status === 'no-webgl') return 'manuscript.rehearsal.errorNoWebgl';
   if (status === 'context-lost') return 'manuscript.rehearsal.errorContextLost';
   return 'manuscript.rehearsal.errorChunkLoad';
-}
-
-function useOrbitDrag(onOrbitDelta: (deltaDeg: number) => void) {
-  const dragLastXRef = useRef<number | null>(null);
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    dragLastXRef.current = event.clientX;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const prevX = dragLastXRef.current;
-    if (prevX === null) return;
-    const dx = event.clientX - prevX;
-    dragLastXRef.current = event.clientX;
-    if (dx !== 0) onOrbitDelta(dx * ORBIT_DRAG_DEG_PER_PX);
-  };
-
-  const onPointerEnd = () => {
-    dragLastXRef.current = null;
-  };
-
-  return { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd };
 }
 
 function useAnnounceViewportStatus(status: ViewportStatus): void {
@@ -174,7 +152,12 @@ export const Stage3dViewport: FC<Stage3dViewportProps> = ({
     [loadRendererModule],
   );
   const status = useWebgl2Viewport(canvasRef, request, load);
-  const orbitHandlers = useOrbitDrag(onOrbitDelta);
+  const orbitHandlers = usePointerDrag(
+    () => undefined,
+    (_event, x) => {
+      if (x !== 0) onOrbitDelta(x * ORBIT_DRAG_DEG_PER_PX);
+    },
+  );
   useAnnounceViewportStatus(status);
   const failed = isFailedStatus(status);
 
