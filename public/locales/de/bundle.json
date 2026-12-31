@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "Fiktives Raster & Manuskriptfolge — keine echte Weltkarte, kein Geokodieren und keine angenommene Reisegeschwindigkeit.",
   "worlds.explorer.modeList": "Ortsliste & Route",
   "worlds.explorer.modeAtlas": "Flacher 2D-Atlas",
+  "worlds.explorer.filters": "Filter",
   "worlds.explorer.filterWorld": "Welt",
   "worlds.explorer.filterAllWorlds": "Alle Welten",
   "worlds.explorer.filterCharacter": "Figur",

@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "Cuadrícula ficticia y orden del manuscrito — sin mapa real, geocodificación ni velocidad de viaje inferida.",
   "worlds.explorer.modeList": "Lista de lugares y ruta",
   "worlds.explorer.modeAtlas": "Atlas 2D plano",
+  "worlds.explorer.filters": "Filtros",
   "worlds.explorer.filterWorld": "Mundo",
   "worlds.explorer.filterAllWorlds": "Todos los mundos",
   "worlds.explorer.filterCharacter": "Personaje",

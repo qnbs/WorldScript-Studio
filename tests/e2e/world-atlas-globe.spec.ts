@@ -100,11 +100,43 @@ async function countPixels(page: Page, canvas: Locator, token: string): Promise<
   );
 }
 
-test.describe('Atlas globe (#1562)', () => {
-  test.beforeEach(({ page: _page }) => {
-    test.skip(!isCI, 'CI-only E2E suite');
-  });
+test.beforeEach(({ page: _page }) => {
+  test.skip(!isCI, 'CI-only E2E suite');
+});
 
+test.describe('Atlas on a phone (#1582)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('shows the whole map without scrolling, upright and on its side', async ({ page }) => {
+    const dialog = await openAtlas(page);
+    const show = async (mode: string, region: RegExp) => {
+      await dialog.getByRole('button', { name: mode, exact: true }).click();
+      const map = dialog.getByRole('region', { name: region });
+      await expect(map).toBeInViewport({ ratio: 1 });
+      return map;
+    };
+    const box = async (part: Locator) => {
+      const found = await part.boundingBox();
+      if (!found) throw new Error('not on the page');
+      return found;
+    };
+    const flat = await show('Flat 2D atlas', /Fictional planar atlas/i);
+    // The reef lies at the edge of the map, and its name is still readable.
+    const [map, reef] = [await box(flat), await box(marker(dialog, 'Far Reef (Aethel)'))];
+    expect(reef.x + reef.width).toBeLessThanOrEqual(map.x + map.width);
+    // The place a writer taps is described before the legend and the long lists.
+    await marker(dialog, 'Harbor (Aethel)').click();
+    const chosen = await box(dialog.getByRole('heading', { name: /Harbor/ }).first());
+    expect(chosen.y).toBeLessThan((await box(dialog.getByText('Legend', { exact: true }))).y);
+    await show('Globe', /Globe of Aethel/i);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await show('Flat 2D atlas', /Fictional planar atlas/i);
+    await show('Globe', /Globe of Aethel/i);
+  });
+});
+
+test.describe('Atlas globe (#1562)', () => {
   test('loads on request, draws the route with WebGL2 and follows it into the scene', async ({
     page,
   }) => {
