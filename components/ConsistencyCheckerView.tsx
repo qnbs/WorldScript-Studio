@@ -92,7 +92,7 @@ const ConsistencyCheckerUI: FC = () => {
                     <h4 className="text-sm font-medium text-[var(--sc-text-secondary)] mb-2">
                       {t('consistencyChecker.storyBible.hintsTitle')}
                     </h4>
-                    <ul className="list-disc pl-5 space-y-1 text-sm">
+                    <ul className="list-disc ps-5 space-y-1 text-sm">
                       {storyCodex.consistencyHints.map((h) => (
                         <li
                           key={h.id}

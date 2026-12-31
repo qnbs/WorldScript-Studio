@@ -120,7 +120,7 @@ const AuthorInsightsCard: FC = () => {
               {t('dashboard.authorInsights.timelineClear')}
             </p>
           ) : (
-            <ul className="space-y-2 text-xs text-[var(--sc-text-secondary)] max-h-40 overflow-y-auto pr-1">
+            <ul className="space-y-2 text-xs text-[var(--sc-text-secondary)] max-h-40 overflow-y-auto pe-1">
               {sceneTimelineHints.slice(0, 8).map((h) => (
                 <li
                   key={h.id}
@@ -526,7 +526,7 @@ const OnboardingTipsBanner: FC = () => {
           <h2 className="text-lg font-semibold text-[var(--sc-text-primary)]">
             {t('dashboard.onboarding.title')}
           </h2>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[var(--sc-text-secondary)]">
+          <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-[var(--sc-text-secondary)]">
             <li>{t('dashboard.onboarding.tip1')}</li>
             <li>{t('dashboard.onboarding.tip2')}</li>
             <li>{t('dashboard.onboarding.tip3')}</li>

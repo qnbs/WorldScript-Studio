@@ -86,7 +86,7 @@ export const CompileWizardModal: FC = () => {
             <p className="text-sm text-[var(--sc-text-muted)]">
               {t('export.compileWizard.stepReview')}
             </p>
-            <ul className="text-sm space-y-1 list-disc pl-5 text-[var(--sc-text-secondary)]">
+            <ul className="text-sm space-y-1 list-disc ps-5 text-[var(--sc-text-secondary)]">
               <li>
                 {t('export.compileWizard.reviewFormat')}: {preset.format.toUpperCase()}
               </li>

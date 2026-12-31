@@ -16,7 +16,7 @@ export const AddNewCard: React.FC<AddNewCardProps> = ({
   variant = 'primary',
 }) => {
   const baseClasses =
-    'relative flex flex-col items-center justify-center text-center rounded-2xl min-h-[280px] p-8 transition-all duration-sc-normal group cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sc-surface-base)] active:scale-[0.98]';
+    'relative flex h-full w-full flex-col items-center justify-center text-center rounded-2xl min-h-[280px] p-8 transition-all duration-sc-normal group cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sc-surface-base)] active:scale-[0.98]';
 
   const variantClasses = {
     default:

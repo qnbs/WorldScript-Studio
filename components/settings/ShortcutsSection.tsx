@@ -127,7 +127,7 @@ export const ShortcutsSection: FC = () => {
               className="rounded-sc-md border border-[var(--sc-warning-border)] bg-[var(--sc-warning-bg)] px-3 py-2 text-sm text-[var(--sc-warning-fg)]"
             >
               {t('settings.shortcuts.conflictWarning')}
-              <ul className="list-disc ml-5 mt-1">
+              <ul className="list-disc ms-5 mt-1">
                 {conflicts.map((sig) => (
                   <li key={sig}>{sig}</li>
                 ))}

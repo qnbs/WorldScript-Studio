@@ -345,7 +345,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
           aria-label={t('sceneboard.subplot.expandPanel')}
           title={t('sceneboard.subplot.expandPanel')}
         >
-          <Icon name="chevron-right" size="sm" aria-hidden="true" />
+          <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" aria-hidden="true" />
         </button>
         {subplots.map((sp) => (
           <div
@@ -375,7 +375,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
           className="text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-xs"
           aria-label={t('sceneboard.subplot.collapsePanel')}
         >
-          <Icon name="chevron-left" size="sm" aria-hidden="true" />
+          <Icon name="chevron-left" size="sm" className="rtl:-scale-x-100" aria-hidden="true" />
         </button>
       </div>
 
