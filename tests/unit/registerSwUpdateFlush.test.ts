@@ -1045,6 +1045,26 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     }
   });
 
+  it.each([
+    ['until it starts', 3_000, 'activating', 2],
+    ['only while the attempt lasts, so it cannot start unasked later', 60_000, 'installed', 5],
+  ])('asks a new version that does not react again, %s (#478)', async (_, wait, state, asked) => {
+    vi.useFakeTimers();
+    try {
+      const waiting = new FakeWorker('installed');
+      await registerWith({ waiting });
+      window.worldScriptPWA.pendingUpdate?.();
+      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalledOnce());
+      await vi.advanceTimersByTimeAsync(wait);
+      waiting.moveTo(state);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(waiting.postMessage).toHaveBeenCalledTimes(asked);
+      expect(getUpdateReloadStatus()).toBe('idle');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the message again when the update is started after it was closed', async () => {
     const waiting = new FakeWorker('installed');
     await registerWith({ waiting });
