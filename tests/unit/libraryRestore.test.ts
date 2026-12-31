@@ -287,6 +287,23 @@ describe('library backup and restore', () => {
     expect((await storageService.getBinderAsset('session', 'a1'))?.meta).toEqual(meta);
   });
 
+  it('brings a research file back when writing the new one breaks off halfway', async () => {
+    const payload = await seedAndBackUp();
+    vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
+    const meta = { mimeType: 'text/plain', originalFileName: 'mine.txt', byteSize: 1 };
+    await storageService.saveBinderAsset('session', 'a1', new Uint8Array([7]).buffer, meta);
+    // The desktop app writes the file first and its description second; here the second write fails.
+    const write = vi.mocked(storageService.saveBinderAsset);
+    const working = write.getMockImplementation() as typeof storageService.saveBinderAsset;
+    write.mockImplementationOnce(async (projectId, assetId, data) => {
+      await working(projectId, assetId, data, meta);
+      throw new Error('disk full');
+    });
+    expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 1 });
+    const kept = await storageService.getBinderAsset('session', 'a1');
+    expect([...new Uint8Array(kept?.data ?? new ArrayBuffer(0))]).toEqual([7]);
+  });
+
   it('gives a shared id its picture only where the project shows one', async () => {
     const payload = await seedAndBackUp();
     const [bundle] = payload.projects;
@@ -316,6 +333,26 @@ describe('library backup and restore', () => {
     if (payload.projects[0]) delete payload.projects[0].images;
     expect(listRestorableProjects(payload)[0]).toMatchObject({ pictures: 0, missingPictures: 2 });
     expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 0 });
+  });
+
+  it('never takes versions of another project, also when the backup holds only one', async () => {
+    const payload = await seedAndBackUp();
+    const [own] = payload.snapshots;
+    if (!own) throw new Error('no version');
+    const foreign = { ...novel, id: 'older-novel' };
+    payload.snapshots = [
+      own,
+      { ...own, id: 21, name: 'foreign', data: foreign, dataRaw: null },
+      { ...own, id: 22, name: 'foreign text', data: null, dataRaw: JSON.stringify(foreign) },
+      // Names no project at all, so it stays with the only one there is.
+      { ...own, id: 23, name: 'before ids', data: { ...novel, id: undefined }, dataRaw: null },
+      { ...own, id: 24, name: 'damaged', data: null, dataRaw: '{' },
+    ];
+    expect(listRestorableProjects(payload)[0]?.versions).toBe(3);
+    await restoreInto(newStore(), payload);
+    const names = (await storageService.listSnapshots()).map(({ name }) => name);
+    expect(names.filter((name) => name.startsWith('foreign'))).toEqual([]);
+    expect(names.some((name) => name.startsWith('before ids'))).toBe(true);
   });
 
   it('takes only the versions of the chosen project from a backup with several', async () => {

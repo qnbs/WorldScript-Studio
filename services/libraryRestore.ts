@@ -66,14 +66,26 @@ function snapshotText({ data, dataRaw }: LibrarySnapshotEntry): string | null {
   return data === null || data === undefined ? null : JSON.stringify(data);
 }
 
-// QNBS-v3: the desktop app stores the versions of all projects together, so the id inside a version decides; with a single project every version is its own.
+function ownerIdOf({ data, dataRaw }: LibrarySnapshotEntry): string | undefined {
+  try {
+    const version = data ?? JSON.parse(dataRaw ?? 'null');
+    return (version as { id?: string } | null)?.id || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// QNBS-v3: both storages keep the versions of all projects together, also of projects that are gone, so the id inside a version decides. A version without an id names no other project; it stays with the only project there is rather than being lost.
 function versionsOf(
   payload: LibraryBackupPayload,
   bundle: LibraryProjectBundle,
 ): LibrarySnapshotEntry[] {
-  if (payload.projects.length === 1) return payload.snapshots;
   const ids = new Set([bundle.projectId, bundle.project?.id]);
-  return payload.snapshots.filter(({ data }) => ids.has((data as { id?: string } | null)?.id));
+  const isOnlyProject = payload.projects.length === 1;
+  return payload.snapshots.filter((version) => {
+    const owner = ownerIdOf(version);
+    return owner === undefined ? isOnlyProject : ids.has(owner);
+  });
 }
 
 /** What the restore dialog lists. */
@@ -157,27 +169,32 @@ function buildImportFile(bundle: LibraryProjectBundle, id: string): File {
   return new File([result.raw], 'restore.json');
 }
 
+type Undo = () => Promise<void>;
+
 /** Collects how to undo each write, so a failed restore leaves nothing behind. */
 class RestoreWrites {
   skipped = 0;
-  private readonly undo: (() => Promise<void>)[] = [];
+  private readonly undo: Undo[] = [];
 
-  onRollBack(undo: () => Promise<void>): void {
+  onRollBack(undo: Undo): void {
     this.undo.push(undo);
   }
 
+  /** A write can fail halfway, so it registers its undo before it starts; the undo runs at once then. */
   // QNBS-v3: a damaged version or research file must not keep the writer from the text, so it is counted and reported instead.
-  async attempt(what: string, write: () => Promise<() => Promise<void>>): Promise<void> {
+  async attempt(what: string, write: (onUndo: (undo: Undo) => void) => Promise<void>) {
+    const earlier = this.undo.length;
     try {
-      this.onRollBack(await write());
+      await write((undo) => this.onRollBack(undo));
     } catch (error) {
       this.skipped++;
       logger.warn('library restore: skipped a part', { what, error: String(error) });
+      await this.rollBack(earlier);
     }
   }
 
-  async rollBack(): Promise<void> {
-    for (const undo of this.undo) {
+  async rollBack(from = 0): Promise<void> {
+    for (const undo of this.undo.splice(from).reverse()) {
       await undo().catch((error: unknown) =>
         logger.error('library restore: clean-up failed', { error: String(error) }),
       );
@@ -191,23 +208,25 @@ async function writeCompanions(
   id: string,
 ): Promise<void> {
   for (const { assetId, meta, dataBase64 } of bundle.binderAssets) {
-    await writes.attempt('research file', async () => {
+    await writes.attempt('research file', async (onUndo) => {
       const { buffer } = base64ToBytes(dataBase64);
       // QNBS-v3: a safe session has one id for every restore, so an earlier restore may already hold this file; undoing brings it back.
       const before = await storageService.getBinderAsset(id, assetId);
-      await storageService.saveBinderAsset(id, assetId, buffer as ArrayBuffer, meta);
-      return () =>
+      onUndo(() =>
         before
           ? storageService.saveBinderAsset(id, assetId, before.data, before.meta)
-          : storageService.deleteBinderAsset(id, assetId);
+          : storageService.deleteBinderAsset(id, assetId),
+      );
+      await storageService.saveBinderAsset(id, assetId, buffer as ArrayBuffer, meta);
     });
   }
   if (bundle.storyCodex) {
-    await writes.attempt('codex', async () => {
+    await writes.attempt('codex', async (onUndo) => {
       const before = await storageService.getStoryCodex(id);
+      onUndo(() =>
+        before ? storageService.saveStoryCodex(before) : storageService.deleteStoryCodex(id),
+      );
       await storageService.saveStoryCodex({ ...(bundle.storyCodex as StoryCodex), projectId: id });
-      return () =>
-        before ? storageService.saveStoryCodex(before) : storageService.deleteStoryCodex(id);
     });
   }
 }
@@ -217,13 +236,13 @@ async function writeVersion(
   version: LibrarySnapshotEntry,
   id: string,
 ): Promise<void> {
-  await writes.attempt('version', async () => {
+  await writes.attempt('version', async (onUndo) => {
     const text = snapshotText(version);
     if (text === null) throw new Error('The backup holds no text for this version.');
     // QNBS-v3: storage stamps the current date, so the original one moves into the name.
     const label = `${version.name} (${new Date(version.date).toLocaleString()})`;
     const snapshotId = await storageService.saveSnapshotText(label, withProjectId(text, id));
-    return () => storageService.deleteSnapshot(snapshotId);
+    onUndo(() => storageService.deleteSnapshot(snapshotId));
   });
 }
 

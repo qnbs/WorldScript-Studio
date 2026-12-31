@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import type { ProjectData } from '../../features/project/projectSlice';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import { isUntouchedProject } from '../../features/project/untouchedProject';
 import { statusActions } from '../../features/status/statusSlice';
 import { useTranslation } from '../../hooks/useTranslation';
 import {
@@ -29,14 +30,17 @@ const OPEN_ERROR_KEYS = {
   'wrong-password': `${KEY}.errorPassword`,
 } as const;
 
-/** The project in the editor, or null when it holds nothing worth keeping. */
+/** The project in the editor, or null when nobody has worked in it yet. */
 function useOpenProject(): ProjectData | null {
+  const { t } = useTranslation();
   const project = useAppSelector((s) => s.project?.present?.data);
   if (!project) return null;
-  const { manuscript = [], characters, worlds } = project;
-  const entities = [...(characters?.ids ?? []), ...(worlds?.ids ?? [])];
-  const hasText = manuscript.some((section) => section.content?.trim());
-  return hasText || entities.length > 0 ? project : null;
+  const starter = {
+    title: t('initialProject.title'),
+    logline: t('initialProject.logline'),
+    chapter: t('initialProject.chapter1'),
+  };
+  return isUntouchedProject(project, starter) ? null : project;
 }
 
 interface ProjectChoiceProps {
@@ -86,7 +90,7 @@ interface OpenedBackup {
   projects: RestorableProject[];
 }
 
-function useLibraryRestore(openProject: ProjectData | null) {
+function useLibraryRestore(openProject: ProjectData | null, onRestored: () => void) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [file, setFile] = useState<File | null>(null);
@@ -158,6 +162,7 @@ function useLibraryRestore(openProject: ProjectData | null) {
         importFile: (project) => dispatch(importProjectThunk(project)).unwrap(),
       });
       announce(skipped);
+      onRestored();
       start(null);
     }, restoreErrorKey);
 
@@ -263,10 +268,15 @@ const StepButtons: FC<{ flow: RestoreFlow }> = ({ flow }) => {
   );
 };
 
-export const LibraryRestoreDialog: FC = () => {
+interface LibraryRestoreDialogProps {
+  /** The restore adds versions, so lists of them have to be read again. */
+  onRestored: () => void;
+}
+
+export const LibraryRestoreDialog: FC<LibraryRestoreDialogProps> = ({ onRestored }) => {
   const { t } = useTranslation();
   const openProject = useOpenProject();
-  const flow = useLibraryRestore(openProject);
+  const flow = useLibraryRestore(openProject, onRestored);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {

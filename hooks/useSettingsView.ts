@@ -86,6 +86,20 @@ function repeatOnboarding(): void {
   window.dispatchEvent(new CustomEvent('worldscript:openPortal'));
 }
 
+/** The saved versions, read again whenever their list comes into view or `refreshSnapshots` is called. */
+function useSnapshotList(isVisible: boolean) {
+  const [snapshots, setSnapshots] = useState<ProjectSnapshot[]>([]);
+  const refreshSnapshots = useCallback(async () => {
+    setSnapshots(await storageService.listSnapshots());
+  }, []);
+
+  useEffect(() => {
+    if (isVisible) refreshSnapshots();
+  }, [isVisible, refreshSnapshots]);
+
+  return { snapshots, refreshSnapshots };
+}
+
 export const useSettingsView = () => {
   const { t, language, setLanguage } = useTranslation();
   const dispatch = useAppDispatch();
@@ -117,23 +131,12 @@ export const useSettingsView = () => {
     payload: {},
   });
   const importFileRef = useRef<HTMLInputElement>(null);
-  const [snapshots, setSnapshots] = useState<ProjectSnapshot[]>([]);
+  const { snapshots, refreshSnapshots } = useSnapshotList(activeCategory === 'data');
   const [snapshotName, setSnapshotName] = useState('');
   const [passphraseModal, setPassphraseModal] = useState<PassphraseModalMode | 'closed'>('closed');
   const [encryptionReady, setEncryptionReady] = useState(isIdbEncryptionReady());
   const [migrationProgress, setMigrationProgress] =
     useState<ProtectedStoreMigrationProgress | null>(null);
-
-  const refreshSnapshots = useCallback(async () => {
-    const snaps = await storageService.listSnapshots();
-    setSnapshots(snaps);
-  }, []);
-
-  useEffect(() => {
-    if (activeCategory === 'data') {
-      refreshSnapshots();
-    }
-  }, [activeCategory, refreshSnapshots]);
 
   const handleLanguageChange = useCallback(
     (value: string) => {
@@ -477,6 +480,7 @@ export const useSettingsView = () => {
       handleCreateSnapshot,
       handleRestoreSnapshot,
       handleDeleteSnapshot,
+      refreshSnapshots,
       projectSize,
       currentWordCount,
       passphraseModal,
@@ -506,6 +510,7 @@ export const useSettingsView = () => {
       handleCreateSnapshot,
       handleRestoreSnapshot,
       handleDeleteSnapshot,
+      refreshSnapshots,
       projectSize,
       currentWordCount,
       passphraseModal,
