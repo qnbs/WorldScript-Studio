@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon';
 
 const ATLAS_FILTERS_ID = 'atlas-filters';
 
-const LABEL_CLASS = 'flex min-w-0 flex-col gap-1 text-xs text-[var(--sc-text-secondary)]';
+const LABEL_CLASS = 'flex min-w-0 flex-col gap-1.5 text-xs text-[var(--sc-text-secondary)]';
 const FIELD_CLASS =
   'min-h-touch w-full min-w-0 rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] px-2 text-sm text-[var(--sc-text-primary)]';
 

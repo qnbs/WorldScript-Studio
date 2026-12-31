@@ -135,6 +135,16 @@ export function classifyLocationCoordinates(coordinates: WorldLocation['coordina
   return { status: 'placed', point: { lat, lng } };
 }
 
+const EDGE_ZONE_PCT = 15;
+
+/** Near an edge of a flat map the marker slides inward, so that its name is not cut off. */
+export function edgeAnchorPct(positionPct: number): number {
+  const toEdge = Math.min(positionPct, 100 - positionPct);
+  if (toEdge < 0 || toEdge >= EDGE_ZONE_PCT) return 50;
+  const share = (toEdge / EDGE_ZONE_PCT) * 50;
+  return positionPct < 50 ? share : 100 - share;
+}
+
 export function projectEquirectangular(
   point: GeoPoint,
   width: number,

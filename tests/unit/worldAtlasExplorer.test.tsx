@@ -12,6 +12,7 @@ import {
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
+  edgeAnchorPct,
   projectEquirectangular,
   splitAntimeridianSegment,
 } from '../../features/worldAtlas/atlasRouteModel';
@@ -328,6 +329,16 @@ function renderWorldViewWithProject(worlds: World[], manuscript: StorySection[])
   return { store, onNavigate, ...utils };
 }
 
+describe('edgeAnchorPct (#1582)', () => {
+  it('slides a marker inward at the edge and centers it everywhere else', () => {
+    expect([0, 7.5, 15, 50, 85, 92.5, 100].map(edgeAnchorPct)).toEqual([
+      0, 25, 50, 50, 50, 75, 100,
+    ]);
+    // A place outside the visible section stays where it is, partly or fully out of view.
+    expect([-1, 101].map(edgeAnchorPct)).toEqual([50, 50]);
+  });
+});
+
 describe('WorldAtlasExplorerModal integration (#1562)', () => {
   it('supports placed flat-atlas clustering and scene jump without mutating project', async () => {
     const user = userEvent.setup();
@@ -529,6 +540,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
       screen.getByRole('region', { name: 'Fictional planar atlas' }),
       screen.getByRole('button', { name: 'Zoom in' }),
       screen.getByText(enWorlds['worlds.explorer.selectPrompt']),
+      screen.getByText('Legend'),
       screen.getByText(/^Placed locations/),
       screen.getByText(enWorlds['worlds.explorer.disclaimer']),
     ];
