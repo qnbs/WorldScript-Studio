@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   ensureBlankProject,
   ensureWelcomePortalEntry,
@@ -31,52 +31,61 @@ test.describe('Mobile shell', () => {
   });
 });
 
+/** Goes to a view and checks that every button of the header is on the screen. */
+async function openView(page: Page, view: string): Promise<Locator> {
+  await page.evaluate((name) => {
+    location.hash = `#/${name}`;
+  }, view);
+  const buttons = page.locator('header[data-tour="app-header"]').getByRole('button');
+  for (const button of await buttons.filter({ visible: true }).all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  return page.locator('main');
+}
+
+/** How much of the cell beside each card for something new stays empty, in pixels. */
+async function emptyBesideCards(main: Locator): Promise<number[]> {
+  const cards = main.locator('button.border-dashed');
+  await expect(cards).toHaveCount(2);
+  return cards.evaluateAll((all) =>
+    all.map((card) => (card.parentElement?.clientWidth ?? 0) - card.getBoundingClientRect().width),
+  );
+}
+
 // Long titles and writing from right to left broke these screens on phones (#1582).
 for (const language of ['ru', 'ar']) {
   const texts: Record<string, string> = JSON.parse(
     readFileSync(path.resolve('locales', language, 'portal.json'), 'utf8'),
   );
-  const button = (page: Page, key: string) =>
-    page.getByRole('button', { name: texts[key] ?? key }).first();
 
   test(`the first screens fit a narrow phone in ${language}`, async ({ page }) => {
     test.skip(!isCI, 'CI-only E2E suite');
+    const press = (key: string) =>
+      page
+        .getByRole('button', { name: texts[key] ?? key })
+        .first()
+        .click();
     await page.setViewportSize({ width: 360, height: 740 });
     await page.addInitScript((value) => {
       localStorage.setItem('worldscript-language', value);
     }, language);
     await page.goto('/');
     await ensureWelcomePortalEntry(page);
-    await button(page, 'portal.welcome.newProject').click();
-    await button(page, 'portal.new.blank.title').click();
+    await press('portal.welcome.newProject');
+    await press('portal.new.blank.title');
     await waitForMainChrome(page);
 
-    const header = page.locator('header[data-tour="app-header"]');
-    for (const view of ['dashboard', 'characters', 'world']) {
-      await page.evaluate((name) => {
-        location.hash = `#/${name}`;
-      }, view);
-      const main = page.locator('main');
-      if (view === 'dashboard') {
-        // The dots of the tips stand inside their card.
-        const tips = main.locator('ul.list-disc').first();
-        const room = await tips.evaluate((list) => {
-          const style = getComputedStyle(list);
-          return Number.parseFloat(style.paddingInlineStart);
-        });
-        expect(room).toBeGreaterThanOrEqual(16);
-      } else {
-        // Both cards for something new are as wide as the screen allows.
-        const cards = main.locator('button.border-dashed');
-        await expect(cards).toHaveCount(2);
-        const widths = await cards.evaluateAll((all) =>
-          all.map((card) => [card.clientWidth, card.parentElement?.clientWidth ?? 0]),
-        );
-        for (const [card, cell] of widths) expect((cell ?? 0) - (card ?? 0)).toBeLessThanOrEqual(4);
-      }
-      for (const control of await header.getByRole('button').filter({ visible: true }).all()) {
-        await expect(control).toBeInViewport({ ratio: 1 });
-      }
+    const tips = (await openView(page, 'dashboard')).locator('ul.list-disc').first();
+    const room = await tips.evaluate((list) =>
+      Number.parseFloat(getComputedStyle(list).paddingInlineStart),
+    );
+    expect(room).toBeGreaterThanOrEqual(16);
+
+    for (const view of ['characters', 'world']) {
+      const empty = await emptyBesideCards(await openView(page, view));
+      expect(Math.max(...empty), view).toBeLessThanOrEqual(1);
+      // Once more, now that the title of this view is surely there.
+      await openView(page, view);
     }
   });
 }
