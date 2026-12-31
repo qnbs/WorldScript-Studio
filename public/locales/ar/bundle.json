@@ -3028,6 +3028,7 @@
   "worlds.explorer.disclaimer": "شبكة خيالية وترتيب المخطوطة — دون خريطة حقيقية أو ترميز جغرافي أو افتراض لسرعة السفر.",
   "worlds.explorer.modeList": "قائمة الأماكن والمسار",
   "worlds.explorer.modeAtlas": "أطلس ثنائي الأبعاد مسطح",
+  "worlds.explorer.filters": "عوامل التصفية",
   "worlds.explorer.filterWorld": "العالم",
   "worlds.explorer.filterAllWorlds": "كل العوالم",
   "worlds.explorer.filterCharacter": "الشخصية",

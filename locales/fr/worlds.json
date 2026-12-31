@@ -69,6 +69,7 @@
   "worlds.explorer.disclaimer": "Grille fictive et ordre du manuscrit — aucune carte réelle, aucun géocodage ni vitesse de trajet déduite.",
   "worlds.explorer.modeList": "Liste des lieux et itinéraire",
   "worlds.explorer.modeAtlas": "Atlas 2D plat",
+  "worlds.explorer.filters": "Filtres",
   "worlds.explorer.filterWorld": "Monde",
   "worlds.explorer.filterAllWorlds": "Tous les mondes",
   "worlds.explorer.filterCharacter": "Personnage",

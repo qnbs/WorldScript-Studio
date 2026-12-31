@@ -12,6 +12,7 @@ import {
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
+  edgeAnchorPct,
   projectEquirectangular,
   splitAntimeridianSegment,
 } from '../../features/worldAtlas/atlasRouteModel';
@@ -328,6 +329,16 @@ function renderWorldViewWithProject(worlds: World[], manuscript: StorySection[])
   return { store, onNavigate, ...utils };
 }
 
+describe('edgeAnchorPct (#1582)', () => {
+  it('slides a marker inward at the edge and centers it everywhere else', () => {
+    expect([0, 7.5, 15, 50, 85, 92.5, 100].map(edgeAnchorPct)).toEqual([
+      0, 25, 50, 50, 50, 75, 100,
+    ]);
+    // A place outside the visible section stays where it is, partly or fully out of view.
+    expect([-1, 101].map(edgeAnchorPct)).toEqual([50, 50]);
+  });
+});
+
 describe('WorldAtlasExplorerModal integration (#1562)', () => {
   it('supports placed flat-atlas clustering and scene jump without mutating project', async () => {
     const user = userEvent.setup();
@@ -386,6 +397,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     await user.selectOptions(mapWorld(), 'w1');
 
     // The filter leaves only the other world, and the writer chooses a place there.
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
     const filter = screen.getByRole('combobox', { name: enWorlds['worlds.explorer.filterWorld'] });
     await user.selectOptions(filter, 'w2');
     await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
@@ -423,6 +435,7 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(badges()).toHaveLength(2);
 
     // The filter hides the scene in the other world, not the fact that the story went there.
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
     const filter = screen.getByRole('combobox', { name: enWorlds['worlds.explorer.filterWorld'] });
     await user.selectOptions(filter, 'Aethel');
     expect(screen.queryByText(/Arrival/)).toBeNull();
@@ -508,6 +521,68 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     await user.selectOptions(picker, second.id);
     await user.selectOptions(picker, first.id);
     expect(left()).toBe('75%');
+  });
+
+  it('shows the map before the filters, and says when a closed filter is active', async () => {
+    const user = userEvent.setup();
+    const { worlds, manuscript } = buildEdgeCaseFixture();
+    renderWorldViewWithProject(worlds, manuscript);
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
+
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Character' })).toBeNull();
+    // On a phone everything is one column: the map, its buttons, the chosen place, then the lists.
+    const order = [
+      toggle,
+      screen.getByRole('region', { name: 'Fictional planar atlas' }),
+      screen.getByRole('button', { name: 'Zoom in' }),
+      screen.getByText(enWorlds['worlds.explorer.selectPrompt']),
+      screen.getByText('Legend'),
+      screen.getByText(/^Placed locations/),
+      screen.getByText(enWorlds['worlds.explorer.disclaimer']),
+    ];
+    for (const [i, element] of order.slice(1).entries()) {
+      expect(order[i]?.compareDocumentPosition(element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+
+    await user.click(toggle);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'World' }), 'w1');
+    const from = screen.getByRole('spinbutton', { name: 'From scene' });
+    await user.type(from, '2');
+    await user.type(screen.getByRole('spinbutton', { name: 'To scene' }), '3');
+    await user.click(toggle);
+    expect(toggle).toHaveAccessibleName('Filters (3)');
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    await user.click(toggle);
+    await user.clear(screen.getByRole('spinbutton', { name: 'From scene' }));
+    expect(toggle).toHaveAccessibleName('Filters (2)');
+  });
+
+  it('follows one character, takes no scene before the first, and says when nothing is left', async () => {
+    const user = userEvent.setup();
+    renderWorldViewWithProject(
+      [makeWorld({ id: 'w-empty', name: 'Nowhere', locations: [] })],
+      [
+        makeSection({ id: 's1', title: 'With Mira', characterIds: ['c1'] }),
+        makeSection({ id: 's2', title: 'Without anybody' }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    expect(within(dialog).getByText('No locations match the current filters.')).toBeVisible();
+
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    await user.click(toggle);
+    await user.type(screen.getByRole('spinbutton', { name: 'From scene' }), '0');
+    expect(toggle).toHaveAccessibleName('Filters');
+    expect(within(dialog).getByText(/Without anybody/)).toBeVisible();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Character' }), 'c1');
+    expect(toggle).toHaveAccessibleName('Filters (1)');
+    expect(within(dialog).getByText(/With Mira/)).toBeVisible();
+    expect(within(dialog).queryByText(/Without anybody/)).toBeNull();
   });
 
   it('works cleanly when a fantasy project has zero coordinates', async () => {

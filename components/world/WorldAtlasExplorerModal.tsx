@@ -22,6 +22,7 @@ import {
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
+  edgeAnchorPct,
   type GeoPoint,
   type PlaceCluster,
   projectEquirectangular,
@@ -34,9 +35,10 @@ import {
   type MapWorldOption,
 } from '../../features/worldAtlas/worldMap';
 import { useTranslation } from '../../hooks/useTranslation';
-import type { Character, StorySection, World } from '../../types';
+import type { StorySection } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { AtlasFilterPanel, AtlasFilterToggle } from './AtlasFilters';
 import { AtlasGlobe } from './AtlasGlobe';
 import { AtlasPins } from './AtlasPins';
 import { LocationCoordinatesReadout } from './LocationCoordinatesReadout';
@@ -60,13 +62,6 @@ const GRID_LNG = [-120, -60, 0, 60, 120] as const;
 const GRID_LAT = [-60, -30, 0, 30, 60] as const;
 const EMPTY_MANUSCRIPT: readonly StorySection[] = [];
 
-function parseOptionalOrder(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
-}
-
 function toViewportPercent(point: GeoPoint, viewport: ViewportState): { x: number; y: number } {
   const base = projectEquirectangular(point, 100, 100);
   const center = projectEquirectangular(viewport.center, 100, 100);
@@ -89,82 +84,6 @@ function formatStopStatus(
   }
   return t('worlds.explorer.statusUnassigned');
 }
-
-const ExplorerFilterBar: FC<{
-  worlds: readonly World[];
-  characters: readonly Character[];
-  filter: AtlasFilter;
-  totalScenes: number;
-  onFilterChange: (next: AtlasFilter) => void;
-}> = ({ worlds, characters, filter, totalScenes, onFilterChange }) => {
-  const { t } = useTranslation();
-  const fieldClass =
-    'min-h-touch rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] px-2 text-sm text-[var(--sc-text-primary)]';
-  return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-3">
-      <label className="flex flex-col gap-1 text-xs text-[var(--sc-text-secondary)]">
-        <span>{t('worlds.explorer.filterWorld')}</span>
-        <select
-          aria-label={t('worlds.explorer.filterWorld')}
-          value={filter.worldId}
-          onChange={(e) => onFilterChange({ ...filter, worldId: e.target.value })}
-          className={fieldClass}
-        >
-          <option value="all">{t('worlds.explorer.filterAllWorlds')}</option>
-          {worlds.map((world) => (
-            <option key={world.id} value={world.id}>
-              {world.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-[var(--sc-text-secondary)]">
-        <span>{t('worlds.explorer.filterCharacter')}</span>
-        <select
-          aria-label={t('worlds.explorer.filterCharacter')}
-          value={filter.characterId}
-          onChange={(e) => onFilterChange({ ...filter, characterId: e.target.value })}
-          className={fieldClass}
-        >
-          <option value="all">{t('worlds.explorer.filterAllCharacters')}</option>
-          {characters.map((char) => (
-            <option key={char.id} value={char.id}>
-              {char.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-[var(--sc-text-secondary)]">
-        <span>{t('worlds.explorer.filterFromScene')}</span>
-        <input
-          type="number"
-          min={1}
-          max={Math.max(1, totalScenes)}
-          value={filter.minOrder ?? ''}
-          placeholder="1"
-          onChange={(e) =>
-            onFilterChange({ ...filter, minOrder: parseOptionalOrder(e.target.value) })
-          }
-          className={fieldClass}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-[var(--sc-text-secondary)]">
-        <span>{t('worlds.explorer.filterToScene')}</span>
-        <input
-          type="number"
-          min={1}
-          max={Math.max(1, totalScenes)}
-          value={filter.maxOrder ?? ''}
-          placeholder={String(Math.max(1, totalScenes))}
-          onChange={(e) =>
-            onFilterChange({ ...filter, maxOrder: parseOptionalOrder(e.target.value) })
-          }
-          className={fieldClass}
-        />
-      </label>
-    </div>
-  );
-};
 
 const ATLAS_ASPECT_RATIO = 2;
 
@@ -267,15 +186,9 @@ const FlatAtlasCanvas: FC<{
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <AtlasZoomToolbar
-        zoom={viewport.zoom}
-        onZoomChange={onZoomChange}
-        onZoomToSelection={onZoomToSelection}
-        onResetViewport={onResetViewport}
-      />
       <section
         aria-label={t('worlds.explorer.atlasRegion')}
-        className="relative aspect-[2/1] w-full overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
+        className="relative mx-auto aspect-[2/1] w-full max-w-[max(22rem,200dvh-30rem)] overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
       >
         {GRID_LNG.map((lng) => (
           <span
@@ -297,12 +210,19 @@ const FlatAtlasCanvas: FC<{
         <AtlasPins
           pins={clusters.map((cluster) => {
             const { x, y } = toViewportPercent(cluster.center, viewport);
-            return { cluster, leftPct: x, topPct: y };
+            const anchor = { x: edgeAnchorPct(x), y: edgeAnchorPct(y) };
+            return { cluster, leftPct: x, topPct: y, anchor };
           })}
           selectedKey={selectedKey}
           onSelectCluster={onSelectCluster}
         />
       </section>
+      <AtlasZoomToolbar
+        zoom={viewport.zoom}
+        onZoomChange={onZoomChange}
+        onZoomToSelection={onZoomToSelection}
+        onResetViewport={onResetViewport}
+      />
     </div>
   );
 };
@@ -800,30 +720,53 @@ const MODES: ReadonlyArray<{ readonly id: ExplorerMode; readonly key: string }> 
   { id: 'globe', key: 'worlds.explorer.modeGlobe' },
 ];
 
-const ExplorerModeBar: FC<{
-  mode: ExplorerMode;
-  onModeChange: (next: ExplorerMode) => void;
-}> = ({ mode, onModeChange }) => {
+type ExplorerSession = ReturnType<typeof useExplorerSession>;
+
+/** What to look at, on one line where there is room, so that the map can start right below. */
+const ExplorerControls: FC<{ session: ExplorerSession }> = ({ session }) => {
   const { t } = useTranslation();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { mode, worldMap, projection, filter } = session;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {MODES.map(({ id, key }) => (
-        <Button
-          key={id}
-          size="sm"
-          variant={mode === id ? 'primary' : 'secondary'}
-          aria-pressed={mode === id}
-          className="min-h-touch"
-          onClick={() => onModeChange(id)}
-        >
-          {t(key)}
-        </Button>
-      ))}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {MODES.map(({ id, key }) => (
+          <Button
+            key={id}
+            size="sm"
+            variant={mode === id ? 'primary' : 'secondary'}
+            aria-pressed={mode === id}
+            className="min-h-touch"
+            onClick={() => session.setMode(id)}
+          >
+            {t(key)}
+          </Button>
+        ))}
+        <AtlasFilterToggle
+          filter={filter}
+          isOpen={filtersOpen}
+          onToggle={() => setFiltersOpen((open) => !open)}
+        />
+        {mode !== 'list' && worldMap && (
+          <MapWorldPicker
+            options={listMapWorlds(projection)}
+            worldId={worldMap.worldId}
+            onChange={session.showWorld}
+          />
+        )}
+      </div>
+      {filtersOpen && (
+        <AtlasFilterPanel
+          worlds={session.worlds}
+          characters={session.characters}
+          filter={filter}
+          totalScenes={projection.totalManuscriptScenes}
+          onFilterChange={session.setFilter}
+        />
+      )}
     </div>
   );
 };
-
-type ExplorerSession = ReturnType<typeof useExplorerSession>;
 
 interface ExplorerSelection {
   readonly onSelectPlace: (occurrenceKey: string) => void;
@@ -838,7 +781,6 @@ const ExplorerMap: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
 }) => {
   const { t } = useTranslation();
   const { mode, projection, worldMap, selectedKey, viewport, setViewport } = session;
-  if (mode === 'list') return null;
   if (!worldMap) {
     return (
       <p className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-3 text-sm text-[var(--sc-text-secondary)]">
@@ -847,48 +789,36 @@ const ExplorerMap: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
     );
   }
   const selectedPoint = worldMap.places.find((p) => p.occurrenceKey === selectedKey)?.point;
-  return (
-    <div className="space-y-2">
-      <MapWorldPicker
-        options={listMapWorlds(projection)}
-        worldId={worldMap.worldId}
-        onChange={session.showWorld}
-      />
-      {mode === 'globe' ? (
-        <AtlasGlobe
-          map={worldMap}
-          stops={projection.routeStops}
-          selectedKey={selectedKey}
-          onSelectPlace={onSelectPlace}
-          onSelectCluster={onSelectCluster}
-          onShowList={() => session.setMode('list')}
-        />
-      ) : (
-        <FlatAtlasCanvas
-          clusters={session.clusters}
-          segments={worldMap.segments}
-          viewport={viewport}
-          selectedKey={selectedKey}
-          onSelectCluster={onSelectCluster}
-          onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
-          onZoomToSelection={
-            selectedPoint
-              ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
-              : undefined
-          }
-          onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
-        />
-      )}
-      <MapLegend worldChanges={worldMap.worldChanges} />
-    </div>
+  return mode === 'globe' ? (
+    <AtlasGlobe
+      map={worldMap}
+      stops={projection.routeStops}
+      selectedKey={selectedKey}
+      onSelectPlace={onSelectPlace}
+      onSelectCluster={onSelectCluster}
+      onShowList={() => session.setMode('list')}
+    />
+  ) : (
+    <FlatAtlasCanvas
+      clusters={session.clusters}
+      segments={worldMap.segments}
+      viewport={viewport}
+      selectedKey={selectedKey}
+      onSelectCluster={onSelectCluster}
+      onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
+      onZoomToSelection={
+        selectedPoint
+          ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
+          : undefined
+      }
+      onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
+    />
   );
 };
 
-const ExplorerLocationsColumn: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
-  session,
-  onSelectPlace,
-  onSelectCluster,
-}) => {
+const ExplorerPlaces: FC<
+  { session: ExplorerSession } & Pick<ExplorerSelection, 'onSelectPlace'>
+> = ({ session, onSelectPlace }) => {
   const { t } = useTranslation();
   const { projection, selectedKey } = session;
   const totalLocations =
@@ -896,44 +826,38 @@ const ExplorerLocationsColumn: FC<{ session: ExplorerSession } & ExplorerSelecti
     projection.unplacedPlaces.length +
     projection.invalidPlaces.length;
 
+  if (totalLocations === 0) {
+    return (
+      <p className="text-sm text-[var(--sc-text-muted)]">{t('worlds.explorer.noLocations')}</p>
+    );
+  }
   return (
-    <div className="lg:col-span-3 space-y-4">
-      <ExplorerMap
-        session={session}
+    <div className="space-y-3">
+      <PlaceGroupList
+        heading={t('worlds.explorer.placedHeading', {
+          count: String(projection.placedPlaces.length),
+        })}
+        places={projection.placedPlaces}
+        selectedKey={selectedKey}
         onSelectPlace={onSelectPlace}
-        onSelectCluster={onSelectCluster}
       />
-      {totalLocations === 0 ? (
-        <p className="text-sm text-[var(--sc-text-muted)]">{t('worlds.explorer.noLocations')}</p>
-      ) : (
-        <div className="space-y-3">
-          <PlaceGroupList
-            heading={t('worlds.explorer.placedHeading', {
-              count: String(projection.placedPlaces.length),
-            })}
-            places={projection.placedPlaces}
-            selectedKey={selectedKey}
-            onSelectPlace={onSelectPlace}
-          />
-          <PlaceGroupList
-            heading={t('worlds.explorer.unplacedHeading', {
-              count: String(projection.unplacedPlaces.length),
-            })}
-            places={projection.unplacedPlaces}
-            selectedKey={selectedKey}
-            onSelectPlace={onSelectPlace}
-          />
-          <PlaceGroupList
-            heading={t('worlds.explorer.invalidHeading', {
-              count: String(projection.invalidPlaces.length),
-            })}
-            note={t('worlds.explorer.invalidNote')}
-            places={projection.invalidPlaces}
-            selectedKey={selectedKey}
-            onSelectPlace={onSelectPlace}
-          />
-        </div>
-      )}
+      <PlaceGroupList
+        heading={t('worlds.explorer.unplacedHeading', {
+          count: String(projection.unplacedPlaces.length),
+        })}
+        places={projection.unplacedPlaces}
+        selectedKey={selectedKey}
+        onSelectPlace={onSelectPlace}
+      />
+      <PlaceGroupList
+        heading={t('worlds.explorer.invalidHeading', {
+          count: String(projection.invalidPlaces.length),
+        })}
+        note={t('worlds.explorer.invalidNote')}
+        places={projection.invalidPlaces}
+        selectedKey={selectedKey}
+        onSelectPlace={onSelectPlace}
+      />
     </div>
   );
 };
@@ -967,25 +891,25 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
       if (jumped) onClose();
     });
   };
+  const isList = session.mode === 'list';
+  const places = <ExplorerPlaces session={session} onSelectPlace={onSelectPlace} />;
   return (
     <Modal isOpen={isOpen} onClose={onCloseModal} title={t('worlds.explorer.title')} size="xl">
       <div className="space-y-4">
-        <p className="text-xs text-[var(--sc-text-secondary)]">{t('worlds.explorer.disclaimer')}</p>
-        <ExplorerFilterBar
-          worlds={session.worlds}
-          characters={session.characters}
-          filter={session.filter}
-          totalScenes={session.projection.totalManuscriptScenes}
-          onFilterChange={session.setFilter}
-        />
-        <ExplorerModeBar mode={session.mode} onModeChange={session.setMode} />
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <ExplorerLocationsColumn
-            session={session}
-            onSelectPlace={onSelectPlace}
-            onSelectCluster={onSelectCluster}
-          />
-          <div className="lg:col-span-2 space-y-4">
+        <ExplorerControls session={session} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:grid-rows-[auto_1fr]">
+          <div className="min-w-0 lg:col-span-3">
+            {isList ? (
+              places
+            ) : (
+              <ExplorerMap
+                session={session}
+                onSelectPlace={onSelectPlace}
+                onSelectCluster={onSelectCluster}
+              />
+            )}
+          </div>
+          <div className="min-w-0 space-y-4 lg:col-span-2 lg:row-span-2">
             <SelectedPlaceDetails
               places={session.selectedPlaces}
               canJump={canJump}
@@ -1001,7 +925,14 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
               onJump={onJump}
             />
           </div>
+          {!isList && (
+            <div className="min-w-0 space-y-4 lg:col-span-3">
+              {session.worldMap && <MapLegend worldChanges={session.worldMap.worldChanges} />}
+              {places}
+            </div>
+          )}
         </div>
+        <p className="text-xs text-[var(--sc-text-secondary)]">{t('worlds.explorer.disclaimer')}</p>
       </div>
     </Modal>
   );
