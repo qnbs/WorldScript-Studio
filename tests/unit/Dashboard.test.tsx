@@ -203,13 +203,14 @@ describe('Dashboard', () => {
   });
 
   // QNBS-v3: StatCard shows a Skeleton for one frame, so this anchors on the title text once it's ready rather than querying immediately.
-  it('renders stat-card icon chips with the semantic border token, not --glass-border', async () => {
+  it('shows the sign of each count card in the color of its view, without a tinted square', async () => {
     render(<Dashboard onNavigate={mockOnNavigate} />);
     // The numbers are loaded on demand; a busy machine needs more than the default second.
     const title = await screen.findByText('dashboard.stats.totalWordCount', {}, { timeout: 5000 });
-    const chip = title.closest('.flex.items-center')?.querySelector('[class*="rounded-2xl"]');
-    expect(chip?.className).toContain('border-[var(--sc-border-subtle)]');
-    expect(chip?.className).not.toContain('glass-border');
+    const sign = title.parentElement?.previousElementSibling;
+    expect(sign?.tagName).toBe('svg');
+    expect(sign?.getAttribute('class')).toContain('--sc-tone-write');
+    expect(sign?.getAttribute('class')).not.toMatch(/bg-|border/);
   });
 
   it('renders the onboarding tips banner on a solid surface token', () => {

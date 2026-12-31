@@ -11,10 +11,9 @@ const base = read('index.css');
 
 const colors = (body: string): Record<string, string> =>
   Object.fromEntries(
-    [...body.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map(([, name = '', hex = '']) => [
-      name,
-      hex,
-    ]),
+    [...body.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6}|rgba\([^)]+\));/gi)].map(
+      ([, name = '', value = '']) => [name, value],
+    ),
   );
 const block = (css: string, selector: string): Record<string, string> => {
   const start = css.indexOf(`\n${selector} {`);
@@ -32,10 +31,17 @@ const root = block(base, ':root');
 const nightTones = block(atlas, 'body:not(.writing-page)');
 const dayTones = block(atlas, 'body.light-theme:not(.writing-page)');
 const light = { ...root, ...block(base, '.light-theme') };
-const themes: Record<string, Record<string, string>> = {
+type Theme = Record<string, string>;
+const themes: Record<string, Theme> = {
   night: { ...root, ...block(atlas, NIGHT), ...nightTones },
-  day: { ...light, ...block(atlas, DAY), ...dayTones },
-  sepia: { ...light, ...block(base, '.appearance-sepia'), ...block(atlas, SEPIA), ...dayTones },
+  day: { ...light, ...block(atlas, DAY), ...nightTones, ...dayTones },
+  sepia: {
+    ...light,
+    ...block(base, '.appearance-sepia'),
+    ...block(atlas, SEPIA),
+    ...nightTones,
+    ...dayTones,
+  },
   'dark sepia': {
     ...root,
     ...block(base, '.appearance-sepia'),
@@ -46,11 +52,33 @@ const themes: Record<string, Record<string, string>> = {
   contrast: { ...root, ...block(atlas, NIGHT), ...nightTones, ...block(atlas, CONTRAST) },
 };
 
+type Rgb = readonly number[];
+const fromHex = (hex: string): Rgb =>
+  [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+const toHex = (rgb: Rgb): string =>
+  `#${rgb.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`;
+interface Mix {
+  readonly color: Rgb;
+  readonly share: number;
+  readonly under: Rgb;
+}
+const mix = ({ color, share, under }: Mix): Rgb =>
+  color.map((part, at) => part * share + (under[at] ?? 0) * (1 - share));
+/** The color a theme really shows; a see-through one lies on a card. A name without a value fails. */
+type Token = `--${string}`;
+const solid = (tokens: Theme, name: Token): Rgb => {
+  const value = tokens[name];
+  if (!value) throw new Error(`${name} has no value`);
+  if (value.startsWith('#')) return fromHex(value);
+  const [r = 0, g = 0, b = 0, share = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+  return mix({ color: [r, g, b], share, under: solid(tokens, '--sc-surface-raised') });
+};
+
 describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
-  const ratio = ({ text, on }: { text: string; on: string }) =>
+  const ratio = ({ text, on }: { text: Token; on: Token }) =>
     contrastRatio({
-      foreground: tokens[text] ?? '#000000',
-      background: tokens[on] ?? '#000000',
+      foreground: toHex(solid(tokens, text)),
+      background: toHex(solid(tokens, on)),
     });
 
   it('keeps every text color at 4.5 to 1 or better on every surface', () => {
@@ -77,23 +105,9 @@ describe.each(Object.entries(themes))('atlas colors, %s', (_name, tokens) => {
   });
 });
 
-interface HexColor {
-  readonly hex: string;
-  readonly rgb: readonly number[];
-}
-const hexColors = (css: string): HexColor[] =>
-  [...css.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b/gi)].map(([hex, ...rgb]) => ({
-    hex,
-    rgb: rgb.map((part) => Number.parseInt(part, 16)),
-  }));
+const hexColors = (css: string): Rgb[] => (css.match(/#[0-9a-f]{6}\b/gi) ?? []).map(fromHex);
 // Violet: clearly colored, blue leads and red is well above green. The blue-gray surfaces are not.
-const isViolet = ({ rgb: [r = 0, g = 0, b = 0] }: HexColor) => b > r && r - g > 8 && b - g > 60;
-/** The color at 15 percent on a card, like the small labels of objects. */
-const tintOn = (card: HexColor, { rgb }: HexColor): string =>
-  `#${rgb
-    .map((part, at) => Math.round(part * 0.15 + (card.rgb[at] ?? 0) * 0.85))
-    .map((part) => part.toString(16).padStart(2, '0'))
-    .join('')}`;
+const isViolet = ([r = 0, g = 0, b = 0]: Rgb) => b > r && r - g > 8 && b - g > 60;
 
 describe('violet', () => {
   it('is no color of the atlas', () => {
@@ -122,20 +136,24 @@ describe('data colors', () => {
     expect(hexColors(data.join(' ')).filter(isViolet)).toEqual([]);
   });
 
-  it.each(Object.entries(themes))(
-    'stay readable as text on their own tint, %s',
-    (_name, tokens) => {
-      const [card, ...data] = hexColors(
-        [tokens['--sc-surface-raised'], tokens['--sc-data-2'], tokens['--sc-data-6']].join(' '),
-      );
-      if (!card) throw new Error('no card color');
-      expect(data).toHaveLength(2);
-      const weak = data.filter(
-        (color) => contrastRatio({ foreground: color.hex, background: tintOn(card, color) }) < 4.5,
-      );
-      expect(weak).toEqual([]);
-    },
-  );
+  it.each(Object.entries(themes))('stay readable on small labels, %s', (_name, tokens) => {
+    const [, text, tint] =
+      /\.data-label \{\s*color: color-mix\(in srgb, var\(--label-color\) (\d+)%, var\(--sc-text-primary\)\);\s*background-color: color-mix\(in srgb, var\(--label-color\) (\d+)%, transparent\);/.exec(
+        atlas,
+      ) ?? [];
+    expect([text, tint]).not.toContain(undefined);
+    const names: Token[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--sc-data-${n}` as const);
+    names.push('--sc-text-muted');
+    const weak = names.filter((name) => {
+      const color = solid(tokens, name);
+      const primary = solid(tokens, '--sc-text-primary');
+      const card = solid(tokens, '--sc-surface-raised');
+      const foreground = toHex(mix({ color, share: Number(text) / 100, under: primary }));
+      const background = toHex(mix({ color, share: Number(tint) / 100, under: card }));
+      return contrastRatio({ foreground, background }) < 4.5;
+    });
+    expect(weak).toEqual([]);
+  });
 });
 
 describe('labels on the accent color', () => {
