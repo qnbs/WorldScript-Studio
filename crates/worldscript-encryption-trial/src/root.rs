@@ -95,7 +95,11 @@ impl TrialRoot {
         };
         match root.form()? {
             Form::Readable if root.only_marker_left() => {}
-            Form::Readable => root.remove_unfinished(store)?,
+            Form::Readable => match root.remove_unfinished(store) {
+                // The readable data is whole. The next conversion or opening asks the store again.
+                Err(TrialError::KeyStore(_)) => {}
+                done => done?,
+            },
             Form::Encrypted { folder_id } => {
                 root.own_encrypted_dir(&folder_id)?;
                 root.finish(&folder_id)?;
@@ -148,7 +152,10 @@ impl TrialRoot {
         };
         let left = self.discarded_dir(&folder_id).join(DISCARDED_READABLE);
         for dir in [self.readable_dir(&folder_id), left] {
-            if disk::is_dir(&dir)? {
+            if disk::exists(&dir)? {
+                if !disk::is_dir(&dir)? {
+                    return Err(TrialError::NotTestData);
+                }
                 let size = size_of(&dir, &disk::tree(&dir, &FOLDERS)?.files)?;
                 return Ok(Some((dir, size)));
             }
@@ -448,14 +455,21 @@ impl TrialRoot {
             fs::rename(&here, &target)?;
             disk::sync_dir(&aside)?;
         }
-        if !disk::exists(&here)? {
-            disk::create(&here, MOVED_AWAY.as_bytes())?;
+        if disk::exists(&here)? {
+            let there = disk::is_file(&here)?.then(|| fs::read(&here)).transpose()?;
+            match there {
+                Some(text) if text == MOVED_AWAY.as_bytes() => return Ok(()),
+                // Cut off when the process ended.
+                Some(text) if MOVED_AWAY.as_bytes().starts_with(&text) => fs::remove_file(&here)?,
+                _ => return Err(TrialError::NotTestData),
+            }
         }
-        Ok(())
+        Ok(disk::create(&here, MOVED_AWAY.as_bytes())?)
     }
 
     /// Before the switch only the unfinished copy, its key and the shut-out are ours to remove.
-    fn remove_unfinished(&self, store: &impl SecretStore) -> Result<(), TrialError> {
+    /// The staged state names the key, so it stays until the key is gone.
+    pub(crate) fn remove_unfinished(&self, store: &impl SecretStore) -> Result<(), TrialError> {
         let staged = self.dir.join(STATE_FILE).with_extension("part");
         let pending = Self::staged_id(&staged)?;
         self.check_unfinished(pending.as_deref())?;
@@ -467,13 +481,13 @@ impl TrialRoot {
         let dir = self.encrypted_dir(&id);
         if disk::exists(&dir)? {
             crate::staged::remove_incomplete(&dir)?;
-            let _ = FileKey::forget(store, &id);
         }
         let lock = self.dir.join(WRITERS_LOCK_FILE);
         if disk::is_dir(&lock)? {
             fs::remove_dir(&lock)?;
         }
         remove_if_there(&self.lock_before())?;
+        FileKey::forget(store, &id)?;
         Ok(remove_if_there(&staged)?)
     }
 

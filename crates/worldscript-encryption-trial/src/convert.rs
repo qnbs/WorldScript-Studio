@@ -76,6 +76,7 @@ impl<S: SecretStore> Conversion<'_, S> {
             return Err(TrialError::AlreadyEncrypted);
         }
         self.root.check_test_projects()?;
+        self.root.remove_unfinished(self.store)?;
         // Held to the end, so no older version can be writing while the data is copied.
         let writers = self.root.hold_writers_lock()?;
         let original = self.original()?;

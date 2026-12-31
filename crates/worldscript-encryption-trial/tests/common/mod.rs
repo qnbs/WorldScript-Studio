@@ -91,6 +91,13 @@ pub fn names(dir: &Path) -> Vec<String> {
     names
 }
 
+/// The one encrypted copy in `dir`, finished or not.
+pub fn encrypted_copy(dir: &Path) -> PathBuf {
+    let all = names(dir);
+    let copy = all.iter().find(|name| name.starts_with("encrypted-"));
+    dir.join(copy.expect("an encrypted copy"))
+}
+
 pub fn enough_space(_: &Path) -> io::Result<u64> {
     Ok(u64::MAX)
 }

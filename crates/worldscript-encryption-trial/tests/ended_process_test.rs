@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use common::{decrypted_files, enough_space, names, readable_files, TempDir};
+use common::{decrypted_files, encrypted_copy, enough_space, names, readable_files, TempDir};
 use worldscript_encryption_trial::{
     Conversion, EncryptedFolder, Form, Prepared, Step, TrialRoot, WRITERS_LOCK_FILE,
 };
@@ -115,11 +115,7 @@ fn regression_state_loss_immediately_after_switch_preserves_recovery() {
     let state = dir.0.join("encryption-state.json");
     let saved = fs::read(&state).expect("state");
     fs::remove_file(&state).expect("state lost");
-    let copy = names(&dir.0)
-        .into_iter()
-        .find(|n| n.starts_with("encrypted-"))
-        .expect("copy");
-    let package = dir.0.join(copy).join("recovery.wsrp");
+    let package = encrypted_copy(&dir.0).join("recovery.wsrp");
     let bytes = fs::read(&package).expect("package");
     let store = MemorySecretStore::new();
     for _ in 0..2 {

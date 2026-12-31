@@ -3,10 +3,11 @@
 mod common;
 
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use common::{
-    copy_dir, decrypted_files, enough_space, names, readable_files, TempDir, PROJECT, TEXT,
+    copy_dir, decrypted_files, encrypted_copy, enough_space, names, readable_files, TempDir,
+    PROJECT, TEXT,
 };
 use worldscript_encryption_trial::{
     free_space, Conversion, EncryptedFolder, Form, Prepared, RecoveryKey, Step, TrialError,
@@ -30,10 +31,20 @@ fn encrypt(dir: &Path, store: &MemorySecretStore) -> String {
     shown
 }
 
+fn test_data(name: &str) -> (TempDir, MemorySecretStore) {
+    (TempDir::with_test_data(name), MemorySecretStore::new())
+}
+
+/// Test data that is still readable.
+fn opened(name: &str) -> (TempDir, MemorySecretStore, TrialRoot) {
+    let (dir, store) = test_data(name);
+    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    (dir, store, root)
+}
+
 /// Test data that is encrypted already, and opened again.
 fn encrypted(name: &str) -> (TempDir, MemorySecretStore, TrialRoot) {
-    let dir = TempDir::with_test_data(name);
-    let store = MemorySecretStore::new();
+    let (dir, store) = test_data(name);
     encrypt(&dir.0, &store);
     let root = TrialRoot::open(&dir.0, &store).expect("open");
     (dir, store, root)
@@ -58,6 +69,11 @@ fn code<T>(result: Result<T, TrialError>) -> &'static str {
     result.err().map_or("ok", |error| error.code())
 }
 
+#[track_caller]
+fn refused<T>(result: Result<T, TrialError>, expected: &str) {
+    assert_eq!(code(result), expected);
+}
+
 fn confirmed() -> worldscript_encryption_trial::Confirmed {
     let prepared = Prepared::new().expect("keys");
     let shown = prepared.recovery_key().in_groups();
@@ -66,9 +82,8 @@ fn confirmed() -> worldscript_encryption_trial::Confirmed {
 
 #[test]
 fn a_project_is_stored_closed_and_opened_again() {
-    let dir = TempDir::with_test_data("open");
+    let (dir, store) = test_data("open");
     let before = readable_files(&dir.0);
-    let store = MemorySecretStore::new();
     encrypt(&dir.0, &store);
 
     let root = TrialRoot::open(&dir.0, &store).expect("open again");
@@ -90,8 +105,7 @@ fn a_project_is_stored_closed_and_opened_again() {
 
 #[test]
 fn neither_text_nor_names_can_be_read_without_the_key() {
-    let dir = TempDir::with_test_data("unreadable");
-    let store = MemorySecretStore::new();
+    let (dir, store) = test_data("unreadable");
     let shown = encrypt(&dir.0, &store);
     TrialRoot::open(&dir.0, &store)
         .and_then(|root| root.delete_readable_copy(&store))
@@ -183,9 +197,8 @@ fn nothing_starts_before_the_recovery_key_was_typed_back() {
     let wrong = other.recovery_key().in_groups();
     assert_eq!(code(prepared.confirm(&wrong)), "recovery-failed");
     assert_eq!(code(prepared.confirm("")), "wrong-recovery-key");
-    assert!(prepared
-        .confirm(&prepared.recovery_key().in_groups())
-        .is_ok());
+    let right = prepared.recovery_key().in_groups();
+    assert!(prepared.confirm(&right).is_ok());
     assert!(!format!("{:?}", prepared.recovery_key()).contains(&*wrong));
 }
 
@@ -193,20 +206,15 @@ fn nothing_starts_before_the_recovery_key_was_typed_back() {
 fn the_recovery_key_forgives_what_paper_does_to_it() {
     let shown = "0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ";
     let typed = "o1 23 4567 89ab cdef ghjk mnpq rstv wxyz";
-    let read = |text: &str| {
-        RecoveryKey::parse(text)
-            .expect("a key")
-            .in_groups()
-            .to_string()
-    };
-    assert_eq!(read(typed), shown);
-    assert_eq!(
-        code(RecoveryKey::parse(&format!("{shown}0"))),
-        "wrong-recovery-key"
+    let read = RecoveryKey::parse(typed).expect("a key");
+    assert_eq!(*read.in_groups(), shown);
+    refused(
+        RecoveryKey::parse(&format!("{shown}0")),
+        "wrong-recovery-key",
     );
-    assert_eq!(
-        code(RecoveryKey::parse(&shown.replace('Z', "U"))),
-        "wrong-recovery-key"
+    refused(
+        RecoveryKey::parse(&shown.replace('Z', "U")),
+        "wrong-recovery-key",
     );
 }
 
@@ -216,43 +224,35 @@ fn real_projects_are_refused() {
     let real = TempDir::new("real");
     fs::create_dir_all(real.0.join("projects/my-novel")).expect("folder");
     assert_eq!(code(TrialRoot::open(&real.0, &store)), "not-test-data");
-    assert_eq!(
-        code(TrialRoot::create(&real.0, PROJECT, TEXT)),
-        "not-test-data"
-    );
+    refused(TrialRoot::create(&real.0, PROJECT, TEXT), "not-test-data");
     assert_eq!(names(&real.0), ["projects"]);
 
     let new = TempDir::new("real-name");
-    assert_eq!(
-        code(TrialRoot::create(&new.0, "my-novel", TEXT)),
-        "not-test-data"
-    );
+    refused(TrialRoot::create(&new.0, "my-novel", TEXT), "not-test-data");
 
     let mixed = TempDir::with_test_data("mixed");
     fs::create_dir(mixed.0.join("projects/my-novel")).expect("folder");
     let root = TrialRoot::open(&mixed.0, &store).expect("the marker is there");
-    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
-    assert_eq!(code(refused), "not-test-data");
+    let result = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    refused(result, "not-test-data");
     assert!(store.accounts().is_empty());
 }
 
 #[test]
 fn a_running_copy_of_any_version_keeps_the_folder() {
-    let dir = TempDir::with_test_data("running");
-    let store = MemorySecretStore::new();
-    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let (dir, store, root) = opened("running");
     assert_eq!(code(TrialRoot::open(&dir.0, &store)), "open-elsewhere");
 
     // What versions since 1.29.7 hold for as long as they run.
     let older = File::create(dir.0.join(WRITERS_LOCK_FILE)).expect("lock file");
     older.lock_shared().expect("shared lock");
-    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
-    assert_eq!(code(refused), "open-elsewhere");
+    let result = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    refused(result, "open-elsewhere");
     drop(older);
     convert(&root, &store, &confirmed(), |_| ()).expect("alone now");
-    assert_eq!(
-        code(convert(&root, &store, &confirmed(), |_| ())),
-        "already-encrypted"
+    refused(
+        convert(&root, &store, &confirmed(), |_| ()),
+        "already-encrypted",
     );
 }
 
@@ -272,9 +272,8 @@ fn older_versions_find_no_lock_file_and_no_folder() {
 
 #[test]
 fn a_full_disk_or_a_closed_key_store_leaves_everything_as_it_was() {
-    let dir = TempDir::with_test_data("full");
+    let (dir, store) = test_data("full");
     let before = readable_files(&dir.0);
-    let store = MemorySecretStore::new();
     let keys = confirmed();
     let root = TrialRoot::open(&dir.0, &store).expect("open");
     let full = Conversion {
@@ -283,10 +282,7 @@ fn a_full_disk_or_a_closed_key_store_leaves_everything_as_it_was() {
         keys: &keys,
         free_space: |_| Ok(1024),
     };
-    assert_eq!(
-        code(full.run(|_| panic!("no step may run"))),
-        "not-enough-space"
-    );
+    refused(full.run(|_| panic!("no step may run")), "not-enough-space");
 
     store.set_read_only(true);
     assert_eq!(code(convert(&root, &store, &keys, |_| ())), "key-store");
@@ -295,17 +291,14 @@ fn a_full_disk_or_a_closed_key_store_leaves_everything_as_it_was() {
     let root = TrialRoot::open(&dir.0, &store).expect("open again");
     assert_eq!(root.form().expect("form"), Form::Readable);
     assert_eq!(readable_files(&dir.0), before);
-    assert!(!names(&dir.0)
-        .iter()
-        .any(|name| name.starts_with("encrypted-")));
+    let left = names(&dir.0);
+    assert!(!left.iter().any(|name| name.starts_with("encrypted-")));
     assert!(free_space(&dir.0).expect("the real one") > 0);
 }
 
 /// Runs a conversion that changes the original after `at`, and expects it to be noticed.
 fn assert_change_is_noticed(at: Step, change: fn(&Path)) {
-    let dir = TempDir::with_test_data("changed");
-    let store = MemorySecretStore::new();
-    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let (dir, store, root) = opened("changed");
     let result = convert(&root, &store, &confirmed(), |step| {
         if step == at {
             change(&dir.0);
@@ -338,21 +331,20 @@ fn a_change_from_outside_stops_the_conversion() {
 
 #[test]
 fn damage_is_said_and_never_read_as_an_empty_project() {
-    let (dir, store, root) = encrypted("damaged");
-    let Form::Encrypted { folder_id } = root.form().expect("form") else {
-        panic!("encrypted");
-    };
-    let encrypted = dir.0.join(format!("encrypted-{folder_id}"));
+    let (_dir, store, root) = encrypted("damaged");
+    let encrypted = encrypted_copy(root.dir());
     let folder = EncryptedFolder::open(&root, &store).expect("open");
 
     let (first, second) = (encrypted.join("0.wsr"), encrypted.join("1.wsr"));
     let original = fs::read(&first).expect("file");
     fs::copy(&second, &first).expect("swap");
-    let results: Vec<_> = folder.files().map(|path| code(folder.read(path))).collect();
-    assert_eq!(results.iter().filter(|code| **code == "damaged").count(), 1);
+    let damaged = || {
+        let answers = folder.files().map(|path| code(folder.read(path)));
+        answers.filter(|answer| *answer == "damaged").count()
+    };
+    assert_eq!(damaged(), 1);
     fs::write(&first, &original[..original.len() - 1]).expect("cut");
-    let results: Vec<_> = folder.files().map(|path| code(folder.read(path))).collect();
-    assert_eq!(results.iter().filter(|code| **code == "damaged").count(), 1);
+    assert_eq!(damaged(), 1);
 
     drop(folder);
     fs::remove_file(encrypted.join("index.wsr")).expect("remove");
@@ -383,17 +375,14 @@ fn a_lost_or_newer_state_file_never_removes_the_encrypted_copy() {
 
 #[test]
 fn the_readable_copy_is_shown_with_its_size_and_goes_only_when_asked() {
-    let dir = TempDir::with_test_data("aside");
+    let (dir, store) = test_data("aside");
     let before = readable_files(&dir.0);
-    let store = MemorySecretStore::new();
     encrypt(&dir.0, &store);
     let root = TrialRoot::open(&dir.0, &store).expect("open");
     let (aside, size) = root.readable_copy().expect("read").expect("there");
     assert_eq!(readable_files(&aside), before);
-    assert_eq!(
-        size,
-        before.values().map(|file| file.len() as u64).sum::<u64>()
-    );
+    let bytes: usize = before.values().map(Vec::len).sum();
+    assert_eq!(size, bytes as u64);
     root.delete_readable_copy(&store).expect("deleted");
     assert!(root.readable_copy().expect("read").is_none());
     let folder = EncryptedFolder::open(&root, &store).expect("open");
@@ -402,9 +391,7 @@ fn the_readable_copy_is_shown_with_its_size_and_goes_only_when_asked() {
 
 #[test]
 fn the_key_can_be_forgotten_and_the_trial_removed() {
-    let dir = TempDir::with_test_data("removed");
-    let store = MemorySecretStore::new();
-    let root = TrialRoot::open(&dir.0, &store).expect("open");
+    let (dir, store, root) = opened("removed");
     assert_eq!(code(root.forget_key(&store)), "not-encrypted");
     drop(root);
     let shown = encrypt(&dir.0, &store);
@@ -429,11 +416,8 @@ fn paths_outside_the_three_folders_are_refused() {
         "projects/../a",
         "projects/a\\b",
     ] {
-        assert_eq!(
-            code(folder.write(path, b"x")),
-            "not-a-regular-file",
-            "{path}"
-        );
+        let answer = code(folder.write(path, b"x"));
+        assert_eq!(answer, "not-a-regular-file", "{path}");
     }
     assert_eq!(code(folder.read("projects/unknown")), "io");
 }
@@ -441,20 +425,18 @@ fn paths_outside_the_three_folders_are_refused() {
 #[cfg(unix)]
 #[test]
 fn a_link_is_not_followed() {
-    let dir = TempDir::with_test_data("link");
-    let store = MemorySecretStore::new();
+    let (dir, store) = test_data("link");
     std::os::unix::fs::symlink("/etc/hostname", dir.0.join("images/link")).expect("link");
     let root = TrialRoot::open(&dir.0, &store).expect("open");
-    let refused = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
-    assert_eq!(code(refused), "not-a-regular-file");
+    let result = convert(&root, &store, &confirmed(), |_| panic!("no step may run"));
+    refused(result, "not-a-regular-file");
     assert!(store.get("anything").expect("reachable").is_none());
 }
 
 #[cfg(unix)]
 #[test]
 fn a_link_in_place_of_a_whole_folder_is_no_empty_folder() {
-    let dir = TempDir::with_test_data("folder-link");
-    let store = MemorySecretStore::new();
+    let (dir, store) = test_data("folder-link");
     let elsewhere = dir.0.with_extension("elsewhere");
     fs::rename(dir.0.join("images"), &elsewhere).expect("moved");
     std::os::unix::fs::symlink(&elsewhere, dir.0.join("images")).expect("link");
@@ -508,22 +490,11 @@ mod regressions {
         })
     }
 
-    fn active_copy(root: &TrialRoot) -> std::path::PathBuf {
-        let Form::Encrypted { folder_id } = root.form().expect("form") else {
-            panic!("encrypted")
-        };
-        root.dir().join(format!("encrypted-{folder_id}"))
-    }
-
     #[test]
     fn regression_removal_rechecks_contents_before_forgetting_the_key() {
         let (_dir, store, root) = encrypted("unexpected");
-        let foreign = root
-            .readable_copy()
-            .expect("copy")
-            .expect("present")
-            .0
-            .join("projects/foreign");
+        let (aside, _) = root.readable_copy().expect("copy").expect("present");
+        let foreign = aside.join("projects/foreign");
         fs::create_dir(&foreign).expect("new project");
         fs::write(foreign.join("project.json"), b"foreign").expect("write");
         let result = root.remove(&store);
@@ -534,15 +505,12 @@ mod regressions {
 
     #[test]
     fn regression_wrong_stored_key_blocks_switch() {
-        let dir = TempDir::with_test_data("wrong-stored");
-        let store = MemorySecretStore::new();
-        let root = TrialRoot::open(&dir.0, &store).expect("open");
+        let (dir, store, root) = opened("wrong-stored");
         let before = readable_files(&dir.0);
         let result = convert(&root, &store, &confirmed(), |step| {
             if step == Step::Compared {
-                store
-                    .set(&store.accounts()[0], &[0; 32])
-                    .expect("replace in test store");
+                let account = &store.accounts()[0];
+                store.set(account, &[0; 32]).expect("replaced");
             }
         });
         assert!(result.is_err(), "switched with an unrelated key");
@@ -554,7 +522,7 @@ mod regressions {
     fn regression_retry_really_publishes_the_index() {
         let (dir, store, root) = encrypted("retry");
         let mut folder = EncryptedFolder::open(&root, &store).expect("open");
-        let block = active_copy(&root).join("index.part");
+        let block = encrypted_copy(root.dir()).join("index.part");
         fs::create_dir(&block).expect("block index staging");
         assert!(folder.write("images/retry", b"first").is_err());
         fs::remove_dir(block).expect("unblock index staging");
@@ -563,9 +531,8 @@ mod regressions {
         drop(root);
         let fresh = TrialRoot::open(&dir.0, &store).expect("reopen");
         let folder = EncryptedFolder::open(&fresh, &store).expect("reopen");
-        assert!(folder
-            .read("images/retry")
-            .is_ok_and(|bytes| bytes == b"second"));
+        let kept = folder.read("images/retry");
+        assert!(kept.is_ok_and(|bytes| bytes == b"second"));
     }
 
     #[test]
@@ -599,19 +566,16 @@ mod regressions {
 
     #[test]
     fn regression_unknown_recovery_profile_is_not_a_typo() {
-        let dir = TempDir::with_test_data("profile");
-        let store = MemorySecretStore::new();
+        let (dir, store) = test_data("profile");
         let shown = encrypt(&dir.0, &store);
         let root = TrialRoot::open(&dir.0, &store).expect("open");
-        let path = active_copy(&root).join("recovery.wsrp");
+        let path = encrypted_copy(root.dir()).join("recovery.wsrp");
         let mut bytes = fs::read(&path).expect("read");
         bytes[8..12].copy_from_slice(&u32::MAX.to_be_bytes());
         fs::write(&path, &bytes).expect("unsupported profile");
         let fresh = MemorySecretStore::new();
-        assert_eq!(
-            code(EncryptedFolder::restore(&root, &fresh, &shown)),
-            "newer-format"
-        );
+        let restored = EncryptedFolder::restore(&root, &fresh, &shown);
+        refused(restored, "newer-format");
         assert!(fresh.accounts().is_empty());
         assert!(fs::read(path).expect("preserved") == bytes);
     }
@@ -619,7 +583,7 @@ mod regressions {
     #[test]
     fn regression_an_old_file_under_the_new_index_is_not_a_whole_rollback() {
         let (_dir, store, root) = encrypted("mixed-state");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         let mut folder = EncryptedFolder::open(&root, &store).expect("folder");
         let old = fs::read(copy.join("0.wsr")).expect("first image");
         folder.write("images/cover.bin", b"updated").expect("save");
@@ -652,7 +616,7 @@ mod regressions {
     fn regression_future_index_schema_is_preserved_and_refused() {
         let (_dir, store, root) = encrypted("schema");
         let bytes = sealed_index(&root, &store, (2, 2), br#"{"next":0,"files":{}}"#);
-        let path = active_copy(&root).join("index.wsr");
+        let path = encrypted_copy(root.dir()).join("index.wsr");
         fs::write(&path, &bytes).expect("future index");
         assert_eq!(code(EncryptedFolder::open(&root, &store)), "newer-format");
         assert!(fs::read(path).expect("preserved") == bytes);
@@ -660,7 +624,7 @@ mod regressions {
     #[test]
     fn regression_a_save_cut_off_by_the_end_of_the_process_does_not_block_later_saves() {
         let (_dir, store, root) = encrypted("cut-save");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         // What is there when the process ends while the new list is written.
         let list = fs::read(copy.join("index.wsr")).expect("list");
         fs::write(copy.join("index.part"), &list[..list.len() / 2]).expect("cut off");
@@ -674,8 +638,7 @@ mod regressions {
 
     #[test]
     fn regression_a_state_cut_off_while_staged_is_removed_only_when_nothing_was_built_on_it() {
-        let dir = TempDir::with_test_data("cut-state");
-        let store = MemorySecretStore::new();
+        let (dir, store) = test_data("cut-state");
         let staged = dir.0.join("encryption-state.part");
         for cut in ["", "{\"format\":", "{\"format\":1,\"folder_id\":\"0a"] {
             fs::write(&staged, cut).expect("cut off");
@@ -700,11 +663,9 @@ mod regressions {
         assert!(copy.is_dir() && staged.is_file());
     }
 
-    #[test]
-    fn regression_an_unfinished_copy_with_a_foreign_file_is_kept() {
-        let dir = TempDir::with_test_data("foreign-in-copy");
-        let store = MemorySecretStore::new();
-        let root = TrialRoot::open(&dir.0, &store).expect("open");
+    /// A conversion that stopped before the switch, and the copy it left.
+    fn unfinished(name: &str) -> (TempDir, MemorySecretStore, PathBuf) {
+        let (dir, store, root) = opened(name);
         let failed = convert(&root, &store, &confirmed(), |step| {
             if step == Step::Compared {
                 fs::write(dir.0.join("images/late"), b"late").expect("stops the conversion");
@@ -712,11 +673,47 @@ mod regressions {
         });
         assert_eq!(code(failed), "changed-meanwhile");
         drop(root);
-        let copy = names(&dir.0)
-            .into_iter()
-            .find(|name| name.starts_with("encrypted-"))
-            .expect("copy");
-        let foreign = dir.0.join(copy).join("7000.wsr");
+        let copy = encrypted_copy(&dir.0);
+        (dir, store, copy)
+    }
+
+    #[test]
+    fn regression_the_key_of_an_unfinished_copy_is_never_left_behind() {
+        let (dir, store, copy) = unfinished("orphan-key");
+        store.set_read_only(true);
+        let root = TrialRoot::open(&dir.0, &store).expect("the readable data is whole");
+        assert!(!copy.exists() && !store.accounts().is_empty());
+        let again = convert(&root, &store, &confirmed(), |_| {});
+        assert_eq!(code(again), "key-store");
+        drop(root);
+        store.set_read_only(false);
+        TrialRoot::open(&dir.0, &store).expect("open");
+        assert!(store.accounts().is_empty());
+        encrypt(&dir.0, &store);
+    }
+
+    #[test]
+    fn regression_only_our_own_file_takes_the_place_of_a_folder() {
+        let (dir, store, root) = encrypted("placeholder");
+        drop(root);
+        let place = dir.0.join("images");
+        let ours = fs::read(&place).expect("placeholder");
+        fs::write(&place, b"a letter").expect("foreign");
+        assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
+        assert!(fs::read(&place).is_ok_and(|kept| kept == b"a letter"));
+        fs::write(&place, &ours[..9]).expect("cut off");
+        let root = TrialRoot::open(&dir.0, &store).expect("written again");
+        assert!(fs::read(&place).is_ok_and(|text| text == ours));
+        let aside = root.readable_copy().expect("read").expect("there").0;
+        fs::rename(&aside, dir.0.join("moved")).expect("moved");
+        fs::write(&aside, b"a letter").expect("foreign");
+        assert_eq!(code(root.readable_copy()), "not-test-data");
+    }
+
+    #[test]
+    fn regression_an_unfinished_copy_with_a_foreign_file_is_kept() {
+        let (dir, store, copy) = unfinished("foreign-in-copy");
+        let foreign = copy.join("7000.wsr");
         fs::write(&foreign, b"a letter").expect("foreign");
         assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
         assert!(fs::read(&foreign).is_ok_and(|bytes| bytes == b"a letter"));
@@ -724,7 +721,7 @@ mod regressions {
     #[test]
     fn regression_an_index_that_never_took_its_place_does_not_block_deleting() {
         let (dir, store, root) = encrypted("staged-index");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         fs::copy(copy.join("index.wsr"), copy.join("index.part")).expect("staged");
         root.delete_readable_copy(&store).expect("deleted");
         assert!(!copy.join("index.part").exists());
@@ -735,7 +732,7 @@ mod regressions {
     #[test]
     fn regression_a_staged_index_goes_only_when_it_is_ours() {
         let (_dir, store, root) = encrypted("staged-newer");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         let staged = copy.join("index.part");
         let newer = sealed_index(&root, &store, (2, 2), b"{}");
         let cut = newer[..newer.len() - 1].to_vec();
@@ -764,21 +761,8 @@ mod regressions {
             ("recovery.wsrp", 4),
             ("recovery.wsrp", 8),
         ] {
-            let dir = TempDir::with_test_data("newer-unfinished");
-            let store = MemorySecretStore::new();
-            let root = TrialRoot::open(&dir.0, &store).expect("open");
-            let failed = convert(&root, &store, &confirmed(), |step| {
-                if step == Step::Compared {
-                    fs::write(dir.0.join("images/late"), b"late").expect("stops the conversion");
-                }
-            });
-            assert_eq!(code(failed), "changed-meanwhile");
-            drop(root);
-            let copy = names(&dir.0)
-                .into_iter()
-                .find(|name| name.starts_with("encrypted-"))
-                .expect("copy");
-            let path = dir.0.join(copy).join(file);
+            let (dir, store, copy) = unfinished("newer-unfinished");
+            let path = copy.join(file);
             let original = fs::read(&path).expect("read");
             let mut newer = original.clone();
             newer[at..at + 4].copy_from_slice(&2u32.to_be_bytes());
@@ -828,7 +812,7 @@ mod regressions {
     #[test]
     fn regression_the_record_of_a_failed_save_does_not_block_deleting() {
         let (dir, store, root) = encrypted("failed-save");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         let numbered = |name: &String| {
             name.strip_suffix(".wsr")
                 .is_some_and(|n| n.parse::<u64>().is_ok())
@@ -853,9 +837,9 @@ mod regressions {
     fn regression_data_on_its_way_out_goes_only_when_it_was_checked() {
         let (dir, store, root) = encrypted("discarded");
         let (aside, _) = root.readable_copy().expect("read").expect("there");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         let discarded = copy.to_string_lossy().replace("encrypted-", "discarded-");
-        let discarded = std::path::PathBuf::from(discarded);
+        let discarded = PathBuf::from(discarded);
         fs::create_dir(&discarded).expect("discarded");
         // An interrupted deletion: the checked copy lies there, and a part of it is gone.
         fs::rename(&aside, discarded.join("readable")).expect("moved");
@@ -905,7 +889,7 @@ mod regressions {
     fn regression_removal_goes_on_wherever_it_ended() {
         for left in 0..=6 {
             let (dir, store, root) = encrypted("cut-removal");
-            let copy = active_copy(&root);
+            let copy = encrypted_copy(root.dir());
             let discarded = copy.to_string_lossy().replace("encrypted-", "discarded-");
             root.delete_readable_copy(&store).expect("deleted");
             root.forget_key(&store).expect("forgotten");
@@ -928,7 +912,7 @@ mod regressions {
     #[test]
     fn regression_the_last_generation_is_not_used_twice() {
         let (_dir, store, root) = encrypted("generation");
-        let path = active_copy(&root).join("index.wsr");
+        let path = encrypted_copy(root.dir()).join("index.wsr");
         let bytes = fs::read(&path).expect("index");
         let list = with_index_key(&root, &store, |key, context| {
             open(key, &context, &parse_envelope(&bytes).expect("parse")).expect("list")
@@ -967,11 +951,10 @@ mod regressions {
     #[cfg(unix)]
     #[test]
     fn regression_a_link_in_place_of_the_encrypted_copy_is_refused() {
-        let dir = TempDir::with_test_data("copy-link");
-        let store = MemorySecretStore::new();
+        let (dir, store) = test_data("copy-link");
         let shown = encrypt(&dir.0, &store);
         let root = TrialRoot::open(&dir.0, &store).expect("open");
-        let copy = active_copy(&root);
+        let copy = encrypted_copy(root.dir());
         let elsewhere = TempDir::new("copy-elsewhere");
         fs::rename(&copy, &elsewhere.0).expect("moved out");
         fs::write(elsewhere.0.join("index.part"), b"").expect("a cut off save");
@@ -987,16 +970,15 @@ mod regressions {
 
     #[test]
     fn regression_a_foreign_file_where_the_old_lock_goes_is_kept() {
-        let dir = TempDir::with_test_data("lock-before");
-        let store = MemorySecretStore::new();
+        let (dir, store) = test_data("lock-before");
         let foreign = dir.0.join("writers.lock-before");
         let is_kept = || fs::read(&foreign).is_ok_and(|bytes| bytes == b"a letter");
         let open = || TrialRoot::open(&dir.0, &store);
         fs::write(&foreign, b"a letter").expect("foreign");
         let root = open().expect("readable");
-        assert_eq!(
-            code(convert(&root, &store, &confirmed(), |_| {})),
-            "not-test-data"
+        refused(
+            convert(&root, &store, &confirmed(), |_| {}),
+            "not-test-data",
         );
         assert_eq!(root.form().expect("form"), Form::Readable);
         drop(root);
