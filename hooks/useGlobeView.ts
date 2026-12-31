@@ -87,21 +87,21 @@ function useDrag(
  * The view of the globe: it starts at the selected place or at `home`, follows the selection, and
  * turns by pointer. A finger turns it sideways only, so moving up and down still scrolls the page.
  */
-export function useGlobeView(home: GeoPoint, selected: GeoPoint | null) {
+export function useGlobeView(home: GeoPoint, selected: GeoPoint | null, key: string | null) {
   const { view, viewRef, show, stop, turnTo } = useTurningView({
     center: selected ?? home,
     zoom: 1,
   });
 
-  // By value: the project may hand over a new object for the same point.
-  const lat = (selected ?? home).lat;
-  const lng = (selected ?? home).lng;
-  const shownRef = useRef({ lat, lng });
+  // By value: the project may hand over a new object for the same point. Another place there counts.
+  const { lat, lng } = selected ?? home;
+  const target = `${key} ${lat} ${lng}`;
+  const shownRef = useRef(target);
   useEffect(() => {
-    if (shownRef.current.lat === lat && shownRef.current.lng === lng) return;
-    shownRef.current = { lat, lng };
+    if (shownRef.current === target) return;
+    shownRef.current = target;
     turnTo({ center: { lat, lng }, zoom: viewRef.current.zoom });
-  }, [lat, lng, turnTo, viewRef]);
+  }, [lat, lng, target, turnTo, viewRef]);
 
   const dragHandlers = useDrag(stop, (event, x, y) => {
     const radius =

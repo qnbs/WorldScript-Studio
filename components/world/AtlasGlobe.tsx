@@ -278,7 +278,7 @@ export const AtlasGlobe: FC<AtlasGlobeProps> = ({
   const route = useMemo(() => buildGlobeRoute(map.segments), [map.segments]);
   const selected = map.places.find((place) => place.occurrenceKey === selectedKey)?.point ?? null;
   const home = map.segments[0]?.fromStop.point ?? map.places[0]?.point ?? { lat: 0, lng: 0 };
-  const globe = useGlobeView(home, selected);
+  const globe = useGlobeView(home, selected, selectedKey);
 
   return (
     <div className="space-y-2">

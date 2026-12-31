@@ -361,7 +361,10 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(mapWorld).toHaveValue('w2');
     expect(screen.queryByRole('button', { name: /2 places at this point/i })).toBeNull();
     await user.selectOptions(mapWorld, 'w1');
+    const second = screen.getByRole('button', { name: /Sunken Shrine · Aethel/i });
+    await user.click(second);
     await user.click(screen.getByRole('button', { name: /2 places at this point/i }));
+    expect(second).toHaveAttribute('aria-pressed', 'true');
 
     const openButtons = screen.getAllByRole('button', { name: /Open in manuscript/i });
     const firstOpen = openButtons[0];

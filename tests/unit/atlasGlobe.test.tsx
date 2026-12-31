@@ -171,6 +171,10 @@ describe('AtlasGlobe (#1562)', () => {
     expect(button('Zoom in')).toBeDisabled();
     await user.click(button('Reset view'));
     expect(lastRequest().view).toEqual({ center: { lat: 0, lng: 0 }, zoom: 1 });
+    // Harbor lies where the globe starts, and choosing it still turns there.
+    await user.click(button('Turn east'));
+    await user.click(button('Harbor (Aethel)'));
+    expect(canvas()).toHaveAttribute('data-center', '0.0,0.0');
   });
 
   it('turns with the mouse in every direction, with a finger only sideways', async () => {

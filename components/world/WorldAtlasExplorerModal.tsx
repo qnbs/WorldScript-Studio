@@ -957,7 +957,9 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
   };
   const onSelectCluster = (cluster: PlaceCluster) => {
     const keys = cluster.places.map((p) => p.occurrenceKey);
-    session.setSelectedKey((key) => (key && keys.includes(key) ? key : (keys[0] ?? null)));
+    // A place chosen before stays the chosen one.
+    keys.sort((a, b) => Number(b === session.selectedKey) - Number(a === session.selectedKey));
+    session.setSelectedKey(keys[0] ?? null);
     session.setActiveClusterIds(keys);
   };
   const onJump = (target: OpenSceneTarget) => {

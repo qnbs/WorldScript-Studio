@@ -63,7 +63,8 @@ async function openAtlas(page: Page): Promise<Locator> {
   await selectEnglish(page);
   await ensureBlankProject(page);
   await importJsonViaModal(page, { name: 'gate.json', buffer: Buffer.from(PROJECT) });
-  await expect(page.getByText('The Northern Gate').first()).toBeVisible({ timeout: 15000 });
+  const imported = page.getByText('Project imported successfully', { exact: true }).first();
+  await expect(imported).toBeVisible({ timeout: 15000 });
   await clickNavItem(page, /World Building/i);
   await page.getByRole('button', { name: /Explore places & routes/i }).click();
   const dialog = page.getByRole('dialog', { name: /Fictional Atlas & Scene Routes/i });
@@ -72,6 +73,9 @@ async function openAtlas(page: Page): Promise<Locator> {
 }
 
 const globeCanvas = (dialog: Locator) => dialog.getByTestId('atlas-globe-canvas');
+/** The marker on the map; the route beside it has a button with the same name. */
+const marker = (dialog: Locator, name: string) =>
+  dialog.getByRole('region', { name: /planar atlas|Globe of/i }).getByRole('button', { name });
 
 /** Pixels in the picture of the globe that have the color of a theme token. */
 async function countPixels(page: Page, canvas: Locator, token: string): Promise<number> {
@@ -112,14 +116,14 @@ test.describe('Atlas globe (#1562)', () => {
     await dialog.getByRole('button', { name: /Flat 2D atlas/i }).click();
     await expect(dialog.getByRole('region', { name: /Fictional planar atlas/i })).toBeVisible();
     // The other world has its own coordinates, so its tower is not on this map.
-    await expect(dialog.getByRole('button', { name: 'Tower (Boreal)' })).toHaveCount(0);
+    await expect(marker(dialog, 'Tower (Boreal)')).toHaveCount(0);
     expect(globeRequests()).toEqual([]);
 
     await dialog.getByRole('button', { name: 'Globe', exact: true }).click();
     const canvas = globeCanvas(dialog);
     await expect(canvas).toHaveAttribute('data-status', 'ready');
     expect(globeRequests().length).toBeGreaterThan(0);
-    await expect(dialog.getByRole('button', { name: 'Harbor (Aethel)' })).toBeVisible();
+    await expect(marker(dialog, 'Harbor (Aethel)')).toBeVisible();
     await expect(dialog.getByText(/Places not in view: 1/)).toBeVisible();
     expect(await countPixels(page, canvas, '--sc-accent')).toBeGreaterThan(100);
 
@@ -130,7 +134,7 @@ test.describe('Atlas globe (#1562)', () => {
       await expect(dialog.getByText(`of 4: ${stop}`)).toBeVisible();
     }
     await expect(canvas).toHaveAttribute('data-center', '-5.0,175.0');
-    await expect(dialog.getByRole('button', { name: 'Far Reef (Aethel)' })).toBeVisible();
+    await expect(marker(dialog, 'Far Reef (Aethel)')).toBeVisible();
     // The third scene has no place, so the way to the reef is a dashed line in another color.
     expect(await countPixels(page, canvas, '--sc-warning-fg')).toBeGreaterThan(20);
 
@@ -158,9 +162,6 @@ test.describe('Atlas globe (#1562)', () => {
     await dialog.getByRole('button', { name: 'Try again' }).click();
     await expect(globeCanvas(dialog)).toHaveAttribute('data-status', 'ready');
     await expect(globeCanvas(dialog)).toHaveAttribute('data-center', '40.0,60.0');
-    await expect(dialog.getByRole('button', { name: 'North Gate (Aethel)' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(marker(dialog, 'North Gate (Aethel)')).toHaveAttribute('aria-pressed', 'true');
   });
 });
