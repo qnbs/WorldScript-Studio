@@ -83,6 +83,15 @@ const ToolButtons: FC<{
   );
 };
 
+const ToolHeading: FC<{ tool: WriterToolDescriptor | undefined }> = ({ tool }) => (
+  <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
+    <CustomIcon className="w-5 h-5 shrink-0" aria-hidden="true">
+      {tool?.icon}
+    </CustomIcon>
+    {tool?.title}
+  </h3>
+);
+
 const ToolsPanel: FC = React.memo(() => {
   const { t } = useTranslation();
   const { writerState, dispatch, isGenerateDisabled, handleGenerate } = useWriterViewContext();
@@ -185,10 +194,7 @@ const ToolsPanel: FC = React.memo(() => {
             data-testid="writer-tool-options"
             className="flex-shrink-0 p-3 sm:p-4 bg-[var(--sc-surface-base)] rounded-lg border border-[var(--sc-border-subtle)] space-y-4"
           >
-            <h3 className="text-base font-bold text-[var(--sc-text-primary)] flex items-center gap-2">
-              {activeToolInfo?.icon}
-              {activeToolInfo?.title}
-            </h3>
+            <ToolHeading tool={activeToolInfo} />
             <div className="space-y-4">
               <ToolInputs
                 activeTool={activeTool}

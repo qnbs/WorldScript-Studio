@@ -26,12 +26,17 @@ describe('SectionIcon', () => {
     expect(width('xl')).toContain('w-8');
   });
 
-  it('shows every view in the same color and without a tinted square', () => {
-    const looks = (Object.keys(APP_SECTIONS) as Array<keyof typeof APP_SECTIONS>).map((section) =>
-      render(<SectionIcon section={section} />).container.firstElementChild?.getAttribute('class'),
-    );
-    expect(new Set(looks).size).toBe(1);
-    expect(looks[0]).not.toMatch(/\bbg-/);
+  it('shows what a view is about by its color, without a tinted square', () => {
+    const look = (section: keyof typeof APP_SECTIONS) =>
+      render(<SectionIcon section={section} />).container.firstElementChild?.getAttribute('class');
+    expect(look('manuscript')).toContain('--sc-tone-write,var(--sc-text-muted)');
+    expect(look('characterGraph')).toBe(look('characters'));
+    expect(look('world')).toContain('--sc-tone-place');
+    expect(look('outline')).toBe(look('sceneboard'));
+    expect(look('settings')).not.toContain('--sc-tone-');
+    for (const section of Object.keys(APP_SECTIONS) as Array<keyof typeof APP_SECTIONS>) {
+      expect(look(section)).not.toMatch(/\bbg-/);
+    }
   });
 
   it('passes through custom className', () => {
