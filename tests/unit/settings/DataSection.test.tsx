@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataSection } from '../../../components/settings/DataSection';
+import { buildEncryptedLibraryZipBlob } from '../../../services/libraryBackupService';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -11,6 +12,7 @@ const mockHandleExport = vi.fn();
 const mockHandleImport = vi.fn();
 const mockSetModal = vi.fn();
 
+const mockRefreshSnapshots = vi.fn(async () => undefined);
 const baseContextValue = {
   t: (k: string) => k,
   language: 'en',
@@ -57,6 +59,7 @@ const baseContextValue = {
   handleCreateSnapshot: vi.fn(),
   handleRestoreSnapshot: vi.fn(),
   handleDeleteSnapshot: vi.fn(),
+  refreshSnapshots: mockRefreshSnapshots,
   projectSize: '2.3 KB',
   currentWordCount: 0,
 };
@@ -120,7 +123,11 @@ vi.mock('../../../services/libraryBackupService', () => ({
 }));
 
 vi.mock('../../../components/settings/LibraryRestoreDialog', () => ({
-  LibraryRestoreDialog: () => null,
+  LibraryRestoreDialog: ({ onRestored }: { onRestored: () => void }) => (
+    <button type="button" onClick={onRestored}>
+      restored
+    </button>
+  ),
 }));
 
 vi.mock('../../../services/settingsExchange', () => ({
@@ -265,6 +272,14 @@ describe('DataSection settings-file import sanitization', () => {
 // ---------------------------------------------------------------------------
 // QNBS-v3 (T3): encrypted library backup desktop-notification gating (Copilot reviewer finding #8)
 // ---------------------------------------------------------------------------
+describe('DataSection library restore', () => {
+  it('reads the versions again, because the restore added some', () => {
+    render(<DataSection />);
+    fireEvent.click(screen.getByText('restored'));
+    expect(mockRefreshSnapshots).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('DataSection encrypted library export desktop notification', () => {
   async function runEncryptedExport(desktopNotifications: boolean) {
     mockUseSettingsViewContext.mockReturnValue({
@@ -308,6 +323,21 @@ describe('DataSection encrypted library export desktop notification', () => {
     expect(mockSendDesktopNotification).toHaveBeenCalledWith(
       'settings.data.libraryExport.successTitle',
       'settings.data.libraryExport.successBody',
+    );
+  });
+
+  it('says in the desktop notification that pictures are missing, like the message in the app', async () => {
+    vi.mocked(buildEncryptedLibraryZipBlob).mockImplementationOnce(
+      async (_pass, _step, onMissing) => {
+        onMissing?.(2);
+        return new Blob(['zip']);
+      },
+    );
+    await runEncryptedExport(true);
+    await waitFor(() => expect(mockSendDesktopNotification).toHaveBeenCalledTimes(1));
+    expect(mockSendDesktopNotification).toHaveBeenCalledWith(
+      'settings.data.libraryExport.successTitle',
+      'settings.data.libraryRestore.missingPictures',
     );
   });
 

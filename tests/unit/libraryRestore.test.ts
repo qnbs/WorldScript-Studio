@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AppDispatch, type RootState, setupStore } from '../../app/store';
 import type { ProjectData } from '../../features/project/projectSlice';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import { dbService } from '../../services/dbService';
 import type { TauriApis } from '../../services/fs/fsCore';
 import { FsProjectStore } from '../../services/fs/projectFsStore';
 import {
@@ -104,6 +105,9 @@ function useInMemoryResearchFiles(): void {
   });
   vi.spyOn(storageService, 'getBinderAsset').mockImplementation(
     async (p, a) => files.get(key(p, a)) ?? null,
+  );
+  vi.spyOn(storageService, 'getBinderAssetStrict').mockImplementation(
+    async ({ projectId, assetId }) => files.get(key(projectId, assetId)) ?? null,
   );
   vi.spyOn(storageService, 'deleteBinderAsset').mockImplementation(async (p, a) => {
     files.delete(key(p, a));
@@ -280,11 +284,81 @@ describe('library backup and restore', () => {
     vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
     const meta = { mimeType: 'text/plain', originalFileName: 'mine.txt', byteSize: 1 };
     await storageService.saveBinderAsset('session', 'a1', new Uint8Array([7]).buffer, meta);
+    const codex = {
+      projectId: 'session',
+      extractedAt: '2026-12-30',
+      entities: [],
+      summary: 'Mine',
+    };
+    await storageService.saveStoryCodex(codex);
     const importFile = () => Promise.reject(new Error('disk full'));
     await expect(
       restoreLibraryProject({ payload, index: 0, keepOpen: null, importFile }),
     ).rejects.toThrow('disk full');
     expect((await storageService.getBinderAsset('session', 'a1'))?.meta).toEqual(meta);
+    expect(await storageService.getStoryCodex('session')).toMatchObject(codex);
+  });
+
+  it('brings a research file back when writing the new one breaks off halfway', async () => {
+    const payload = await seedAndBackUp();
+    vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
+    const meta = { mimeType: 'text/plain', originalFileName: 'mine.txt', byteSize: 1 };
+    await storageService.saveBinderAsset('session', 'a1', new Uint8Array([7]).buffer, meta);
+    // The desktop app writes the file first and its description second; here the second write fails.
+    const write = vi.mocked(storageService.saveBinderAsset);
+    const working = write.getMockImplementation() as typeof storageService.saveBinderAsset;
+    write.mockImplementationOnce(async (projectId, assetId, data) => {
+      await working(projectId, assetId, data, meta);
+      throw new Error('disk full');
+    });
+    expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 1 });
+    const kept = await storageService.getBinderAsset('session', 'a1');
+    expect([...new Uint8Array(kept?.data ?? new ArrayBuffer(0))]).toEqual([7]);
+  });
+
+  it('leaves a research file and a codex alone that are there but cannot be read', async () => {
+    const payload = await seedAndBackUp();
+    vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
+    const unreadable = () => Promise.reject(new Error('damaged'));
+    vi.mocked(storageService.getBinderAssetStrict).mockImplementation(unreadable);
+    vi.spyOn(storageService, 'getStoryCodexStrict').mockImplementation(unreadable);
+    const touches = [
+      vi.mocked(storageService.saveBinderAsset),
+      vi.mocked(storageService.deleteBinderAsset),
+      vi.spyOn(storageService, 'saveStoryCodex'),
+      vi.spyOn(storageService, 'deleteStoryCodex'),
+    ];
+    for (const touch of touches) touch.mockClear();
+    expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 2 });
+    for (const touch of touches) expect(touch).not.toHaveBeenCalled();
+  });
+
+  it('tells what the browser storage cannot read from what it does not hold', async () => {
+    const asset = { projectId: 'novel', assetId: 'a1' };
+    vi.mocked(storageService.getBinderAssetStrict).mockRestore();
+    const read = vi.spyOn(dbService, 'getBinderAsset').mockResolvedValue(null);
+    const list = vi.spyOn(dbService, 'listBinderAssetIds').mockResolvedValue(['a1']);
+    await expect(storageService.getBinderAssetStrict(asset)).rejects.toThrow('cannot be read');
+    list.mockResolvedValue([]);
+    expect(await storageService.getBinderAssetStrict(asset)).toBeNull();
+    read.mockRestore();
+    list.mockRestore();
+
+    expect(await storageService.getStoryCodexStrict(asset)).toBeNull();
+    vi.spyOn(dbService, 'getStoryCodex').mockResolvedValueOnce({} as never);
+    await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
+  });
+
+  it('asks the desktop storage itself, which knows a damaged file from a missing one', async () => {
+    const asset = { projectId: 'novel', assetId: 'a1' };
+    vi.mocked(storageService.getBinderAssetStrict).mockRestore();
+    const damaged = vi.fn().mockRejectedValue(new Error('damaged'));
+    const desktop = { getBinderAssetStrict: damaged, getStoryCodexStrict: damaged };
+    const service = storageService as unknown as { getBackend: () => Promise<unknown> };
+    vi.spyOn(service, 'getBackend').mockResolvedValue(desktop);
+    await expect(storageService.getBinderAssetStrict(asset)).rejects.toThrow('damaged');
+    await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
+    expect(damaged.mock.calls).toEqual([[asset], [asset]]);
   });
 
   it('gives a shared id its picture only where the project shows one', async () => {
@@ -316,6 +390,30 @@ describe('library backup and restore', () => {
     if (payload.projects[0]) delete payload.projects[0].images;
     expect(listRestorableProjects(payload)[0]).toMatchObject({ pictures: 0, missingPictures: 2 });
     expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 0 });
+  });
+
+  it('never takes versions of another project, also when the backup holds only one', async () => {
+    const payload = await seedAndBackUp();
+    const [own] = payload.snapshots;
+    if (!own) throw new Error('no version');
+    const foreign = { ...novel, id: 'older-novel' };
+    payload.snapshots = [
+      own,
+      { ...own, id: 21, name: 'foreign', data: foreign, dataRaw: null },
+      { ...own, id: 22, name: 'foreign text', data: null, dataRaw: JSON.stringify(foreign) },
+      // The text is what gets restored, so it decides, whatever the copy beside it says.
+      { ...own, id: 25, name: 'own text', data: foreign, dataRaw: JSON.stringify(novel) },
+      { ...own, id: 26, name: 'foreign beside own', data: novel, dataRaw: JSON.stringify(foreign) },
+      // Names no project at all, so it stays with the only one there is.
+      { ...own, id: 23, name: 'before ids', data: { ...novel, id: undefined }, dataRaw: null },
+      { ...own, id: 24, name: 'damaged', data: null, dataRaw: '{' },
+    ];
+    expect(listRestorableProjects(payload)[0]?.versions).toBe(4);
+    await restoreInto(newStore(), payload);
+    const names = (await storageService.listSnapshots()).map(({ name }) => name);
+    expect(names.filter((name) => name.startsWith('foreign'))).toEqual([]);
+    expect(names.some((name) => name.startsWith('before ids'))).toBe(true);
+    expect(names.some((name) => name.startsWith('own text'))).toBe(true);
   });
 
   it('takes only the versions of the chosen project from a backup with several', async () => {

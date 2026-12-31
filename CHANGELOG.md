@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **App update:** "Update now" no longer does nothing in rare cases. When the browser keeps the old version running, the app stores your text and loads the page once more after five seconds, which starts the new version (part of #478) (PR #1604).
+
+- **Restoring a backup keeps your work:** Restoring an encrypted library backup now also keeps an open project that has only an outline, notes, a mind map or a logline, as a version of the restored one. Before, only text, characters and worlds counted, and the rest was replaced without a word. Versions of other projects are no longer handed to the restored one. A research file comes back when writing its replacement breaks off, and one that cannot be read is left alone. The list of versions is up to date at once, and the desktop notification says when a backup lacks pictures (part of #1525) (PR #1605).
+
 - **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps. The window of a world or a character now closes when another project opens, so a leftover draft can no longer end up in it (part of #1562) (PR #1603).
 - **A globe for your world:** The atlas can show a world as a globe with its places and the route of the scenes. It turns to a chosen place, follows the route stop by stop and works with keyboard, touch and reduced motion. It loads only when it is opened, and the list and the flat map stay complete (part of #1562).
 

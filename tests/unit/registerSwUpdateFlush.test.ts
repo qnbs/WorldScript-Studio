@@ -1035,14 +1035,22 @@ describe('register-sw — a new version waits for the user (#485)', () => {
       await registerWith({ waiting });
       window.worldScriptPWA.pendingUpdate?.();
       await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
-      for (const state of states) waiting.moveTo(state);
-      await vi.advanceTimersByTimeAsync(9_000);
       expect(getUpdateReloadStatus()).toBe('updating');
-      await vi.advanceTimersByTimeAsync(2_000);
+      for (const state of states) waiting.moveTo(state);
+      await vi.advanceTimersByTimeAsync(0);
       expect(getUpdateReloadStatus()).toBe('idle');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('notices a new worker that was discarded before it was asked to start', async () => {
+    const waiting = new FakeWorker('installed');
+    await registerWith({ waiting });
+    waiting.moveTo('redundant');
+    window.worldScriptPWA.pendingUpdate?.();
+    expect(getUpdateReloadStatus()).toBe('updating');
+    await vi.waitFor(() => expect(getUpdateReloadStatus()).toBe('idle'));
   });
 
   it('shows the message again when the update is started after it was closed', async () => {

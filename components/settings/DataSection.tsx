@@ -69,6 +69,7 @@ export const DataSection: FC = () => {
     projectSize,
     snapshots,
     setSnapshotName,
+    refreshSnapshots,
     handleRepeatOnboarding,
   } = useSettingsViewContext();
   const dispatch = useAppDispatch();
@@ -83,20 +84,14 @@ export const DataSection: FC = () => {
     setLibraryBusy(true);
     try {
       const missing = await downloadLibraryBackup(pass);
-      dispatch(
-        statusActions.addNotification({
-          title: t('settings.data.libraryExport.successTitle'),
-          ...exportOutcome(missing, t),
-        }),
-      );
+      const title = t('settings.data.libraryExport.successTitle');
+      const outcome = exportOutcome(missing, t);
+      dispatch(statusActions.addNotification({ title, ...outcome }));
       // QNBS-v3: notify only after a successful encrypted library export.
       if (settings.desktop?.desktopNotifications) {
         void import('../../services/desktop/desktopNotifications')
           .then(({ sendDesktopNotification }) =>
-            sendDesktopNotification(
-              t('settings.data.libraryExport.successTitle'),
-              t('settings.data.libraryExport.successBody'),
-            ),
+            sendDesktopNotification(title, outcome.description),
           )
           .catch(() => {
             // QNBS-v3 (T3): best-effort background notification — the export itself already
@@ -208,7 +203,7 @@ export const DataSection: FC = () => {
             >
               {t('settings.data.libraryExport.button')}
             </Button>
-            <LibraryRestoreDialog />
+            <LibraryRestoreDialog onRestored={() => void refreshSnapshots()} />
           </div>
           <div className="mt-6 pt-6 border-t border-[var(--sc-border-subtle)] space-y-3">
             <h3 className="font-semibold text-[var(--sc-text-primary)]">
