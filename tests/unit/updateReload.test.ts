@@ -418,6 +418,29 @@ describe('updateWhenStored (#485)', () => {
     expect(getUpdateReloadStatus()).toBe('blocked');
   });
 
+  it('stays open when what was typed meanwhile is still not stored after saving', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    flush.mockResolvedValue(undefined);
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(1_000);
+    edit('typed meanwhile');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(flush).toHaveBeenCalledWith(state);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
+  });
+
+  it('leaves the page to a factory reset that began while the new version did not start', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(1_000);
+    resetting.mockReturnValue(true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('leaves the page open when it does not start and another tab still has unstored edits', async () => {
     askTabs.mockResolvedValue(false);
     await updateWhenStored(start);
