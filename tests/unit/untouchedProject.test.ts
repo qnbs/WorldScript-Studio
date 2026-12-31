@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setupStore } from '../../app/store';
+import { type RootState, setupStore } from '../../app/store';
 import { projectActions } from '../../features/project/projectSlice';
 import type { ProjectData } from '../../features/project/projectState';
 import { isUntouchedProject } from '../../features/project/untouchedProject';
@@ -17,7 +17,7 @@ function freshProject(): ProjectData {
       chapter1Title: STARTER.chapter,
     }),
   );
-  return store.getState().project.present.data as ProjectData;
+  return (store.getState() as RootState).project.present.data;
 }
 const chapter = { id: 's1', title: STARTER.chapter, content: '' };
 
