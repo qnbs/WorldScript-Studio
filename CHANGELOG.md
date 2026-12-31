@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Objects stay in their project:** An open form for an object or a group closes when another project is opened, for example a restored backup. Before, saving it could change an entry with the same id in the new project (part of #1199).
+- **Objects stay in their project:** An open form for an object or a group closes when another project is opened, for example a restored backup. Before, saving it could change an entry with the same id in the new project (PR #1607, part of #1199).
 
 - **Restoring a backup keeps your work:** Restoring an encrypted library backup now also keeps an open project that has only an outline, notes, a mind map or a logline, as a version of the restored one. Before, only text, characters and worlds counted, and the rest was replaced without a word. Versions of other projects are no longer handed to the restored one. A research file comes back when writing its replacement breaks off, and one that cannot be read is left alone. The list of versions is up to date at once, and the desktop notification says when a backup lacks pictures (part of #1525) (PR #1605).
 
