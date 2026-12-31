@@ -60,6 +60,7 @@ const link = (fromStop: RouteStop, toStop: RouteStop, hasGapBefore = false): Rou
   fromStop,
   toStop,
   hasGapBefore,
+  passesOtherWorld: false,
   crossesAntimeridian: false,
   parts: [],
 });
