@@ -65,6 +65,8 @@ export interface RouteSegment {
   readonly fromStop: RouteStop;
   readonly toStop: RouteStop;
   readonly hasGapBefore: boolean;
+  /** A scene in another world lies between the two stops, although it has no position itself. */
+  readonly passesOtherWorld: boolean;
   readonly crossesAntimeridian: boolean;
   readonly parts: readonly PlanarSegment[];
 }
@@ -98,6 +100,8 @@ export interface AtlasProjection {
   readonly placesByKey: ReadonlyMap<string, AtlasPlace>;
   readonly routeStops: readonly RouteStop[];
   readonly routeSegments: readonly RouteSegment[];
+  /** Steps of the route that leave or enter a world, by its id. */
+  readonly worldChanges: ReadonlyMap<string, number>;
   readonly totalManuscriptScenes: number;
 }
 
@@ -301,14 +305,19 @@ function buildRouteStop(
   };
 }
 
+const isInAnotherWorld = (stop: RouteStop, previous: RouteStop | null): boolean =>
+  stop.worldId !== null && stop.worldId !== previous?.worldId;
+
 function buildRouteSegments(stops: readonly RouteStop[]): readonly RouteSegment[] {
   const segments: RouteSegment[] = [];
   let prevPlaced: RouteStop | null = null;
   let sawGapSincePrev = false;
+  let sawOtherWorld = false;
 
   for (const stop of stops) {
     if (stop.status !== 'placed' || !stop.point) {
-      if (prevPlaced !== null) sawGapSincePrev = true;
+      sawGapSincePrev = true;
+      sawOtherWorld ||= isInAnotherWorld(stop, prevPlaced);
       continue;
     }
     if (prevPlaced?.point) {
@@ -318,15 +327,29 @@ function buildRouteSegments(stops: readonly RouteStop[]): readonly RouteSegment[
         fromStop: prevPlaced,
         toStop: stop,
         hasGapBefore: sawGapSincePrev,
+        passesOtherWorld: sawOtherWorld,
         crossesAntimeridian: split.crossesAntimeridian,
         parts: split.parts,
       });
     }
     prevPlaced = stop;
     sawGapSincePrev = false;
+    sawOtherWorld = false;
   }
 
   return segments;
+}
+
+/** Every known world on the way counts, also when none of its visited places has a position. */
+function countWorldChanges(route: readonly RouteStop[]): ReadonlyMap<string, number> {
+  const visited = route.flatMap(({ worldId }) => (worldId === null ? [] : [worldId]));
+  const changes = new Map<string, number>();
+  visited.forEach((to, index) => {
+    const from = visited[index - 1] ?? to;
+    if (from === to) return;
+    for (const worldId of [from, to]) changes.set(worldId, (changes.get(worldId) ?? 0) + 1);
+  });
+  return changes;
 }
 
 function filterScenesByOrders(
@@ -397,11 +420,21 @@ function collectWorldPlaces(
   return matching.flatMap((world) => collectPlacesForWorld(world, ctx));
 }
 
+interface FilteredRoute {
+  /** The whole way of the chosen scenes and character through every world. */
+  readonly route: readonly RouteStop[];
+  /** The part of it in the chosen world. */
+  readonly routeStops: readonly RouteStop[];
+  readonly allowedOrders: ReadonlySet<number>;
+}
+
+// QNBS-v3 (#1562): the world filter only chooses what is shown. Lines are built from the whole route, otherwise leaving a world and coming back would look like one direct journey.
 function collectFilteredRouteStops(
   manuscript: readonly StorySection[],
   locationIndex: ReturnType<typeof buildSceneLocationIndex>,
   filter: AtlasFilter,
-): { readonly routeStops: readonly RouteStop[]; readonly allowedOrders: ReadonlySet<number> } {
+): FilteredRoute {
+  const route: RouteStop[] = [];
   const routeStops: RouteStop[] = [];
   const allowedOrders = new Set<number>();
 
@@ -411,19 +444,27 @@ function collectFilteredRouteStops(
     if (!section || !matchesOrderFilter(order, filter)) continue;
     if (!matchesCharacterFilter(section, filter.characterId)) continue;
     const resolution = resolveSceneLocation(locationIndex, section.sceneLocationId);
+    const stop = buildRouteStop(section, order, resolution);
+    route.push(stop);
     if (!matchesWorldFilterForStop(section, resolution, filter.worldId)) continue;
     allowedOrders.add(order);
-    routeStops.push(buildRouteStop(section, order, resolution));
+    routeStops.push(stop);
   }
 
-  return { routeStops, allowedOrders };
+  return { route, routeStops, allowedOrders };
 }
+
+export const touchesWorld = ({ fromStop, toStop }: RouteSegment, worldId: string): boolean =>
+  fromStop.worldId === worldId || toStop.worldId === worldId;
+
+export const changesWorld = ({ fromStop, toStop, passesOtherWorld }: RouteSegment): boolean =>
+  passesOtherWorld || fromStop.worldId !== toStop.worldId;
 
 export function buildAtlasProjection(input: AtlasProjectionInput): AtlasProjection {
   const { projectIdentity, worlds, manuscript, filter } = input;
   const locationIndex = buildSceneLocationIndex(worlds, projectIdentity);
   const scenesIndex = buildLocationScenesIndex(manuscript, locationIndex);
-  const { routeStops, allowedOrders } = collectFilteredRouteStops(
+  const { route, routeStops, allowedOrders } = collectFilteredRouteStops(
     manuscript,
     locationIndex,
     filter,
@@ -437,6 +478,9 @@ export function buildAtlasProjection(input: AtlasProjectionInput): AtlasProjecti
   const unplacedPlaces = allPlaces.filter((p) => p.status === 'unplaced');
   const invalidPlaces = allPlaces.filter((p) => p.status === 'invalid');
   const placesByKey = new Map<string, AtlasPlace>(allPlaces.map((p) => [p.occurrenceKey, p]));
+  const routeSegments = buildRouteSegments(route).filter(
+    (segment) => filter.worldId === 'all' || touchesWorld(segment, filter.worldId),
+  );
 
   return {
     projectIdentity,
@@ -445,7 +489,8 @@ export function buildAtlasProjection(input: AtlasProjectionInput): AtlasProjecti
     invalidPlaces,
     placesByKey,
     routeStops,
-    routeSegments: buildRouteSegments(routeStops),
+    routeSegments,
+    worldChanges: countWorldChanges(route),
     totalManuscriptScenes: manuscript.length,
   };
 }
