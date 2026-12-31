@@ -561,6 +561,30 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(toggle).toHaveAccessibleName('Filters (2)');
   });
 
+  it('follows one character, takes no scene before the first, and says when nothing is left', async () => {
+    const user = userEvent.setup();
+    renderWorldViewWithProject(
+      [makeWorld({ id: 'w-empty', name: 'Nowhere', locations: [] })],
+      [
+        makeSection({ id: 's1', title: 'With Mira', characterIds: ['c1'] }),
+        makeSection({ id: 's2', title: 'Without anybody' }),
+      ],
+    );
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    expect(within(dialog).getByText('No locations match the current filters.')).toBeVisible();
+
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    await user.click(toggle);
+    await user.type(screen.getByRole('spinbutton', { name: 'From scene' }), '0');
+    expect(toggle).toHaveAccessibleName('Filters');
+    expect(within(dialog).getByText(/Without anybody/)).toBeVisible();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Character' }), 'c1');
+    expect(toggle).toHaveAccessibleName('Filters (1)');
+    expect(within(dialog).getByText(/With Mira/)).toBeVisible();
+    expect(within(dialog).queryByText(/Without anybody/)).toBeNull();
+  });
+
   it('works cleanly when a fantasy project has zero coordinates', async () => {
     const user = userEvent.setup();
     const fantasyWorld = makeWorld({
