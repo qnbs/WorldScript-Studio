@@ -94,6 +94,7 @@ impl TrialRoot {
             _lock: Rc::new(hold(&dir.join(TRIAL_LOCK_FILE))?),
         };
         match root.form()? {
+            Form::Readable if root.only_marker_left() => {}
             Form::Readable => root.remove_unfinished(store)?,
             Form::Encrypted { folder_id } => {
                 root.own_encrypted_dir(&folder_id)?;
@@ -193,8 +194,12 @@ impl TrialRoot {
             MARKER_FILE.to_owned(),
             TRIAL_LOCK_FILE.to_owned(),
             STATE_FILE.to_owned(),
-            WRITERS_LOCK_FILE.to_owned(),
         ];
+        let lock = self.dir.join(WRITERS_LOCK_FILE);
+        if disk::exists(&lock)? {
+            disk::require_entries(&lock, &[])?;
+            allowed.push(WRITERS_LOCK_FILE.to_owned());
+        }
         allowed.extend(self.copies_there(folder_id)?);
         for name in FOLDERS {
             if fs::read(self.dir.join(name))? != MOVED_AWAY.as_bytes() {
@@ -204,12 +209,6 @@ impl TrialRoot {
         }
         disk::require_entries(&self.dir, &allowed)?;
         if fs::metadata(self.dir.join(TRIAL_LOCK_FILE))?.len() != 0 {
-            return Err(TrialError::NotTestData);
-        }
-        if fs::read_dir(self.dir.join(WRITERS_LOCK_FILE))?
-            .next()
-            .is_some()
-        {
             return Err(TrialError::NotTestData);
         }
         Ok(())
@@ -244,7 +243,6 @@ impl TrialRoot {
         Ok(disk::sync_dir(&self.dir)?)
     }
 
-    /// The encrypted copy goes last: as long as it is there, a removal knows that it was under way.
     fn clear_discarded(&self, id: &str) -> Result<(), TrialError> {
         let discarded = self.discarded_dir(id);
         for name in [DISCARDED_READABLE, DISCARDED_ENCRYPTED] {
@@ -264,8 +262,10 @@ impl TrialRoot {
         let Form::Encrypted { folder_id } = self.form()? else {
             return Ok(None);
         };
-        let gone = !disk::exists(&self.encrypted_dir(&folder_id))?;
-        if !gone || !disk::is_dir(&self.discarded_dir(&folder_id))? {
+        // Only a removal takes `writers.lock` away, and before it the encrypted copy.
+        let under_way = disk::is_dir(&self.discarded_dir(&folder_id))?
+            || !disk::exists(&self.dir.join(WRITERS_LOCK_FILE))?;
+        if disk::exists(&self.encrypted_dir(&folder_id))? || !under_way {
             return Ok(None);
         }
         if let Some(left) = self.only_discarded(&folder_id, DISCARDED_ENCRYPTED)? {
@@ -297,21 +297,35 @@ impl TrialRoot {
     }
 
     /// Hold the root lock until only the lock file and the empty directory remain. When it fails, it can
-    /// be called again after the next [`TrialRoot::open`].
+    /// be called again after the next [`TrialRoot::open`]: every step leaves what the next one needs to
+    /// know that a removal was under way.
     pub fn remove(self, store: &impl SecretStore) -> Result<(), TrialError> {
-        let id = match self.removal_under_way()? {
-            Some(id) => id,
-            None => self.check_and_discard(store)?,
-        };
-        FileKey::forget(store, &id)?;
-        self.clear_discarded(&id)?;
-        fs::remove_dir(self.dir.join(WRITERS_LOCK_FILE))?;
-        for name in FOLDERS.into_iter().chain([STATE_FILE, MARKER_FILE]) {
-            fs::remove_file(self.dir.join(name))?;
+        if !self.only_marker_left() {
+            let id = match self.removal_under_way()? {
+                Some(id) => id,
+                None => self.check_and_discard(store)?,
+            };
+            FileKey::forget(store, &id)?;
+            let lock = self.dir.join(WRITERS_LOCK_FILE);
+            if disk::exists(&lock)? {
+                fs::remove_dir(lock)?;
+                disk::sync_dir(&self.dir)?;
+            }
+            self.clear_discarded(&id)?;
+            for name in FOLDERS.into_iter().chain([STATE_FILE]) {
+                fs::remove_file(self.dir.join(name))?;
+            }
         }
         drop(self._lock);
         fs::remove_file(self.dir.join(TRIAL_LOCK_FILE))?;
+        fs::remove_file(self.dir.join(MARKER_FILE))?;
         Ok(fs::remove_dir(self.dir)?)
+    }
+
+    /// What a removal takes away last.
+    fn only_marker_left(&self) -> bool {
+        let last = [MARKER_FILE, TRIAL_LOCK_FILE].map(str::to_owned);
+        disk::require_entries(&self.dir, &last).is_ok()
     }
 
     pub(crate) fn encrypted_dir(&self, folder_id: &str) -> PathBuf {

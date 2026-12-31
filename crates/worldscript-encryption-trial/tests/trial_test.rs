@@ -904,6 +904,32 @@ mod regressions {
     }
 
     #[test]
+    fn regression_removal_goes_on_wherever_it_ended() {
+        for left in 0..=6 {
+            let (dir, store, root) = encrypted("cut-removal");
+            let copy = active_copy(&root);
+            let name = copy.file_name().expect("name").to_string_lossy();
+            let discarded = dir.0.join(name.replace("encrypted-", "discarded-"));
+            root.delete_readable_copy(&store).expect("deleted");
+            root.forget_key(&store).expect("forgotten");
+            drop(root);
+            // The steps of a removal in their order; the process ended after `left` of them.
+            fs::create_dir(&discarded).expect("discarded");
+            fs::rename(&copy, discarded.join("encrypted")).expect("moved");
+            let mut steps = vec![dir.0.join("writers.lock"), discarded];
+            steps.extend(FOLDERS.map(|folder| dir.0.join(folder)));
+            steps.push(dir.0.join("encryption-state.json"));
+            for step in steps.iter().take(left) {
+                let gone = fs::remove_file(step).or_else(|_| fs::remove_dir_all(step));
+                gone.expect("removed");
+            }
+            let root = TrialRoot::open(&dir.0, &store).expect("open");
+            root.remove(&store).expect("goes on");
+            assert!(!dir.0.exists(), "{left}");
+        }
+    }
+
+    #[test]
     fn regression_the_last_generation_is_not_used_twice() {
         let (_dir, store, root) = encrypted("generation");
         let path = active_copy(&root).join("index.wsr");
