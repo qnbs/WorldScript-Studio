@@ -21,6 +21,7 @@ import {
 import type { CharacterHeuristicLabels } from '../services/ai/heuristicFallback/generators/characterGenerator';
 import { storageService } from '../services/storageService';
 import type { Character } from '../types';
+import { useProjectBoundState } from './useProjectBoundState';
 import { useTranslation } from './useTranslation';
 
 export const useCharacterView = () => {
@@ -32,7 +33,8 @@ export const useCharacterView = () => {
   );
   const toast = useToast();
 
-  const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
+  const [selectedCharacter, setSelectedCharacter, changeSelectedCharacter] =
+    useProjectBoundState<Character>();
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [aiConcept, setAiConcept] = useState('');
@@ -53,12 +55,20 @@ export const useCharacterView = () => {
     setCharacterDeleteIdentity(character ? captureActiveProjectIdentity() : null);
   }, []);
 
+  const handleSelect = useCallback(
+    (character: Character) => {
+      setSelectedCharacter(character);
+      setIsDossierOpen(true);
+    },
+    [setSelectedCharacter],
+  );
+
   // QNBS-v3: Manual add must open the dossier immediately — dispatch-only left users on an empty grid and broke E2E + discoverability.
   const handleAddNewManually = useCallback(() => {
     const id = uuidv4();
     const name = t('characters.newCharacterName');
     dispatch(projectActions.addCharacter({ id, name }));
-    setSelectedCharacter({
+    handleSelect({
       id,
       name,
       backstory: '',
@@ -71,8 +81,7 @@ export const useCharacterView = () => {
       characterArc: '',
       relationships: '',
     });
-    setIsDossierOpen(true);
-  }, [dispatch, t]);
+  }, [dispatch, handleSelect, t]);
 
   const handleAddNewWithAI = useCallback(() => {
     setIsAiModalOpen(true);
@@ -126,20 +135,13 @@ export const useCharacterView = () => {
     setAiConcept('');
   }, [dispatch, aiConcept, language, toast, t, buildCharacterHeuristicLabels]);
 
-  const handleSelect = useCallback((character: Character) => {
-    setSelectedCharacter(character);
-    setIsDossierOpen(true);
-  }, []);
-
   const handleFieldChange = useCallback(
     (field: keyof Character, value: string) => {
-      if (selectedCharacter) {
-        const changes = { [field]: value };
-        setSelectedCharacter((c) => (c ? { ...c, ...changes } : null));
-        dispatch(projectActions.updateCharacter({ id: selectedCharacter.id, changes }));
-      }
+      const changes = { [field]: value };
+      const character = changeSelectedCharacter(changes);
+      if (character) dispatch(projectActions.updateCharacter({ id: character.id, changes }));
     },
-    [dispatch, selectedCharacter],
+    [changeSelectedCharacter, dispatch],
   );
 
   const handleRegenerateField = useCallback(
@@ -187,7 +189,7 @@ export const useCharacterView = () => {
       toast.error(errorText);
     }
     setIsGeneratingPortrait(false);
-  }, [dispatch, selectedCharacter, portraitStyle, language, t, toast]);
+  }, [dispatch, selectedCharacter, setSelectedCharacter, portraitStyle, language, t, toast]);
 
   const handleRefinePortrait = useCallback(async () => {
     if (!selectedCharacter || !refinementPrompt) return;
@@ -215,9 +217,7 @@ export const useCharacterView = () => {
   const handleDelete = useCallback(
     (id: string) => {
       const char = characters.find((c) => c.id === id);
-      if (char) {
-        setCharacterToDelete(char);
-      }
+      if (char) setCharacterToDelete(char);
     },
     [characters, setCharacterToDelete],
   );
@@ -263,6 +263,7 @@ export const useCharacterView = () => {
     t,
     projectId,
     setCharacterToDelete,
+    setSelectedCharacter,
   ]);
 
   return {
