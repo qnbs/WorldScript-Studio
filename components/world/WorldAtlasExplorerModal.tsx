@@ -16,7 +16,9 @@ import type {
 import {
   type AtlasFilter,
   type AtlasPlace,
+  type AtlasProjection,
   buildAtlasProjection,
+  changesWorld,
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
@@ -26,10 +28,16 @@ import {
   type RouteSegment,
   type RouteStop,
 } from '../../features/worldAtlas/atlasRouteModel';
+import {
+  buildWorldMap,
+  listMapWorlds,
+  type MapWorldOption,
+} from '../../features/worldAtlas/worldMap';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { Character, StorySection, World } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { AtlasPins } from './AtlasPins';
 import { LocationCoordinatesReadout } from './LocationCoordinatesReadout';
 
 export interface WorldAtlasExplorerModalProps {
@@ -194,11 +202,11 @@ const RouteLineOverlay: FC<{
 
 const AtlasZoomToolbar: FC<{
   zoom: number;
-  canZoomToSelection: boolean;
   onZoomChange: (nextZoom: number) => void;
-  onZoomToSelection: () => void;
+  /** Missing while no place on the map is chosen. */
+  onZoomToSelection: (() => void) | undefined;
   onResetViewport: () => void;
-}> = ({ zoom, canZoomToSelection, onZoomChange, onZoomToSelection, onResetViewport }) => {
+}> = ({ zoom, onZoomChange, onZoomToSelection, onResetViewport }) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -224,7 +232,7 @@ const AtlasZoomToolbar: FC<{
         size="sm"
         variant="secondary"
         className="min-h-touch"
-        disabled={!canZoomToSelection}
+        disabled={!onZoomToSelection}
         onClick={onZoomToSelection}
       >
         {t('worlds.explorer.zoomSelection')}
@@ -236,49 +244,6 @@ const AtlasZoomToolbar: FC<{
   );
 };
 
-const AtlasClusterPins: FC<{
-  clusters: readonly PlaceCluster[];
-  viewport: ViewportState;
-  selectedKey: string | null;
-  onSelectCluster: (cluster: PlaceCluster) => void;
-}> = ({ clusters, viewport, selectedKey, onSelectCluster }) => {
-  const { t } = useTranslation();
-  return (
-    <>
-      {clusters.map((cluster) => {
-        const pos = toViewportPercent(cluster.center, viewport);
-        const isSelected = cluster.places.some((p) => p.occurrenceKey === selectedKey);
-        const first = cluster.places[0];
-        const label =
-          cluster.places.length === 1 && first
-            ? `${first.location.name || t('manuscript.location.untitled')} (${first.worldName})`
-            : t('worlds.explorer.clusterLabel', { count: String(cluster.places.length) });
-        const pinText =
-          cluster.places.length > 1
-            ? String(cluster.places.length)
-            : first?.location.name.slice(0, 12) || '?';
-        return (
-          <button
-            key={cluster.id}
-            type="button"
-            aria-label={label}
-            aria-pressed={isSelected}
-            onClick={() => onSelectCluster(cluster)}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 min-h-touch min-w-touch flex items-center justify-center rounded-full px-2 text-xs font-semibold border shadow-sm ${
-              isSelected
-                ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)] text-[var(--sc-text-on-accent)] z-20'
-                : 'border-[var(--sc-border-strong)] bg-[var(--sc-surface-raised)] text-[var(--sc-text-primary)] z-10'
-            }`}
-            style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-          >
-            {pinText}
-          </button>
-        );
-      })}
-    </>
-  );
-};
-
 const FlatAtlasCanvas: FC<{
   clusters: readonly PlaceCluster[];
   segments: readonly RouteSegment[];
@@ -286,9 +251,8 @@ const FlatAtlasCanvas: FC<{
   selectedKey: string | null;
   onSelectCluster: (cluster: PlaceCluster) => void;
   onZoomChange: (nextZoom: number) => void;
-  onZoomToSelection: () => void;
+  onZoomToSelection: (() => void) | undefined;
   onResetViewport: () => void;
-  canZoomToSelection: boolean;
 }> = ({
   clusters,
   segments,
@@ -298,14 +262,12 @@ const FlatAtlasCanvas: FC<{
   onZoomChange,
   onZoomToSelection,
   onResetViewport,
-  canZoomToSelection,
 }) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <AtlasZoomToolbar
         zoom={viewport.zoom}
-        canZoomToSelection={canZoomToSelection}
         onZoomChange={onZoomChange}
         onZoomToSelection={onZoomToSelection}
         onResetViewport={onResetViewport}
@@ -331,22 +293,59 @@ const FlatAtlasCanvas: FC<{
           />
         ))}
         <RouteLineOverlay segments={segments} viewport={viewport} />
-        <AtlasClusterPins
-          clusters={clusters}
-          viewport={viewport}
+        <AtlasPins
+          pins={clusters.map((cluster) => {
+            const { x, y } = toViewportPercent(cluster.center, viewport);
+            return { cluster, leftPct: x, topPct: y };
+          })}
           selectedKey={selectedKey}
           onSelectCluster={onSelectCluster}
         />
       </section>
-      <div className="rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-2 text-xs text-[var(--sc-text-secondary)] space-y-1">
-        <p className="font-semibold text-[var(--sc-text-primary)]">
-          {t('worlds.explorer.legendHeading')}
-        </p>
-        <p>{t('worlds.explorer.legendDirect')}</p>
-        <p>{t('worlds.explorer.legendGap')}</p>
-        <p>{t('worlds.explorer.legendCluster')}</p>
-      </div>
     </div>
+  );
+};
+
+const MapLegend: FC<{ worldChanges: number }> = ({ worldChanges }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-2 text-xs text-[var(--sc-text-secondary)] space-y-1">
+      <p className="font-semibold text-[var(--sc-text-primary)]">
+        {t('worlds.explorer.legendHeading')}
+      </p>
+      <p>{t('worlds.explorer.legendDirect')}</p>
+      <p>{t('worlds.explorer.legendGap')}</p>
+      <p>{t('worlds.explorer.legendCluster')}</p>
+      {worldChanges > 0 && (
+        <p>{t('worlds.explorer.legendWorldChange', { count: String(worldChanges) })}</p>
+      )}
+    </div>
+  );
+};
+
+const MapWorldPicker: FC<{
+  options: readonly MapWorldOption[];
+  worldId: string;
+  onChange: (worldId: string) => void;
+}> = ({ options, worldId, onChange }) => {
+  const { t } = useTranslation();
+  if (options.length < 2) return null;
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-xs text-[var(--sc-text-secondary)]">
+      <span>{t('worlds.explorer.mapWorld')}</span>
+      <select
+        aria-label={t('worlds.explorer.mapWorld')}
+        value={worldId}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-touch min-w-0 rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] px-2 text-sm text-[var(--sc-text-primary)]"
+      >
+        {options.map(({ id, name }) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 };
 
@@ -397,6 +396,27 @@ const PlaceGroupList: FC<{
   );
 };
 
+/** How the route reached this stop, in words: the same facts the lines of the map show. */
+const IncomingStepNotes: FC<{ step: RouteSegment }> = ({ step }) => {
+  const { t } = useTranslation();
+  const isFromOtherWorld = changesWorld(step);
+  return (
+    <>
+      {step.hasGapBefore && (
+        <span className="text-[var(--sc-warning-fg)]">· {t('worlds.explorer.gapBadge')}</span>
+      )}
+      {isFromOtherWorld && (
+        <span className="text-[var(--sc-text-muted)]">
+          · {t('worlds.explorer.otherWorldBadge')}
+        </span>
+      )}
+      {!isFromOtherWorld && step.crossesAntimeridian && (
+        <span className="text-[var(--sc-text-muted)]">· {t('worlds.explorer.dateLineBadge')}</span>
+      )}
+    </>
+  );
+};
+
 const RouteStopLocationBadges: FC<{
   stop: RouteStop;
   incoming: RouteSegment | undefined;
@@ -417,12 +437,7 @@ const RouteStopLocationBadges: FC<{
         </button>
       )}
       {badge && <span className="text-[var(--sc-warning-fg)]">{badge}</span>}
-      {incoming?.hasGapBefore && (
-        <span className="text-[var(--sc-warning-fg)]">· {t('worlds.explorer.gapBadge')}</span>
-      )}
-      {incoming?.crossesAntimeridian && (
-        <span className="text-[var(--sc-text-muted)]">· {t('worlds.explorer.dateLineBadge')}</span>
-      )}
+      {incoming && <IncomingStepNotes step={incoming} />}
     </div>
   );
 };
@@ -695,6 +710,34 @@ function resolveSelectedPlaces(
   return single ? [single] : [];
 }
 
+interface MapSection {
+  readonly worldId: string | null;
+  readonly viewport: ViewportState;
+}
+
+/**
+ * The world on the map and the visible section. The section is kept with its world: it means nothing
+ * in another one, so that one starts with the whole map, also when a filter switches the world.
+ */
+function useMapView(projection: AtlasProjection) {
+  const [chosenWorldId, showWorld] = useState<string | null>(null);
+  const [section, setSection] = useState<MapSection | null>(null);
+  const worldMap = useMemo(
+    () => buildWorldMap(projection, chosenWorldId),
+    [projection, chosenWorldId],
+  );
+  const worldId = worldMap?.worldId ?? null;
+  // Dropped, not only ignored: coming back to the first world starts with the whole map too.
+  if (section && section.worldId !== worldId) setSection(null);
+  const viewport = section?.worldId === worldId ? section.viewport : DEFAULT_VIEWPORT;
+  const clusters = useMemo(
+    () => clusterPlacedLocations(worldMap?.places ?? [], viewport.zoom),
+    [worldMap, viewport.zoom],
+  );
+  const setViewport = (next: ViewportState) => setSection({ worldId, viewport: next });
+  return { worldMap, clusters, viewport, setViewport, showWorld, setSection };
+}
+
 function useExplorerSession() {
   const worlds = useAppSelector(selectAllWorlds);
   const characters = useAppSelector(selectAllCharacters);
@@ -708,28 +751,27 @@ function useExplorerSession() {
   const [scopedIdentity, setScopedIdentity] = useState<string | null>(projectIdentity);
   const [filter, setFilter] = useState<AtlasFilter>(DEFAULT_ATLAS_FILTER);
   const [mode, setMode] = useState<ExplorerMode>('list');
-  const [viewport, setViewport] = useState<ViewportState>(DEFAULT_VIEWPORT);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [activeClusterIds, setActiveClusterIds] = useState<readonly string[]>([]);
+
+  const projection = useMemo(
+    () => buildAtlasProjection({ projectIdentity, worlds, manuscript, filter }),
+    [projectIdentity, worlds, manuscript, filter],
+  );
+  const { setSection, ...mapView } = useMapView(projection);
+  const { showWorld } = mapView;
 
   // QNBS-v3 (#1562): reset ephemeral selection/viewport on project identity change so reused IDs never leak state.
   useEffect(() => {
     if (scopedIdentity === projectIdentity) return;
     setScopedIdentity(projectIdentity);
     setFilter(DEFAULT_ATLAS_FILTER);
-    setViewport(DEFAULT_VIEWPORT);
+    setSection(null);
     setSelectedKey(null);
     setActiveClusterIds([]);
-  }, [projectIdentity, scopedIdentity]);
+    showWorld(null);
+  }, [projectIdentity, scopedIdentity, setSection, showWorld]);
 
-  const projection = useMemo(
-    () => buildAtlasProjection({ projectIdentity, worlds, manuscript, filter }),
-    [projectIdentity, worlds, manuscript, filter],
-  );
-  const clusters = useMemo(
-    () => clusterPlacedLocations(projection.placedPlaces, viewport.zoom),
-    [projection.placedPlaces, viewport.zoom],
-  );
   const selectedPlaces = useMemo(
     () => resolveSelectedPlaces(activeClusterIds, selectedKey, projection.placesByKey),
     [activeClusterIds, projection.placesByKey, selectedKey],
@@ -742,16 +784,19 @@ function useExplorerSession() {
     setFilter,
     mode,
     setMode,
-    viewport,
-    setViewport,
+    ...mapView,
     selectedKey,
     setSelectedKey,
     setActiveClusterIds,
     projection,
-    clusters,
     selectedPlaces,
   };
 }
+
+const MODES: ReadonlyArray<{ readonly id: ExplorerMode; readonly key: string }> = [
+  { id: 'list', key: 'worlds.explorer.modeList' },
+  { id: 'atlas', key: 'worlds.explorer.modeAtlas' },
+];
 
 const ExplorerModeBar: FC<{
   mode: ExplorerMode;
@@ -760,54 +805,77 @@ const ExplorerModeBar: FC<{
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        size="sm"
-        variant={mode === 'list' ? 'primary' : 'secondary'}
-        aria-pressed={mode === 'list'}
-        className="min-h-touch"
-        onClick={() => onModeChange('list')}
-      >
-        {t('worlds.explorer.modeList')}
-      </Button>
-      <Button
-        size="sm"
-        variant={mode === 'atlas' ? 'primary' : 'secondary'}
-        aria-pressed={mode === 'atlas'}
-        className="min-h-touch"
-        onClick={() => onModeChange('atlas')}
-      >
-        {t('worlds.explorer.modeAtlas')}
-      </Button>
+      {MODES.map(({ id, key }) => (
+        <Button
+          key={id}
+          size="sm"
+          variant={mode === id ? 'primary' : 'secondary'}
+          aria-pressed={mode === id}
+          className="min-h-touch"
+          onClick={() => onModeChange(id)}
+        >
+          {t(key)}
+        </Button>
+      ))}
     </div>
   );
 };
 
-const ExplorerLocationsColumn: FC<{
-  mode: ExplorerMode;
-  projection: ReturnType<typeof buildAtlasProjection>;
-  clusters: readonly PlaceCluster[];
-  viewport: ViewportState;
-  selectedKey: string | null;
-  canZoomToSelection: boolean;
-  onSelectPlace: (occurrenceKey: string) => void;
-  onSelectCluster: (cluster: PlaceCluster) => void;
-  onZoomChange: (zoom: number) => void;
-  onZoomToSelection: () => void;
-  onResetViewport: () => void;
-}> = ({
-  mode,
-  projection,
-  clusters,
-  viewport,
-  selectedKey,
-  canZoomToSelection,
+type ExplorerSession = ReturnType<typeof useExplorerSession>;
+
+interface ExplorerSelection {
+  readonly onSelectPlace: (occurrenceKey: string) => void;
+  readonly onSelectCluster: (cluster: PlaceCluster) => void;
+}
+
+/** The flat map, always of one world. Without a placed place there is nothing to draw. */
+const ExplorerMap: FC<
+  { session: ExplorerSession } & Pick<ExplorerSelection, 'onSelectCluster'>
+> = ({ session, onSelectCluster }) => {
+  const { t } = useTranslation();
+  const { mode, projection, worldMap, selectedKey, viewport, setViewport } = session;
+  if (mode === 'list') return null;
+  if (!worldMap) {
+    return (
+      <p className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-3 text-sm text-[var(--sc-text-secondary)]">
+        {t('worlds.explorer.noPlacedLocations')}
+      </p>
+    );
+  }
+  const selectedPoint = worldMap.places.find((p) => p.occurrenceKey === selectedKey)?.point;
+  return (
+    <div className="space-y-2">
+      <MapWorldPicker
+        options={listMapWorlds(projection)}
+        worldId={worldMap.worldId}
+        onChange={session.showWorld}
+      />
+      <FlatAtlasCanvas
+        clusters={session.clusters}
+        segments={worldMap.segments}
+        viewport={viewport}
+        selectedKey={selectedKey}
+        onSelectCluster={onSelectCluster}
+        onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
+        onZoomToSelection={
+          selectedPoint
+            ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
+            : undefined
+        }
+        onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
+      />
+      <MapLegend worldChanges={worldMap.worldChanges} />
+    </div>
+  );
+};
+
+const ExplorerLocationsColumn: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
+  session,
   onSelectPlace,
   onSelectCluster,
-  onZoomChange,
-  onZoomToSelection,
-  onResetViewport,
 }) => {
   const { t } = useTranslation();
+  const { projection, selectedKey } = session;
   const totalLocations =
     projection.placedPlaces.length +
     projection.unplacedPlaces.length +
@@ -815,24 +883,7 @@ const ExplorerLocationsColumn: FC<{
 
   return (
     <div className="lg:col-span-3 space-y-4">
-      {mode === 'atlas' &&
-        (projection.placedPlaces.length > 0 ? (
-          <FlatAtlasCanvas
-            clusters={clusters}
-            segments={projection.routeSegments}
-            viewport={viewport}
-            selectedKey={selectedKey}
-            onSelectCluster={onSelectCluster}
-            onZoomChange={onZoomChange}
-            onZoomToSelection={onZoomToSelection}
-            onResetViewport={onResetViewport}
-            canZoomToSelection={canZoomToSelection}
-          />
-        ) : (
-          <p className="rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] p-3 text-sm text-[var(--sc-text-secondary)]">
-            {t('worlds.explorer.noPlacedLocations')}
-          </p>
-        ))}
+      <ExplorerMap session={session} onSelectCluster={onSelectCluster} />
       {totalLocations === 0 ? (
         <p className="text-sm text-[var(--sc-text-muted)]">{t('worlds.explorer.noLocations')}</p>
       ) : (
@@ -872,7 +923,6 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
   const { t } = useTranslation();
   const { canOpenScene, handleOpenScene, openingSceneId, setIsAtlasOpen } = useWorldViewContext();
   const session = useExplorerSession();
-  const primarySelected = session.selectedPlaces[0];
   const canJump = canOpenScene && !openingSceneId;
 
   const onCloseModal = () => {
@@ -882,6 +932,9 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
   const onSelectPlace = (occurrenceKey: string) => {
     session.setSelectedKey(occurrenceKey);
     session.setActiveClusterIds([occurrenceKey]);
+    // The maps follow a placed place into its world; an unplaced one leaves them where they are.
+    const place = session.projection.placesByKey.get(occurrenceKey);
+    if (place?.point) session.showWorld(place.worldId);
   };
   const onSelectCluster = (cluster: PlaceCluster) => {
     const keys = cluster.places.map((p) => p.occurrenceKey);
@@ -893,14 +946,6 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
       if (jumped) onClose();
     });
   };
-  const onZoomToSelection = () => {
-    if (!primarySelected?.point) return;
-    session.setViewport({
-      zoom: Math.max(4, session.viewport.zoom),
-      center: primarySelected.point,
-    });
-  };
-
   return (
     <Modal isOpen={isOpen} onClose={onCloseModal} title={t('worlds.explorer.title')} size="xl">
       <div className="space-y-4">
@@ -915,17 +960,9 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
         <ExplorerModeBar mode={session.mode} onModeChange={session.setMode} />
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           <ExplorerLocationsColumn
-            mode={session.mode}
-            projection={session.projection}
-            clusters={session.clusters}
-            viewport={session.viewport}
-            selectedKey={session.selectedKey}
-            canZoomToSelection={Boolean(primarySelected?.point)}
+            session={session}
             onSelectPlace={onSelectPlace}
             onSelectCluster={onSelectCluster}
-            onZoomChange={(zoom) => session.setViewport((prev) => ({ ...prev, zoom }))}
-            onZoomToSelection={onZoomToSelection}
-            onResetViewport={() => session.setViewport(DEFAULT_VIEWPORT)}
           />
           <div className="lg:col-span-2 space-y-4">
             <SelectedPlaceDetails

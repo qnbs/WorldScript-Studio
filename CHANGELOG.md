@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **App update:** "Update now" no longer does nothing in rare cases. When the browser misses the request to start the new version, the app asks again for a few seconds (part of #478).
 
+- **One world at a time on the atlas map:** Places of different worlds no longer share one map, one marker or a line between them. A picker switches between worlds with placed places, choosing a place opens the map of its world, and the legend says how many steps of the route lead into another world. A filter for one world no longer turns a detour through another world into a direct journey (part of #1562) (PR #1599).
+
 - **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was. The scene board has calm lanes with one green edge that gets stronger from act to act. Buttons on the accent color are readable at night, and the AI Writing Studio shows the symbol beside the name of the chosen tool (part of #1583) (PR #1602).
 
 - **Dependency security update (`ws`, `js-yaml`, `glob`):** Raised the overrides to `ws` 8.23.2, `js-yaml` 4.3.3 and `glob` 15.0.5, the first versions without `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-2xrw-5p2q-h55j` and `GHSA-ph72-6qx5-m2gq`. `ws` belongs to a library for Gemini, the other two only to development and build tools (PR #1601).
