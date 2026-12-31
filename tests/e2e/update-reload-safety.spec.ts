@@ -245,9 +245,11 @@ test.describe('App update that nobody has applied yet', () => {
     await expect(updateNow).toBeVisible({ timeout: 15_000 });
     expect(await staticCaches(page)).toEqual(expect.arrayContaining(before));
 
+    const clicked = Date.now();
     const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
     await updateNow.click();
     await reloaded;
+    console.log(`PROBE took=${Date.now() - clicked}`);
     await waitForSpaReady(page);
     expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
     await expect(updateNow).toHaveCount(0);
