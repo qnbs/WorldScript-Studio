@@ -22,8 +22,16 @@ function useEditForm<T>() {
     openNew: useCallback(() => setForm({ editing: null }), [setForm]),
     openFor: useCallback((editing: T) => setForm({ editing }), [setForm]),
     close: useCallback(() => setForm(null), [setForm]),
-    /** The form as it may still be saved; null when its project is gone. */
-    ownForm: useCallback(() => changeForm({}), [changeForm]),
+    /** Hands over what the form changes and closes it. Does nothing when its project is gone. */
+    save: useCallback(
+      (write: (editing: T | null) => void) => {
+        const own = changeForm({});
+        if (!own) return;
+        write(own.editing);
+        setForm(null);
+      },
+      [changeForm, setForm],
+    ),
   };
 }
 
@@ -37,11 +45,11 @@ export function useObjectsView(): ObjectsViewContextType {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string | null>(null);
   const {
-    ownForm: ownObjectForm,
+    save: saveObjectForm,
     close: closeObjectForm,
     ...objectForm
   } = useEditForm<StoryObject>();
-  const { ownForm: ownGroupForm, close: closeGroupForm, ...groupForm } = useEditForm<ObjectGroup>();
+  const { save: saveGroupForm, close: closeGroupForm, ...groupForm } = useEditForm<ObjectGroup>();
 
   const filteredObjects = useMemo(() => {
     let list = objects;
@@ -70,29 +78,28 @@ export function useObjectsView(): ObjectsViewContextType {
       significance: string;
       notes: string;
     }) => {
-      const form = ownObjectForm();
-      if (!form) return;
-      const now = new Date().toISOString();
-      if (form.editing) {
-        dispatch(
-          projectActions.updateStoryObject({
-            id: form.editing.id,
-            changes: { ...data, updatedAt: now },
-          }),
-        );
-      } else {
-        const newObj: StoryObject = {
-          id: uuidv4(),
-          groupIds: [],
-          createdAt: now,
-          updatedAt: now,
-          ...data,
-        };
-        dispatch(projectActions.addStoryObject(newObj));
-      }
-      closeObjectForm();
+      saveObjectForm((editing) => {
+        const now = new Date().toISOString();
+        if (editing) {
+          dispatch(
+            projectActions.updateStoryObject({
+              id: editing.id,
+              changes: { ...data, updatedAt: now },
+            }),
+          );
+        } else {
+          const newObj: StoryObject = {
+            id: uuidv4(),
+            groupIds: [],
+            createdAt: now,
+            updatedAt: now,
+            ...data,
+          };
+          dispatch(projectActions.addStoryObject(newObj));
+        }
+      });
     },
-    [dispatch, ownObjectForm, closeObjectForm],
+    [dispatch, saveObjectForm],
   );
 
   const handleDeleteObject = useCallback(
@@ -104,29 +111,28 @@ export function useObjectsView(): ObjectsViewContextType {
 
   const handleSaveGroup = useCallback(
     (data: { name: string; description: string; color: string }) => {
-      const form = ownGroupForm();
-      if (!form) return;
-      const now = new Date().toISOString();
-      if (form.editing) {
-        dispatch(
-          projectActions.updateObjectGroup({
-            id: form.editing.id,
-            changes: { ...data, updatedAt: now },
-          }),
-        );
-      } else {
-        const newGroup: ObjectGroup = {
-          id: uuidv4(),
-          objectIds: [],
-          createdAt: now,
-          updatedAt: now,
-          ...data,
-        };
-        dispatch(projectActions.addObjectGroup(newGroup));
-      }
-      closeGroupForm();
+      saveGroupForm((editing) => {
+        const now = new Date().toISOString();
+        if (editing) {
+          dispatch(
+            projectActions.updateObjectGroup({
+              id: editing.id,
+              changes: { ...data, updatedAt: now },
+            }),
+          );
+        } else {
+          const newGroup: ObjectGroup = {
+            id: uuidv4(),
+            objectIds: [],
+            createdAt: now,
+            updatedAt: now,
+            ...data,
+          };
+          dispatch(projectActions.addObjectGroup(newGroup));
+        }
+      });
     },
-    [dispatch, ownGroupForm, closeGroupForm],
+    [dispatch, saveGroupForm],
   );
 
   const handleDeleteGroup = useCallback(
