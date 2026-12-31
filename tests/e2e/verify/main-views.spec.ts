@@ -5,6 +5,8 @@ test('start a project, write a sentence and open the main views', async ({ page,
   await walk.startBlankProject(page);
   await walk.open(page, 'sidebar.dashboard');
   await walk.look(page, '1-dashboard');
+  await page.getByText(walk.t('dashboard.stats.outlineSections')).first().scrollIntoViewIfNeeded();
+  await walk.look(page, '1-cards');
 
   await walk.open(page, 'sidebar.manuscript');
   const editor = page.getByTestId('manuscript-editor-textarea').first();
