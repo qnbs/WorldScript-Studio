@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Objects stay in their project:** An open form for an object or a group closes when another project is opened, for example a restored backup. Before, saving it could change an entry with the same id in the new project (PR #1607, part of #1199).
+
 - **Count cards and small labels:** On the start page the symbol of a count card no longer covers its label. The small labels of objects and groups are readable in every theme, also with a pale color, and the character graph no longer falls back to violet. A long project title is no longer cut off on a phone (PR #1606, part of #1583).
 
 - **App update:** "Update now" no longer does nothing in rare cases. When the browser keeps the old version running, the app stores your text and loads the page once more after five seconds, which starts the new version (part of #478) (PR #1604).

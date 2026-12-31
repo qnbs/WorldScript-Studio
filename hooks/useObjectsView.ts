@@ -5,7 +5,35 @@ import type { ObjectsViewContextType } from '../contexts/ObjectsViewContext';
 import { selectObjectGroups, selectStoryObjects } from '../features/project/projectSelectors';
 import { projectActions } from '../features/project/projectSlice';
 import type { ObjectGroup, StoryObject, StoryObjectType } from '../types';
+import { useProjectBoundState } from './useProjectBoundState';
 import { useTranslation } from './useTranslation';
+
+/** An open form, and what it changes; null for something new. */
+interface OpenForm<T> {
+  readonly editing: T | null;
+}
+
+// QNBS-v3: the form closes when another project takes the place of the one it was opened in; ids can be equal in both.
+function useEditForm<T>() {
+  const [form, setForm, changeForm] = useProjectBoundState<OpenForm<T>>();
+  return {
+    isOpen: form !== null,
+    editing: form?.editing ?? null,
+    openNew: useCallback(() => setForm({ editing: null }), [setForm]),
+    openFor: useCallback((editing: T) => setForm({ editing }), [setForm]),
+    close: useCallback(() => setForm(null), [setForm]),
+    /** Hands over what the form changes and closes it. Does nothing when its project is gone. */
+    save: useCallback(
+      (write: (editing: T | null) => void) => {
+        const own = changeForm({});
+        if (!own) return;
+        write(own.editing);
+        setForm(null);
+      },
+      [changeForm, setForm],
+    ),
+  };
+}
 
 export function useObjectsView(): ObjectsViewContextType {
   const { t } = useTranslation();
@@ -16,10 +44,12 @@ export function useObjectsView(): ObjectsViewContextType {
   const [activeTab, setActiveTab] = useState<'objects' | 'groups'>('objects');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string | null>(null);
-  const [editingObject, setEditingObject] = useState<StoryObject | null>(null);
-  const [editingGroup, setEditingGroup] = useState<ObjectGroup | null>(null);
-  const [isObjectFormOpen, setIsObjectFormOpen] = useState(false);
-  const [isGroupFormOpen, setIsGroupFormOpen] = useState(false);
+  const {
+    save: saveObjectForm,
+    close: closeObjectForm,
+    ...objectForm
+  } = useEditForm<StoryObject>();
+  const { save: saveGroupForm, close: closeGroupForm, ...groupForm } = useEditForm<ObjectGroup>();
 
   const filteredObjects = useMemo(() => {
     let list = objects;
@@ -40,16 +70,6 @@ export function useObjectsView(): ObjectsViewContextType {
     return list;
   }, [objects, searchQuery, selectedGroupFilter]);
 
-  const handleAddObject = useCallback(() => {
-    setEditingObject(null);
-    setIsObjectFormOpen(true);
-  }, []);
-
-  const handleEditObject = useCallback((obj: StoryObject) => {
-    setEditingObject(obj);
-    setIsObjectFormOpen(true);
-  }, []);
-
   const handleSaveObject = useCallback(
     (data: {
       name: string;
@@ -58,28 +78,28 @@ export function useObjectsView(): ObjectsViewContextType {
       significance: string;
       notes: string;
     }) => {
-      const now = new Date().toISOString();
-      if (editingObject) {
-        dispatch(
-          projectActions.updateStoryObject({
-            id: editingObject.id,
-            changes: { ...data, updatedAt: now },
-          }),
-        );
-      } else {
-        const newObj: StoryObject = {
-          id: uuidv4(),
-          groupIds: [],
-          createdAt: now,
-          updatedAt: now,
-          ...data,
-        };
-        dispatch(projectActions.addStoryObject(newObj));
-      }
-      setIsObjectFormOpen(false);
-      setEditingObject(null);
+      saveObjectForm((editing) => {
+        const now = new Date().toISOString();
+        if (editing) {
+          dispatch(
+            projectActions.updateStoryObject({
+              id: editing.id,
+              changes: { ...data, updatedAt: now },
+            }),
+          );
+        } else {
+          const newObj: StoryObject = {
+            id: uuidv4(),
+            groupIds: [],
+            createdAt: now,
+            updatedAt: now,
+            ...data,
+          };
+          dispatch(projectActions.addStoryObject(newObj));
+        }
+      });
     },
-    [dispatch, editingObject],
+    [dispatch, saveObjectForm],
   );
 
   const handleDeleteObject = useCallback(
@@ -89,40 +109,30 @@ export function useObjectsView(): ObjectsViewContextType {
     [dispatch],
   );
 
-  const handleAddGroup = useCallback(() => {
-    setEditingGroup(null);
-    setIsGroupFormOpen(true);
-  }, []);
-
-  const handleEditGroup = useCallback((group: ObjectGroup) => {
-    setEditingGroup(group);
-    setIsGroupFormOpen(true);
-  }, []);
-
   const handleSaveGroup = useCallback(
     (data: { name: string; description: string; color: string }) => {
-      const now = new Date().toISOString();
-      if (editingGroup) {
-        dispatch(
-          projectActions.updateObjectGroup({
-            id: editingGroup.id,
-            changes: { ...data, updatedAt: now },
-          }),
-        );
-      } else {
-        const newGroup: ObjectGroup = {
-          id: uuidv4(),
-          objectIds: [],
-          createdAt: now,
-          updatedAt: now,
-          ...data,
-        };
-        dispatch(projectActions.addObjectGroup(newGroup));
-      }
-      setIsGroupFormOpen(false);
-      setEditingGroup(null);
+      saveGroupForm((editing) => {
+        const now = new Date().toISOString();
+        if (editing) {
+          dispatch(
+            projectActions.updateObjectGroup({
+              id: editing.id,
+              changes: { ...data, updatedAt: now },
+            }),
+          );
+        } else {
+          const newGroup: ObjectGroup = {
+            id: uuidv4(),
+            objectIds: [],
+            createdAt: now,
+            updatedAt: now,
+            ...data,
+          };
+          dispatch(projectActions.addObjectGroup(newGroup));
+        }
+      });
     },
-    [dispatch, editingGroup],
+    [dispatch, saveGroupForm],
   );
 
   const handleDeleteGroup = useCallback(
@@ -148,11 +158,9 @@ export function useObjectsView(): ObjectsViewContextType {
   );
 
   const handleCancelForm = useCallback(() => {
-    setIsObjectFormOpen(false);
-    setIsGroupFormOpen(false);
-    setEditingObject(null);
-    setEditingGroup(null);
-  }, []);
+    closeObjectForm();
+    closeGroupForm();
+  }, [closeObjectForm, closeGroupForm]);
 
   return {
     t,
@@ -165,16 +173,16 @@ export function useObjectsView(): ObjectsViewContextType {
     selectedGroupFilter,
     setSelectedGroupFilter,
     filteredObjects,
-    editingObject,
-    editingGroup,
-    isObjectFormOpen,
-    isGroupFormOpen,
-    handleAddObject,
-    handleEditObject,
+    editingObject: objectForm.editing,
+    editingGroup: groupForm.editing,
+    isObjectFormOpen: objectForm.isOpen,
+    isGroupFormOpen: groupForm.isOpen,
+    handleAddObject: objectForm.openNew,
+    handleEditObject: objectForm.openFor,
     handleSaveObject,
     handleDeleteObject,
-    handleAddGroup,
-    handleEditGroup,
+    handleAddGroup: groupForm.openNew,
+    handleEditGroup: groupForm.openFor,
     handleSaveGroup,
     handleDeleteGroup,
     handleAssignToGroup,
