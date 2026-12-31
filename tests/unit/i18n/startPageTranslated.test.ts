@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 const LOCALES = join(__dirname, '../../../locales');
 const FILES = ['dashboard.json', 'common.json', 'characters.json', 'worlds.json'];
-const FIRST_SEEN = /^(dashboard|roster|(characters|worlds)\.(stats|search|heuristic))/;
+const FIRST_SEEN =
+  /^(dashboard|roster|characters\.(stats|search)|worlds\.(stats|search|heuristic))/;
 /** One word can be the same in two languages ("Final", "Total"); a phrase is not. */
 const ENGLISH_PHRASE = /[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}/;
 
