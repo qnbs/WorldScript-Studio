@@ -48,7 +48,7 @@ export const DashboardHeader: FC = () => {
           <p className="text-xs font-bold uppercase tracking-widest text-[var(--sc-accent)]">
             {t(greetingKey)}
           </p>
-          <h1 className="mt-2 truncate text-3xl font-black tracking-tight text-[var(--sc-text-primary)] sm:text-4xl">
+          <h1 className="mt-2 line-clamp-3 break-words text-3xl font-black tracking-tight text-[var(--sc-text-primary)] sm:text-4xl">
             {project.title || t('dashboard.details.projectTitlePlaceholder')}
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--sc-text-secondary)] line-clamp-2">
@@ -113,11 +113,11 @@ export const DashboardHeader: FC = () => {
             {t('dashboard.continueWriting.button')}
           </Button>
           {continueSection ? (
-            <p className="max-w-[16rem] truncate text-right text-xs text-[var(--sc-text-muted)]">
+            <p className="truncate text-center text-xs sm:max-w-[16rem] sm:text-end text-[var(--sc-text-muted)]">
               {t('dashboard.header.lastEdited', { title: continueSection.title })}
             </p>
           ) : (
-            <p className="max-w-[16rem] text-right text-xs text-[var(--sc-text-muted)]">
+            <p className="text-center text-xs sm:max-w-[16rem] sm:text-end text-[var(--sc-text-muted)]">
               {t('dashboard.continueWriting.empty')}
             </p>
           )}
