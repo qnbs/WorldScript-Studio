@@ -40,23 +40,23 @@ export const I18N_BOOTSTRAP: Record<Language, Record<string, string>> = {
   },
   // QNBS-v3: Phase 3 Beta — ja/zh/pt/el cold-start values (English placeholders until native review)
   ja: {
-    'initialProject.title': 'タイトルなしの物語',
-    'initialProject.logline': '千里の道も一歩から...',
+    'initialProject.title': '私の題名のない物語',
+    'initialProject.logline': '千里の道も一歩から始まる…',
     'initialProject.chapter1': '第1章',
   },
   zh: {
-    'initialProject.title': '无标题故事',
-    'initialProject.logline': '千里之行，始于足下...',
-    'initialProject.chapter1': '第1章',
+    'initialProject.title': '我的无题故事',
+    'initialProject.logline': '千里之行，始于足下……',
+    'initialProject.chapter1': '第一章',
   },
   pt: {
-    'initialProject.title': 'Minha História Sem Título',
+    'initialProject.title': 'Minha história sem título',
     'initialProject.logline': 'Uma jornada de mil milhas começa com um único passo...',
     'initialProject.chapter1': 'Capítulo 1',
   },
   el: {
-    'initialProject.title': 'Η αφήγησή μου χωρίς τίτλο',
-    'initialProject.logline': 'Το ταξίδι αυτό εκατομμύριο μιλία ξεκινάει από ένα βήμα...',
+    'initialProject.title': 'Η ιστορία μου χωρίς τίτλο',
+    'initialProject.logline': 'Ένα ταξίδι χιλίων μιλίων ξεκινά με ένα μόνο βήμα...',
     'initialProject.chapter1': 'Κεφάλαιο 1',
   },
   // QNBS-v3: Phase X Beta — fi/sv/hu/is/eu/fa cold-start values (native, no English flash on first paint).
@@ -93,14 +93,14 @@ export const I18N_BOOTSTRAP: Record<Language, Record<string, string>> = {
   // QNBS-v3: Tier-1 expansion (2026) — Russian cold-start fallbacks.
   ru: {
     'initialProject.title': 'Моя история без названия',
-    'initialProject.logline': 'Путешествие в тысячу ли начинается с одного шага...',
+    'initialProject.logline': 'Путешествие в тысячу миль начинается с одного шага...',
     'initialProject.chapter1': 'Глава 1',
   },
   // QNBS-v3: Tier-1 expansion (2026) — Korean cold-start fallbacks.
   ko: {
-    'initialProject.title': '제목 없는 이야기',
-    'initialProject.logline': '천 리 길도 한 걸음부터 시작됩니다...',
-    'initialProject.chapter1': '1장',
+    'initialProject.title': '나의 제목없는 이야기',
+    'initialProject.logline': '천리길도 한걸음부터 시작된다...',
+    'initialProject.chapter1': '제1장',
   },
   // QNBS-v3: Vietnamese cold-start fallbacks (Beta, staged delivery #1370).
   vi: {
@@ -118,6 +118,11 @@ const KNOWN_PERSISTED_KEYS = new Set([
 
 export function bootstrapTranslation(lang: Language, key: string): string | undefined {
   return I18N_BOOTSTRAP[lang]?.[key] ?? I18N_BOOTSTRAP.en[key];
+}
+
+/** One text as a project may already carry it, whatever language the app had back then. */
+export function bootstrapTextsInEveryLanguage(key: string): string[] {
+  return Object.values(I18N_BOOTSTRAP).flatMap((texts) => texts[key] ?? []);
 }
 
 /** True when value equals a known i18n key that was persisted before bundles loaded. */
