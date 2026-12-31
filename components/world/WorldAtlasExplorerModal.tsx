@@ -22,6 +22,7 @@ import {
   clusterPlacedLocations,
   computePlanarLineGeometry,
   DEFAULT_ATLAS_FILTER,
+  edgeAnchorPct,
   type GeoPoint,
   type PlaceCluster,
   projectEquirectangular,
@@ -187,7 +188,7 @@ const FlatAtlasCanvas: FC<{
     <div className="space-y-2">
       <section
         aria-label={t('worlds.explorer.atlasRegion')}
-        className="relative aspect-[2/1] w-full overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
+        className="relative mx-auto aspect-[2/1] w-full max-w-[max(22rem,200dvh-30rem)] overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
       >
         {GRID_LNG.map((lng) => (
           <span
@@ -209,7 +210,8 @@ const FlatAtlasCanvas: FC<{
         <AtlasPins
           pins={clusters.map((cluster) => {
             const { x, y } = toViewportPercent(cluster.center, viewport);
-            return { cluster, leftPct: x, topPct: y };
+            const anchor = { x: edgeAnchorPct(x), y: edgeAnchorPct(y) };
+            return { cluster, leftPct: x, topPct: y, anchor };
           })}
           selectedKey={selectedKey}
           onSelectCluster={onSelectCluster}
@@ -787,35 +789,30 @@ const ExplorerMap: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
     );
   }
   const selectedPoint = worldMap.places.find((p) => p.occurrenceKey === selectedKey)?.point;
-  return (
-    <div className="space-y-2">
-      {mode === 'globe' ? (
-        <AtlasGlobe
-          map={worldMap}
-          stops={projection.routeStops}
-          selectedKey={selectedKey}
-          onSelectPlace={onSelectPlace}
-          onSelectCluster={onSelectCluster}
-          onShowList={() => session.setMode('list')}
-        />
-      ) : (
-        <FlatAtlasCanvas
-          clusters={session.clusters}
-          segments={worldMap.segments}
-          viewport={viewport}
-          selectedKey={selectedKey}
-          onSelectCluster={onSelectCluster}
-          onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
-          onZoomToSelection={
-            selectedPoint
-              ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
-              : undefined
-          }
-          onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
-        />
-      )}
-      <MapLegend worldChanges={worldMap.worldChanges} />
-    </div>
+  return mode === 'globe' ? (
+    <AtlasGlobe
+      map={worldMap}
+      stops={projection.routeStops}
+      selectedKey={selectedKey}
+      onSelectPlace={onSelectPlace}
+      onSelectCluster={onSelectCluster}
+      onShowList={() => session.setMode('list')}
+    />
+  ) : (
+    <FlatAtlasCanvas
+      clusters={session.clusters}
+      segments={worldMap.segments}
+      viewport={viewport}
+      selectedKey={selectedKey}
+      onSelectCluster={onSelectCluster}
+      onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
+      onZoomToSelection={
+        selectedPoint
+          ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
+          : undefined
+      }
+      onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
+    />
   );
 };
 
@@ -928,7 +925,12 @@ export const WorldAtlasExplorerModal: FC<WorldAtlasExplorerModalProps> = ({ isOp
               onJump={onJump}
             />
           </div>
-          {!isList && <div className="min-w-0 lg:col-span-3">{places}</div>}
+          {!isList && (
+            <div className="min-w-0 space-y-4 lg:col-span-3">
+              {session.worldMap && <MapLegend worldChanges={session.worldMap.worldChanges} />}
+              {places}
+            </div>
+          )}
         </div>
         <p className="text-xs text-[var(--sc-text-secondary)]">{t('worlds.explorer.disclaimer')}</p>
       </div>

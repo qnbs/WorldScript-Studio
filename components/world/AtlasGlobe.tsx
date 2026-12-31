@@ -109,7 +109,7 @@ const GlobeStage: FC<
       <section
         aria-label={t('worlds.explorer.globeRegion', { world: map.worldName })}
         aria-busy={status === 'loading'}
-        className="relative mx-auto aspect-square w-full max-w-[min(32rem,70dvh)] overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
+        className="relative mx-auto aspect-square w-full max-w-[min(32rem,max(11rem,100dvh-15rem))] overflow-hidden rounded-sc-md border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)]"
       >
         <canvas
           ref={canvasRef}
