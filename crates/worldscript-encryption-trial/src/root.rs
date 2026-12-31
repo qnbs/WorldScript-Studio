@@ -377,8 +377,7 @@ impl TrialRoot {
     }
 
     fn lock_before(&self) -> PathBuf {
-        let lock = self.dir.join(WRITERS_LOCK_FILE);
-        lock.with_extension("lock-before")
+        self.dir.join("writers.lock-before")
     }
 
     /// Nothing may lie where the old lock file goes, and the lock file itself holds nothing.

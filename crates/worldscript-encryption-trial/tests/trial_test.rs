@@ -361,9 +361,8 @@ fn damage_is_said_and_never_read_as_an_empty_project() {
 
 #[test]
 fn a_lost_or_newer_state_file_never_removes_the_encrypted_copy() {
-    let dir = TempDir::with_test_data("state");
-    let store = MemorySecretStore::new();
-    encrypt(&dir.0, &store);
+    let (dir, store, root) = encrypted("state");
+    drop(root);
     let state = dir.0.join("encryption-state.json");
     let original = fs::read(&state).expect("state");
     let before = names(&dir.0);
@@ -855,8 +854,8 @@ mod regressions {
         let (dir, store, root) = encrypted("discarded");
         let (aside, _) = root.readable_copy().expect("read").expect("there");
         let copy = active_copy(&root);
-        let id = copy.to_string_lossy().rsplit('-').next().map(str::to_owned);
-        let discarded = dir.0.join(format!("discarded-{}", id.expect("id")));
+        let discarded = copy.to_string_lossy().replace("encrypted-", "discarded-");
+        let discarded = std::path::PathBuf::from(discarded);
         fs::create_dir(&discarded).expect("discarded");
         // An interrupted deletion: the checked copy lies there, and a part of it is gone.
         fs::rename(&aside, discarded.join("readable")).expect("moved");
@@ -886,9 +885,8 @@ mod regressions {
 
     #[test]
     fn regression_removal_goes_on_after_the_key_store_failed() {
-        let dir = TempDir::with_test_data("retry-removal");
-        let store = MemorySecretStore::new();
-        encrypt(&dir.0, &store);
+        let (dir, store, root) = encrypted("retry-removal");
+        drop(root);
         let open = || TrialRoot::open(&dir.0, &store).expect("open");
         store.set_read_only(true);
         assert_eq!(code(open().remove(&store)), "key-store");
@@ -908,14 +906,13 @@ mod regressions {
         for left in 0..=6 {
             let (dir, store, root) = encrypted("cut-removal");
             let copy = active_copy(&root);
-            let name = copy.file_name().expect("name").to_string_lossy();
-            let discarded = name.replace("encrypted-", "discarded-");
+            let discarded = copy.to_string_lossy().replace("encrypted-", "discarded-");
             root.delete_readable_copy(&store).expect("deleted");
             root.forget_key(&store).expect("forgotten");
             drop(root);
             // The steps of a removal in their order; the process ended after `left` of them.
-            fs::create_dir(dir.0.join(&discarded)).expect("discarded");
-            fs::rename(&copy, dir.0.join(&discarded).join("encrypted")).expect("moved");
+            fs::create_dir(&discarded).expect("discarded");
+            fs::rename(&copy, format!("{discarded}/encrypted")).expect("moved");
             let steps = ["writers.lock", &discarded].into_iter().chain(FOLDERS);
             for step in steps.chain(["encryption-state.json"]).take(left) {
                 let step = dir.0.join(step);
