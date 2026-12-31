@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +37,7 @@ jobs:
         run: |
           # Every part runs beside busy processes, like a full shard.
           for _ in 1 2 $([ "$LOAD" -gt 4 ] && echo 3 4); do (while :; do :; done) & done
-          pnpm exec playwright test tests/e2e/update-reload-safety.spec.ts --project=chromium --repeat-each=25 --retries=0 --trace=retain-on-failure --reporter=line,html
+          pnpm exec playwright test tests/e2e/update-reload-safety.spec.ts --project=chromium --repeat-each=15 --retries=0 --trace=retain-on-failure --reporter=line,html
 
       - name: Upload the report
         if: always()

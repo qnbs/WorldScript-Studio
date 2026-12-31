@@ -166,7 +166,7 @@ async function expectNoReload(page: Page): Promise<void> {
 }
 
 test.describe('App update that nobody has applied yet', () => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
 
   test('waits next to the running version, survives a reload and starts on request', async ({
     page,
@@ -209,6 +209,15 @@ test.describe('App update that nobody has applied yet', () => {
     await expect(updateNow).toBeVisible({ timeout: 15_000 });
     expect(await staticCaches(page)).toEqual(expect.arrayContaining(before));
 
+    const cdp = await page.context().newCDPSession(page);
+    const versions: string[] = [];
+    cdp.on('ServiceWorker.workerVersionUpdated', (event) => {
+      for (const v of event.versions)
+        versions.push(
+          `${Date.now()} v${v.versionId} ${v.runningStatus} ${v.status} clients=${v.controlledClients?.length ?? 0}`,
+        );
+    });
+    await cdp.send('ServiceWorker.enable');
     const reloaded = page
       .waitForEvent('framenavigated', { timeout: 20_000 })
       .then(() => true)
@@ -240,10 +249,40 @@ test.describe('App update that nobody has applied yet', () => {
       `PROBE ${JSON.stringify(ok && took < 2500 ? { ok, took, openAtClick: report.openAtClick } : report)}`,
     );
     if (!ok) {
-      // Does it take over later, or does a second click help?
-      await page.waitForTimeout(15_000);
-      const late = await page.evaluate(() => sessionStorage.getItem('probe') ?? '[]');
-      console.log(`PROBE-LATE ${late}`);
+      const ask = (which: 'active' | 'waiting') =>
+        page.evaluate(async (name) => {
+          const worker = (await navigator.serviceWorker.getRegistration())?.[name];
+          if (!worker) return 'none';
+          return new Promise((resolve) => {
+            const { port1, port2 } = new MessageChannel();
+            port1.onmessage = (event) => resolve(JSON.stringify(event.data));
+            setTimeout(() => resolve('no answer'), 3_000);
+            worker.postMessage({ type: 'PROBE' }, [port2]);
+          });
+        }, which);
+      const state = () =>
+        page
+          .evaluate(async () => {
+            const r = await navigator.serviceWorker.getRegistration();
+            return `active=${r?.active?.state} waiting=${r?.waiting?.state ?? 'none'} caches=${(await window.caches.keys()).filter((n) => n.includes('static')).length}`;
+          })
+          .catch((error: Error) => `navigated: ${error.message.slice(0, 60)}`);
+      const steps: string[] = [`click ${clicked}`, await state()];
+      steps.push(`waiting says ${await ask('waiting').catch(String)}`, await state());
+      steps.push(`active says ${await ask('active').catch(String)}`);
+      await page.waitForTimeout(3_000);
+      steps.push(`${Date.now()} after the question to the old one: ${await state()}`);
+      await page.reload().catch(() => undefined);
+      await page.waitForTimeout(6_000);
+      steps.push(`${Date.now()} after a reload: ${await state()}`);
+      await page.goto('about:blank');
+      await page.waitForTimeout(4_000);
+      await page.goto(deployment.url);
+      await page.waitForTimeout(4_000);
+      steps.push(`${Date.now()} after leaving and coming back: ${await state()}`);
+      console.log(`PROBE-STEPS ${JSON.stringify({ steps, versions })}`);
+    } else if (Math.random() < 0.1) {
+      console.log(`PROBE-GOOD ${JSON.stringify({ clicked, versions })}`);
     }
     expect(ok).toBe(true);
     await waitForSpaReady(page);

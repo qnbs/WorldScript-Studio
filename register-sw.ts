@@ -226,7 +226,7 @@ async function teardownServiceWorkerInTauri(): Promise<void> {
 
 const ASK_AGAIN_MS = 2_000;
 // All of them within the time limit of the attempt (START_MS in app/updateReload.ts).
-const MAX_ASKS = 5;
+const MAX_ASKS = 1;
 
 /** Asks the waiting version to start. Chromium can lose one request, and then nothing would ever happen (#478). */
 function askToStart(worker: ServiceWorker): () => void {

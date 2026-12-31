@@ -246,7 +246,13 @@ function isNetworkOnlyUrl(url) {
 // ════════════════════════════════════════════════════════════
 // FETCH — Multi-strategy routing
 // ════════════════════════════════════════════════════════════
+const probe = [];
+const probeFetches = [];
+let probeCount = 0;
 self.addEventListener('fetch', (event) => {
+  probeCount += 1;
+  probeFetches.push(`${Date.now()} ${event.request.url.slice(-60)}`);
+  if (probeFetches.length > 8) probeFetches.shift();
   // QNBS-v3: In Tauri, never intercept — let the WebView load bundled assets directly so the SW
   // can't serve a stale/empty-cache offline fallback over the real app. (Belt to activate's unregister.)
   if (IS_TAURI) return;
@@ -376,7 +382,11 @@ self.addEventListener('message', (event) => {
   const { type } = event.data || {};
 
   if (type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    const at = Date.now();
+    self.skipWaiting().then(() => probe.push(`${Date.now()} skipWaiting done, asked ${at}`));
+  }
+  if (type === 'PROBE') {
+    event.ports[0].postMessage({ version: APP_VERSION, lastFetches: probeFetches.slice(-4), fetches: probeCount, log: probe });
   }
 
   if (type === 'CLEAR_CACHE') {
