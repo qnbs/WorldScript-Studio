@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Count cards and small labels:** On the start page the symbol of a count card no longer covers its label. The small labels of objects and groups are readable in every theme, also with a pale color, and the character graph no longer falls back to violet (part of #1583).
+- **Count cards and small labels:** On the start page the symbol of a count card no longer covers its label. The small labels of objects and groups are readable in every theme, also with a pale color, and the character graph no longer falls back to violet (PR #1606, part of #1583).
 
 - **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps. The window of a world or a character now closes when another project opens, so a leftover draft can no longer end up in it (part of #1562) (PR #1603).
 
