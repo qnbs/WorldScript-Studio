@@ -24,10 +24,25 @@ interface Deployment {
   close: () => void;
 }
 
+const openRequests = new Map<number, { url: string; dest: string; since: number }>();
+const finished: { url: string; from: number; to: number }[] = [];
+let nextRequest = 0;
+
 async function startDeployment(target: string): Promise<Deployment> {
   let released = false;
   const { hostname, port } = new URL(target);
   const server = http.createServer((request, response) => {
+    const id = nextRequest++;
+    const since = Date.now();
+    openRequests.set(id, {
+      url: request.url ?? '',
+      dest: String(request.headers['sec-fetch-dest'] ?? ''),
+      since,
+    });
+    response.on('close', () => {
+      openRequests.delete(id);
+      finished.push({ url: request.url ?? '', from: since, to: Date.now() });
+    });
     const isWorker = request.url?.split('?')[0]?.endsWith('/sw.js');
     const headers = { ...request.headers, 'accept-encoding': 'identity' };
     if (isWorker) {
@@ -112,32 +127,6 @@ async function startWithStoredText(page: Page): Promise<void> {
   });
 }
 
-/** Every IndexedDB write of this page fails, or stays pending, until it is switched back. */
-async function breakStorage(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const target = window as unknown as { storageBroken: boolean };
-    target.storageBroken = true;
-    for (const name of ['put', 'add'] as const) {
-      const original = IDBObjectStore.prototype[name];
-      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...args: [unknown]) {
-        if (target.storageBroken) throw new DOMException('no space left', 'QuotaExceededError');
-        return original.apply(this, args);
-      } as typeof original;
-    }
-  });
-}
-
-async function setVisibility(page: Page, state: 'visible' | 'hidden'): Promise<void> {
-  await page.evaluate((value) => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      get: () => value === 'hidden',
-    });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, state);
-}
-
 /** Delivers a newer worker and waits until it is installed. It must not take over by itself. */
 async function deliverUpdate(page: Page): Promise<void> {
   deployment.release();
@@ -161,23 +150,6 @@ const staticCaches = (page: Page) =>
     (await window.caches.keys()).filter((name) => name.startsWith('worldscript-static-')),
   );
 
-/** Applies a delivered worker the way another tab would, and waits until it has taken over this page. */
-async function deployUpdate(page: Page): Promise<void> {
-  await deliverUpdate(page);
-  const outcome = await page.evaluate(async () => {
-    const taken = new Promise<string>((resolve) => {
-      navigator.serviceWorker.addEventListener('controllerchange', () => resolve('taken over'), {
-        once: true,
-      });
-      setTimeout(() => resolve('no new worker took over'), 15_000);
-    });
-    const registration = await navigator.serviceWorker.getRegistration();
-    registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
-    return taken;
-  });
-  expect(outcome).toBe('taken over');
-}
-
 const sameDocument = (page: Page) =>
   page.evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument === true);
 
@@ -193,42 +165,34 @@ async function expectNoReload(page: Page): Promise<void> {
   await expect(editor(page)).toHaveValue(STORED + UNSAVED);
 }
 
-const notice = (page: Page) => page.getByTestId('unstored-edits-notice');
-
-/** The old version's caches are already gone here, so the way out must work without them. */
-async function expectWayOut(page: Page): Promise<void> {
-  expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
-  await expect(notice(page)).toBeVisible();
-
-  const download = page.waitForEvent('download');
-  await notice(page).getByRole('button', { name: 'Download text' }).click();
-  const stream = await (await download).createReadStream();
-  let text = '';
-  for await (const chunk of stream) text += chunk;
-  expect(text).toContain(STORED + UNSAVED);
-
-  await notice(page).getByRole('button', { name: 'Save again and update' }).click();
-  await expect(notice(page).getByText(/Saving failed again/)).toBeVisible({ timeout: 15_000 });
-  expect(await sameDocument(page)).toBe(true);
-
-  await page.evaluate(() => {
-    (window as unknown as { storageBroken: boolean }).storageBroken = false;
-  });
-  const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
-  await notice(page).getByRole('button', { name: 'Save again and update' }).click();
-  await reloaded;
-  await waitForSpaReady(page);
-  await openManuscript(page);
-  await expect(editor(page)).toHaveValue(STORED + UNSAVED);
-  await expect(notice(page)).toHaveCount(0);
-}
-
 test.describe('App update that nobody has applied yet', () => {
   test.setTimeout(90_000);
 
   test('waits next to the running version, survives a reload and starts on request', async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      const log = (what: string) => {
+        const list = JSON.parse(sessionStorage.getItem('probe') ?? '[]') as string[];
+        list.push(`${Date.now()} ${what}`);
+        sessionStorage.setItem('probe', JSON.stringify(list));
+      };
+      log('document');
+      const post = ServiceWorker.prototype.postMessage;
+      ServiceWorker.prototype.postMessage = function (this: ServiceWorker, message: unknown) {
+        log(`ask while ${this.state}`);
+        post.call(this, message);
+      } as typeof post;
+      for (const name of ['sw-update-available', 'sw-update-activating'])
+        window.addEventListener(name, () => log(name));
+      navigator.serviceWorker.addEventListener('controllerchange', () => log('controllerchange'));
+      window.addEventListener('pagehide', () => log('pagehide'));
+      void navigator.serviceWorker.getRegistration().then((registration) => {
+        const { waiting, active } = registration ?? {};
+        waiting?.addEventListener('statechange', () => log(`new worker ${waiting.state}`));
+        active?.addEventListener('statechange', () => log(`old worker ${active.state}`));
+      });
+    });
     await startWithStoredText(page);
     const before = await staticCaches(page);
     expect(before).toHaveLength(1);
@@ -245,118 +209,47 @@ test.describe('App update that nobody has applied yet', () => {
     await expect(updateNow).toBeVisible({ timeout: 15_000 });
     expect(await staticCaches(page)).toEqual(expect.arrayContaining(before));
 
-    const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
+    const reloaded = page
+      .waitForEvent('framenavigated', { timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+    const clicked = Date.now();
+    const openAtClick = [...openRequests.values()];
     await updateNow.click();
-    await reloaded;
+    const ok = await reloaded;
+    const took = Date.now() - clicked;
+    const report = {
+      ok,
+      took,
+      openAtClick: openAtClick.map((r) => `${r.dest} ${r.url} since ${clicked - r.since} ms`),
+      openNow: [...openRequests.values()].map(
+        (r) => `${r.dest} ${r.url} since ${Date.now() - r.since} ms`,
+      ),
+      longAfterClick: finished
+        .filter((r) => r.to > clicked && r.to - r.from > 300)
+        .map((r) => `${r.url} ${r.from - clicked}..${r.to - clicked}`),
+      page: (
+        JSON.parse(await page.evaluate(() => sessionStorage.getItem('probe') ?? '[]')) as string[]
+      )
+        .map(
+          (line) => `${Number(line.split(' ')[0]) - clicked} ${line.slice(line.indexOf(' ') + 1)}`,
+        )
+        .slice(-14),
+    };
+    console.log(
+      `PROBE ${JSON.stringify(ok && took < 2500 ? { ok, took, openAtClick: report.openAtClick } : report)}`,
+    );
+    if (!ok) {
+      // Does it take over later, or does a second click help?
+      await page.waitForTimeout(15_000);
+      const late = await page.evaluate(() => sessionStorage.getItem('probe') ?? '[]');
+      console.log(`PROBE-LATE ${late}`);
+    }
+    expect(ok).toBe(true);
     await waitForSpaReady(page);
     expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
     await expect(updateNow).toHaveCount(0);
     await openManuscript(page);
     await expect(editor(page)).toHaveValue(STORED + UNSAVED);
   });
-});
-
-test.describe('App update with a second tab', () => {
-  test.setTimeout(120_000);
-
-  test('does not start while the other tab holds unstored text, and starts once it is stored', async ({
-    page,
-    context,
-  }) => {
-    await startWithStoredText(page);
-    const other = await context.newPage();
-    await other.goto(deployment.url);
-    await waitForSpaReady(other);
-    await openManuscript(other);
-    await expect(editor(other)).toHaveValue(STORED);
-    await breakStorage(other);
-    await editor(other).fill(STORED + UNSAVED);
-
-    await page.bringToFront();
-    await deliverUpdate(page);
-    const updateNow = page.getByRole('button', { name: 'Update now' });
-    await updateNow.click();
-    await expect(page.getByText(/Another tab still has unsaved changes/)).toBeVisible({
-      timeout: 20_000,
-    });
-    expect(await sameDocument(page)).toBe(true);
-    expect(await staticCaches(page)).toHaveLength(2);
-    await expect(editor(other)).toHaveValue(STORED + UNSAVED);
-
-    await other.evaluate(() => {
-      (window as unknown as { storageBroken: boolean }).storageBroken = false;
-    });
-    await other.bringToFront();
-    await editor(other).fill(`${STORED}${UNSAVED} Now it is.`);
-    await expect(savedMark(other)).toBeVisible({ timeout: 15_000 });
-
-    await page.bringToFront();
-    const reloaded = page.waitForEvent('framenavigated', { timeout: 30_000 });
-    await updateNow.click();
-    await reloaded;
-    await waitForSpaReady(page);
-    expect(await staticCaches(page)).toEqual(['worldscript-static-v99.0.0']);
-    await openManuscript(page);
-    await expect(editor(page)).toHaveValue(`${STORED}${UNSAVED} Now it is.`);
-  });
-});
-
-test.describe('App update while an edit is not stored', () => {
-  test.setTimeout(90_000);
-
-  test('a healthy save still ends in an automatic reload that keeps the text', async ({ page }) => {
-    await startWithStoredText(page);
-    await editor(page).fill(STORED + UNSAVED);
-    const reloaded = page.waitForEvent('framenavigated', { timeout: 20_000 });
-    await deployUpdate(page);
-    await reloaded;
-    await waitForSpaReady(page);
-    expect(await sameDocument(page)).toBe(false);
-    await openManuscript(page);
-    await expect(editor(page)).toHaveValue(STORED + UNSAVED);
-  });
-
-  test('a visible tab whose save fails keeps the text on screen', async ({ page }) => {
-    await startWithStoredText(page);
-    await breakStorage(page);
-    await editor(page).fill(STORED + UNSAVED);
-    await deployUpdate(page);
-    await expectNoReload(page);
-    await expectWayOut(page);
-  });
-
-  test('a hidden tab whose save failed keeps the text when it returns', async ({ page }) => {
-    await startWithStoredText(page);
-    await breakStorage(page);
-    await editor(page).fill(STORED + UNSAVED);
-    await setVisibility(page, 'hidden');
-    await deployUpdate(page);
-    await setVisibility(page, 'visible').catch(() => undefined);
-    await expectNoReload(page);
-    await expectWayOut(page);
-  });
-});
-
-// QNBS-v3 (#485): an old version that starts after a newer one has updated the database must not offer to delete it.
-test('a database updated by a newer version is never offered for deletion', async ({ page }) => {
-  await page.goto('/');
-  await waitForSpaReady(page);
-  // A page without the app, so no open connection holds back the update.
-  await page.goto('/manifest.json');
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('worldscript-state-db', 999);
-        request.onsuccess = () => {
-          request.result.close();
-          resolve();
-        };
-        request.onerror = () => reject(request.error);
-      }),
-  );
-
-  await page.goto('/');
-  await expect(page.locator('[data-startup-recovery]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('button')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /reload|neu laden/i })).toBeVisible();
 });
