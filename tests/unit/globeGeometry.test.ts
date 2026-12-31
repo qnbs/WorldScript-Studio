@@ -212,9 +212,7 @@ describe('drawing data and turning (#1562)', () => {
     ]);
     const data = routeRibbon(lines);
     expect(data).toHaveLength(2 * 6 * RIBBON_FLOATS);
-    const vertex = (index: number) => [
-      ...data.slice(index * RIBBON_FLOATS).slice(0, RIBBON_FLOATS),
-    ];
+    const vertex = (index: number) => data.slice(index * RIBBON_FLOATS).slice(0, RIBBON_FLOATS);
     // Along the equator the sides of the line are north and south.
     expect(Math.abs(vertex(0)[4] ?? 0)).toBeCloseTo(1, 6);
     expect(vertex(0)[4]).toBeCloseTo(-(vertex(1)[4] ?? 0), 6);
