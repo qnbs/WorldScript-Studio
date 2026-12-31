@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **App update:** "Update now" no longer does nothing in rare cases. When the browser keeps the old version running, the app stores your text and loads the page once more after five seconds, which starts the new version (part of #478) (PR #1604).
 
+- **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps. The window of a world or a character now closes when another project opens, so a leftover draft can no longer end up in it (part of #1562) (PR #1603).
+
 - **One world at a time on the atlas map:** Places of different worlds no longer share one map, one marker or a line between them. A picker switches between worlds with placed places, choosing a place opens the map of its world, and the legend says how many steps of the route lead into another world. A filter for one world no longer turns a detour through another world into a direct journey (part of #1562) (PR #1599).
 
 - **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was. The scene board has calm lanes with one green edge that gets stronger from act to act. Buttons on the accent color are readable at night, and the AI Writing Studio shows the symbol beside the name of the chosen tool (part of #1583) (PR #1602).
@@ -22,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The colors of the atlas:** The app has a new look: ink at night, white sheets on a tinted table by day, brown ink on paper in sepia, with stronger lines in high contrast. Menu icons use one color. The manuscript page stays exactly as it was, and an own accent color or custom CSS keeps working. Names on character and world cards are now easy to read in every theme (part of #1583) (PR #1594).
 
 - **Coordinates in your language:** The place list of a world and the atlas show where a place lies with the words, digits and decimal sign of the app language, and with up to six decimals instead of two. Places without a position say so, and unusable old values stay untouched (part of #1562) (PR #1596).
+
+- **Security of development tools:** `glob` moves to 15.0.14 and `minimatch` to 11.0.26 (GHSA-w4g8-mp59-hhc3), which unblocks the OSV gate. Neither library is part of the app (PR #1603).
 
 - **Dependency security update (`GHSA-p9q2-3w37-w9wr`):** Raised the `minimatch@>=7` override in `pnpm-workspace.yaml` to `>=11.0.25 <12` (with scoped `minimumReleaseAgeExclude` entries for `minimatch@11.0.25` and `@isaacs/nonrecursive-glob-match@1.1.13`) and updated `pnpm-lock.yaml` so `🔒 Security Audit` stays clear of known OSV advisories (refs #1571) (PR #1590).
 
