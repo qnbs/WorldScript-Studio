@@ -37,6 +37,32 @@ const context: InventoryContext = {
   timestamp: '2026-09-29T00:00:00.000Z',
 };
 
+/** SHA-256 of the license files as published by the original projects, see VENDOR-FORKS.md. */
+const APACHE_2 = '0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9';
+const UPSTREAM_LICENSES: Record<string, Record<string, string>> = {
+  'packages/collab-transport': {
+    LICENSE: '9fb04eb84bfd2267cc3153612920ef6d895fb56151131181cf22a5fdb6f77e29',
+  },
+  'src-tauri/vendor/tauri-plugin-notification': {
+    'LICENSE_APACHE-2.0': APACHE_2,
+    LICENSE_MIT: '89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607',
+  },
+  'src-tauri/vendor/tauri-plugin-single-instance': {
+    'LICENSE_APACHE-2.0': APACHE_2,
+    LICENSE_MIT: 'b7f455413bfe5f9d7da501a4468d4c5f866a432c325947e98cc9535e8b26cd6d',
+  },
+};
+
+function licenseHashes(directory: string): Record<string, string> {
+  const files = readdirSync(join(REPOSITORY, directory)).filter((name) => /^LICENSE/.test(name));
+  return Object.fromEntries(
+    files.map((name) => {
+      const bytes = readFileSync(join(REPOSITORY, directory, name));
+      return [name, createHash('sha256').update(bytes).digest('hex')];
+    }),
+  );
+}
+
 function component(overrides: Partial<InventoryComponent>): InventoryComponent {
   return {
     ecosystem: 'npm',
@@ -219,7 +245,7 @@ describe('component collection', () => {
       ...vendored.map((name) => `src-tauri/vendor/${name}`),
     ]) {
       expect(read('VENDOR-FORKS.md')).toContain(`\`${directory}\``);
-      expect(readdirSync(join(REPOSITORY, directory)).join(' ')).toMatch(/LICENSE/);
+      expect(licenseHashes(directory)).toEqual(UPSTREAM_LICENSES[directory]);
     }
   });
 
@@ -387,6 +413,8 @@ describe('classification and rendering', () => {
     expect(sbom.metadata.timestamp).toBe(context.timestamp);
     // The license of the app follows its metadata, so a change of license cannot miss the SBOM.
     expect(sbom.metadata.component.licenses).toEqual([{ license: { id: 'MIT' } }]);
+    const legacy = JSON.parse(renderSbom(components, { ...context, license: 'MIT/Apache-2.0' }));
+    expect(legacy.metadata.component.licenses).toEqual([{ expression: 'MIT OR Apache-2.0' }]);
     const relicensed = JSON.parse(renderSbom(components, { ...context, license: 'Apache-2.0' }));
     expect(relicensed.metadata.component.licenses).toEqual([{ license: { id: 'Apache-2.0' } }]);
     expect(sbom.metadata.properties).toContainEqual({

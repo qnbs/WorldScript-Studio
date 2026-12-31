@@ -573,7 +573,7 @@ export function renderSbom(components, context) {
           'bom-ref': 'worldscript-studio',
           name: 'worldscript-studio',
           version: context.version,
-          licenses: licenseEntry(context.license),
+          licenses: licenseEntry(normalizeLicenseExpression(context.license)),
         },
         properties: [
           { name: 'worldscript:commit', value: context.commit },
