@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AppDispatch, type RootState, setupStore } from '../../app/store';
 import type { ProjectData } from '../../features/project/projectSlice';
 import { importProjectThunk } from '../../features/project/thunks/projectManagementThunks';
+import { dbService } from '../../services/dbService';
 import type { TauriApis } from '../../services/fs/fsCore';
 import { FsProjectStore } from '../../services/fs/projectFsStore';
 import {
@@ -322,6 +323,22 @@ describe('library backup and restore', () => {
     for (const touch of touches) touch.mockClear();
     expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 2 });
     for (const touch of touches) expect(touch).not.toHaveBeenCalled();
+  });
+
+  it('tells what the browser storage cannot read from what it does not hold', async () => {
+    const asset = { projectId: 'novel', assetId: 'a1' };
+    vi.mocked(storageService.getBinderAssetStrict).mockRestore();
+    const read = vi.spyOn(dbService, 'getBinderAsset').mockResolvedValue(null);
+    const list = vi.spyOn(dbService, 'listBinderAssetIds').mockResolvedValue(['a1']);
+    await expect(storageService.getBinderAssetStrict(asset)).rejects.toThrow('cannot be read');
+    list.mockResolvedValue([]);
+    expect(await storageService.getBinderAssetStrict(asset)).toBeNull();
+    read.mockRestore();
+    list.mockRestore();
+
+    expect(await storageService.getStoryCodexStrict(asset)).toBeNull();
+    vi.spyOn(dbService, 'getStoryCodex').mockResolvedValueOnce({} as never);
+    await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
   });
 
   it('gives a shared id its picture only where the project shows one', async () => {

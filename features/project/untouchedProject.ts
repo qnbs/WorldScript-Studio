@@ -12,8 +12,8 @@ export interface StarterTexts {
 function holdsAnything(value: unknown): boolean {
   if (typeof value === 'string') return value.trim() !== '';
   if (typeof value === 'object' && value !== null) return Object.values(value).some(holdsAnything);
-  // QNBS-v3: a switch somebody turned off is a choice too, so both values of a boolean count.
-  return typeof value === 'boolean' || (typeof value === 'number' && value !== 0);
+  // QNBS-v3: zero and `false` are choices too, such as a scene whose tension somebody set to 0.
+  return value !== null && value !== undefined;
 }
 
 const isStarter = (value: string | undefined, starters: readonly string[]): boolean =>

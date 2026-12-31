@@ -51,6 +51,7 @@ describe('a project nobody has worked in', () => {
     ['notes to a chapter', { manuscript: [{ ...chapter, notes: 'Check the tide' }] }],
     ['a second chapter', { manuscript: [chapter, { ...chapter, id: 's2' }] }],
     ['tension on the plot board', { plotTensionOverrides: { s1: 4 } }],
+    ['tension taken away on the plot board', { plotTensionOverrides: { s1: 0 } }],
     ['a writing goal', { projectGoals: { totalWordCount: 90000, targetDate: null } }],
     ['a field this version does not know', { futureWidget: { keep: ['me'] } }],
     ['an unknown switch turned on', { futureWidget: { enabled: true } }],

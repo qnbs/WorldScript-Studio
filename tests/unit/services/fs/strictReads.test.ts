@@ -59,9 +59,12 @@ describe('reading a stored file before it is replaced', () => {
     expect(await store.getBinderAsset('p1', 'a1')).toBeNull();
   });
 
-  it('refuses a damaged codex, which looks like nothing elsewhere', async () => {
-    files.set(CODEX, '{');
-    await expect(store.getStoryCodexStrict(file)).rejects.toThrow();
-    expect(await store.getStoryCodex('p1')).toBeNull();
-  });
+  it.each(['{', 'null'])(
+    'refuses a damaged codex, which looks like nothing elsewhere: %s',
+    async (text) => {
+      files.set(CODEX, text);
+      await expect(store.getStoryCodexStrict(file)).rejects.toThrow();
+      expect(await store.getStoryCodex('p1')).toBeNull();
+    },
+  );
 });

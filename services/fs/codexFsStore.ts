@@ -59,7 +59,9 @@ export class FsCodexStore extends FsSettingsStore {
       const codexFile = await apis.join(appDataPath, 'projects', safeId, 'codex', 'codex.snap');
       if (!(await apis.exists(codexFile))) return null;
       const content = await retryFs(() => apis.readTextFile(codexFile));
-      return decompressData<StoryCodex>(content);
+      const codex = decompressData<StoryCodex | null>(content);
+      if (!codex) throw new Error('The codex file holds no codex.');
+      return codex;
     });
   }
 
