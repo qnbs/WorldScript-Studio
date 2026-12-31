@@ -23,12 +23,19 @@ describe('dragging in the scene rehearsal with a second finger on the screen (#1
       </Provider>,
     );
     const plan = screen.getByRole('region', { name: 'manuscript.rehearsal.plan2dLabel' });
-    plan.getBoundingClientRect = () => new DOMRect(0, 0, 500, 400);
-    const figure = plan.querySelector('button') as HTMLButtonElement;
+    const [figure, other] = [...plan.querySelectorAll('button')] as HTMLButtonElement[];
+    if (!figure || !other) throw new Error('the stage starts with several things on it');
     const place = () => figure.style.left;
     const start = place();
 
     fireEvent.pointerDown(figure, { pointerId: 1 });
+    fireEvent.pointerMove(plan, { pointerId: 1, clientX: 100, clientY: 100 });
+    expect(place()).toBe(start); // A plan without a size, before it is laid out.
+    plan.getBoundingClientRect = () => new DOMRect(0, 0, 500, 400);
+
+    fireEvent.pointerDown(other, { pointerId: 2 });
+    expect(figure).toHaveAttribute('aria-pressed', 'true');
+    expect(other).toHaveAttribute('aria-pressed', 'false');
     fireEvent.pointerMove(plan, { pointerId: 2, clientX: 450, clientY: 350 });
     expect(place()).toBe(start);
     fireEvent.pointerUp(plan, { pointerId: 2 });
@@ -61,6 +68,7 @@ describe('dragging in the scene rehearsal with a second finger on the screen (#1
     fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 200 });
     fireEvent.pointerUp(canvas, { pointerId: 2 });
     expect(turned).not.toHaveBeenCalled();
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 0, clientY: 40 });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 10 });
     expect(turned.mock.calls).toEqual([[5]]);
   });

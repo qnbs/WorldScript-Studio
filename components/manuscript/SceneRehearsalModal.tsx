@@ -81,7 +81,7 @@ const StageMarkerButton: FC<{
   item: StageItem;
   isSelected: boolean;
   onSelect: (id: string) => void;
-  onStartDrag: (id: string, pointerId: number) => void;
+  onStartDrag: (id: string, event: ReactPointerEvent<HTMLElement>) => void;
 }> = ({ item, isSelected, onSelect, onStartDrag }) => {
   const leftPct = ((item.x + ROOM_HALF_W) / ROOM_WIDTH) * 100;
   const topPct = ((item.z + ROOM_HALF_D) / ROOM_DEPTH) * 100;
@@ -90,11 +90,7 @@ const StageMarkerButton: FC<{
       type="button"
       aria-pressed={isSelected}
       onClick={() => onSelect(item.id)}
-      onPointerDown={(e) => {
-        onStartDrag(item.id, e.pointerId);
-        onSelect(item.id);
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }}
+      onPointerDown={(e) => onStartDrag(item.id, e)}
       style={{ left: `${leftPct}%`, top: `${topPct}%` }}
       className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center rounded-sc-md border px-2 py-1 text-xs font-medium min-h-touch min-w-touch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sc-ring-focus)] ${markerStyleClass(item, isSelected)}`}
     >
@@ -123,6 +119,13 @@ const OverheadPlan: FC<{
   const boardRef = useRef<HTMLElement>(null);
   // The finger that took a figure moves it; a second one on the plan does nothing.
   const dragging = useRef<{ id: string; pointerId: number } | null>(null);
+
+  const startDrag = (id: string, e: ReactPointerEvent<HTMLElement>) => {
+    if (dragging.current) return;
+    dragging.current = { id, pointerId: e.pointerId };
+    onSelect(id);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const drag = dragging.current;
@@ -168,9 +171,7 @@ const OverheadPlan: FC<{
             item={item}
             isSelected={item.id === selectedId}
             onSelect={onSelect}
-            onStartDrag={(id, pointerId) => {
-              dragging.current ??= { id, pointerId };
-            }}
+            onStartDrag={startDrag}
           />
         ))}
       </section>
