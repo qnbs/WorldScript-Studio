@@ -1035,49 +1035,10 @@ describe('register-sw — a new version waits for the user (#485)', () => {
       await registerWith({ waiting });
       window.worldScriptPWA.pendingUpdate?.();
       await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalled());
-      for (const state of states) waiting.moveTo(state);
-      await vi.advanceTimersByTimeAsync(9_000);
       expect(getUpdateReloadStatus()).toBe('updating');
-      await vi.advanceTimersByTimeAsync(2_000);
+      for (const state of states) waiting.moveTo(state);
+      await vi.advanceTimersByTimeAsync(0);
       expect(getUpdateReloadStatus()).toBe('idle');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each([
-    ['until it starts', 3_000, 'activating', 2],
-    ['only while the attempt lasts, so it cannot start unasked later', 60_000, 'installed', 5],
-  ])('asks a new version that does not react again, %s (#478)', async (_, wait, state, asked) => {
-    vi.useFakeTimers();
-    try {
-      const waiting = new FakeWorker('installed');
-      await registerWith({ waiting });
-      window.worldScriptPWA.pendingUpdate?.();
-      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalledOnce());
-      await vi.advanceTimersByTimeAsync(wait);
-      waiting.moveTo(state);
-      await vi.advanceTimersByTimeAsync(20_000);
-      expect(waiting.postMessage).toHaveBeenCalledTimes(asked);
-      expect(getUpdateReloadStatus()).toBe('idle');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('sends no late request when the browser had stopped the timers of the tab (#478)', async () => {
-    vi.useFakeTimers();
-    try {
-      const waiting = new FakeWorker('installed');
-      await registerWith({ waiting });
-      window.worldScriptPWA.pendingUpdate?.();
-      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalledOnce());
-      const stopped = vi.spyOn(globalThis, 'clearInterval');
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(getUpdateReloadStatus()).toBe('idle');
-      // By the end of the attempt, not by a count of requests, which a sleeping tab would reach later.
-      expect(stopped).toHaveBeenCalledOnce();
-      stopped.mockRestore();
     } finally {
       vi.useRealTimers();
     }

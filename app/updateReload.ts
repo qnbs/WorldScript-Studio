@@ -27,13 +27,14 @@ const SAVE_TIMEOUT_MS = 8000;
 const QUIET_INPUT_MS = 1500;
 // Longer than a normal autosave in another tab takes.
 const OTHER_TABS_MS = 6000;
-// A new version that has not started by then failed to; the message must not claim progress for ever.
-const START_MS = 10_000;
+// QNBS-v3 (#478): it normally starts within a second. Chromium sometimes restarts the old worker right after the request and then keeps both as they are for as long as this page is open, whatever the page asks; loading the page again lets go of the old one.
+const START_MS = 5_000;
 
 let status: UpdateReloadStatus = 'idle';
 let activeAttempt: Promise<void> | null = null;
-/** Starts the waiting version, and stops trying when the signal ends the attempt. */
-type StartNewVersion = (signal: AbortSignal) => Promise<void>;
+/** Asks the waiting version to start: true once it runs, false when it was discarded instead. */
+export type StartNewVersion = () => Promise<boolean>;
+
 /** Null when the new version has already taken over, so only the reload is left. */
 let startNewVersion: StartNewVersion | null = null;
 let stopWaitingForSave: (() => void) | null = null;
@@ -164,33 +165,35 @@ function attempt(mode: 'save' | 'confirm'): Promise<void> {
   return activeAttempt;
 }
 
-/** True when the new version has already taken over, so this page may go on to reload. */
-async function newVersionTookOver(start: StartNewVersion): Promise<boolean> {
-  let started = false;
+/**
+ * True when this page is to reload by itself: the new version has already taken over, or it does not
+ * start while the page is open. A version that starts now reports it, and that reloads the page.
+ */
+async function pageHasToReload(start: StartNewVersion): Promise<boolean> {
+  const answer: { result: StartResult } = { result: 'late' };
   const allTabsStored = await whenNoOtherTabHasUnstoredEdits(async () => {
-    started = await startsInTime(start);
+    answer.result = await startsInTime(start);
   }, OTHER_TABS_MS);
   // The takeover may have been reported while this attempt was still active.
   if (!startNewVersion) return true;
   if (!allTabsStored) setStatus('otherTab');
-  // Otherwise the message stays until the page reloads.
-  else if (!started) setStatus('idle');
-  return false;
+  // Loading the page again would not bring back a version that was discarded.
+  else if (answer.result === 'discarded') setStatus('idle');
+  return allTabsStored && answer.result === 'late';
 }
 
-/** False when the new version has not started after a while, so no tab waits for it for ever. */
-async function startsInTime(start: StartNewVersion): Promise<boolean> {
-  const attemptEnd = new AbortController();
+type StartResult = 'started' | 'discarded' | 'late';
+
+/** Ends after a while in any case, so no tab waits for the new version for ever. */
+async function startsInTime(start: StartNewVersion): Promise<StartResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => {
-      attemptEnd.abort();
-      resolve(false);
-    }, START_MS);
+  const limit = new Promise<StartResult>((resolve) => {
+    timer = setTimeout(() => resolve('late'), START_MS);
   });
-  const started = await Promise.race([start(attemptEnd.signal).then(() => true), limit]);
+  const asked = start().then((runs): StartResult => (runs ? 'started' : 'discarded'));
+  const result = await Promise.race([asked, limit]);
   clearTimeout(timer);
-  return started;
+  return result;
 }
 
 async function attemptReload(mode: 'save' | 'confirm'): Promise<void> {
@@ -198,7 +201,7 @@ async function attemptReload(mode: 'save' | 'confirm'): Promise<void> {
     let stored = await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving());
     if (stored && startNewVersion && !isFactoryResetInProgress()) {
       stopWaitingForStoredEdits();
-      if (!(await newVersionTookOver(startNewVersion))) return;
+      if (!(await pageHasToReload(startNewVersion))) return;
       // The user may have typed while the new version started.
       stored = await saveCurrentState();
     }

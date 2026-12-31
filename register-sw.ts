@@ -224,32 +224,17 @@ async function teardownServiceWorkerInTauri(): Promise<void> {
   }
 }
 
-const ASK_AGAIN_MS = 2_000;
-
-/**
- * Asks the waiting version to start until `signal` ends the attempt. Chromium can lose one request, and
- * then nothing would ever happen (#478). A later request could start it while another tab has unstored edits.
- */
-function askToStart(worker: ServiceWorker, signal: AbortSignal): () => void {
-  const ask = () => worker.postMessage({ type: 'SKIP_WAITING' });
-  const timer = setInterval(ask, ASK_AGAIN_MS);
-  const stop = () => clearInterval(timer);
-  signal.addEventListener('abort', stop);
-  ask();
-  return stop;
-}
-
 // QNBS-v3 (#485): a new version waits until the user applies it here or every tab is closed. The pending update is kept on window.worldScriptPWA, because the message may mount after the event.
 function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistration): void {
   const announceUpdateAvailable = (worker: ServiceWorker) => {
-    const start = (signal: AbortSignal) =>
-      new Promise<void>((resolve) => {
-        const stopAsking = askToStart(worker, signal);
+    const start = () =>
+      new Promise<boolean>((resolve) => {
         worker.addEventListener('statechange', () => {
-          stopAsking();
-          // Not at `activating`: that can still fail, and then the time limit has to end the wait.
-          if (worker.state === 'activated') resolve();
+          // Not at `activating`: that can still fail.
+          if (worker.state === 'activated') resolve(true);
+          if (worker.state === 'redundant') resolve(false);
         });
+        worker.postMessage({ type: 'SKIP_WAITING' });
       });
     const showMessage = () =>
       window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { applyUpdate } }));
