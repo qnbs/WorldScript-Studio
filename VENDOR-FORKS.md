@@ -3,6 +3,14 @@
 This document tracks all vendored / forked dependencies that require manual
 upstream monitoring and patch porting.
 
+## License evidence
+
+A copy of foreign code stays third-party, also when it lives in this repository (#1597):
+
+- Rust copies live in `src-tauri/vendor/<name>`, own crates in `crates/` or `src-tauri`. The notices generator stops at a local crate in any other place.
+- A copied npm package names its original in the `upstream` field of its `package.json`, together with its `license`.
+- Every copy keeps the unmodified license files of its original beside the code and has an entry in this file. `tests/unit/tooling/thirdPartyInventory.test.ts` checks the entry and compares each license file with its SHA-256 from the original.
+
 ## `packages/collab-transport` (y-webrtc fork)
 
 | Attribute               | Value                                                                                                                                                                                                                                                                                                                                    |

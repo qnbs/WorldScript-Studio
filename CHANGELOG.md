@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **License notices:** The notices and the parts list (SBOM) of the desktop app now also name three modified copies of foreign code that live in this repository, two Tauri plugins and y-webrtc, with their original license texts (PR #1611, part of #1597).
+
 - **Reference pictures:** The automatic picture comparison now also covers the start page of an open project, on desktop and phone (PR #1610, part of #1582).
 
 - **Scene rehearsal with two fingers:** A second finger on the stage no longer pulls the held figure to another place or turns the 3D view (PR #1609, part of #1562).
