@@ -168,7 +168,8 @@ test.describe('Start page of an open project', () => {
 
   for (const [name, viewport] of [
     ['dashboard', { width: 1280, height: 1000 }],
-    ['dashboard-phone', { width: 390, height: 844 }],
+    // Taller than a phone, so that the count cards are in the picture.
+    ['dashboard-phone', { width: 390, height: 1500 }],
   ] as const) {
     test(`${name} of an open project`, async ({ page }) => {
       await page.clock.setFixedTime(new Date('2026-01-15T10:00:00Z'));
