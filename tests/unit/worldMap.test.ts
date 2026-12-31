@@ -60,20 +60,19 @@ describe('one world per map (#1562)', () => {
       world('a', { Harbor: [0, 0], Reef: [10, 40], Shared: [5, 5], Cave: null }),
       world('b', { Gate: [0, 0], Shared: [7, 7], Mist: null, Storm: [120, 0] }),
     ];
+    const project = (places: string[], change: Partial<AtlasFilter>) =>
+      buildAtlasProjection({
+        projectIdentity: 'p',
+        worlds: WORLDS,
+        // Mara is in every scene but the second.
+        manuscript: places.map((place, index) => ({
+          ...scene(place, index),
+          characterIds: index === 1 ? [] : ['mara'],
+        })),
+        filter: { ...DEFAULT_ATLAS_FILTER, ...change },
+      });
     const mapOfA = (places: string[], worldId: string, change: Partial<AtlasFilter> = {}) =>
-      buildWorldMap(
-        buildAtlasProjection({
-          projectIdentity: 'p',
-          worlds: WORLDS,
-          // Mara is in every scene but the second.
-          manuscript: places.map((place, index) => ({
-            ...scene(place, index),
-            characterIds: index === 1 ? [] : ['mara'],
-          })),
-          filter: { ...DEFAULT_ATLAS_FILTER, worldId, ...change },
-        }),
-        'a',
-      );
+      buildWorldMap(project(places, { worldId, ...change }), 'a');
     const linesOf = (map: ReturnType<typeof mapOfA>) =>
       map?.segments.map(({ fromStop, toStop, hasGapBefore }) => [
         fromStop.order,
@@ -103,6 +102,15 @@ describe('one world per map (#1562)', () => {
         const map = mapOfA(['Harbor', between, 'Reef'], worldId);
         expect(linesOf(map)).toEqual([[1, 3, true]]);
         expect(map?.worldChanges).toBe(0);
+      }
+    });
+
+    it('counts the visit to a world also on its own map, when the visited place has no position', () => {
+      for (const worldId of ['all', 'b']) {
+        const map = buildWorldMap(project(['Harbor', 'Mist', 'Reef'], { worldId }), 'b');
+        expect(map?.worldId).toBe('b');
+        expect(linesOf(map)).toEqual([]);
+        expect(map?.worldChanges).toBe(2);
       }
     });
 

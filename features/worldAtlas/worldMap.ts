@@ -24,12 +24,6 @@ export interface MapWorldOption {
   readonly name: string;
 }
 
-/** Leaving the world and coming back are two steps, also when nothing between has a position. */
-const countWorldChanges = (segment: RouteSegment): number => {
-  if (!changesWorld(segment)) return 0;
-  return segment.fromStop.worldId === segment.toStop.worldId ? 2 : 1;
-};
-
 export function listMapWorlds(projection: AtlasProjection): readonly MapWorldOption[] {
   const names = new Map(projection.placedPlaces.map((place) => [place.worldId, place.worldName]));
   return [...names].map(([id, name]) => ({ id, name }));
@@ -43,12 +37,13 @@ export function buildWorldMap(
   const options = listMapWorlds(projection);
   const world = options.find((option) => option.id === wantedWorldId) ?? options[0];
   if (!world) return null;
-  const touching = projection.routeSegments.filter((segment) => touchesWorld(segment, world.id));
   return {
     worldId: world.id,
     worldName: world.name,
     places: projection.placedPlaces.filter((place) => place.worldId === world.id),
-    segments: touching.filter((segment) => !changesWorld(segment)),
-    worldChanges: touching.reduce((sum, segment) => sum + countWorldChanges(segment), 0),
+    segments: projection.routeSegments.filter(
+      (segment) => touchesWorld(segment, world.id) && !changesWorld(segment),
+    ),
+    worldChanges: projection.worldChanges.get(world.id) ?? 0,
   };
 }

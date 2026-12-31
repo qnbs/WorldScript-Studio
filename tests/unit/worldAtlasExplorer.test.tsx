@@ -469,6 +469,38 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(pin()).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('starts with the whole map again when it comes back to a world', async () => {
+    const user = userEvent.setup();
+    const [first, second] = ['Skyreach', 'Tidefall'].map((name, index) =>
+      makeWorld({
+        id: `w${index}`,
+        name,
+        locations: [
+          {
+            id: `l${index}`,
+            name,
+            description: '',
+            type: 'city',
+            coordinates: { lat: 0, lng: 90 },
+          },
+        ],
+      }),
+    ) as [World, World];
+    renderWorldViewWithProject([first, second], []);
+    await user.click(screen.getByRole('button', { name: /Explore places & routes/i }));
+    await screen.findByRole('dialog', { name: /Fictional Atlas/i }, LAZY);
+    await user.click(screen.getByRole('button', { name: /Flat 2D atlas/i }));
+    const map = within(screen.getByRole('region', { name: /Fictional planar atlas/i }));
+    const left = () => map.getByRole('button', { name: /Skyreach/ }).style.left;
+    await user.click(screen.getByRole('button', { name: /^Zoom in$/i }));
+    expect(left()).toBe('100%');
+
+    const picker = screen.getByRole('combobox', { name: 'World on the map' });
+    await user.selectOptions(picker, second.id);
+    await user.selectOptions(picker, first.id);
+    expect(left()).toBe('75%');
+  });
+
   it('works cleanly when a fantasy project has zero coordinates', async () => {
     const user = userEvent.setup();
     const fantasyWorld = makeWorld({

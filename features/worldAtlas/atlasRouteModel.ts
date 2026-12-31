@@ -100,6 +100,8 @@ export interface AtlasProjection {
   readonly placesByKey: ReadonlyMap<string, AtlasPlace>;
   readonly routeStops: readonly RouteStop[];
   readonly routeSegments: readonly RouteSegment[];
+  /** Steps of the route that leave or enter a world, by its id. */
+  readonly worldChanges: ReadonlyMap<string, number>;
   readonly totalManuscriptScenes: number;
 }
 
@@ -338,6 +340,18 @@ function buildRouteSegments(stops: readonly RouteStop[]): readonly RouteSegment[
   return segments;
 }
 
+/** Every known world on the way counts, also when none of its visited places has a position. */
+function countWorldChanges(route: readonly RouteStop[]): ReadonlyMap<string, number> {
+  const visited = route.flatMap(({ worldId }) => (worldId === null ? [] : [worldId]));
+  const changes = new Map<string, number>();
+  visited.forEach((to, index) => {
+    const from = visited[index - 1] ?? to;
+    if (from === to) return;
+    for (const worldId of [from, to]) changes.set(worldId, (changes.get(worldId) ?? 0) + 1);
+  });
+  return changes;
+}
+
 function filterScenesByOrders(
   scenes: readonly SceneAtLocation[],
   allowedOrders: ReadonlySet<number>,
@@ -476,6 +490,7 @@ export function buildAtlasProjection(input: AtlasProjectionInput): AtlasProjecti
     placesByKey,
     routeStops,
     routeSegments,
+    worldChanges: countWorldChanges(route),
     totalManuscriptScenes: manuscript.length,
   };
 }

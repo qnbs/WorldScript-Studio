@@ -727,6 +727,8 @@ function useMapView(projection: AtlasProjection) {
     [projection, chosenWorldId],
   );
   const worldId = worldMap?.worldId ?? null;
+  // Dropped, not only ignored: coming back to the first world starts with the whole map too.
+  if (section && section.worldId !== worldId) setSection(null);
   const viewport = section?.worldId === worldId ? section.viewport : DEFAULT_VIEWPORT;
   const clusters = useMemo(
     () => clusterPlacedLocations(worldMap?.places ?? [], viewport.zoom),
