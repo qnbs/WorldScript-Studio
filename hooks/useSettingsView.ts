@@ -90,7 +90,12 @@ function repeatOnboarding(): void {
 function useSnapshotList(isVisible: boolean) {
   const [snapshots, setSnapshots] = useState<ProjectSnapshot[]>([]);
   const refreshSnapshots = useCallback(async () => {
-    setSnapshots(await storageService.listSnapshots());
+    try {
+      setSnapshots(await storageService.listSnapshots());
+    } catch (error) {
+      // QNBS-v3: callers do not wait for the list, so a locked or failing storage must end here; the list shown before stays.
+      logger.warn('settings: the versions could not be listed', { error: String(error) });
+    }
   }, []);
 
   useEffect(() => {

@@ -6,20 +6,21 @@ import { isUntouchedProject } from '../../features/project/untouchedProject';
 
 /** Decides whether replacing the open project may skip its safety copy, so every doubt means "keep it". */
 
-const STARTER = { title: 'My Untitled Story', logline: 'A journey begins', chapter: 'Chapter 1' };
+const STARTER = {
+  titles: ['My Untitled Story', 'Meine unbenannte Geschichte'],
+  loglines: ['A journey begins', 'Eine Reise beginnt'],
+  chapters: ['Chapter 1', 'Kapitel 1'],
+};
+const [title = '', germanTitle = ''] = STARTER.titles;
+const [logline = '', germanLogline = ''] = STARTER.loglines;
+const [chapter1Title = '', germanChapter = ''] = STARTER.chapters;
 
 function freshProject(): ProjectData {
   const store = setupStore();
-  store.dispatch(
-    projectActions.resetProject({
-      title: STARTER.title,
-      logline: STARTER.logline,
-      chapter1Title: STARTER.chapter,
-    }),
-  );
+  store.dispatch(projectActions.resetProject({ title, logline, chapter1Title }));
   return (store.getState() as RootState).project.present.data;
 }
-const chapter = { id: 's1', title: STARTER.chapter, content: '' };
+const chapter = { id: 's1', title: chapter1Title, content: '' };
 
 describe('a project nobody has worked in', () => {
   it('is the one the app starts with, and an empty one', () => {
@@ -27,6 +28,16 @@ describe('a project nobody has worked in', () => {
     expect(isUntouchedProject({ ...freshProject(), manuscript: [] }, STARTER)).toBe(true);
     const loaded = { ...freshProject(), schemaVersion: 1, title: ' ', logline: '' };
     expect(isUntouchedProject(loaded, STARTER)).toBe(true);
+  });
+
+  it('is also one that was started before the language of the app was changed', () => {
+    const german = {
+      ...freshProject(),
+      title: germanTitle,
+      logline: germanLogline,
+      manuscript: [{ ...chapter, title: germanChapter }],
+    };
+    expect(isUntouchedProject(german, STARTER)).toBe(true);
   });
 
   it.each<[string, Partial<ProjectData> & Record<string, unknown>]>([
@@ -42,6 +53,8 @@ describe('a project nobody has worked in', () => {
     ['tension on the plot board', { plotTensionOverrides: { s1: 4 } }],
     ['a writing goal', { projectGoals: { totalWordCount: 90000, targetDate: null } }],
     ['a field this version does not know', { futureWidget: { keep: ['me'] } }],
+    ['an unknown switch turned on', { futureWidget: { enabled: true } }],
+    ['an unknown switch turned off', { futureWidget: { enabled: false } }],
   ])('is not one with %s', (_name, work) => {
     expect(isUntouchedProject({ ...freshProject(), ...work }, STARTER)).toBe(false);
   });

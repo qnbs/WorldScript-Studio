@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **Restoring a backup keeps your work:** Restoring an encrypted library backup now also keeps an open project that has only an outline, notes, a mind map or a logline, as a version of the restored one. Before, only text, characters and worlds counted, and the rest was replaced without a word. Versions of other projects are no longer handed to the restored one, a research file comes back when writing its replacement breaks off, the list of versions is up to date at once, and the desktop notification says when a backup lacks pictures (part of #1525) (PR #1605).
+- **Restoring a backup keeps your work:** Restoring an encrypted library backup now also keeps an open project that has only an outline, notes, a mind map or a logline, as a version of the restored one. Before, only text, characters and worlds counted, and the rest was replaced without a word. Versions of other projects are no longer handed to the restored one. A research file comes back when writing its replacement breaks off, and one that cannot be read is left alone. The list of versions is up to date at once, and the desktop notification says when a backup lacks pictures (part of #1525) (PR #1605).
 
 - **One world at a time on the atlas map:** Places of different worlds no longer share one map, one marker or a line between them. A picker switches between worlds with placed places, choosing a place opens the map of its world, and the legend says how many steps of the route lead into another world. A filter for one world no longer turns a detour through another world into a direct journey (part of #1562) (PR #1599).
 

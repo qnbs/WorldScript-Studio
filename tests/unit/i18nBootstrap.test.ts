@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   bootstrapTranslation,
+  I18N_BOOTSTRAP,
   isKnownPersistedTranslationKey,
   resolveTranslation,
 } from '../../services/i18nBootstrap';
@@ -33,6 +35,19 @@ describe('bootstrapTranslation', () => {
   it('falls back to English for an unknown key in any locale', () => {
     expect(bootstrapTranslation('de', 'nonexistent.key')).toBeUndefined();
   });
+});
+
+describe('the texts a new project starts with', () => {
+  // A project that was started before the language file had loaded must not read differently from any other.
+  it.each(Object.entries(I18N_BOOTSTRAP))(
+    'are the ones of the language file: %s',
+    (lang, texts) => {
+      const inFiles = readdirSync(`locales/${lang}`)
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => JSON.parse(readFileSync(`locales/${lang}/${file}`, 'utf8')));
+      expect(Object.assign({}, ...inFiles)).toMatchObject(texts);
+    },
+  );
 });
 
 describe('isKnownPersistedTranslationKey', () => {

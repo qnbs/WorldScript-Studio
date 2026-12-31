@@ -3336,8 +3336,8 @@ describe('FsAssetStore — images + binder assets', () => {
 
     expect(await store.getBinderAsset('p1', 'a1')).toBeNull();
     expect(logger.warn).toHaveBeenCalledWith(
-      'getBinderAsset: byteSize/binary mismatch — treating pair as corrupt',
-      expect.objectContaining({ expected: 999, actual: 4 }),
+      'getBinderAsset failed:',
+      expect.objectContaining({ message: 'Expected 999 bytes, found 4.' }),
     );
   });
 

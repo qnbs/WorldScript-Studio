@@ -162,12 +162,12 @@ describe('LibraryRestoreDialog', () => {
     });
   });
 
-  it('does not talk about replacing when nobody has worked in the open project', async () => {
+  it('does not talk about replacing when nobody has worked in the open project, also after a language change', async () => {
     state.project.present.data = {
       id: 'open',
-      title: 'initialProject.title',
-      logline: 'initialProject.logline',
-      manuscript: [{ id: 's1', title: 'initialProject.chapter1', content: '' }],
+      title: 'Meine unbenannte Geschichte',
+      logline: 'Eine Reise von tausend Meilen beginnt mit einem einzigen Schritt...',
+      manuscript: [{ id: 's1', title: 'Kapitel 1', content: '' }],
     };
     await openBackup();
     await screen.findAllByRole('radio');

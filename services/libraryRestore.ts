@@ -68,7 +68,8 @@ function snapshotText({ data, dataRaw }: LibrarySnapshotEntry): string | null {
 
 function ownerIdOf({ data, dataRaw }: LibrarySnapshotEntry): string | undefined {
   try {
-    const version = data ?? JSON.parse(dataRaw ?? 'null');
+    // QNBS-v3: the text is what gets restored, so it also decides whose version this is.
+    const version = typeof dataRaw === 'string' ? JSON.parse(dataRaw) : data;
     return (version as { id?: string } | null)?.id || undefined;
   } catch {
     return undefined;
@@ -210,8 +211,8 @@ async function writeCompanions(
   for (const { assetId, meta, dataBase64 } of bundle.binderAssets) {
     await writes.attempt('research file', async (onUndo) => {
       const { buffer } = base64ToBytes(dataBase64);
-      // QNBS-v3: a safe session has one id for every restore, so an earlier restore may already hold this file; undoing brings it back.
-      const before = await storageService.getBinderAsset(id, assetId);
+      // QNBS-v3: a safe session has one id for every restore, so an earlier restore may already hold this file; undoing brings it back. One that cannot be read stops this step before anything is written.
+      const before = await storageService.getBinderAssetStrict({ projectId: id, assetId });
       onUndo(() =>
         before
           ? storageService.saveBinderAsset(id, assetId, before.data, before.meta)
@@ -222,7 +223,7 @@ async function writeCompanions(
   }
   if (bundle.storyCodex) {
     await writes.attempt('codex', async (onUndo) => {
-      const before = await storageService.getStoryCodex(id);
+      const before = await storageService.getStoryCodexStrict({ projectId: id });
       onUndo(() =>
         before ? storageService.saveStoryCodex(before) : storageService.deleteStoryCodex(id),
       );

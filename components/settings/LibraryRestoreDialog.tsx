@@ -6,6 +6,7 @@ import { importProjectThunk } from '../../features/project/thunks/projectManagem
 import { isUntouchedProject } from '../../features/project/untouchedProject';
 import { statusActions } from '../../features/status/statusSlice';
 import { useTranslation } from '../../hooks/useTranslation';
+import { bootstrapTextsInEveryLanguage } from '../../services/i18nBootstrap';
 import {
   decryptLibraryZipBlob,
   LibraryBackupError,
@@ -30,17 +31,17 @@ const OPEN_ERROR_KEYS = {
   'wrong-password': `${KEY}.errorPassword`,
 } as const;
 
+const STARTER_TEXTS = {
+  titles: bootstrapTextsInEveryLanguage('initialProject.title'),
+  loglines: bootstrapTextsInEveryLanguage('initialProject.logline'),
+  chapters: bootstrapTextsInEveryLanguage('initialProject.chapter1'),
+};
+
 /** The project in the editor, or null when nobody has worked in it yet. */
 function useOpenProject(): ProjectData | null {
-  const { t } = useTranslation();
   const project = useAppSelector((s) => s.project?.present?.data);
   if (!project) return null;
-  const starter = {
-    title: t('initialProject.title'),
-    logline: t('initialProject.logline'),
-    chapter: t('initialProject.chapter1'),
-  };
-  return isUntouchedProject(project, starter) ? null : project;
+  return isUntouchedProject(project, STARTER_TEXTS) ? null : project;
 }
 
 interface ProjectChoiceProps {

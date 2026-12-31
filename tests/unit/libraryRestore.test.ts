@@ -105,6 +105,9 @@ function useInMemoryResearchFiles(): void {
   vi.spyOn(storageService, 'getBinderAsset').mockImplementation(
     async (p, a) => files.get(key(p, a)) ?? null,
   );
+  vi.spyOn(storageService, 'getBinderAssetStrict').mockImplementation(
+    async ({ projectId, assetId }) => files.get(key(projectId, assetId)) ?? null,
+  );
   vi.spyOn(storageService, 'deleteBinderAsset').mockImplementation(async (p, a) => {
     files.delete(key(p, a));
   });
@@ -304,6 +307,23 @@ describe('library backup and restore', () => {
     expect([...new Uint8Array(kept?.data ?? new ArrayBuffer(0))]).toEqual([7]);
   });
 
+  it('leaves a research file and a codex alone that are there but cannot be read', async () => {
+    const payload = await seedAndBackUp();
+    vi.spyOn(safeSession, 'getSafeSessionProjectId').mockReturnValue('session');
+    const unreadable = () => Promise.reject(new Error('damaged'));
+    vi.mocked(storageService.getBinderAssetStrict).mockImplementation(unreadable);
+    vi.spyOn(storageService, 'getStoryCodexStrict').mockImplementation(unreadable);
+    const touches = [
+      vi.mocked(storageService.saveBinderAsset),
+      vi.mocked(storageService.deleteBinderAsset),
+      vi.spyOn(storageService, 'saveStoryCodex'),
+      vi.spyOn(storageService, 'deleteStoryCodex'),
+    ];
+    for (const touch of touches) touch.mockClear();
+    expect(await restoreInto(newStore(), payload)).toEqual({ skipped: 2 });
+    for (const touch of touches) expect(touch).not.toHaveBeenCalled();
+  });
+
   it('gives a shared id its picture only where the project shows one', async () => {
     const payload = await seedAndBackUp();
     const [bundle] = payload.projects;
@@ -344,15 +364,19 @@ describe('library backup and restore', () => {
       own,
       { ...own, id: 21, name: 'foreign', data: foreign, dataRaw: null },
       { ...own, id: 22, name: 'foreign text', data: null, dataRaw: JSON.stringify(foreign) },
+      // The text is what gets restored, so it decides, whatever the copy beside it says.
+      { ...own, id: 25, name: 'own text', data: foreign, dataRaw: JSON.stringify(novel) },
+      { ...own, id: 26, name: 'foreign beside own', data: novel, dataRaw: JSON.stringify(foreign) },
       // Names no project at all, so it stays with the only one there is.
       { ...own, id: 23, name: 'before ids', data: { ...novel, id: undefined }, dataRaw: null },
       { ...own, id: 24, name: 'damaged', data: null, dataRaw: '{' },
     ];
-    expect(listRestorableProjects(payload)[0]?.versions).toBe(3);
+    expect(listRestorableProjects(payload)[0]?.versions).toBe(4);
     await restoreInto(newStore(), payload);
     const names = (await storageService.listSnapshots()).map(({ name }) => name);
     expect(names.filter((name) => name.startsWith('foreign'))).toEqual([]);
     expect(names.some((name) => name.startsWith('before ids'))).toBe(true);
+    expect(names.some((name) => name.startsWith('own text'))).toBe(true);
   });
 
   it('takes only the versions of the chosen project from a backup with several', async () => {

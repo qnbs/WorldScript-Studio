@@ -2,6 +2,7 @@ import type { ProjectSnapshot, Settings, StoryCodex, StoryProject } from '../typ
 import type {
   BinderAssetMeta,
   BinderAssetPayload,
+  BinderAssetRef,
   CanonicalProjectRawResult,
   ImageDeleteAdmission,
   ImageWriteAdmission,
@@ -11,6 +12,7 @@ import type {
   SaveProjectOptions,
   SnapshotRestoreTarget,
   StorageBackend,
+  StoredFileRef,
 } from './storageBackend';
 
 export type {
@@ -367,6 +369,12 @@ class StorageManager {
     return backend.getStoryCodex(projectId);
   }
 
+  /** Null only when there is no codex; one that cannot be read throws. */
+  async getStoryCodexStrict(owner: StoredFileRef): Promise<StoryCodex | null> {
+    const backend = await this.getBackend();
+    return backend.getStoryCodexStrict?.(owner) ?? backend.getStoryCodex(owner.projectId);
+  }
+
   async deleteStoryCodex(projectId: string): Promise<void> {
     assertProjectNamespaceWriteAdmitted(projectId);
     const backend = await this.getBackend();
@@ -404,6 +412,14 @@ class StorageManager {
   async getBinderAsset(projectId: string, assetId: string): Promise<BinderAssetPayload | null> {
     const backend = await this.getBackend();
     return backend.getBinderAsset(projectId, assetId);
+  }
+
+  /** Null only when there is no such file; one that cannot be read throws. */
+  async getBinderAssetStrict(file: BinderAssetRef): Promise<BinderAssetPayload | null> {
+    const backend = await this.getBackend();
+    return (
+      backend.getBinderAssetStrict?.(file) ?? backend.getBinderAsset(file.projectId, file.assetId)
+    );
   }
 
   async deleteBinderAsset(projectId: string, assetId: string): Promise<void> {

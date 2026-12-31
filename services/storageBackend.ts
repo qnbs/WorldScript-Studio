@@ -112,6 +112,14 @@ export interface RestoredSnapshot<Project = unknown> {
   raw: string;
 }
 
+export interface StoredFileRef {
+  readonly projectId: string;
+}
+
+export interface BinderAssetRef extends StoredFileRef {
+  readonly assetId: string;
+}
+
 export interface StorageBackend {
   saveProject(project: SaveProjectInput, options?: SaveProjectOptions): Promise<void>;
   loadProject(projectId: string): Promise<StoryProject | null>;
@@ -176,6 +184,8 @@ export interface StorageBackend {
 
   saveStoryCodex(codex: StoryCodex): Promise<void>;
   getStoryCodex(projectId: string): Promise<StoryCodex | null>;
+  /** Present where `getStoryCodex` also answers null for a codex it cannot read; this one throws then. */
+  getStoryCodexStrict?(owner: StoredFileRef): Promise<StoryCodex | null>;
   deleteStoryCodex(projectId: string): Promise<void>;
 
   saveRagVectors(projectId: string, vectors: unknown[]): Promise<void>;
@@ -190,6 +200,8 @@ export interface StorageBackend {
     meta: BinderAssetMeta,
   ): Promise<void>;
   getBinderAsset(projectId: string, assetId: string): Promise<BinderAssetPayload | null>;
+  /** Present where `getBinderAsset` also answers null for a file it cannot read; this one throws then. */
+  getBinderAssetStrict?(file: BinderAssetRef): Promise<BinderAssetPayload | null>;
   deleteBinderAsset(projectId: string, assetId: string): Promise<void>;
   listBinderAssetIds(projectId: string): Promise<string[]>;
   deleteAllBinderAssetsForProject(projectId: string): Promise<void>;
