@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AtlasGlobe } from '../../components/world/AtlasGlobe';
+import { AtlasPins } from '../../components/world/AtlasPins';
 import type { Webgl2CanvasOptions } from '../../features/webgl/webgl2Canvas';
 import {
   type AtlasProjection,
@@ -116,6 +117,21 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.body.className = '';
+});
+
+it('keeps the keyboard on the chosen place when a shared marker splits', async () => {
+  const user = userEvent.setup();
+  const pin = (...ids: string[]) => {
+    const places = projection.placedPlaces.filter((place) => ids.includes(place.location.id));
+    return { cluster: { id: ids.join('|'), places } as never, leftPct: 0, topPct: 0 };
+  };
+  const pins = (selectedKey: string | null, ...shown: ReturnType<typeof pin>[]) => (
+    <AtlasPins pins={shown} selectedKey={selectedKey} onSelectCluster={() => undefined} />
+  );
+  const { rerender } = render(pins(null, pin('Harbor', 'Reef')));
+  await user.tab();
+  rerender(pins(keyOf('Harbor'), pin('Harbor'), pin('Reef')));
+  expect(button(/^Harbor/)).toHaveFocus();
 });
 
 describe('AtlasGlobe (#1562)', () => {
