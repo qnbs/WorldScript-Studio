@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { CSSProperties, FC } from 'react';
 import { useState } from 'react';
 import { ObjectsViewContext, useObjectsViewContext } from '../contexts/ObjectsViewContext';
 import { useObjectsView } from '../hooks/useObjectsView';
@@ -10,20 +10,22 @@ import { Select } from './ui/Select';
 
 // ── Object Type Badge ─────────────────────────────────────────────────────────
 
-// QNBS-v3: type badge colors use the design-system data-viz palette so they adapt to theme/sepia.
 const TYPE_COLORS: Record<StoryObjectType, string> = {
-  prop: 'bg-[var(--sc-data-2)]/15 text-[var(--sc-data-2)]',
-  weapon: 'bg-[var(--sc-data-1)]/15 text-[var(--sc-data-1)]',
-  vehicle: 'bg-[var(--sc-data-4)]/15 text-[var(--sc-data-4)]',
-  artifact: 'bg-[var(--sc-data-6)]/15 text-[var(--sc-data-6)]',
-  document: 'bg-[var(--sc-data-4)]/15 text-[var(--sc-data-4)]',
-  'place-item': 'bg-[var(--sc-data-3)]/15 text-[var(--sc-data-3)]',
-  other: 'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-muted)]',
+  prop: 'var(--sc-data-2)',
+  weapon: 'var(--sc-data-1)',
+  vehicle: 'var(--sc-data-4)',
+  artifact: 'var(--sc-data-6)',
+  document: 'var(--sc-data-4)',
+  'place-item': 'var(--sc-data-3)',
+  other: 'var(--sc-text-muted)',
 };
+
+const labelColor = (color: string) => ({ '--label-color': color }) as CSSProperties;
 
 const TypeBadge: FC<{ type: StoryObjectType; label: string }> = ({ type, label }) => (
   <span
-    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_COLORS[type]}`}
+    className="data-label inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+    style={labelColor(TYPE_COLORS[type])}
   >
     {label}
   </span>
@@ -301,12 +303,8 @@ const ObjectCard: FC<{ obj: StoryObject }> = ({ obj }) => {
           {objGroups.map((g) => (
             <span
               key={g.id}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
-              // QNBS-v3: color-mix keeps CSS variable group colors valid (hex-alpha suffix only worked for literal hex).
-              style={{
-                backgroundColor: `color-mix(in srgb, ${g.color} 13%, transparent)`,
-                color: g.color,
-              }}
+              className="data-label inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs"
+              style={labelColor(g.color)}
             >
               <span
                 className="w-1.5 h-1.5 rounded-full flex-shrink-0"

@@ -60,8 +60,10 @@ const readable = {
 
 const button = (name: string) => screen.getByRole('button', { name: `${KEY}.${name}` });
 
+const onRestored = vi.fn();
+
 async function openBackup(): Promise<void> {
-  render(<LibraryRestoreDialog />);
+  render(<LibraryRestoreDialog onRestored={onRestored} />);
   fireEvent.change(screen.getByLabelText(`${KEY}.button`, { selector: 'input' }), {
     target: { files: [new File(['zip'], 'backup.zip')] },
   });
@@ -100,6 +102,7 @@ describe('LibraryRestoreDialog', () => {
       type: 'success',
       description: `${KEY}.successBody`,
     });
+    expect(onRestored).toHaveBeenCalledTimes(1);
   });
 
   it('reports parts that could not be restored', async () => {
@@ -145,10 +148,27 @@ describe('LibraryRestoreDialog', () => {
     await openBackup();
     fireEvent.click(await screen.findByRole('button', { name: `${KEY}.restore` }));
     expect(await screen.findByRole('alert')).toHaveTextContent(`${KEY}.errorRestore`);
+    expect(onRestored).not.toHaveBeenCalled();
   });
 
-  it('does not talk about replacing when the editor holds no text', async () => {
-    state.project.present.data = { id: 'open', title: 'Open', manuscript: [{ content: '' }] };
+  it('keeps an open project that has an outline but no text yet', async () => {
+    const outline = [{ id: 'o1', title: 'Storm' }];
+    state.project.present.data = { id: 'open', title: '', manuscript: [], outline };
+    await openBackup();
+    fireEvent.click(await screen.findByRole('button', { name: `${KEY}.restore` }));
+    await waitFor(() => expect(restoreLibraryProject).toHaveBeenCalled());
+    expect(vi.mocked(restoreLibraryProject).mock.calls[0]?.[0].keepOpen).toMatchObject({
+      project: { outline },
+    });
+  });
+
+  it('does not talk about replacing when nobody has worked in the open project, also after a language change', async () => {
+    state.project.present.data = {
+      id: 'open',
+      title: 'Meine unbenannte Geschichte',
+      logline: 'Eine Reise von tausend Meilen beginnt mit einem einzigen Schritt...',
+      manuscript: [{ id: 's1', title: 'Kapitel 1', content: '' }],
+    };
     await openBackup();
     await screen.findAllByRole('radio');
     expect(screen.queryByText(`${KEY}.replaceHint`)).toBeNull();

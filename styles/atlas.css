@@ -106,6 +106,12 @@ body.dark-theme.appearance-sepia:not(.writing-page) {
   --sc-data-6: #b5a642;
 }
 
+/* A small label in a data color. The color alone is too weak on its own tint, so it leans on the text color. */
+.data-label {
+  color: color-mix(in srgb, var(--label-color) 60%, var(--sc-text-primary));
+  background-color: color-mix(in srgb, var(--label-color) 15%, transparent);
+}
+
 /* Glow belongs to the welcome screen, see docs/DESIGN.md */
 body:not(.writing-page, .portal-active),
 body.dark-theme.appearance-sepia:not(.writing-page, .portal-active) {
