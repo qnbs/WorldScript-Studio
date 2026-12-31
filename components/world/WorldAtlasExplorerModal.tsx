@@ -37,6 +37,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import type { Character, StorySection, World } from '../../types';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { AtlasGlobe } from './AtlasGlobe';
 import { AtlasPins } from './AtlasPins';
 import { LocationCoordinatesReadout } from './LocationCoordinatesReadout';
 
@@ -45,7 +46,7 @@ export interface WorldAtlasExplorerModalProps {
   readonly onClose: () => void;
 }
 
-type ExplorerMode = 'list' | 'atlas';
+type ExplorerMode = 'list' | 'atlas' | 'globe';
 
 interface ViewportState {
   readonly zoom: number;
@@ -796,6 +797,7 @@ function useExplorerSession() {
 const MODES: ReadonlyArray<{ readonly id: ExplorerMode; readonly key: string }> = [
   { id: 'list', key: 'worlds.explorer.modeList' },
   { id: 'atlas', key: 'worlds.explorer.modeAtlas' },
+  { id: 'globe', key: 'worlds.explorer.modeGlobe' },
 ];
 
 const ExplorerModeBar: FC<{
@@ -828,10 +830,12 @@ interface ExplorerSelection {
   readonly onSelectCluster: (cluster: PlaceCluster) => void;
 }
 
-/** The flat map, always of one world. Without a placed place there is nothing to draw. */
-const ExplorerMap: FC<
-  { session: ExplorerSession } & Pick<ExplorerSelection, 'onSelectCluster'>
-> = ({ session, onSelectCluster }) => {
+/** The flat map or the globe, always of one world. Without a placed place there is nothing to draw. */
+const ExplorerMap: FC<{ session: ExplorerSession } & ExplorerSelection> = ({
+  session,
+  onSelectPlace,
+  onSelectCluster,
+}) => {
   const { t } = useTranslation();
   const { mode, projection, worldMap, selectedKey, viewport, setViewport } = session;
   if (mode === 'list') return null;
@@ -850,20 +854,31 @@ const ExplorerMap: FC<
         worldId={worldMap.worldId}
         onChange={session.showWorld}
       />
-      <FlatAtlasCanvas
-        clusters={session.clusters}
-        segments={worldMap.segments}
-        viewport={viewport}
-        selectedKey={selectedKey}
-        onSelectCluster={onSelectCluster}
-        onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
-        onZoomToSelection={
-          selectedPoint
-            ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
-            : undefined
-        }
-        onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
-      />
+      {mode === 'globe' ? (
+        <AtlasGlobe
+          map={worldMap}
+          stops={projection.routeStops}
+          selectedKey={selectedKey}
+          onSelectPlace={onSelectPlace}
+          onSelectCluster={onSelectCluster}
+          onShowList={() => session.setMode('list')}
+        />
+      ) : (
+        <FlatAtlasCanvas
+          clusters={session.clusters}
+          segments={worldMap.segments}
+          viewport={viewport}
+          selectedKey={selectedKey}
+          onSelectCluster={onSelectCluster}
+          onZoomChange={(zoom) => setViewport({ ...viewport, zoom })}
+          onZoomToSelection={
+            selectedPoint
+              ? () => setViewport({ zoom: Math.max(4, viewport.zoom), center: selectedPoint })
+              : undefined
+          }
+          onResetViewport={() => setViewport(DEFAULT_VIEWPORT)}
+        />
+      )}
       <MapLegend worldChanges={worldMap.worldChanges} />
     </div>
   );
@@ -883,7 +898,11 @@ const ExplorerLocationsColumn: FC<{ session: ExplorerSession } & ExplorerSelecti
 
   return (
     <div className="lg:col-span-3 space-y-4">
-      <ExplorerMap session={session} onSelectCluster={onSelectCluster} />
+      <ExplorerMap
+        session={session}
+        onSelectPlace={onSelectPlace}
+        onSelectCluster={onSelectCluster}
+      />
       {totalLocations === 0 ? (
         <p className="text-sm text-[var(--sc-text-muted)]">{t('worlds.explorer.noLocations')}</p>
       ) : (

@@ -16,6 +16,26 @@ export function isFailedStatus(status: ViewportStatus): status is FailedViewport
   return status === 'no-webgl' || status === 'context-lost' || status === 'chunk-error';
 }
 
+/** Themes, presets and an own accent live on the body, beside things like a scroll lock. */
+function readThemeKey(): string {
+  const { className, style } = document.body;
+  const colors = Array.from(style).filter((name) => name.startsWith('--'));
+  return [className, ...colors.map((name) => name + style.getPropertyValue(name))].join(' ');
+}
+
+/** A view reads its colors when it draws, so a new theme needs one new drawing. */
+function observeTheme(onChange: () => void): MutationObserver {
+  let current = readThemeKey();
+  const observer = new MutationObserver(() => {
+    const next = readThemeKey();
+    if (next === current) return;
+    current = next;
+    onChange();
+  });
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+  return observer;
+}
+
 function attachViewportObservers(canvas: HTMLCanvasElement, onRedraw: () => void): () => void {
   let observer: ResizeObserver | null = null;
   if (typeof ResizeObserver !== 'undefined') {
@@ -26,9 +46,7 @@ function attachViewportObservers(canvas: HTMLCanvasElement, onRedraw: () => void
     if (!document.hidden) onRedraw();
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
-  // Themes, presets and an own accent live on the body; a view reads its colors when it draws.
-  const themeObserver = new MutationObserver(onRedraw);
-  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+  const themeObserver = observeTheme(onRedraw);
   return () => {
     themeObserver.disconnect();
     document.removeEventListener('visibilitychange', onVisibilityChange);

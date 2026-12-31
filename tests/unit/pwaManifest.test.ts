@@ -201,6 +201,7 @@ describe('Optional 3D rehearsal chunk precache and modulePreload policy (#1561)'
     const ignores = ignoresBlock.slice(0, ignoresBlock.indexOf(']'));
     expect(ignores).toContain("'**/scene-rehearsal-3d*'");
     expect(ignores).toContain("'**/webgl2StageRenderer*'");
+    expect(ignores).toContain("'**/webgl2GlobeRenderer*'");
     expect(ignores).toContain("'**/webgl2Canvas*'");
     expect(ignores).not.toContain('SceneRehearsalModal');
   });
@@ -212,6 +213,7 @@ describe('Optional 3D rehearsal chunk precache and modulePreload policy (#1561)'
       'assets/webgl2StageRenderer-D7bb1C9A.js',
       'assets/scene-rehearsal-3d-xyz.js',
       'assets/webgl2Canvas-abc.js',
+      'assets/webgl2GlobeRenderer-abc.js',
     ]);
     expect(filtered).toEqual(['assets/index-123.js']);
   });

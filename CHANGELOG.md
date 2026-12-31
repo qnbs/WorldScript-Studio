@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps. The window of a world or a character now closes when another project opens, so a leftover draft can no longer end up in it (part of #1562) (PR #1603).
+- **A globe for your world:** The atlas can show a world as a globe with its places and the route of the scenes. It turns to a chosen place, follows the route stop by stop and works with keyboard, touch and reduced motion. It loads only when it is opened, and the list and the flat map stay complete (part of #1562).
 
 - **One world at a time on the atlas map:** Places of different worlds no longer share one map, one marker or a line between them. A picker switches between worlds with placed places, choosing a place opens the map of its world, and the legend says how many steps of the route lead into another world. A filter for one world no longer turns a detour through another world into a direct journey (part of #1562) (PR #1599).
 
