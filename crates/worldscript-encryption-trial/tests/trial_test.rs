@@ -909,22 +909,21 @@ mod regressions {
             let (dir, store, root) = encrypted("cut-removal");
             let copy = active_copy(&root);
             let name = copy.file_name().expect("name").to_string_lossy();
-            let discarded = dir.0.join(name.replace("encrypted-", "discarded-"));
+            let discarded = name.replace("encrypted-", "discarded-");
             root.delete_readable_copy(&store).expect("deleted");
             root.forget_key(&store).expect("forgotten");
             drop(root);
             // The steps of a removal in their order; the process ended after `left` of them.
-            fs::create_dir(&discarded).expect("discarded");
-            fs::rename(&copy, discarded.join("encrypted")).expect("moved");
-            let mut steps = vec![dir.0.join("writers.lock"), discarded];
-            steps.extend(FOLDERS.map(|folder| dir.0.join(folder)));
-            steps.push(dir.0.join("encryption-state.json"));
-            for step in steps.iter().take(left) {
-                let gone = fs::remove_file(step).or_else(|_| fs::remove_dir_all(step));
+            fs::create_dir(dir.0.join(&discarded)).expect("discarded");
+            fs::rename(&copy, dir.0.join(&discarded).join("encrypted")).expect("moved");
+            let steps = ["writers.lock", &discarded].into_iter().chain(FOLDERS);
+            for step in steps.chain(["encryption-state.json"]).take(left) {
+                let step = dir.0.join(step);
+                let gone = fs::remove_file(&step).or_else(|_| fs::remove_dir_all(&step));
                 gone.expect("removed");
             }
-            let root = TrialRoot::open(&dir.0, &store).expect("open");
-            root.remove(&store).expect("goes on");
+            let removed = TrialRoot::open(&dir.0, &store).and_then(|root| root.remove(&store));
+            removed.expect("goes on");
             assert!(!dir.0.exists(), "{left}");
         }
     }
