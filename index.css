@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/motion.css";
+@import "./styles/atlas.css";
 
 /* ── Fonts (self-hosted via @fontsource — see index.tsx) ── */
 
@@ -595,14 +596,14 @@ body {
   left: -10%;
   width: 50vw;
   height: 50vh;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.4), transparent 70%);
+  background: radial-gradient(circle, rgba(108, 198, 217, 0.4), transparent 70%);
 }
 .blob-2 {
   bottom: -20%;
   right: -10%;
   width: 60vw;
   height: 60vh;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.3), transparent 70%);
+  background: radial-gradient(circle, rgba(140, 207, 154, 0.3), transparent 70%);
   animation-delay: -8s;
 }
 .blob-3 {
@@ -610,7 +611,7 @@ body {
   left: 30%;
   width: 40vw;
   height: 40vh;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.25), transparent 70%);
+  background: radial-gradient(circle, rgba(240, 180, 90, 0.2), transparent 70%);
   animation-delay: -15s;
 }
 

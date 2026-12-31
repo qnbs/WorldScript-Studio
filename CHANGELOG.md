@@ -7,7 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Objects stay in their project:** An open form for an object or a group closes when another project is opened, for example a restored backup. Before, saving it could change an entry with the same id in the new project (PR #1607, part of #1199).
+
+- **Count cards and small labels:** On the start page the symbol of a count card no longer covers its label. The small labels of objects and groups are readable in every theme, also with a pale color, and the character graph no longer falls back to violet. A long project title is no longer cut off on a phone (PR #1606, part of #1583).
+
+- **App update:** "Update now" no longer does nothing in rare cases. When the browser keeps the old version running, the app stores your text and loads the page once more after five seconds, which starts the new version (part of #478) (PR #1604).
+
+- **Restoring a backup keeps your work:** Restoring an encrypted library backup now also keeps an open project that has only an outline, notes, a mind map or a logline, as a version of the restored one. Before, only text, characters and worlds counted, and the rest was replaced without a word. Versions of other projects are no longer handed to the restored one. A research file comes back when writing its replacement breaks off, and one that cannot be read is left alone. The list of versions is up to date at once, and the desktop notification says when a backup lacks pictures (part of #1525) (PR #1605).
+
+- **Place your locations yourself:** Writers can set, change and remove the coordinates of a place in the place list of a world, with decimal point or comma and in the digits of their language. A field nobody touches keeps its exact stored number, empty fields never delete a position, and the app is careful to write coordinates only to the place that was opened: when the place, the world or the project changed in the meantime, it writes nothing. Undo works in single steps. The window of a world or a character now closes when another project opens, so a leftover draft can no longer end up in it (part of #1562) (PR #1603).
+- **A globe for your world:** The atlas can show a world as a globe with its places and the route of the scenes. It turns to a chosen place, follows the route stop by stop and works with keyboard, touch and reduced motion. It loads only when it is opened, and the list and the flat map stay complete (PR #1608, part of #1562).
+
+- **One world at a time on the atlas map:** Places of different worlds no longer share one map, one marker or a line between them. A picker switches between worlds with placed places, choosing a place opens the map of its world, and the legend says how many steps of the route lead into another world. A filter for one world no longer turns a detour through another world into a direct journey (part of #1562) (PR #1599).
+
+- **The colors of a map:** Petrol replaces violet for buttons, links and the selection, and color says again what a view is about: red for writing, amber for people, petrol for places and green for planning, the same in the menu, in titles and on the cards of the start page. The active menu entry has no gradient and no glow any more. The manuscript page stays exactly as it was. The scene board has calm lanes with one green edge that gets stronger from act to act. Buttons on the accent color are readable at night, and the AI Writing Studio shows the symbol beside the name of the chosen tool (part of #1583) (PR #1602).
+
+- **Dependency security update (`ws`, `js-yaml`, `glob`):** Raised the overrides to `ws` 8.23.2, `js-yaml` 4.3.3 and `glob` 15.0.5, the first versions without `GHSA-rx28-c24h-x234`, `GHSA-w7p6-25gg-jppr`, `GHSA-2xrw-5p2q-h55j` and `GHSA-ph72-6qx5-m2gq`. `ws` belongs to a library for Gemini, the other two only to development and build tools (PR #1601).
+
+- **Texts at full contrast:** Hints and descriptions in settings, templates, interviews and app notices are no longer faded below readable contrast, and delete buttons stay readable under the pointer. A test keeps faded text colors out (part of #1588) (PR #1600).
+
+- **One groundwork for 3D views:** The scene rehearsal gives its canvas setup, context loss and release to a shared part that the coming globe uses too, and its drawing follows a change of theme or accent at once (part of #1562) (PR #1598).
+
+- **The colors of the atlas:** The app has a new look: ink at night, white sheets on a tinted table by day, brown ink on paper in sepia, with stronger lines in high contrast. Menu icons use one color. The manuscript page stays exactly as it was, and an own accent color or custom CSS keeps working. Names on character and world cards are now easy to read in every theme (part of #1583) (PR #1594).
+
 - **Coordinates in your language:** The place list of a world and the atlas show where a place lies with the words, digits and decimal sign of the app language, and with up to six decimals instead of two. Places without a position say so, and unusable old values stay untouched (part of #1562) (PR #1596).
+
+- **Security of development tools:** `glob` moves to 15.0.14 and `minimatch` to 11.0.26 (GHSA-w4g8-mp59-hhc3), which unblocks the OSV gate. Neither library is part of the app (PR #1603).
 
 - **Dependency security update (`GHSA-p9q2-3w37-w9wr`):** Raised the `minimatch@>=7` override in `pnpm-workspace.yaml` to `>=11.0.25 <12` (with scoped `minimumReleaseAgeExclude` entries for `minimatch@11.0.25` and `@isaacs/nonrecursive-glob-match@1.1.13`) and updated `pnpm-lock.yaml` so `🔒 Security Audit` stays clear of known OSV advisories (refs #1571) (PR #1590).
 

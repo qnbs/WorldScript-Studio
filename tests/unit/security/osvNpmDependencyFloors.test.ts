@@ -80,10 +80,9 @@ const fixedFloors = [
   { name: 'qs', minimumVersion: '6.16.1', major: '6', override: '>=6.16.1 <7' },
   { name: 'serialize-javascript', minimumVersion: '7.1.3', major: '7', override: '>=7.1.3 <8' },
   // 2026-12-07 (#1163): GHSA-ghv9-86vm-4v8m / -m6qr-m48x-3xhh / -w3gc-668g-rf8f, -6jpm-p5cq-9q44,
-  // -37g9-w4hg-h9qr, -hrxw-jjj6-2g2j / -qm7q-q8h9-jg8q.
+  // -hrxw-jjj6-2g2j / -qm7q-q8h9-jg8q.
   { name: 'cross-spawn', minimumVersion: '7.1.1', major: '7', override: '>=7.1.1 <8' },
   { name: 'terser', minimumVersion: '5.51.3', major: '5', override: '>=5.51.3 <6' },
-  { name: 'ws', minimumVersion: '8.23.0', major: '8', override: '>=8.23.0 <9' },
   { name: 'dompurify', minimumVersion: '3.5.0', major: '3', override: '>=3.5.0 <4' },
   // 2026-12-21: GHSA-wp8c-jm64-5g84.
   { name: 'parse5', minimumVersion: '8.1.1', major: '8', override: '>=8.1.1 <9' },
@@ -92,6 +91,9 @@ const fixedFloors = [
   { name: 'axios', minimumVersion: '1.21.0', major: '1', override: '>=1.21.0 <2' },
   // 2026-12-22: GHSA-mc5p-3gj7-h877.
   { name: 'es-toolkit', minimumVersion: '1.53.1', major: '1', override: '>=1.53.1 <2' },
+  // 2026-12-30: GHSA-rx28-c24h-x234 / -w7p6-25gg-jppr (ws, above -37g9-w4hg-h9qr) and -2xrw-5p2q-h55j.
+  { name: 'ws', minimumVersion: '8.23.2', major: '8', override: '>=8.23.2 <9' },
+  { name: 'js-yaml', minimumVersion: '4.3.3', major: '4', override: '>=4.3.3 <5' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
@@ -120,7 +122,7 @@ const overriddenAdvisories: Array<
     name: 'glob',
     introduced: '9.0.0',
     fixed: '14.0.2',
-    override: ['glob@>=9', '>=14.0.6 <15'],
+    override: ['glob@>=9', '>=15.0.14 <16'],
     affectedSamples: ['9.0.0', '10.5.0', '13.0.6', '14.0.1'],
     unaffectedSamples: ['7.2.3', '8.1.0', '14.0.2', '14.0.6'],
   },
@@ -129,16 +131,34 @@ const overriddenAdvisories: Array<
     name: 'glob',
     introduced: '13.0.5',
     fixed: '14.0.6',
-    override: ['glob@>=9', '>=14.0.6 <15'],
+    override: ['glob@>=9', '>=15.0.14 <16'],
     affectedSamples: ['13.0.5', '13.0.6', '14.0.5'],
     unaffectedSamples: ['7.2.3', '11.1.0', '13.0.4', '14.0.6'],
+  },
+  {
+    id: 'GHSA-ph72-6qx5-m2gq',
+    name: 'glob',
+    introduced: '10.4.0',
+    fixed: '15.0.5',
+    override: ['glob@>=9', '>=15.0.14 <16'],
+    affectedSamples: ['10.4.0', '10.5.0', '14.0.9', '15.0.4'],
+    unaffectedSamples: ['7.2.3', '10.3.9', '15.0.5', '15.0.10'],
+  },
+  {
+    id: 'GHSA-w4g8-mp59-hhc3',
+    name: 'glob',
+    introduced: '9.2.0',
+    fixed: '15.0.14',
+    override: ['glob@>=9', '>=15.0.14 <16'],
+    affectedSamples: ['9.2.0', '10.5.0', '14.0.6', '15.0.10', '15.0.13'],
+    unaffectedSamples: ['7.2.3', '9.1.0', '15.0.14'],
   },
   {
     id: 'GHSA-g3hv-75wg-m249',
     name: 'minimatch',
     introduced: '7.0.0',
     fixed: '11.0.1',
-    override: ['minimatch@>=7', '>=11.0.25 <12'],
+    override: ['minimatch@>=7', '>=11.0.26 <12'],
     affectedSamples: ['7.0.0', '9.0.9', '10.2.6', '11.0.0'],
     unaffectedSamples: ['3.1.5', '5.1.9', '6.2.0', '11.0.1'],
   },
@@ -147,7 +167,7 @@ const overriddenAdvisories: Array<
     name: 'minimatch',
     introduced: '7.4.0',
     fixed: '11.0.8',
-    override: ['minimatch@>=7', '>=11.0.25 <12'],
+    override: ['minimatch@>=7', '>=11.0.26 <12'],
     affectedSamples: ['7.4.0', '9.0.9', '10.2.6', '11.0.7'],
     unaffectedSamples: ['3.1.5', '5.1.9', '7.3.0', '11.0.8'],
   },
@@ -156,7 +176,7 @@ const overriddenAdvisories: Array<
     name: 'minimatch',
     introduced: '11.0.0',
     fixed: '11.0.25',
-    override: ['minimatch@>=7', '>=11.0.25 <12'],
+    override: ['minimatch@>=7', '>=11.0.26 <12'],
     affectedSamples: ['11.0.0', '11.0.13', '11.0.24'],
     unaffectedSamples: ['3.1.5', '5.1.9', '11.0.25'],
   },

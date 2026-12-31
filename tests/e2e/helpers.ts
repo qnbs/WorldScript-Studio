@@ -274,3 +274,27 @@ export async function setFeatureFlags(
     }
   }, flags);
 }
+
+/** Advanced import opens a modal first; the native file picker is triggered by the dialog's Import action. */
+export async function importJsonViaModal(
+  page: Page,
+  file: { name: string; buffer: Buffer },
+): Promise<void> {
+  // QNBS-v3: clickNavItem — sidebar(page) is hidden md:flex, fails on Mobile Chrome
+  await clickNavItem(page, /^Export$/i);
+  const importProjectBtn = page.getByRole('button', { name: /Import Project/i });
+  await importProjectBtn.scrollIntoViewIfNeeded();
+  await importProjectBtn.click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15000 });
+  const fileChooserPromise = page.waitForEvent('filechooser');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Import$/i })
+    .click();
+  const fileChooser = await fileChooserPromise;
+  await fileChooser.setFiles({
+    name: file.name,
+    mimeType: 'application/json',
+    buffer: file.buffer,
+  });
+}

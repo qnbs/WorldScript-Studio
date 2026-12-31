@@ -274,7 +274,7 @@ describe('after a blocked reload', () => {
 });
 
 describe('updateWhenStored (#485)', () => {
-  const start = vi.fn(async () => undefined);
+  const start = vi.fn(async () => true);
   const allTabsStored = async (work: () => Promise<void>) => {
     await work();
     return true;
@@ -282,7 +282,7 @@ describe('updateWhenStored (#485)', () => {
 
   beforeEach(() => {
     start.mockReset();
-    start.mockResolvedValue(undefined);
+    start.mockResolvedValue(true);
     askTabs.mockReset();
     askTabs.mockImplementation(allTabsStored);
   });
@@ -348,6 +348,7 @@ describe('updateWhenStored (#485)', () => {
     start.mockImplementation(async () => {
       edit('typed meanwhile');
       void reloadForUpdate('save');
+      return true;
     });
     await updateWhenStored(start);
     expect(flush).toHaveBeenCalledWith(state);
@@ -361,12 +362,89 @@ describe('updateWhenStored (#485)', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('offers the update again when the new version does not start', async () => {
+  it('reloads once when the new version does not start while the page is open (#478)', async () => {
     start.mockReturnValue(new Promise(() => {}));
     const done = updateWhenStored(start);
-    await vi.advanceTimersByTimeAsync(10_000);
-    await done;
-    expect(getUpdateReloadStatus()).toBe('idle');
+    await vi.advanceTimersByTimeAsync(4_900);
     expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await done;
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the other tabs again before that reload, because it starts the new version for them too', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    askTabs.mockImplementationOnce(allTabsStored).mockResolvedValueOnce(false);
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await done;
+    expect(askTabs).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('otherTab');
+  });
+
+  it('reloads anyway when the new version takes over while it asks them', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    askTabs.mockImplementationOnce(allTabsStored).mockImplementationOnce(async () => {
+      void reloadForUpdate('save');
+      return false;
+    });
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await done;
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload for a new version that was discarded', async () => {
+    start.mockResolvedValue(false);
+    await updateWhenStored(start);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('idle');
+  });
+
+  it('stores what was typed while the new version did not start, and stays open when that fails', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    flush.mockRejectedValue(new Error('disk full'));
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(1_000);
+    edit('typed meanwhile');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(flush).toHaveBeenCalledWith(state);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
+  });
+
+  it('stays open when what was typed meanwhile is still not stored after saving', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    flush.mockResolvedValue(undefined);
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(1_000);
+    edit('typed meanwhile');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(flush).toHaveBeenCalledWith(state);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('blocked');
+  });
+
+  it('leaves the page to a factory reset that began while the new version did not start', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(1_000);
+    resetting.mockReturnValue(true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await done;
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves the page open when it does not start and another tab still has unstored edits', async () => {
+    askTabs.mockResolvedValue(false);
+    await updateWhenStored(start);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('otherTab');
   });
 });

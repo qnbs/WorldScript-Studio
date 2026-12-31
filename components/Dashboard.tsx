@@ -30,49 +30,35 @@ import { Tooltip } from './ui/Tooltip';
 const StatCard: FC<{
   title: string;
   value: string | number;
-  icon: React.ReactNode;
+  section: View;
   animationIndex: number;
-  colorClass?: string;
-}> = React.memo(
-  ({
-    title,
-    value,
-    icon,
-    animationIndex,
-    colorClass = 'text-[var(--sc-accent)] bg-[var(--sc-accent-subtle)]',
-  }) => (
-    <Card
-      className="animate-in flex items-center p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors group"
-      style={{ '--index': animationIndex } as React.CSSProperties}
+}> = React.memo(({ title, value, section, animationIndex }) => (
+  <Card
+    className="animate-in p-5 h-auto hover:border-[var(--sc-border-strong)] transition-colors"
+    style={{ '--index': animationIndex } as React.CSSProperties}
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      strokeWidth={1.5}
+      stroke="currentColor"
+      aria-hidden="true"
+      className={`mb-3 w-6 h-6 flex-shrink-0 ${APP_SECTIONS[section].tone}`}
     >
-      {/* QNBS-v3 (Visual Maturity #D, DS-6): --sc-border-subtle replaces --glass-border — this chip has no blur/glass surface, just a border color, so it belongs in the same semantic border family as the rest of the app. */}
-      <div
-        className={`p-4 rounded-2xl mr-5 flex-shrink-0 border border-[var(--sc-border-subtle)] group-hover:scale-110 transition-transform duration-300 shadow-sm ${colorClass}`}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          strokeWidth={1.5}
-          stroke="currentColor"
-          className="w-7 h-7"
-        >
-          {icon}
-        </svg>
-      </div>
-      {/* QNBS-v3: min-w-0 lets the text column shrink inside the flex row; break-words + hyphens
-          wrap long German compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card */}
-      <div className="min-w-0">
-        <p className="text-xs text-[var(--sc-text-muted)] uppercase tracking-wider font-bold mb-1 break-words hyphens-auto">
-          {title}
-        </p>
-        <p className="text-3xl font-black text-[var(--sc-text-primary)] tracking-tight tabular-nums">
-          {value}
-        </p>
-      </div>
-    </Card>
-  ),
-);
+      {APP_SECTIONS[section].icon}
+    </svg>
+    {/* QNBS-v3: break-words + hyphens wrap long German compounds (e.g. "Gliederungsabschnitte") instead of overflowing the card. */}
+    <div className="min-w-0">
+      <p className="text-xs text-[var(--sc-text-muted)] uppercase tracking-wider font-bold mb-1 break-words hyphens-auto">
+        {title}
+      </p>
+      <p className="text-3xl font-black text-[var(--sc-text-primary)] tracking-tight tabular-nums">
+        {value}
+      </p>
+    </div>
+  </Card>
+));
 StatCard.displayName = 'StatCard';
 
 const AuthorInsightsCard: FC = () => {
@@ -163,7 +149,7 @@ const QuickAccessCard: FC<{
   onClick: () => void;
   animationIndex: number;
 }> = React.memo(({ title, description, view, onClick, animationIndex }) => (
-  // QNBS-v3: SectionIcon replaces generic icon — derives color from APP_SECTIONS SSOT
+  // QNBS-v3: SectionIcon replaces generic icon — derives the icon from APP_SECTIONS SSOT
   <Card
     as="button"
     onClick={onClick}
@@ -307,37 +293,31 @@ const StatsGrid: FC = () => {
       </div>
     );
   }
-
-  // QNBS-v3: colorClass from APP_SECTIONS SSOT — no hardcoded color strings here
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
       <StatCard
         title={t('dashboard.stats.totalWordCount')}
         value={wordCount.toLocaleString()}
-        icon={APP_SECTIONS.manuscript.icon}
+        section="manuscript"
         animationIndex={1}
-        colorClass={APP_SECTIONS.manuscript.colorClass}
       />
       <StatCard
         title={t('dashboard.stats.characters')}
         value={characters.length}
-        icon={APP_SECTIONS.characters.icon}
+        section="characters"
         animationIndex={2}
-        colorClass={APP_SECTIONS.characters.colorClass}
       />
       <StatCard
         title={t('dashboard.stats.worlds')}
         value={worlds.length}
-        icon={APP_SECTIONS.world.icon}
+        section="world"
         animationIndex={3}
-        colorClass={APP_SECTIONS.world.colorClass}
       />
       <StatCard
         title={t('dashboard.stats.outlineSections')}
         value={project.outline?.length || 0}
-        icon={APP_SECTIONS.outline.icon}
+        section="outline"
         animationIndex={4}
-        colorClass={APP_SECTIONS.outline.colorClass}
       />
     </div>
   );
@@ -440,7 +420,7 @@ const DashboardModals: FC = () => {
               <Card
                 as="button"
                 key={line}
-                className="hover:bg-[var(--sc-surface-overlay)] transition-colors cursor-pointer w-full text-left border-l-4 border-l-transparent hover:border-l-indigo-500 group"
+                className="hover:bg-[var(--sc-surface-overlay)] transition-colors cursor-pointer w-full text-start border-s-4 border-s-transparent hover:border-s-[var(--sc-accent)] group"
                 onClick={() => selectLogline(line)}
               >
                 <CardContent className="p-4">

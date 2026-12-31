@@ -41,7 +41,7 @@ import { PageContainer } from './ui/PageContainer';
 import { SectionIcon } from './ui/SectionIcon';
 import { Spinner } from './ui/Spinner';
 import { Textarea } from './ui/Textarea';
-import { LocationCoordinatesReadout } from './world/LocationCoordinatesReadout';
+import { LocationCoordinatesEditor } from './world/LocationCoordinatesEditor';
 
 // QNBS-v3 (#1562): lazy-load the Fictional Atlas & Scene Routes modal on explicit click so writing and world cards pay zero bytes.
 const LazyWorldAtlasExplorerModal = lazy(() =>
@@ -378,12 +378,7 @@ const WorldLocationsTab: FC<{ world: World; hidden: boolean }> = React.memo(({ w
               className="min-h-[80px]"
               rows={3}
             />
-            <div className="border-t border-[var(--sc-border-subtle)] pt-2 space-y-1.5">
-              <p className="text-xs font-medium text-[var(--sc-text-secondary)]">
-                {t('worlds.locations.coordinatesHeading')}
-              </p>
-              <LocationCoordinatesReadout coordinates={loc.coordinates} />
-            </div>
+            <LocationCoordinatesEditor location={loc} disabled={isBusy} />
             <LocationScenesList matches={matches} worldId={world.id} locationId={loc.id} />
           </div>
         );
@@ -871,10 +866,8 @@ const WorldCard: FC<{ world: World; animationIndex: number }> = React.memo(
             </svg>
           )}
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[var(--background-gradient-overlay-start)] via-[var(--card-gradient-overlay)] to-transparent">
-          <h3 className="font-bold text-lg text-[var(--sc-text-on-accent)] truncate">
-            {world.name}
-          </h3>
+        <div className="absolute bottom-0 left-0 right-0 p-4 pt-10 bg-gradient-to-t from-[var(--sc-surface-raised)] via-[var(--sc-surface-raised)]/85 via-60% to-transparent">
+          <h3 className="font-bold text-lg text-[var(--sc-text-primary)] truncate">{world.name}</h3>
           <p className="text-sm text-[var(--sc-text-secondary)] truncate">{world.description}</p>
         </div>
       </Card>

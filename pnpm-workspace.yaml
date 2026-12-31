@@ -19,9 +19,11 @@ minimumReleaseAgeExclude:
   - nanoid@3.3.18
   # GHSA-68fv-2mgg-jv7q is already failing OSV on 1.2.1. 1.2.2 was published 2026-09-30, inside the 7-day floor.
   - source-map-js@1.2.2
-  # GHSA-p9q2-3w37-w9wr is failing OSV on 11.0.13. 11.0.25 and its required dependency
-  # @isaacs/nonrecursive-glob-match@1.1.13 were published 2026-12-25, inside the 7-day floor.
-  - minimatch@11.0.25
+  # GHSA-w4g8-mp59-hhc3 is failing OSV on glob 15.0.10. 15.0.14 and the minimatch it asks for
+  # (11.0.26, also fixed for GHSA-p9q2-3w37-w9wr) and its dependency @isaacs/nonrecursive-glob-match@1.1.13
+  # were published 2026-12-25, inside the 7-day floor.
+  - glob@15.0.14
+  - minimatch@11.0.26
   - "@isaacs/nonrecursive-glob-match@1.1.13"
 
 # QNBS-v3: Migrated from package.json "pnpm" field (deprecated in pnpm v10+)
@@ -63,7 +65,9 @@ minimumReleaseAgeExclude:
 # - terser: GHSA-6jpm-p5cq-9q44 - input sourcemap sourcesContent leak (fixed 5.51.3); build tooling
 #     via Vite, whose own build uses esbuild minify with sourcemaps off. Bounded to 5.x
 # - ws: GHSA-37g9-w4hg-h9qr (high) - memory exhaustion through unbounded automatic pong responses
-#     (fixed 8.23.0); production path through @google/genai, plus Storybook/Lighthouse tooling
+#     (fixed 8.23.0); GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr (high) - memory exhaustion through kept
+#     buffers and a crash while parsing frames (fixed 8.23.2); production path through @google/genai,
+#     plus Storybook/Lighthouse tooling
 # - @babel/core: GHSA-4x5r-pxfx-6jf8 - build-time transpiler advisory (fixed 7.29.6). Bounded to the
 #     7.x line (<8): react-docgen@8.0.3 (via storybook/@storybook/react-vite) declares "@babel/core":
 #     "^7.28.0" and calls the synchronous loadPartialConfig(), removed in Babel 8 in favor of
@@ -99,7 +103,7 @@ overrides:
   basic-ftp: ">=6.2.4" # GHSA-c475-qrg2-pj4r (fixed 6.2.1) + GHSA-5pm8-86m8-9m6r (MLSD parser DoS, fixed 6.2.4); dev-only via @lhci/cli / lighthouse -> proxy-agent -> get-uri
   fast-uri: ">=3.1.9 <4"
   ip-address: ">=10.7.4 <11"
-  ws: ">=8.23.0 <9"
+  ws: ">=8.23.2 <9"
   cross-spawn: ">=7.1.1 <8"
   terser: ">=5.51.3 <6"
   form-data: ">=4.0.6"
@@ -122,14 +126,16 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4: fixed only in new majors that
   # no parent's range admits yet. Jest, workbox-build, test-exclude and Stryker call only functions that stayed the same.
   # The selectors leave glob 7 and minimatch 3 / 5 alone, which are outside the affected ranges. Dev and build tooling only.
-  glob@>=9: ">=14.0.6 <15"
+  # GHSA-ph72-6qx5-m2gq (glob >=10.4.0, fixed 15.0.5): 15 drops only the stream functions, which no parent calls.
+  # GHSA-w4g8-mp59-hhc3 (glob >=9.2.0, fixed 15.0.14).
+  glob@>=9: ">=15.0.14 <16"
   # GHSA-p9q2-3w37-w9wr (fixed 11.0.25; dev and build tooling only, see minimumReleaseAgeExclude above).
-  minimatch@>=7: ">=11.0.25 <12"
+  minimatch@>=7: ">=11.0.26 <12"
   # GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing, published 2026-12-15): fixed 6.3.2 / 7.8.6; transitive dev and build tooling.
   semver@^6: ">=6.3.2 <7"
   semver@^7: ">=7.8.6 <8"
   parse5: ">=8.1.1 <9" # GHSA-wp8c-jm64-5g84 (RangeError on two consecutive low surrogates, fixed 8.1.1); test-only via jsdom
-  js-yaml: ">=4.3.2 <5" # GHSA-2883-xcg3-v3hh (jest/babel-istanbul transitive, dev-only)
+  js-yaml: ">=4.3.3 <5" # GHSA-2883-xcg3-v3hh, GHSA-2xrw-5p2q-h55j (jest/babel-istanbul transitive, dev-only)
   nanoid@^3: "3.3.18"
   nanoid@^5: "5.1.16"
   # 2026-09-19: adm-zip 0.6.1 is outside the vulnerable ranges for GHSA-xcpc-8h2w-3j85

@@ -6,6 +6,7 @@
 
 import type { StoryCodex } from '../../types';
 import { logger } from '../logger';
+import type { StoredFileRef } from '../storageBackend';
 import {
   compressData,
   decompressData,
@@ -39,22 +40,29 @@ export class FsCodexStore extends FsSettingsStore {
 
   async getStoryCodex(projectId: string): Promise<StoryCodex | null> {
     try {
-      return await this.withLegacyRoutingOperation(async () => {
-        const apis = await this.getApis();
-        const appDataPath = await this.ensureAppDataPath();
-        const safeId = sanitizePathSegment(
-          this.resolveAuxiliaryProjectId(projectId, 'codex'),
-          'project',
-        );
-        const codexFile = await apis.join(appDataPath, 'projects', safeId, 'codex', 'codex.snap');
-        if (!(await apis.exists(codexFile))) return null;
-        const content = await retryFs(() => apis.readTextFile(codexFile));
-        return decompressData<StoryCodex>(content);
-      });
+      return await this.getStoryCodexStrict({ projectId });
     } catch (error) {
       logger.error('Failed to load story codex:', error);
       return null;
     }
+  }
+
+  /** Null only when there is no codex file; one that cannot be read throws. */
+  async getStoryCodexStrict({ projectId }: StoredFileRef): Promise<StoryCodex | null> {
+    return this.withLegacyRoutingOperation(async () => {
+      const apis = await this.getApis();
+      const appDataPath = await this.ensureAppDataPath();
+      const safeId = sanitizePathSegment(
+        this.resolveAuxiliaryProjectId(projectId, 'codex'),
+        'project',
+      );
+      const codexFile = await apis.join(appDataPath, 'projects', safeId, 'codex', 'codex.snap');
+      if (!(await apis.exists(codexFile))) return null;
+      const content = await retryFs(() => apis.readTextFile(codexFile));
+      const codex = decompressData<StoryCodex | null>(content);
+      if (!codex) throw new Error('The codex file holds no codex.');
+      return codex;
+    });
   }
 
   async deleteStoryCodex(projectId: string): Promise<void> {

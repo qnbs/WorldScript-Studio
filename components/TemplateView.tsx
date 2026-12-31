@@ -469,7 +469,7 @@ const CommunityTab: FC = () => {
     return (
       <div className="flex flex-col items-center gap-4 py-16 text-[var(--sc-text-muted)]">
         <p className="text-sm">{_t('templates.communityError')}</p>
-        <p className="text-xs opacity-60">{error}</p>
+        <p className="text-xs">{error}</p>
       </div>
     );
 

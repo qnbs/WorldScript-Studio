@@ -167,7 +167,7 @@ export function MindMapListPanel() {
                         handleDeleteMap(map.id);
                         setConfirmDeleteId(null);
                       }}
-                      className="text-xs px-2 py-1 rounded-sc-sm bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:opacity-80"
+                      className="text-xs px-2 py-1 rounded-sc-sm bg-[var(--sc-danger-bg)] text-[var(--sc-danger-fg)] hover:underline"
                     >
                       {t('mindmap.deleteMap')}
                     </button>

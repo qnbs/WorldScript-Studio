@@ -22,14 +22,14 @@ export const AddNewCard: React.FC<AddNewCardProps> = ({
     default:
       'bg-[var(--sc-surface-raised)]/30 hover:bg-[var(--sc-surface-raised)] border-2 border-dashed border-[var(--sc-border-subtle)] hover:border-solid hover:border-[var(--sc-text-muted)]/50 hover:shadow-lg',
     primary:
-      'bg-gradient-to-br from-[var(--sc-accent)]/5 to-[var(--sc-accent)]/10 hover:from-[var(--sc-accent)]/10 hover:to-[var(--sc-accent)]/20 border-2 border-dashed border-[var(--sc-accent)]/30 hover:border-solid hover:border-[var(--sc-accent)]/50 hover:shadow-[0_0_30px_-5px_var(--sc-accent-subtle)]',
+      'bg-[var(--sc-accent)]/5 hover:bg-[var(--sc-accent)]/10 border-2 border-dashed border-[var(--sc-accent)]/30 hover:border-solid hover:border-[var(--sc-accent)]/50',
   };
 
   const iconContainerClasses = {
     default:
       'bg-[var(--sc-surface-overlay)] text-[var(--sc-text-secondary)] group-hover:scale-110 group-hover:bg-[var(--sc-surface-raised)] group-hover:text-[var(--sc-text-primary)] group-hover:shadow-md',
     primary:
-      'bg-[var(--sc-accent)]/10 text-[var(--sc-accent)] group-hover:scale-110 group-hover:bg-[var(--sc-accent)] group-hover:text-[var(--sc-text-on-accent)] shadow-sm group-hover:shadow-[0_0_15px_var(--sc-accent)]',
+      'bg-[var(--sc-accent)]/10 text-[var(--sc-accent)] group-hover:scale-110 group-hover:bg-[var(--sc-accent)] group-hover:text-[var(--sc-text-on-accent)]',
   };
 
   const titleClasses = 'text-lg font-bold text-[var(--sc-text-primary)] mb-2 tracking-tight';
@@ -37,8 +37,7 @@ export const AddNewCard: React.FC<AddNewCardProps> = ({
   const descriptionClasses = {
     default:
       'text-sm text-[var(--sc-text-muted)] group-hover:text-[var(--sc-text-secondary)] transition-colors',
-    primary:
-      'text-sm text-[var(--sc-accent)]/80 group-hover:text-[var(--sc-accent)] transition-colors',
+    primary: 'text-sm text-[var(--sc-accent)]',
   };
 
   return (

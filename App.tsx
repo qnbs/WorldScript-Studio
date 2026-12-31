@@ -186,7 +186,7 @@ const ViewLoader: FC = () => {
       aria-label={t('common.loading')}
       className="flex h-full w-full items-center justify-center"
     >
-      <Spinner className="w-10 h-10 text-indigo-500" label={t('common.loading')} />
+      <Spinner className="w-10 h-10" label={t('common.loading')} />
     </div>
   );
 };
@@ -356,7 +356,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
 
   useAppearanceBodyClasses({
     settings,
-    isPortalActive,
+    screen: { currentView, isPortalActive },
     language,
     enableRtlLayout: featureFlags.enableRtlLayout,
   });
@@ -754,7 +754,7 @@ const App: FC<AppProps> = ({ isNewUser, allowInitialMetadataSeed: initialSeedAut
             {/* Skip-to-main-content link for keyboard users */}
             <a
               href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[var(--sc-accent)] focus:text-white focus:rounded-lg focus:text-sm focus:font-medium focus:shadow-lg"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[var(--sc-accent)] focus:text-[var(--sc-text-on-accent)] focus:rounded-lg focus:text-sm focus:font-medium focus:shadow-lg"
             >
               {t('common.skipToContent')}
             </a>
