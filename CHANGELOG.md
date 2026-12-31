@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Names and examples in every language:** Product names such as Gemini, Llama, Ollama, OpenRouter and Whisper are no longer translated, the command `ollama serve` and the examples for model, key and server can be typed in as shown, and the note about Claude on GitHub Pages is up to date in 14 more languages (PR #1615, part of #1484).
+
 - **Start page in every language:** In Arabic and Hebrew the start page and the overviews of characters and worlds were still mostly English. They are translated now, as are the texts of a world started without AI in ten languages (PR #1613, part of #1484).
 
 - **The map comes first in the atlas:** The atlas now starts with the map, also on a phone, where four filters and two rows of buttons used to stand above it. The filters open with one button, which says how many are active; the zoom buttons are below the map, and the chosen place is described right under it. Names at the edge of the map are no longer cut off, the whole map fits into a low window, and four texts of the atlas are translated in 13 more languages (PR #1612, part of #1582).

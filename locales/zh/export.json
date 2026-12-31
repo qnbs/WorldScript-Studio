@@ -84,7 +84,7 @@
   "export.pasteSection.copyAsMarkdown": "复制 as Markdown for Notion / Google Docs",
   "export.pasteSection.defaultTitle": "粘贴内容",
   "export.pasteSection.expand": "粘贴文本",
-  "export.pasteSection.heading": "谷歌文档/概念",
+  "export.pasteSection.heading": "Google Docs / Notion",
   "export.pasteSection.importAsChapter": "作为章节导入",
   "export.pasteSection.textPlaceholder": "将 Google Docs 或 Notion 中的文本粘贴到此处 (Ctrl+V)...",
   "export.pasteSection.titlePlaceholder": "章节标题（可选）",

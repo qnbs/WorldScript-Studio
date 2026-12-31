@@ -421,7 +421,7 @@
   "settings.collaboration.title": "Zusammenarbeitseinstellungen",
   "settings.collaboration.webrtcSignalingUrls": "WebRTC-Signaling-Server",
   "settings.collaboration.webrtcSignalingUrlsHelp": "Eine wss://- oder ws://-URL pro Zeile. Für die Yjs-Kollaboration. Standardwerte beibehalten, außer du betreibst eigenes Signaling. Die CSP erlaubt sichere WebSocket-Schemata (wss:/ws:).",
-  "settings.collaboration.webrtcSignalingUrlsPlaceholder": "wss://beispiel.de\nwss://backup.beispiel.de",
+  "settings.collaboration.webrtcSignalingUrlsPlaceholder": "wss://example.com\nwss://backup.example.com",
   "settings.community.description": "Verbinde dich mit anderen WorldScript-Studio-Nutzern, teile Story-Templates und durchstöbere die kuratierte lokale KI-Modellliste.",
   "settings.community.discussionsHint": "Templates teilen, Fragen stellen, Projekte vorstellen.",
   "settings.community.discussionsLink": "GitHub Discussions",
