@@ -455,16 +455,23 @@ impl TrialRoot {
             fs::rename(&here, &target)?;
             disk::sync_dir(&aside)?;
         }
-        if disk::exists(&here)? {
-            let there = disk::is_file(&here)?.then(|| fs::read(&here)).transpose()?;
-            match there {
-                Some(text) if text == MOVED_AWAY.as_bytes() => return Ok(()),
-                // Cut off when the process ended.
-                Some(text) if MOVED_AWAY.as_bytes().starts_with(&text) => fs::remove_file(&here)?,
-                _ => return Err(TrialError::NotTestData),
+        Self::leave_placeholder(&here)
+    }
+
+    /// Our own file in the place of a folder, written again when an earlier one was cut off.
+    fn leave_placeholder(here: &Path) -> Result<(), TrialError> {
+        if disk::is_file(here)? {
+            let text = fs::read(here)?;
+            if text == MOVED_AWAY.as_bytes() {
+                return Ok(());
             }
+            if !MOVED_AWAY.as_bytes().starts_with(&text) {
+                return Err(TrialError::NotTestData);
+            }
+            fs::remove_file(here)?;
         }
-        Ok(disk::create(&here, MOVED_AWAY.as_bytes())?)
+        // Refuses whatever else lies there, a link too.
+        Ok(disk::create(here, MOVED_AWAY.as_bytes())?)
     }
 
     /// Before the switch only the unfinished copy, its key and the shut-out are ours to remove.

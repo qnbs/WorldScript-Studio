@@ -124,16 +124,8 @@ fn neither_text_nor_names_can_be_read_without_the_key() {
             }
         }
     }
-    let plain_key = shown.replace('-', "");
-    for secret in [
-        "niemand",
-        "Notizen",
-        "cover.bin",
-        PROJECT,
-        "binder",
-        &shown,
-        &plain_key,
-    ] {
+    let names = "niemand Notizen cover.bin binder".split(' ');
+    for secret in names.chain([PROJECT, &shown, &shown.replace('-', "")]) {
         let found = everything
             .windows(secret.len())
             .any(|window| window == secret.as_bytes());
@@ -153,11 +145,8 @@ fn the_recovery_key_opens_the_folder_on_a_new_computer() {
     let root = TrialRoot::open(&elsewhere.0, &store).expect("open");
     assert_eq!(code(EncryptedFolder::open(&root, &store)), "key-missing");
 
-    let typed = shown
-        .to_lowercase()
-        .replace('-', " ")
-        .replace('0', "o")
-        .replace('1', "l");
+    let typed = shown.to_lowercase().replace('-', " ");
+    let typed = typed.replace('0', "o").replace('1', "l");
     let folder = EncryptedFolder::restore(&root, &store, &typed).expect("restored");
     assert_eq!(decrypted_files(&folder), before);
     drop(folder);
@@ -199,7 +188,8 @@ fn nothing_starts_before_the_recovery_key_was_typed_back() {
     assert_eq!(code(prepared.confirm("")), "wrong-recovery-key");
     let right = prepared.recovery_key().in_groups();
     assert!(prepared.confirm(&right).is_ok());
-    assert!(!format!("{:?}", prepared.recovery_key()).contains(&*wrong));
+    let debug = format!("{:?}", prepared.recovery_key());
+    assert!(!debug.contains(&*right) && !debug.contains(&right.replace('-', "")));
 }
 
 #[test]
@@ -208,14 +198,9 @@ fn the_recovery_key_forgives_what_paper_does_to_it() {
     let typed = "o1 23 4567 89ab cdef ghjk mnpq rstv wxyz";
     let read = RecoveryKey::parse(typed).expect("a key");
     assert_eq!(*read.in_groups(), shown);
-    refused(
-        RecoveryKey::parse(&format!("{shown}0")),
-        "wrong-recovery-key",
-    );
-    refused(
-        RecoveryKey::parse(&shown.replace('Z', "U")),
-        "wrong-recovery-key",
-    );
+    for wrong in [format!("{shown}0"), shown.replace('Z', "U")] {
+        refused(RecoveryKey::parse(&wrong), "wrong-recovery-key");
+    }
 }
 
 #[test]
@@ -250,10 +235,8 @@ fn a_running_copy_of_any_version_keeps_the_folder() {
     refused(result, "open-elsewhere");
     drop(older);
     convert(&root, &store, &confirmed(), |_| ()).expect("alone now");
-    refused(
-        convert(&root, &store, &confirmed(), |_| ()),
-        "already-encrypted",
-    );
+    let again = convert(&root, &store, &confirmed(), |_| ());
+    refused(again, "already-encrypted");
 }
 
 #[test]
@@ -409,13 +392,7 @@ fn the_key_can_be_forgotten_and_the_trial_removed() {
 fn paths_outside_the_three_folders_are_refused() {
     let (_dir, store, root) = encrypted("paths");
     let mut folder = EncryptedFolder::open(&root, &store).expect("open");
-    for path in [
-        "settings/a",
-        "projects",
-        "projects/",
-        "projects/../a",
-        "projects/a\\b",
-    ] {
+    for path in "settings/a projects projects/ projects/../a projects/a\\b".split(' ') {
         let answer = code(folder.write(path, b"x"));
         assert_eq!(answer, "not-a-regular-file", "{path}");
     }
@@ -713,6 +690,14 @@ mod regressions {
     #[test]
     fn regression_an_unfinished_copy_with_a_foreign_file_is_kept() {
         let (dir, store, copy) = unfinished("foreign-in-copy");
+        let package = copy.join("recovery.wsrp");
+        let ours = fs::read(&package).expect("package");
+        let mut other = ours.clone();
+        other[12] ^= 1;
+        fs::write(&package, &other).expect("other memory cost");
+        assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
+        assert!(fs::read(&package).is_ok_and(|kept| kept == other));
+        fs::write(&package, ours).expect("as it was");
         let foreign = copy.join("7000.wsr");
         fs::write(&foreign, b"a letter").expect("foreign");
         assert_eq!(code(TrialRoot::open(&dir.0, &store)), "not-test-data");
@@ -976,10 +961,8 @@ mod regressions {
         let open = || TrialRoot::open(&dir.0, &store);
         fs::write(&foreign, b"a letter").expect("foreign");
         let root = open().expect("readable");
-        refused(
-            convert(&root, &store, &confirmed(), |_| {}),
-            "not-test-data",
-        );
+        let early = convert(&root, &store, &confirmed(), |_| {});
+        refused(early, "not-test-data");
         assert_eq!(root.form().expect("form"), Form::Readable);
         drop(root);
         assert!(is_kept() && open().is_ok());

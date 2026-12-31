@@ -49,11 +49,14 @@ pub(crate) fn check_staged_file(name: &str, bytes: &[u8]) -> Result<(), TrialErr
         .strip_suffix(".wsr")
         .is_some_and(|n| n.parse::<u64>().is_ok());
     match name {
-        RECOVERY_FILE => check_start(
-            bytes,
-            RECOVERY_MAGIC,
-            &[(4, RECOVERY_VERSION), (8, WSS_ARGON2ID_V1.profile_id)],
-        ),
+        RECOVERY_FILE => {
+            let profile = WSS_ARGON2ID_V1;
+            let format = [(4, RECOVERY_VERSION), (8, profile.profile_id)];
+            check_start(bytes, RECOVERY_MAGIC, &format)?;
+            // The same profile with other numbers in it is no newer format, and not ours either.
+            let ours = agrees(bytes, 8, &profile.encode());
+            ours.then_some(()).ok_or(TrialError::NotTestData)
+        }
         INDEX_FILE | WRAPPED_KEY_FILE | STAGED_INDEX_FILE => check_record(bytes),
         _ if numbered => check_record(bytes),
         _ => Err(TrialError::NotTestData),
@@ -86,18 +89,19 @@ fn check_record(bytes: &[u8]) -> Result<(), TrialError> {
     Ok(())
 }
 
+/// As much of a field as was written.
+fn agrees(bytes: &[u8], at: usize, field: &[u8]) -> bool {
+    let written = bytes.get(at..).unwrap_or_default();
+    written.starts_with(field) || field.starts_with(written)
+}
+
 fn check_start(bytes: &[u8], magic: [u8; 4], fields: &[(usize, u32)]) -> Result<(), TrialError> {
-    // As much of a field as was written.
-    let agrees = |at: usize, field: [u8; 4]| {
-        let written = bytes.get(at..).unwrap_or_default();
-        written.starts_with(&field) || field.starts_with(written)
-    };
-    if !agrees(0, magic) {
+    if !agrees(bytes, 0, &magic) {
         return Err(TrialError::NotTestData);
     }
     if fields
         .iter()
-        .any(|(at, value)| !agrees(*at, value.to_be_bytes()))
+        .any(|(at, value)| !agrees(bytes, *at, &value.to_be_bytes()))
     {
         return Err(TrialError::NewerFormat);
     }

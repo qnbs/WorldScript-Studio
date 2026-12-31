@@ -7,6 +7,8 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use common::{decrypted_files, encrypted_copy, enough_space, names, readable_files, TempDir};
 use worldscript_encryption_trial::{
@@ -14,6 +16,7 @@ use worldscript_encryption_trial::{
 };
 use worldscript_secure_storage::secure_store::MemorySecretStore;
 
+const CHILD: &str = "child_converts_until_it_is_killed";
 const CHILD_DIR: &str = "WS_ENCRYPTION_TRIAL_CHILD_DIR";
 const CHILD_STEP: &str = "WS_ENCRYPTION_TRIAL_CHILD_STEP";
 const REACHED: &str = "reached";
@@ -50,23 +53,22 @@ fn child_converts_until_it_is_killed() {
 
 fn convert_and_kill_after(dir: &Path, step: Step) {
     let mut child = Command::new(std::env::current_exe().expect("this test"))
-        .args([
-            "--exact",
-            "child_converts_until_it_is_killed",
-            "--nocapture",
-        ])
+        .args(["--exact", CHILD, "--nocapture"])
         .env(CHILD_DIR, dir)
         .env(CHILD_STEP, format!("{step:?}"))
         .stdout(Stdio::piped())
         .spawn()
         .expect("the second process");
     let output = BufReader::new(child.stdout.take().expect("its output"));
-    let reached = output
-        .lines()
-        .any(|line| line.is_ok_and(|line| line == REACHED));
+    let (told, reached) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut lines = output.lines().map_while(Result::ok);
+        let _ = told.send(lines.any(|line| line == REACHED));
+    });
+    let reached = reached.recv_timeout(Duration::from_secs(120));
     child.kill().expect("killed");
     child.wait().expect("gone");
-    assert!(reached, "{step:?}");
+    assert_eq!(reached, Ok(true), "{step:?}");
 }
 
 #[test]
@@ -140,12 +142,9 @@ fn a_file_cut_off_while_it_was_written_never_blocks_the_next_start() {
     for part in 0..4 {
         convert_and_kill_after(&dir.0, Step::Copied);
         fs::remove_file(dir.0.with_extension("paper")).expect("collected");
-        let copy = names(&dir.0)
-            .into_iter()
-            .find(|name| name.starts_with("encrypted-"))
-            .expect("the unfinished copy");
-        for name in names(&dir.0.join(&copy)) {
-            let path = dir.0.join(&copy).join(name);
+        let copy = encrypted_copy(&dir.0);
+        for name in names(&copy) {
+            let path = copy.join(name);
             let bytes = fs::read(&path).expect("read");
             let end = [0, 2, 9, bytes.len() / 2][part];
             fs::write(&path, &bytes[..end]).expect("cut off");
@@ -153,6 +152,6 @@ fn a_file_cut_off_while_it_was_written_never_blocks_the_next_start() {
         let root = TrialRoot::open(&dir.0, &MemorySecretStore::new()).expect("opens");
         assert_eq!(root.form().expect("form"), Form::Readable);
         assert_eq!(readable_files(&dir.0), before);
-        assert!(!names(&dir.0).contains(&copy), "tidied up");
+        assert!(!copy.exists(), "tidied up");
     }
 }

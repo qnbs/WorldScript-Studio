@@ -399,9 +399,18 @@ mod tests {
     use super::*;
     use crate::keys::Prepared;
 
+    struct Tidy(std::path::PathBuf);
+
+    impl Drop for Tidy {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn after_a_failed_save_the_handle_goes_on_with_the_index_on_disk() {
         let dir = std::env::temp_dir().join(format!("ws-trial-publish-{}", std::process::id()));
+        let _tidy = Tidy(dir.clone());
         TrialRoot::create(&dir, "encryption-trial-1", "{}").expect("trial folder");
         let root = TrialRoot::open(&dir, &MemorySecretStore::new()).expect("open");
         let prepared = Prepared::new().expect("keys");
@@ -427,7 +436,5 @@ mod tests {
         folder.write("images/two", b"two").expect("goes on");
         let files: Vec<_> = folder.files().collect();
         assert_eq!(files, ["images/one", "images/two"]);
-        drop((folder, root));
-        fs::remove_dir_all(dir).expect("tidied up");
     }
 }
