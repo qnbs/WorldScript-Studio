@@ -1,7 +1,12 @@
 /** Pictures of the atlas with the map first (#1582). Lives on a verify/ branch only. */
 import type { Locator, Page } from '@playwright/test';
 import { ensureWelcomePortalEntry, waitForMainChrome } from '../helpers';
-import { expect, test, type Walk } from './verify';
+import { expect, test } from './verify';
+
+interface Walk {
+  t: (key: string) => string;
+  look: (page: Page, name: string) => Promise<void>;
+}
 
 const place = (id: string, name: string, lat?: number, lng?: number) => ({
   id,
