@@ -368,9 +368,34 @@ describe('updateWhenStored (#485)', () => {
     await vi.advanceTimersByTimeAsync(4_900);
     expect(reload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
+    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
     await done;
     expect(reload).toHaveBeenCalledTimes(1);
     expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the other tabs again before that reload, because it starts the new version for them too', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    askTabs.mockImplementationOnce(allTabsStored).mockResolvedValueOnce(false);
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await done;
+    expect(askTabs).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
+    expect(getUpdateReloadStatus()).toBe('otherTab');
+  });
+
+  it('reloads anyway when the new version takes over while it asks them', async () => {
+    start.mockReturnValue(new Promise(() => {}));
+    askTabs.mockImplementationOnce(allTabsStored).mockImplementationOnce(async () => {
+      void reloadForUpdate('save');
+      return false;
+    });
+    const done = updateWhenStored(start);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await done;
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('does not reload for a new version that was discarded', async () => {

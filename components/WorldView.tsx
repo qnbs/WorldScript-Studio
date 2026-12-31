@@ -41,7 +41,7 @@ import { PageContainer } from './ui/PageContainer';
 import { SectionIcon } from './ui/SectionIcon';
 import { Spinner } from './ui/Spinner';
 import { Textarea } from './ui/Textarea';
-import { LocationCoordinatesReadout } from './world/LocationCoordinatesReadout';
+import { LocationCoordinatesEditor } from './world/LocationCoordinatesEditor';
 
 // QNBS-v3 (#1562): lazy-load the Fictional Atlas & Scene Routes modal on explicit click so writing and world cards pay zero bytes.
 const LazyWorldAtlasExplorerModal = lazy(() =>
@@ -378,12 +378,7 @@ const WorldLocationsTab: FC<{ world: World; hidden: boolean }> = React.memo(({ w
               className="min-h-[80px]"
               rows={3}
             />
-            <div className="border-t border-[var(--sc-border-subtle)] pt-2 space-y-1.5">
-              <p className="text-xs font-medium text-[var(--sc-text-secondary)]">
-                {t('worlds.locations.coordinatesHeading')}
-              </p>
-              <LocationCoordinatesReadout coordinates={loc.coordinates} />
-            </div>
+            <LocationCoordinatesEditor location={loc} disabled={isBusy} />
             <LocationScenesList matches={matches} worldId={world.id} locationId={loc.id} />
           </div>
         );

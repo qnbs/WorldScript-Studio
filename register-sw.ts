@@ -229,11 +229,14 @@ function setupUpdateAvailableNotifications(registration: ServiceWorkerRegistrati
   const announceUpdateAvailable = (worker: ServiceWorker) => {
     const start = () =>
       new Promise<boolean>((resolve) => {
-        worker.addEventListener('statechange', () => {
+        const report = () => {
           // Not at `activating`: that can still fail.
           if (worker.state === 'activated') resolve(true);
           if (worker.state === 'redundant') resolve(false);
-        });
+        };
+        worker.addEventListener('statechange', report);
+        // It may have happened while the text was being stored.
+        report();
         worker.postMessage({ type: 'SKIP_WAITING' });
       });
     const showMessage = () =>

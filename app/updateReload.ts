@@ -29,6 +29,7 @@ const QUIET_INPUT_MS = 1500;
 const OTHER_TABS_MS = 6000;
 // QNBS-v3 (#478): it normally starts within a second. Chromium sometimes restarts the old worker right after the request and then keeps both as they are for as long as this page is open, whatever the page asks; loading the page again lets go of the old one.
 const START_MS = 5_000;
+const LEAVE_MS = 2_000;
 
 let status: UpdateReloadStatus = 'idle';
 let activeAttempt: Promise<void> | null = null;
@@ -166,20 +167,20 @@ function attempt(mode: 'save' | 'confirm'): Promise<void> {
 }
 
 /**
- * True when this page is to reload by itself: the new version has already taken over, or it does not
- * start while the page is open. A version that starts now reports it, and that reloads the page.
+ * `reload`: the new version has already taken over. `late`: it does not start while this page is open.
+ * `wait`: it starts now and reports that, which reloads the page, or it cannot start and the message says why.
  */
-async function pageHasToReload(start: StartNewVersion): Promise<boolean> {
+async function startAndSeeWhatIsLeft(start: StartNewVersion): Promise<'reload' | 'late' | 'wait'> {
   const answer: { result: StartResult } = { result: 'late' };
   const allTabsStored = await whenNoOtherTabHasUnstoredEdits(async () => {
     answer.result = await startsInTime(start);
   }, OTHER_TABS_MS);
   // The takeover may have been reported while this attempt was still active.
-  if (!startNewVersion) return true;
+  if (!startNewVersion) return 'reload';
   if (!allTabsStored) setStatus('otherTab');
   // Loading the page again would not bring back a version that was discarded.
   else if (answer.result === 'discarded') setStatus('idle');
-  return allTabsStored && answer.result === 'late';
+  return allTabsStored && answer.result === 'late' ? 'late' : 'wait';
 }
 
 type StartResult = 'started' | 'discarded' | 'late';
@@ -196,21 +197,45 @@ async function startsInTime(start: StartNewVersion): Promise<StartResult> {
   return result;
 }
 
+/** False when an edit could not be stored; then the page stays. */
+async function storeAndReload(): Promise<boolean> {
+  // The user may have typed since the last save.
+  if (!(await saveCurrentState())) return false;
+  // QNBS-v3: a factory reset deletes the data on purpose and reloads by itself.
+  if (!isFactoryResetInProgress()) window.location.reload();
+  return true;
+}
+
+// QNBS-v3: leaving this page starts the new version for all tabs, so none may hold an unstored edit at that moment, not only when the update was asked for. The lock is kept while the page goes away.
+async function reloadWhenAllTabsStored(): Promise<boolean> {
+  let stored = true;
+  const allTabsStored = await whenNoOtherTabHasUnstoredEdits(async () => {
+    stored = await storeAndReload();
+    if (stored) await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
+  }, OTHER_TABS_MS);
+  if (allTabsStored) return stored;
+  if (!startNewVersion) return storeAndReload();
+  setStatus('otherTab');
+  return true;
+}
+
+/** False when this tab holds edits that are not stored. */
+async function attemptUpdate(mode: 'save' | 'confirm'): Promise<boolean> {
+  if (!(await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving()))) return false;
+  if (isFactoryResetInProgress()) return true;
+  if (!startNewVersion) {
+    window.location.reload();
+    return true;
+  }
+  stopWaitingForStoredEdits();
+  const left = await startAndSeeWhatIsLeft(startNewVersion);
+  if (left === 'wait') return true;
+  return left === 'late' ? reloadWhenAllTabsStored() : storeAndReload();
+}
+
 async function attemptReload(mode: 'save' | 'confirm'): Promise<void> {
   try {
-    let stored = await (mode === 'save' ? saveCurrentState() : confirmStoredWithoutSaving());
-    if (stored && startNewVersion && !isFactoryResetInProgress()) {
-      stopWaitingForStoredEdits();
-      if (!(await pageHasToReload(startNewVersion))) return;
-      // The user may have typed while the new version started.
-      stored = await saveCurrentState();
-    }
-    // QNBS-v3: a factory reset deletes the data on purpose and reloads by itself.
-    if (isFactoryResetInProgress()) return;
-    if (stored) {
-      window.location.reload();
-      return;
-    }
+    if (await attemptUpdate(mode)) return;
     logger.warn('[SW] Update waits: this tab holds edits that are not stored yet.');
   } catch (error) {
     logger.error('[SW] Update waits: saving before the reload failed:', error);

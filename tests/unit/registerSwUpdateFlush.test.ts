@@ -1044,6 +1044,15 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     }
   });
 
+  it('notices a new worker that was discarded before it was asked to start', async () => {
+    const waiting = new FakeWorker('installed');
+    await registerWith({ waiting });
+    waiting.moveTo('redundant');
+    window.worldScriptPWA.pendingUpdate?.();
+    expect(getUpdateReloadStatus()).toBe('updating');
+    await vi.waitFor(() => expect(getUpdateReloadStatus()).toBe('idle'));
+  });
+
   it('shows the message again when the update is started after it was closed', async () => {
     const waiting = new FakeWorker('installed');
     await registerWith({ waiting });
