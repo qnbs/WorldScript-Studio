@@ -291,6 +291,16 @@ describe('initial snapshot load', () => {
       expect(result.current.snapshots).toHaveLength(1);
     });
   });
+
+  it('keeps the list it has when the versions cannot be read again', async () => {
+    mockListSnapshots.mockResolvedValueOnce([{ id: 1, name: 'First draft' }]);
+    const { result } = renderHook(() => useSettingsView());
+    act(() => result.current.setActiveCategory('data'));
+    await waitFor(() => expect(result.current.snapshots).toHaveLength(1));
+    mockListSnapshots.mockRejectedValueOnce(new Error('locked'));
+    await act(async () => expect(await result.current.refreshSnapshots()).toBeUndefined());
+    expect(result.current.snapshots).toHaveLength(1);
+  });
 });
 
 // ---------------------------------------------------------------------------

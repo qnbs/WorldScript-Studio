@@ -1,9 +1,21 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  bootstrapTextsInEveryLanguage,
   bootstrapTranslation,
+  I18N_BOOTSTRAP,
   isKnownPersistedTranslationKey,
   resolveTranslation,
 } from '../../services/i18nBootstrap';
+
+describe('bootstrapTextsInEveryLanguage', () => {
+  it('lists a text once per language, and nothing for a key no language has', () => {
+    const titles = bootstrapTextsInEveryLanguage('initialProject.title');
+    expect(titles).toHaveLength(Object.keys(I18N_BOOTSTRAP).length);
+    expect(titles).toContain('Meine unbenannte Geschichte');
+    expect(bootstrapTextsInEveryLanguage('completely.unknown')).toEqual([]);
+  });
+});
 
 describe('bootstrapTranslation', () => {
   it('returns German initial project title before bundle load', () => {
@@ -33,6 +45,19 @@ describe('bootstrapTranslation', () => {
   it('falls back to English for an unknown key in any locale', () => {
     expect(bootstrapTranslation('de', 'nonexistent.key')).toBeUndefined();
   });
+});
+
+describe('the texts a new project starts with', () => {
+  // A project that was started before the language file had loaded must not read differently from any other.
+  it.each(Object.entries(I18N_BOOTSTRAP))(
+    'are the ones of the language file: %s',
+    (lang, texts) => {
+      const inFiles = readdirSync(`locales/${lang}`)
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => JSON.parse(readFileSync(`locales/${lang}/${file}`, 'utf8')));
+      expect(Object.assign({}, ...inFiles)).toMatchObject(texts);
+    },
+  );
 });
 
 describe('isKnownPersistedTranslationKey', () => {
