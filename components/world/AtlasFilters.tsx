@@ -15,11 +15,10 @@ const LABEL_CLASS = 'flex min-w-0 flex-col gap-1.5 text-xs text-[var(--sc-text-s
 const FIELD_CLASS =
   'min-h-touch w-full min-w-0 rounded-sc-sm border border-[var(--sc-border-subtle)] bg-[var(--sc-surface-base)] px-2 text-sm text-[var(--sc-text-primary)]';
 
+/** A scene number from 1 on; anything else, also an empty field, is no limit. */
 function parseOptionalOrder(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
+  const parsed = Number.parseInt(raw, 10);
+  return parsed >= 1 ? parsed : null;
 }
 
 function countActiveFilters(filter: AtlasFilter): number {
