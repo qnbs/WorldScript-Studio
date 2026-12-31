@@ -22,7 +22,7 @@ export const Progress: React.FC<ProgressProps> = ({ value, className, ...aria })
       className={`h-2 w-full overflow-hidden rounded-full bg-[var(--sc-surface-overlay)] ${className}`}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500 ease-out"
+        className="h-full rounded-full bg-[var(--sc-accent)] transition-all duration-500 ease-out"
         style={{ width: `${progress}%` }}
       />
     </div>

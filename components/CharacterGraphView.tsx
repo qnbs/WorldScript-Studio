@@ -44,8 +44,7 @@ const CharacterForceGraph: FC = () => {
   const appearancePreset = useAppSelector((s) => s.settings?.appearancePreset ?? 'default');
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 500 });
-  // QNBS-v3: initial paint colors resolved from design-system CSS variables so the first canvas frame
-  //          already matches the active theme; SSR falls back to hard-coded indigo equivalents.
+  // QNBS-v3: Paint colors come from the theme's CSS variables, so the first canvas frame already matches.
   function resolvePaintColors(): {
     fill: string;
     stroke: string;

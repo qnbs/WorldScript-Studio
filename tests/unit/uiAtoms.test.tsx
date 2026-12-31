@@ -325,7 +325,10 @@ describe('AddNewCard', () => {
     const { container } = render(
       <AddNewCard title="Add" description="desc" onClick={vi.fn()} icon={<path d="M12 5v14" />} />,
     );
-    expect((container.firstChild as HTMLElement).className).toContain('from-[var(--sc-accent)]');
+    const { className } = container.firstChild as HTMLElement;
+    expect(className).toContain('border-[var(--sc-accent)]/30');
+    // Calm surfaces (#1583): a card has no color gradient and no glow.
+    expect(className).not.toMatch(/gradient|shadow-\[/);
   });
 
   it('renders with default variant when variant="default"', () => {
