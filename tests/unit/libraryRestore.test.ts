@@ -354,7 +354,8 @@ describe('library backup and restore', () => {
     vi.mocked(storageService.getBinderAssetStrict).mockRestore();
     const damaged = vi.fn().mockRejectedValue(new Error('damaged'));
     const desktop = { getBinderAssetStrict: damaged, getStoryCodexStrict: damaged };
-    vi.spyOn(storageService as never, 'getBackend').mockResolvedValue(desktop as never);
+    const service = storageService as unknown as { getBackend: () => Promise<unknown> };
+    vi.spyOn(service, 'getBackend').mockResolvedValue(desktop);
     await expect(storageService.getBinderAssetStrict(asset)).rejects.toThrow('damaged');
     await expect(storageService.getStoryCodexStrict(asset)).rejects.toThrow('damaged');
     expect(damaged.mock.calls).toEqual([[asset], [asset]]);
