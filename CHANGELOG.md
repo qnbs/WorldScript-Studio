@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The map comes first in the atlas:** The atlas now starts with the map, also on a phone, where four filters and two rows of buttons used to stand above it. The filters open with one button, which says how many are active; the zoom buttons are below the map, and the chosen place is described right under it. Names at the edge of the map are no longer cut off, the whole map fits into a low window, and four texts of the atlas are translated in 13 more languages (PR #1612, part of #1582).
 
+- **License notices:** The notices and the parts list (SBOM) of the desktop app now also name three modified copies of foreign code that live in this repository, two Tauri plugins and y-webrtc, with their original license texts (PR #1611, part of #1597).
+
 - **Reference pictures:** The automatic picture comparison now also covers the start page of an open project, on desktop and phone (PR #1610, part of #1582).
 
 - **Scene rehearsal with two fingers:** A second finger on the stage no longer pulls the held figure to another place or turns the 3D view (PR #1609, part of #1562).
