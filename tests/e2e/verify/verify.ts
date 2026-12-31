@@ -28,7 +28,7 @@ const BROWSER_NOTICE = /'frame-ancestors' is ignored when delivered via a <meta>
 
 const LOADING = '.animate-spin:visible';
 
-interface Walk {
+export interface Walk {
   /** The visible text for a locale key in the language of this run. */
   t: Translate;
   /** Opens a view from the sidebar or the phone menu, for example `sidebar.manuscript`. */
