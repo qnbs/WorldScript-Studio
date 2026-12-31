@@ -32,8 +32,10 @@ const START_MS = 10_000;
 
 let status: UpdateReloadStatus = 'idle';
 let activeAttempt: Promise<void> | null = null;
-/** Starts the waiting version. Null when it has already taken over, so only the reload is left. */
-let startNewVersion: (() => Promise<void>) | null = null;
+/** Starts the waiting version, and stops trying when the signal ends the attempt. */
+type StartNewVersion = (signal: AbortSignal) => Promise<void>;
+/** Null when the new version has already taken over, so only the reload is left. */
+let startNewVersion: StartNewVersion | null = null;
 let stopWaitingForSave: (() => void) | null = null;
 let lastInputAt = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
@@ -148,7 +150,7 @@ export function reloadForUpdate(mode: 'save' | 'confirm'): Promise<void> {
 /**
  * Stores this tab's edits, waits until no other tab has unstored ones, and starts the new version. The page then reloads through `reloadForUpdate`, like every other tab.
  */
-export function updateWhenStored(start: () => Promise<void>): Promise<void> {
+export function updateWhenStored(start: StartNewVersion): Promise<void> {
   if (status === 'updating') return activeAttempt ?? Promise.resolve();
   startNewVersion = start;
   setStatus('updating');
@@ -163,7 +165,7 @@ function attempt(mode: 'save' | 'confirm'): Promise<void> {
 }
 
 /** True when the new version has already taken over, so this page may go on to reload. */
-async function newVersionTookOver(start: () => Promise<void>): Promise<boolean> {
+async function newVersionTookOver(start: StartNewVersion): Promise<boolean> {
   let started = false;
   const allTabsStored = await whenNoOtherTabHasUnstoredEdits(async () => {
     started = await startsInTime(start);
@@ -177,12 +179,16 @@ async function newVersionTookOver(start: () => Promise<void>): Promise<boolean> 
 }
 
 /** False when the new version has not started after a while, so no tab waits for it for ever. */
-async function startsInTime(start: () => Promise<void>): Promise<boolean> {
+async function startsInTime(start: StartNewVersion): Promise<boolean> {
+  const attemptEnd = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), START_MS);
+    timer = setTimeout(() => {
+      attemptEnd.abort();
+      resolve(false);
+    }, START_MS);
   });
-  const started = await Promise.race([start().then(() => true), limit]);
+  const started = await Promise.race([start(attemptEnd.signal).then(() => true), limit]);
   clearTimeout(timer);
   return started;
 }

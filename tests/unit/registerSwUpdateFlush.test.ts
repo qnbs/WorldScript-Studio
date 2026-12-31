@@ -1065,6 +1065,24 @@ describe('register-sw — a new version waits for the user (#485)', () => {
     }
   });
 
+  it('sends no late request when the browser had stopped the timers of the tab (#478)', async () => {
+    vi.useFakeTimers();
+    try {
+      const waiting = new FakeWorker('installed');
+      await registerWith({ waiting });
+      window.worldScriptPWA.pendingUpdate?.();
+      await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalledOnce());
+      const stopped = vi.spyOn(globalThis, 'clearInterval');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(getUpdateReloadStatus()).toBe('idle');
+      // By the end of the attempt, not by a count of requests, which a sleeping tab would reach later.
+      expect(stopped).toHaveBeenCalledOnce();
+      stopped.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the message again when the update is started after it was closed', async () => {
     const waiting = new FakeWorker('installed');
     await registerWith({ waiting });
