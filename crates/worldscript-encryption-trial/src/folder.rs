@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use worldscript_secure_storage::secure_store::SecretStore;
 use worldscript_secure_storage::{parse_envelope, RecordClass};
 
-use crate::disk;
+use crate::disk::{self, Tree};
 use crate::error::TrialError;
 use crate::keys::{check_schema, Confirmed, FileKey, KeyPackage};
 use crate::records::{class_of, Binding, TrialKey, FOLDERS};
@@ -241,23 +241,64 @@ impl EncryptedFolder {
         let mut sealed = [INDEX_FILE, RECOVERY_FILE, WRAPPED_KEY_FILE]
             .map(String::from)
             .to_vec();
-        let originals = self.index.records.range(..self.index.original_end);
         if let Some(dir) = readable {
-            let mut plain = self.index.original_directories.clone();
-            plain.extend(originals.map(|(_, path)| path.clone()));
-            disk::require_layout(dir, &plain)?;
+            disk::require_layout(dir, &self.original())?;
+            self.check_readable(dir)?;
         }
         for (&number, path) in &self.index.records {
             let record = Record::file(number, path).ok_or(TrialError::NotTestData)?;
-            let bytes = self.unseal(&record, Some(number))?;
+            self.unseal(&record, Some(number))?;
             sealed.push(record.name);
-            if let Some(dir) = readable.filter(|_| number < self.index.original_end) {
-                if fs::read(dir.join(path))? != bytes {
-                    return Err(TrialError::NotTestData);
-                }
+        }
+        sealed.extend(self.records_of_failed_saves()?);
+        let files = sealed;
+        let directories = Vec::new();
+        disk::require_layout(&self.dir, &Tree { files, directories })
+    }
+
+    /// A save that failed or was cut off leaves its record without an entry in the index. Such records
+    /// lie among the later ones or directly behind the last; a number further away is not from a save.
+    fn records_of_failed_saves(&self) -> Result<Vec<String>, TrialError> {
+        let mut found = Vec::new();
+        for number in self.index.original_end.. {
+            let name = format!("{number}.wsr");
+            let path = self.dir.join(&name);
+            if self.index.records.contains_key(&number) {
+                continue;
+            }
+            if disk::is_file(&path)? {
+                check_staged_file(&name, &fs::read(path)?)?;
+                found.push(name);
+            } else if number >= self.index.next {
+                break;
             }
         }
-        disk::require_layout(&self.dir, &sealed)
+        Ok(found)
+    }
+
+    fn original(&self) -> Tree {
+        let files = self.index.records.range(..self.index.original_end);
+        Tree {
+            files: files.map(|(_, path)| path.clone()).collect(),
+            directories: self.index.original_directories.clone(),
+        }
+    }
+
+    /// What an interrupted deletion left of the readable copy: only files of the original, unchanged.
+    pub(crate) fn check_discarded(&self, dir: &Path) -> Result<(), TrialError> {
+        disk::require_rest_of(dir, &self.original())?;
+        self.check_readable(dir)
+    }
+
+    fn check_readable(&self, dir: &Path) -> Result<(), TrialError> {
+        for (&number, path) in self.index.records.range(..self.index.original_end) {
+            let record = Record::file(number, path).ok_or(TrialError::NotTestData)?;
+            let there = disk::exists(&dir.join(path))?;
+            if there && fs::read(dir.join(path))? != self.unseal(&record, Some(number))? {
+                return Err(TrialError::NotTestData);
+            }
+        }
+        Ok(())
     }
 
     /// An index that never took its place does not count, and this handle is the only writer. It goes

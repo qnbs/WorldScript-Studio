@@ -1,7 +1,7 @@
 //! What an ended process may have left half written, and how it is told from anything else.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use worldscript_secure_storage::envelope::{
     ENVELOPE_VERSION, HEADER_LEN, MAGIC, MAX_CIPHERTEXT_LEN, SUITE_AES_256_GCM_1, TAG_LEN,
@@ -16,6 +16,14 @@ use crate::keys::FIRST;
 
 /// Only a staged conversion may have these files. Never recursively remove an unknown directory.
 pub(crate) fn remove_incomplete(dir: &Path) -> Result<(), TrialError> {
+    for file in own_files(dir)? {
+        fs::remove_file(file)?;
+    }
+    Ok(fs::remove_dir(dir)?)
+}
+
+/// The files of an encrypted folder, or a refusal when one of them is not from this version.
+pub(crate) fn own_files(dir: &Path) -> Result<Vec<PathBuf>, TrialError> {
     if !disk::is_dir(dir)? {
         return Err(TrialError::NotTestData);
     }
@@ -30,10 +38,7 @@ pub(crate) fn remove_incomplete(dir: &Path) -> Result<(), TrialError> {
         check_staged_file(name, &fs::read(entry.path())?)?;
         files.push(entry.path());
     }
-    for file in files {
-        fs::remove_file(file)?;
-    }
-    Ok(fs::remove_dir(dir)?)
+    Ok(files)
 }
 
 /// Ours by its name and by everything this version always writes the same. The process may have ended

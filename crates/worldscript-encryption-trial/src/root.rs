@@ -167,6 +167,10 @@ impl TrialRoot {
         let folder = EncryptedFolder::open(self, store)?;
         folder.check_contents(aside.as_deref())?;
         self.check_root_entries(&folder_id)?;
+        // The name alone does not say that this is what an earlier deletion had checked.
+        if let Some(left) = self.only_discarded(&folder_id, DISCARDED_READABLE)? {
+            folder.check_discarded(&left)?;
+        }
         Ok((folder_id, aside))
     }
 
@@ -221,6 +225,17 @@ impl TrialRoot {
         Ok(())
     }
 
+    /// `name` in the folder for data on its way out, if it is there. Nothing else may be.
+    fn only_discarded(&self, id: &str, name: &str) -> Result<Option<PathBuf>, TrialError> {
+        let discarded = self.discarded_dir(id);
+        if !disk::is_dir(&discarded)? {
+            return Ok(None);
+        }
+        let there = disk::is_dir(&discarded.join(name))?.then(|| name.to_owned());
+        disk::require_entries(&discarded, there.as_slice())?;
+        Ok(there.map(|name| discarded.join(name)))
+    }
+
     fn discard(&self, id: &str, dir: &Path, name: &str) -> Result<(), TrialError> {
         let discarded = self.discarded_dir(id);
         fs::create_dir_all(&discarded)?;
@@ -249,9 +264,12 @@ impl TrialRoot {
         let Form::Encrypted { folder_id } = self.form()? else {
             return Ok(None);
         };
-        let discarded = self.discarded_dir(&folder_id).join(DISCARDED_ENCRYPTED);
-        if disk::exists(&self.encrypted_dir(&folder_id))? || !disk::is_dir(&discarded)? {
+        let gone = !disk::exists(&self.encrypted_dir(&folder_id))?;
+        if !gone || !disk::is_dir(&self.discarded_dir(&folder_id))? {
             return Ok(None);
+        }
+        if let Some(left) = self.only_discarded(&folder_id, DISCARDED_ENCRYPTED)? {
+            crate::staged::own_files(&left)?;
         }
         // The readable copy was discarded first, so one that is here now was never checked.
         if disk::exists(&self.readable_dir(&folder_id))? {
@@ -266,6 +284,8 @@ impl TrialRoot {
         self.clear_discarded(&id)?;
         if let Some(dir) = aside {
             self.discard(&id, &dir, DISCARDED_READABLE)?;
+            // As long as the index can still say what belongs to it.
+            self.clear_discarded(&id)?;
         }
         self.discard(&id, &self.encrypted_dir(&id), DISCARDED_ENCRYPTED)?;
         Ok(id)
@@ -365,11 +385,7 @@ impl TrialRoot {
     }
 
     pub(crate) fn stage_switch(&self, folder_id: &str) -> Result<(), TrialError> {
-        let state = State {
-            format: STATE_FORMAT,
-            folder_id: folder_id.to_owned(),
-        };
-        let text = serde_json::to_vec(&state).map_err(io::Error::from)?;
+        let text = state_text(folder_id)?;
         if disk::exists(&self.encrypted_dir(folder_id))? {
             return Err(TrialError::NotTestData);
         }
@@ -453,9 +469,10 @@ impl TrialRoot {
         if !disk::exists(staged)? {
             return Ok(None);
         }
-        match Self::state_id(&fs::read(staged)?) {
+        let text = fs::read(staged)?;
+        match Self::state_id(&text) {
             Ok(id) => Ok(Some(id)),
-            Err(TrialError::Damaged(_)) => Ok(None),
+            Err(TrialError::Damaged(_)) if is_cut_off_state(&text)? => Ok(None),
             Err(error) => Err(error),
         }
     }
@@ -486,6 +503,25 @@ impl TrialRoot {
         }
         Ok(())
     }
+}
+
+fn state_text(folder_id: &str) -> Result<Vec<u8>, TrialError> {
+    let state = State {
+        format: STATE_FORMAT,
+        folder_id: folder_id.to_owned(),
+    };
+    Ok(serde_json::to_vec(&state).map_err(io::Error::from)?)
+}
+
+/// The beginning of a state this version writes. Anything else that cannot be read is not ours.
+fn is_cut_off_state(text: &[u8]) -> Result<bool, TrialError> {
+    let start = state_text("")?.len() - "\"}".len();
+    let id = text.iter().skip(start).copied().chain(b"0".repeat(32));
+    let id = String::from_utf8_lossy(&id.take(32).collect::<Vec<_>>()).into_owned();
+    let whole = state_text(&id)?;
+    Ok(InstallationScopeId::parse(&id).is_ok()
+        && text.len() < whole.len()
+        && whole.starts_with(text))
 }
 
 fn is_test_project(name: &str) -> bool {

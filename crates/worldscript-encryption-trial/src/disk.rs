@@ -152,16 +152,25 @@ pub fn free_space(dir: &Path) -> io::Result<u64> {
 }
 
 /// Destructive operations admit only the exact file and directory set, including empty directories.
-pub(crate) fn require_layout(dir: &Path, expected: &[String]) -> Result<(), TrialError> {
-    if is_dir(dir)? && entries_below(dir)? == layout_paths(dir, expected)? {
+pub(crate) fn require_layout(dir: &Path, expected: &Tree) -> Result<(), TrialError> {
+    if is_dir(dir)? && entries_below(dir)? == layout_entries(dir, expected)? {
         Ok(())
     } else {
         Err(TrialError::NotTestData)
     }
 }
 
+/// The same for what an interrupted deletion left: some of it may be gone, nothing may be added.
+pub(crate) fn require_rest_of(dir: &Path, expected: &Tree) -> Result<(), TrialError> {
+    let ours = entries_below(dir)?.is_subset(&layout_entries(dir, expected)?);
+    ours.then_some(()).ok_or(TrialError::NotTestData)
+}
+
+/// A path, and whether it is a folder: a file in the place of a folder is not the same thing.
+type Entries = BTreeSet<(PathBuf, bool)>;
+
 /// Every file and folder below `dir`. A link or a device is refused, not followed.
-fn entries_below(dir: &Path) -> Result<BTreeSet<PathBuf>, TrialError> {
+fn entries_below(dir: &Path) -> Result<Entries, TrialError> {
     let mut found = BTreeSet::new();
     let mut pending = vec![dir.to_owned()];
     while let Some(parent) = pending.pop() {
@@ -173,19 +182,22 @@ fn entries_below(dir: &Path) -> Result<BTreeSet<PathBuf>, TrialError> {
             } else if !kind.is_file() {
                 return Err(TrialError::NotTestData);
             }
-            found.insert(entry.path());
+            found.insert((entry.path(), kind.is_dir()));
         }
     }
     Ok(found)
 }
 
-fn layout_paths(dir: &Path, expected: &[String]) -> Result<BTreeSet<PathBuf>, TrialError> {
-    let mut entries = BTreeSet::new();
-    for file in expected {
-        let mut path = Path::new(file);
+fn layout_entries(dir: &Path, expected: &Tree) -> Result<Entries, TrialError> {
+    let mut entries = Entries::new();
+    let files = expected.files.iter().map(|path| (path, false));
+    let directories = expected.directories.iter().map(|path| (path, true));
+    for (path, mut is_dir) in files.chain(directories) {
+        let mut path = Path::new(path);
         while !path.as_os_str().is_empty() {
-            entries.insert(dir.join(path));
+            entries.insert((dir.join(path), is_dir));
             path = path.parent().ok_or(TrialError::NotTestData)?;
+            is_dir = true;
         }
     }
     Ok(entries)
