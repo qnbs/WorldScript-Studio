@@ -81,7 +81,7 @@ const StageMarkerButton: FC<{
   item: StageItem;
   isSelected: boolean;
   onSelect: (id: string) => void;
-  onStartDrag: (id: string) => void;
+  onStartDrag: (id: string, pointerId: number) => void;
 }> = ({ item, isSelected, onSelect, onStartDrag }) => {
   const leftPct = ((item.x + ROOM_HALF_W) / ROOM_WIDTH) * 100;
   const topPct = ((item.z + ROOM_HALF_D) / ROOM_DEPTH) * 100;
@@ -91,7 +91,7 @@ const StageMarkerButton: FC<{
       aria-pressed={isSelected}
       onClick={() => onSelect(item.id)}
       onPointerDown={(e) => {
-        onStartDrag(item.id);
+        onStartDrag(item.id, e.pointerId);
         onSelect(item.id);
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }}
@@ -121,17 +121,18 @@ const OverheadPlan: FC<{
   scaleLabel: string;
 }> = ({ items, selectedId, onSelect, onMoveTo, planLabel, scaleLabel }) => {
   const boardRef = useRef<HTMLElement>(null);
-  const draggingId = useRef<string | null>(null);
+  // The finger that took a figure moves it; a second one on the plan does nothing.
+  const dragging = useRef<{ id: string; pointerId: number } | null>(null);
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const id = draggingId.current;
-    if (!id) return;
+    const drag = dragging.current;
+    if (drag?.pointerId !== e.pointerId) return;
     const pos = pointerToStagePoint(boardRef.current, e.clientX, e.clientY);
-    if (pos) onMoveTo(id, pos);
+    if (pos) onMoveTo(drag.id, pos);
   };
 
-  const endDrag = () => {
-    draggingId.current = null;
+  const endDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (dragging.current?.pointerId === e.pointerId) dragging.current = null;
   };
 
   return (
@@ -167,8 +168,8 @@ const OverheadPlan: FC<{
             item={item}
             isSelected={item.id === selectedId}
             onSelect={onSelect}
-            onStartDrag={(id) => {
-              draggingId.current = id;
+            onStartDrag={(id, pointerId) => {
+              dragging.current ??= { id, pointerId };
             }}
           />
         ))}

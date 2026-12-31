@@ -1,10 +1,4 @@
-import {
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GeoPoint } from '../features/worldAtlas/atlasRouteModel';
 import {
   GLOBE_RADIUS,
@@ -14,6 +8,7 @@ import {
   zoomGlobe,
 } from '../features/worldAtlas/globeGeometry';
 import { prefersReducedMotion } from '../services/reducedMotion';
+import { usePointerDrag } from './usePointerDrag';
 
 const TURN_MS = 450;
 const SELECTION_ZOOM = 3;
@@ -68,35 +63,6 @@ function useTurningView(start: GlobeView) {
   return { view, viewRef, goalRef, jumpTo, turnTo };
 }
 
-type CanvasPointer = ReactPointerEvent<HTMLCanvasElement>;
-
-/** Reports the way of the pointer that came first. A second finger belongs to the browser's own zoom. */
-function useDrag(
-  onStart: () => void,
-  onMove: (event: CanvasPointer, x: number, y: number) => void,
-) {
-  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
-  const onPointerEnd = ({ pointerId }: CanvasPointer) => {
-    if (dragRef.current?.id === pointerId) dragRef.current = null;
-  };
-  return {
-    onPointerDown: (event: CanvasPointer) => {
-      if (dragRef.current) return;
-      onStart();
-      dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    },
-    onPointerMove: (event: CanvasPointer) => {
-      const last = dragRef.current;
-      if (last?.id !== event.pointerId) return;
-      dragRef.current = { id: last.id, x: event.clientX, y: event.clientY };
-      onMove(event, event.clientX - last.x, event.clientY - last.y);
-    },
-    onPointerUp: onPointerEnd,
-    onPointerCancel: onPointerEnd,
-  };
-}
-
 /**
  * The view of the globe: it starts at the selected place or at `home`, follows the selection, and
  * turns by pointer. A finger turns it sideways only, so moving up and down still scrolls the page.
@@ -117,7 +83,7 @@ export function useGlobeView(home: GeoPoint, selected: GeoPoint | null, key: str
     turnTo({ center: { lat, lng }, zoom: goalRef.current.zoom });
   }, [lat, lng, target, turnTo, goalRef]);
 
-  const dragHandlers = useDrag(
+  const dragHandlers = usePointerDrag(
     () => jumpTo(viewRef.current),
     (event, x, y) => {
       const { center, zoom } = viewRef.current;
