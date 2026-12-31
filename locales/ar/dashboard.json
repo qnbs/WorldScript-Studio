@@ -22,7 +22,7 @@
   "dashboard.backup.protectStorage": "حماية التخزين",
   "dashboard.backup.storageProtected": "نصوصك محمية من الحذف التلقائي من قِبل المتصفح.",
   "dashboard.backup.storageRefused": "لم يوافق المتصفح. صدّر مشروعك بانتظام حفاظًا على سلامته.",
-  "dashboard.composition.avgPerScene": "المتوسط / مشهد",
+  "dashboard.composition.avgPerScene": "لكل مشهد",
   "dashboard.composition.empty": "أضف مشاهد في المخطوطة لترى تركيبها.",
   "dashboard.composition.readingTime": "مدة القراءة",
   "dashboard.composition.readingTimeValue": "{{count}} د",
