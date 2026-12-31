@@ -144,7 +144,6 @@ export function createWebgl2Renderer<Resources, Request>(
     onContextLost();
   };
   const onRestored = () => {
-    if (disposed) return;
     try {
       resources = { current: drawing.allocate(gl) };
     } catch {

@@ -30,7 +30,8 @@ export const AtlasPins: FC<AtlasPinsProps> = ({ pins, selectedKey, onSelectClust
         const pinText = single ? single.location.name.slice(0, 12) || '?' : count;
         return (
           <button
-            key={cluster.id}
+            // The marker of the chosen place stays the same button while places regroup, so it keeps the focus.
+            key={isSelected ? selectedKey : cluster.places[0]?.occurrenceKey}
             type="button"
             aria-label={label}
             aria-pressed={isSelected}

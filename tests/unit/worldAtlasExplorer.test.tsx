@@ -361,7 +361,10 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     expect(mapWorld).toHaveValue('w2');
     expect(screen.queryByRole('button', { name: /2 places at this point/i })).toBeNull();
     await user.selectOptions(mapWorld, 'w1');
+    const second = screen.getByRole('button', { name: /Sunken Shrine · Aethel/i });
+    await user.click(second);
     await user.click(screen.getByRole('button', { name: /2 places at this point/i }));
+    expect(second).toHaveAttribute('aria-pressed', 'true');
 
     const openButtons = screen.getAllByRole('button', { name: /Open in manuscript/i });
     const firstOpen = openButtons[0];
@@ -388,6 +391,12 @@ describe('WorldAtlasExplorerModal integration (#1562)', () => {
     await user.click(screen.getByRole('button', { name: /North Gate · Boreal/i }));
     await user.selectOptions(filter, 'all');
     expect(mapWorld()).toHaveValue('w2');
+
+    // Without WebGL2 the globe says so and leads back to the list.
+    await user.click(screen.getByRole('button', { name: 'Globe' }));
+    const failure = await screen.findByRole('alert', undefined, LAZY);
+    await user.click(within(failure).getByRole('button', { name: /list/i }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says why a step into another world has no line on the map', async () => {

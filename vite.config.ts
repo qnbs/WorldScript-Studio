@@ -25,8 +25,46 @@ const FIRST_PARTY_CHUNK_RULES: ReadonlyArray<readonly [string, string]> = [
   ['workers/plugin.worker', 'plugin-worker'],
 ];
 
+type ChunkRules = ReadonlyArray<readonly [chunk: string, ...paths: string[]]>;
+
+/** The first rule with a path that the module contains; the order matters. */
+const chunkFor = (id: string, rules: ChunkRules): string | undefined =>
+  rules.find(([, ...paths]) => paths.some((path) => id.includes(path)))?.[0];
+
+// QNBS-v3: the heavy AI runtimes (WebLLM 4-5 MB, Transformers.js 1 MB, ONNX 0.5 MB) stay lazy chunks of their own. They MUST come before the ai-core catch-all, or packages/ai-core/node_modules/* ends up in the precached vendor-ai-core chunk (CodeAnt PR #130).
+const WORKSPACE_CHUNK_RULES: ChunkRules = [
+  ['vendor-webllm', 'packages/ai-core/src/vendor-webllm'],
+  ['vendor-transformers', 'packages/ai-core/src/vendor-transformers'],
+  ['vendor-onnx', 'packages/ai-core/src/vendor-onnx'],
+  ['vendor-webllm', '.pnpm/@mlc-ai+web-llm', 'node_modules/@mlc-ai/web-llm'],
+  ['vendor-onnx', '.pnpm/onnxruntime-web', 'node_modules/onnxruntime-web'],
+  [
+    'vendor-transformers',
+    '.pnpm/@huggingface+transformers',
+    'node_modules/@huggingface/transformers',
+  ],
+  ['vendor-ai-core', 'packages/ai-core', '.pnpm/@domain+ai-core'],
+  ['collaboration-vendor', 'packages/collab-transport'],
+  ['worker-bus', 'packages/worker-bus'],
+  ['ui-vendor', 'packages/ui'],
+];
+
+const VENDOR_CHUNK_RULES: ChunkRules = [
+  ['react-vendor', '/react-dom/', '/react/'],
+  ['redux-vendor', '@reduxjs', '/react-redux/', '/redux-undo/'],
+  ['ai-vendor', '@google/genai'],
+  ['ai-sdk-vendor', 'node_modules/ai/', '@ai-sdk/'],
+  ['collaboration-vendor', 'y-webrtc', 'yjs'],
+  ['interaction-vendor', '@dnd-kit', '/dnd-kit/'],
+  ['data-vendor', 'recharts', 'react-force-graph-2d'],
+  ['export-vendor-pdf', '/jspdf/'],
+  ['export-vendor-docx-ebook', '/docx/', '/jszip/', 'mammoth'],
+  // QNBS-v3: about 2 MB compressed, so it has its own chunk that the offline cache leaves out.
+  ['vendor-duckdb', '@duckdb/duckdb-wasm'],
+];
+
 const MODULE_PRELOAD_EXCLUDED_RE =
-  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer|webgl2Canvas|WorldAtlasExplorerModal/;
+  /ai-vendor|ai-sdk-vendor|export-vendor|data-vendor|collaboration-vendor|plot-board|canvas-vendor|vendor-duckdb|vendor-ai-onnx|vendor-webllm|vendor-onnx|vendor-transformers|vendor-voice-wasm|vendor-ai-core|scene-rehearsal|SceneRehearsalModal|webgl2StageRenderer|webgl2GlobeRenderer|webgl2Canvas|WorldAtlasExplorerModal/;
 
 // QNBS-v3 (#1561): exported so unit tests verify optional 2D/3D rehearsal chunks are never speculatively modulePreloaded.
 export function filterModulePreloadDependencies(_filename: string, deps: string[]): string[] {
@@ -96,6 +134,7 @@ export default defineConfig({
           // QNBS-v3 (#1561): optional WebGL2 scene rehearsal renderer loads only on explicit 3D request, never in default PWA precache.
           '**/scene-rehearsal-3d*',
           '**/webgl2StageRenderer*',
+          '**/webgl2GlobeRenderer*',
           '**/webgl2Canvas*',
           '**/*.wasm',
           // QNBS-v3 (F-09): self-hosted duckdb-wasm *.worker.js (scripts/copy-duckdb-assets.mjs) matches the **/*.js allowlist above unlike the already-excluded *.wasm — exclude explicitly, same feature-flag-gated reasoning as vendor-duckdb*.
@@ -185,118 +224,10 @@ export default defineConfig({
         assetFileNames: 'assets/[name]-[hash][extname]',
 
         // Code splitting for better load times
-        manualChunks: (id) => {
-          // QNBS-v3: Workspace packages - handle before node_modules check
-          // Proxy entry files for heavy AI runtimes — route to dedicated chunks.
-          if (id.includes('packages/ai-core/src/vendor-webllm')) {
-            return 'vendor-webllm';
-          }
-          if (id.includes('packages/ai-core/src/vendor-transformers')) {
-            return 'vendor-transformers';
-          }
-          if (id.includes('packages/ai-core/src/vendor-onnx')) {
-            return 'vendor-onnx';
-          }
-          // QNBS-v3: Heavy AI runtimes route to dedicated lazy chunks. These MUST match BEFORE the
-          // @domain/ai-core source catch-all below — otherwise deps resolved under
-          // packages/ai-core/node_modules/* get swept into the precacheable vendor-ai-core chunk,
-          // re-bloating it and defeating lazy-loading (CodeAnt PR #130). The generic
-          // `node_modules/<pkg>` substring already covers the packages/ai-core/node_modules/<pkg> case.
-          // WebLLM runtime (~4-5 MB uncompressed) — lazy-loaded when local GPU inference is requested.
-          if (id.includes('.pnpm/@mlc-ai+web-llm') || id.includes('node_modules/@mlc-ai/web-llm')) {
-            return 'vendor-webllm';
-          }
-          // ONNX Runtime Web (~0.5 MB uncompressed) — shared by transformers.js and the ONNX engine.
-          if (id.includes('.pnpm/onnxruntime-web') || id.includes('node_modules/onnxruntime-web')) {
-            return 'vendor-onnx';
-          }
-          // Transformers.js (~1 MB uncompressed) — lazy-loaded for WASM text-generation fallback.
-          if (
-            id.includes('.pnpm/@huggingface+transformers') ||
-            id.includes('node_modules/@huggingface/transformers')
-          ) {
-            return 'vendor-transformers';
-          }
-          // @domain/ai-core source code (orchestration, tab leader, model lists) — small and
-          // precacheable. Heavy runtimes are already routed above, so this only captures ai-core
-          // source plus any lightweight deps it pulls in.
-          if (id.includes('packages/ai-core') || id.includes('.pnpm/@domain+ai-core')) {
-            return 'vendor-ai-core';
-          }
-          if (id.includes('packages/collab-transport')) {
-            return 'collaboration-vendor';
-          }
-          if (id.includes('packages/worker-bus')) {
-            return 'worker-bus';
-          }
-          if (id.includes('packages/ui')) {
-            return 'ui-vendor';
-          }
-
-          const featureChunk = resolveFirstPartyFeatureChunk(id);
-          if (featureChunk) return featureChunk;
-
-          // QNBS-v3: Only apply node_modules chunking for non-workspace packages.
-          // Workspace packages (packages/*) are handled above.
-          if (!id?.includes('node_modules')) return undefined;
-
-          // React vendor
-          if (id.includes('/react-dom/') || id.includes('/react/')) {
-            return 'react-vendor';
-          }
-
-          // Redux vendor
-          if (
-            id.includes('@reduxjs') ||
-            id.includes('/react-redux/') ||
-            id.includes('/redux-undo/')
-          ) {
-            return 'redux-vendor';
-          }
-
-          // AI vendors
-          if (id.includes('@google/genai')) {
-            return 'ai-vendor';
-          }
-          // QNBS-v3: Vercel AI SDK + provider packages bundled together
-          if (
-            id.includes('node_modules/ai/') ||
-            id.includes('/node_modules/ai/') ||
-            id.includes('@ai-sdk/')
-          ) {
-            return 'ai-sdk-vendor';
-          }
-
-          // Collaboration vendor (yjs, y-webrtc)
-          if (id.includes('y-webrtc') || id.includes('yjs')) {
-            return 'collaboration-vendor';
-          }
-
-          // Interaction vendor
-          if (id.includes('@dnd-kit') || id.includes('/dnd-kit/')) {
-            return 'interaction-vendor';
-          }
-
-          // Data vendor
-          if (id.includes('recharts') || id.includes('react-force-graph-2d')) {
-            return 'data-vendor';
-          }
-
-          // Export vendors
-          if (id.includes('/jspdf/')) {
-            return 'export-vendor-pdf';
-          }
-          if (id.includes('/docx/') || id.includes('/jszip/') || id.includes('mammoth')) {
-            return 'export-vendor-docx-ebook';
-          }
-
-          // QNBS-v3: DuckDB-WASM bundle is ~2 MB gzip; isolate for SW cache exclusion
-          if (id.includes('@duckdb/duckdb-wasm')) {
-            return 'vendor-duckdb';
-          }
-
-          return undefined;
-        },
+        manualChunks: (id) =>
+          chunkFor(id, WORKSPACE_CHUNK_RULES) ??
+          resolveFirstPartyFeatureChunk(id) ??
+          (id.includes('node_modules') ? chunkFor(id, VENDOR_CHUNK_RULES) : undefined),
       },
     },
     // QNBS-v3: Rolldown code splitting optimization for Vite 8
