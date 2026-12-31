@@ -28,6 +28,10 @@ const STATE_FILE: &str = "encryption-state.json";
 const STATE_FORMAT: u32 = 1;
 const ENCRYPTED_PREFIX: &str = "encrypted-";
 const PLAIN_PREFIX: &str = "readable-before-";
+/// Checked data on its way out. One rename puts it here, so an interrupted deletion can go on.
+const DISCARDED_PREFIX: &str = "discarded-";
+const DISCARDED_READABLE: &str = "readable";
+const DISCARDED_ENCRYPTED: &str = "encrypted";
 const MOVED_AWAY: &str =
     "This folder is encrypted. Please open it with a newer version of WorldScript Studio.\n";
 
@@ -91,7 +95,10 @@ impl TrialRoot {
         };
         match root.form()? {
             Form::Readable => root.remove_unfinished(store)?,
-            Form::Encrypted { folder_id } => root.finish(&folder_id)?,
+            Form::Encrypted { folder_id } => {
+                root.own_encrypted_dir(&folder_id)?;
+                root.finish(&folder_id)?;
+            }
         }
         Ok(root)
     }
@@ -132,17 +139,20 @@ impl TrialRoot {
         Ok(folder_id)
     }
 
-    /// The readable folders set aside by the conversion and their size, or `None` once deleted.
+    /// The readable folders set aside by the conversion and their size, or `None` once deleted. What an
+    /// interrupted deletion left of them is still readable, so it is reported too.
     pub fn readable_copy(&self) -> Result<Option<(PathBuf, u64)>, TrialError> {
         let Form::Encrypted { folder_id } = self.form()? else {
             return Ok(None);
         };
-        let dir = self.readable_dir(&folder_id);
-        if !disk::is_dir(&dir)? {
-            return Ok(None);
+        let left = self.discarded_dir(&folder_id).join(DISCARDED_READABLE);
+        for dir in [self.readable_dir(&folder_id), left] {
+            if disk::is_dir(&dir)? {
+                let size = size_of(&dir, &disk::tree(&dir, &FOLDERS)?.files)?;
+                return Ok(Some((dir, size)));
+            }
         }
-        let size = size_of(&dir, &files_in(&dir)?)?;
-        Ok(Some((dir, size)))
+        Ok(None)
     }
 
     fn checked_trial(
@@ -152,27 +162,36 @@ impl TrialRoot {
         let Form::Encrypted { folder_id } = self.form()? else {
             return Err(TrialError::NotEncrypted);
         };
-        let aside = self.readable_copy()?.map(|(dir, _)| dir);
-        if fs::read(self.dir.join(MARKER_FILE))? != MARKER.as_bytes() {
-            return Err(TrialError::NotTestData);
-        }
+        let aside = self.readable_dir(&folder_id);
+        let aside = disk::is_dir(&aside)?.then_some(aside);
         let folder = EncryptedFolder::open(self, store)?;
         folder.check_contents(aside.as_deref())?;
-        self.check_root_entries(&folder_id, aside.is_some())?;
+        self.check_root_entries(&folder_id)?;
         Ok((folder_id, aside))
     }
 
-    fn check_root_entries(&self, folder_id: &str, has_copy: bool) -> Result<(), TrialError> {
+    fn copies_there(&self, folder_id: &str) -> Result<Vec<String>, TrialError> {
+        let mut names = Vec::new();
+        for prefix in [ENCRYPTED_PREFIX, PLAIN_PREFIX, DISCARDED_PREFIX] {
+            let name = format!("{prefix}{folder_id}");
+            if disk::is_dir(&self.dir.join(&name))? {
+                names.push(name);
+            }
+        }
+        Ok(names)
+    }
+
+    fn check_root_entries(&self, folder_id: &str) -> Result<(), TrialError> {
+        if fs::read(self.dir.join(MARKER_FILE))? != MARKER.as_bytes() {
+            return Err(TrialError::NotTestData);
+        }
         let mut allowed = vec![
             MARKER_FILE.to_owned(),
             TRIAL_LOCK_FILE.to_owned(),
             STATE_FILE.to_owned(),
             WRITERS_LOCK_FILE.to_owned(),
-            format!("{ENCRYPTED_PREFIX}{folder_id}"),
         ];
-        if has_copy {
-            allowed.push(format!("{PLAIN_PREFIX}{folder_id}"));
-        }
+        allowed.extend(self.copies_there(folder_id)?);
         for name in FOLDERS {
             if fs::read(self.dir.join(name))? != MOVED_AWAY.as_bytes() {
                 return Err(TrialError::NotTestData);
@@ -193,10 +212,63 @@ impl TrialRoot {
     }
 
     pub fn delete_readable_copy(&self, store: &impl SecretStore) -> Result<(), TrialError> {
-        if let Some(dir) = self.checked_trial(store)?.1 {
-            fs::remove_dir_all(dir)?;
+        let (id, aside) = self.checked_trial(store)?;
+        self.clear_discarded(&id)?;
+        if let Some(dir) = aside {
+            self.discard(&id, &dir, DISCARDED_READABLE)?;
+            self.clear_discarded(&id)?;
         }
         Ok(())
+    }
+
+    fn discard(&self, id: &str, dir: &Path, name: &str) -> Result<(), TrialError> {
+        let discarded = self.discarded_dir(id);
+        fs::create_dir_all(&discarded)?;
+        fs::rename(dir, discarded.join(name))?;
+        disk::sync_dir(&discarded)?;
+        Ok(disk::sync_dir(&self.dir)?)
+    }
+
+    /// The encrypted copy goes last: as long as it is there, a removal knows that it was under way.
+    fn clear_discarded(&self, id: &str) -> Result<(), TrialError> {
+        let discarded = self.discarded_dir(id);
+        for name in [DISCARDED_READABLE, DISCARDED_ENCRYPTED] {
+            if disk::is_dir(&discarded.join(name))? {
+                fs::remove_dir_all(discarded.join(name))?;
+            }
+        }
+        if disk::is_dir(&discarded)? {
+            fs::remove_dir(discarded)?;
+        }
+        Ok(())
+    }
+
+    /// The trial whose copies an earlier [`TrialRoot::remove`] had checked and discarded before it
+    /// failed, for example because the key store did not answer.
+    fn removal_under_way(&self) -> Result<Option<String>, TrialError> {
+        let Form::Encrypted { folder_id } = self.form()? else {
+            return Ok(None);
+        };
+        let discarded = self.discarded_dir(&folder_id).join(DISCARDED_ENCRYPTED);
+        if disk::exists(&self.encrypted_dir(&folder_id))? || !disk::is_dir(&discarded)? {
+            return Ok(None);
+        }
+        // The readable copy was discarded first, so one that is here now was never checked.
+        if disk::exists(&self.readable_dir(&folder_id))? {
+            return Err(TrialError::NotTestData);
+        }
+        self.check_root_entries(&folder_id)?;
+        Ok(Some(folder_id))
+    }
+
+    fn check_and_discard(&self, store: &impl SecretStore) -> Result<String, TrialError> {
+        let (id, aside) = self.checked_trial(store)?;
+        self.clear_discarded(&id)?;
+        if let Some(dir) = aside {
+            self.discard(&id, &dir, DISCARDED_READABLE)?;
+        }
+        self.discard(&id, &self.encrypted_dir(&id), DISCARDED_ENCRYPTED)?;
+        Ok(id)
     }
 
     pub fn forget_key(&self, store: &impl SecretStore) -> Result<(), TrialError> {
@@ -204,14 +276,15 @@ impl TrialRoot {
         FileKey::forget(store, &id)
     }
 
-    /// Hold the root lock until only the lock file and the empty directory remain.
+    /// Hold the root lock until only the lock file and the empty directory remain. When it fails, it can
+    /// be called again after the next [`TrialRoot::open`].
     pub fn remove(self, store: &impl SecretStore) -> Result<(), TrialError> {
-        let (id, aside) = self.checked_trial(store)?;
-        if let Some(dir) = aside {
-            fs::remove_dir_all(dir)?;
-        }
-        fs::remove_dir_all(self.encrypted_dir(&id))?;
+        let id = match self.removal_under_way()? {
+            Some(id) => id,
+            None => self.check_and_discard(store)?,
+        };
         FileKey::forget(store, &id)?;
+        self.clear_discarded(&id)?;
         fs::remove_dir(self.dir.join(WRITERS_LOCK_FILE))?;
         for name in FOLDERS.into_iter().chain([STATE_FILE, MARKER_FILE]) {
             fs::remove_file(self.dir.join(name))?;
@@ -225,8 +298,22 @@ impl TrialRoot {
         self.dir.join(format!("{ENCRYPTED_PREFIX}{folder_id}"))
     }
 
+    /// The encrypted folder before anything in it is read or written. Through a link in its place the
+    /// files would lie outside the folder this process holds alone.
+    pub(crate) fn own_encrypted_dir(&self, folder_id: &str) -> Result<PathBuf, TrialError> {
+        let dir = self.encrypted_dir(folder_id);
+        if disk::exists(&dir)? && !disk::is_dir(&dir)? {
+            return Err(TrialError::NotTestData);
+        }
+        Ok(dir)
+    }
+
     fn readable_dir(&self, folder_id: &str) -> PathBuf {
         self.dir.join(format!("{PLAIN_PREFIX}{folder_id}"))
+    }
+
+    fn discarded_dir(&self, folder_id: &str) -> PathBuf {
+        self.dir.join(format!("{DISCARDED_PREFIX}{folder_id}"))
     }
 
     /// Refuses unless every project is a test project.
@@ -248,10 +335,33 @@ impl TrialRoot {
     /// refuse to start with their own message, before they look for projects. `held` stays locked.
     pub(crate) fn shut_out_older_versions(&self, held: &File) -> Result<(), TrialError> {
         debug_assert!(held.metadata().is_ok_and(|held| held.is_file()));
+        self.check_lock_can_move()?;
         let lock = self.dir.join(WRITERS_LOCK_FILE);
-        fs::rename(&lock, lock.with_extension("lock-before"))?;
+        fs::rename(&lock, self.lock_before())?;
         fs::create_dir(&lock)?;
         Ok(disk::sync_dir(&self.dir)?)
+    }
+
+    fn lock_before(&self) -> PathBuf {
+        let lock = self.dir.join(WRITERS_LOCK_FILE);
+        lock.with_extension("lock-before")
+    }
+
+    /// Nothing may lie where the old lock file goes, and the lock file itself holds nothing.
+    fn check_lock_can_move(&self) -> Result<(), TrialError> {
+        let content = fs::metadata(self.dir.join(WRITERS_LOCK_FILE))?.len();
+        if content != 0 || disk::exists(&self.lock_before())? {
+            return Err(TrialError::NotTestData);
+        }
+        Ok(())
+    }
+
+    /// The old lock file was empty when it moved. Anything else under its name is not ours to drop.
+    fn check_lock_before(&self) -> Result<(), TrialError> {
+        let path = self.lock_before();
+        let ours =
+            !disk::exists(&path)? || (disk::is_file(&path)? && fs::metadata(&path)?.len() == 0);
+        ours.then_some(()).ok_or(TrialError::NotTestData)
     }
 
     pub(crate) fn stage_switch(&self, folder_id: &str) -> Result<(), TrialError> {
@@ -263,6 +373,7 @@ impl TrialRoot {
         if disk::exists(&self.encrypted_dir(folder_id))? {
             return Err(TrialError::NotTestData);
         }
+        self.check_lock_can_move()?;
         Ok(disk::create(
             &self.dir.join(STATE_FILE).with_extension("part"),
             &text,
@@ -282,21 +393,24 @@ impl TrialRoot {
     /// Moves the readable folders aside and leaves a file in the place of each, so that versions
     /// before 1.29.7, which know no `writers.lock`, can neither find nor make projects there.
     pub(crate) fn finish(&self, folder_id: &str) -> Result<(), TrialError> {
+        self.check_lock_before()?;
         for folder in FOLDERS {
             self.move_aside(folder_id, folder)?;
         }
-        let before = self
-            .dir
-            .join(WRITERS_LOCK_FILE)
-            .with_extension("lock-before");
-        Ok(remove_if_there(&before)?)
+        Ok(remove_if_there(&self.lock_before())?)
     }
 
     pub(crate) fn move_aside(&self, folder_id: &str, folder: &str) -> Result<(), TrialError> {
         let here = self.dir.join(folder);
         let aside = self.readable_dir(folder_id);
         if disk::is_dir(&here)? {
-            fs::create_dir_all(&aside)?;
+            if !disk::exists(&aside)? {
+                fs::create_dir(&aside)?;
+            }
+            if !disk::is_dir(&aside)? {
+                // Through a link the folder would end up outside the trial.
+                return Err(TrialError::NotTestData);
+            }
             let target = aside.join(folder);
             if disk::exists(&target)? {
                 // Something made the folder anew. Neither of the two is ours to drop.
@@ -320,16 +434,17 @@ impl TrialRoot {
             // At most the beginning of the staged state is there, and nothing was built on it yet.
             return Ok(remove_if_there(&staged)?);
         };
+        self.check_lock_before()?;
         let dir = self.encrypted_dir(&id);
         if disk::exists(&dir)? {
-            crate::folder::remove_incomplete(&dir)?;
+            crate::staged::remove_incomplete(&dir)?;
             let _ = FileKey::forget(store, &id);
         }
         let lock = self.dir.join(WRITERS_LOCK_FILE);
         if disk::is_dir(&lock)? {
             fs::remove_dir(&lock)?;
         }
-        remove_if_there(&lock.with_extension("lock-before"))?;
+        remove_if_there(&self.lock_before())?;
         Ok(remove_if_there(&staged)?)
     }
 
@@ -376,16 +491,6 @@ impl TrialRoot {
 fn is_test_project(name: &str) -> bool {
     name.strip_prefix(TEST_PROJECT_PREFIX)
         .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphanumeric()))
-}
-
-/// Every file of the three folders in `dir`, sorted like the list of the encrypted folder.
-pub(crate) fn files_in(dir: &Path) -> Result<Vec<String>, TrialError> {
-    let mut files = Vec::new();
-    for folder in FOLDERS {
-        files.extend(disk::files_below(dir, folder)?);
-    }
-    files.sort();
-    Ok(files)
 }
 
 pub(crate) fn size_of(dir: &Path, files: &[String]) -> Result<u64, TrialError> {

@@ -1,7 +1,7 @@
 //! Small file operations that must survive the process ending at any moment.
 
 use std::collections::BTreeSet;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -50,7 +50,7 @@ pub(crate) fn sync_parent(path: &Path) -> io::Result<()> {
 /// Makes the names in `dir` durable. Windows has no such call for a program without special rights.
 #[cfg(unix)]
 pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
-    File::open(dir)?.sync_all()
+    fs::File::open(dir)?.sync_all()
 }
 
 #[cfg(windows)]
@@ -60,6 +60,10 @@ pub(crate) fn sync_dir(_dir: &Path) -> io::Result<()> {
 
 pub(crate) fn is_dir(path: &Path) -> io::Result<bool> {
     kind(path).map(|kind| kind.is_some_and(|kind| kind.is_dir()))
+}
+
+pub(crate) fn is_file(path: &Path) -> io::Result<bool> {
+    kind(path).map(|kind| kind.is_some_and(|kind| kind.is_file()))
 }
 
 pub(crate) fn exists(path: &Path) -> io::Result<bool> {
@@ -75,18 +79,31 @@ fn kind(path: &Path) -> io::Result<Option<fs::FileType>> {
     }
 }
 
-/// Every regular file below `root/folder` as `folder/…` with `/` between the parts.
-pub(crate) fn files_below(root: &Path, folder: &str) -> Result<Vec<String>, TrialError> {
-    let mut found = Vec::new();
-    if is_dir(&root.join(folder))? {
-        collect(root, folder, &mut found)?;
-    } else if exists(&root.join(folder))? {
-        return Err(TrialError::NotARegularFile(folder.to_owned()));
+/// What lies below some folders, as `folder/…` with `/` between the parts.
+#[derive(Default)]
+pub(crate) struct Tree {
+    pub(crate) files: Vec<String>,
+    /// Also the empty ones, and the folders themselves.
+    pub(crate) directories: Vec<String>,
+}
+
+/// Every regular file and every directory of `root/folder`, sorted.
+pub(crate) fn tree(root: &Path, folders: &[&str]) -> Result<Tree, TrialError> {
+    let mut found = Tree::default();
+    for folder in folders {
+        if is_dir(&root.join(folder))? {
+            collect(root, folder, &mut found)?;
+        } else if exists(&root.join(folder))? {
+            return Err(TrialError::NotARegularFile((*folder).to_owned()));
+        }
     }
+    found.files.sort();
+    found.directories.sort();
     Ok(found)
 }
 
-fn collect(root: &Path, folder: &str, found: &mut Vec<String>) -> Result<(), TrialError> {
+fn collect(root: &Path, folder: &str, found: &mut Tree) -> Result<(), TrialError> {
+    found.directories.push(folder.to_owned());
     for entry in fs::read_dir(root.join(folder))? {
         let entry = entry?;
         let name = entry.file_name();
@@ -96,7 +113,7 @@ fn collect(root: &Path, folder: &str, found: &mut Vec<String>) -> Result<(), Tri
         if kind.is_dir() {
             collect(root, &path, found)?;
         } else if kind.is_file() {
-            found.push(path);
+            found.files.push(path);
         } else {
             return Err(refuse());
         }

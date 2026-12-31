@@ -16,14 +16,14 @@ use crate::error::TrialError;
 use crate::keys::{check_schema, Confirmed, FileKey, KeyPackage};
 use crate::records::{class_of, Binding, TrialKey, FOLDERS};
 use crate::root::{Form, TrialRoot};
+use crate::staged::check_staged_file;
 
-const INDEX_FILE: &str = "index.wsr";
-const RECOVERY_FILE: &str = "recovery.wsrp";
-const WRAPPED_KEY_FILE: &str = "file-key.wsr";
+pub(crate) const INDEX_FILE: &str = "index.wsr";
+/// Where a new index lies until it takes its place.
+pub(crate) const STAGED_INDEX_FILE: &str = "index.part";
+pub(crate) const RECOVERY_FILE: &str = "recovery.wsrp";
+pub(crate) const WRAPPED_KEY_FILE: &str = "file-key.wsr";
 const INDEX_ID: &str = "reduced/v1/index";
-/// How an encrypted record and the recovery package begin.
-const RECORD_START: &[u8] = b"WSR1";
-const RECOVERY_START: &[u8] = b"WSRP";
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,8 +32,28 @@ struct Index {
     files: BTreeMap<String, u64>,
     records: BTreeMap<u64, String>,
     original_end: u64,
+    /// Every directory of the original, because an empty one has no file that names it.
+    original_directories: Vec<String>,
     recovery: Vec<u8>,
     wrapped_key: Vec<u8>,
+}
+
+impl Index {
+    fn is_sound(&self) -> bool {
+        let known = |path: &String| class_of(path).is_some();
+        let directory = |path: &String| FOLDERS.contains(&path.as_str()) || known(path);
+        let mut records = self.records.iter();
+        self.original_end <= self.next
+            && records.all(|(number, path)| *number < self.next && known(path))
+            && self.original_directories.iter().all(directory)
+            && self.names_each_record_once()
+    }
+
+    fn names_each_record_once(&self) -> bool {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut files = self.files.iter();
+        files.all(|(path, number)| self.records.get(number) == Some(path) && seen.insert(number))
+    }
 }
 
 /// An encrypted folder whose key is at hand.
@@ -92,7 +112,8 @@ impl EncryptedFolder {
         typed: &str,
     ) -> Result<Self, TrialError> {
         let folder_id = current(root)?;
-        let keys = read_package(&root.encrypted_dir(&folder_id))?.recover(&folder_id, typed)?;
+        let keys =
+            read_package(&root.own_encrypted_dir(&folder_id)?)?.recover(&folder_id, typed)?;
         let folder = Self::with_key(root, folder_id, &keys.file_key)?;
         keys.save(store)?;
         Ok(folder)
@@ -100,14 +121,13 @@ impl EncryptedFolder {
 
     fn with_key(root: &TrialRoot, folder_id: String, key: &FileKey) -> Result<Self, TrialError> {
         let mut folder = EncryptedFolder {
-            dir: root.encrypted_dir(&folder_id),
+            dir: root.own_encrypted_dir(&folder_id)?,
             _writer: root.writer()?,
             key: TrialKey::new(folder_id, key.cipher_key()),
             index: Index::default(),
         };
         folder.index = folder.read_index()?;
-        // An index that never took its place does not count, and this handle is the only writer.
-        disk::remove_if_there(&folder.dir.join(INDEX_FILE).with_extension("part"))?;
+        folder.clear_staged_index()?;
         Ok(folder)
     }
 
@@ -128,7 +148,7 @@ impl EncryptedFolder {
 
     /// Opens the copy from disk with nothing but the recovery key, whether or not it counts yet.
     pub(crate) fn reopen(root: &TrialRoot, keys: &Confirmed) -> Result<Self, TrialError> {
-        let dir = root.encrypted_dir(&keys.folder_id);
+        let dir = root.own_encrypted_dir(&keys.folder_id)?;
         let key = read_package(&dir)?.open(&keys.recovery_key, &keys.folder_id)?;
         Self::with_key(root, keys.folder_id.clone(), &key)
     }
@@ -148,15 +168,8 @@ impl EncryptedFolder {
     fn read_index(&self) -> Result<Index, TrialError> {
         let list = self.unseal(&Record::index(), None)?;
         let index: Index = serde_json::from_slice(&list).map_err(|_| damaged(INDEX_FILE))?;
-        let invalid = |(n, p): (&u64, &String)| *n >= index.next || class_of(p).is_none();
-        if index.original_end > index.next || index.records.iter().any(invalid) {
+        if !index.is_sound() {
             return Err(damaged(INDEX_FILE));
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for (path, number) in &index.files {
-            if index.records.get(number) != Some(path) || !seen.insert(number) {
-                return Err(damaged(INDEX_FILE));
-            }
         }
         Ok(index)
     }
@@ -171,11 +184,21 @@ impl EncryptedFolder {
         }
         let previous = self.index.clone();
         self.write_content(path, content)?;
-        if let Err(error) = self.write_index() {
+        self.publish(previous)
+    }
+
+    /// Writes the index. After an error the handle goes on with the one that counts on disk: the new
+    /// index may have taken its place although making that durable failed.
+    fn publish(&mut self, previous: Index) -> Result<(), TrialError> {
+        let result = self.write_index();
+        self.settle(previous, &result);
+        result
+    }
+
+    fn settle(&mut self, previous: Index, result: &Result<(), TrialError>) {
+        if result.is_err() && !self.read_index().is_ok_and(|on_disk| on_disk == self.index) {
             self.index = previous;
-            return Err(error);
         }
-        Ok(())
     }
 
     pub(crate) fn write_content(&mut self, path: &str, content: &[u8]) -> Result<(), TrialError> {
@@ -195,12 +218,17 @@ impl EncryptedFolder {
         Ok(())
     }
 
-    pub(crate) fn commit_original(&mut self) -> Result<(), TrialError> {
+    pub(crate) fn commit_original(&mut self, directories: Vec<String>) -> Result<(), TrialError> {
         let package = read_package(&self.dir)?;
         self.index.recovery = package.recovery;
         self.index.wrapped_key = package.wrapped_key;
         self.index.original_end = self.index.next;
+        self.index.original_directories = directories;
         self.write_index()
+    }
+
+    pub(crate) fn original_directories(&self) -> &[String] {
+        &self.index.original_directories
     }
 
     /// The encrypted index records the original files as well as later saves. Unknown files stay put.
@@ -215,7 +243,7 @@ impl EncryptedFolder {
             .to_vec();
         let originals = self.index.records.range(..self.index.original_end);
         if let Some(dir) = readable {
-            let mut plain = FOLDERS.map(String::from).to_vec();
+            let mut plain = self.index.original_directories.clone();
             plain.extend(originals.map(|(_, path)| path.clone()));
             disk::require_layout(dir, &plain)?;
         }
@@ -232,7 +260,28 @@ impl EncryptedFolder {
         disk::require_layout(&self.dir, &sealed)
     }
 
+    /// An index that never took its place does not count, and this handle is the only writer. It goes
+    /// only when it is ours: begun by this version, or complete and readable with this key.
+    fn clear_staged_index(&self) -> Result<(), TrialError> {
+        let path = self.dir.join(STAGED_INDEX_FILE);
+        if !disk::exists(&path)? {
+            return Ok(());
+        }
+        if !disk::is_file(&path)? {
+            return Err(TrialError::NotTestData);
+        }
+        let bytes = fs::read(&path)?;
+        check_staged_file(STAGED_INDEX_FILE, &bytes)?;
+        if parse_envelope(&bytes).is_ok() {
+            self.key
+                .open_as(Record::index().binding, None, &bytes)
+                .map_err(|_| TrialError::NotTestData)?;
+        }
+        Ok(fs::remove_file(path)?)
+    }
+
     fn write_index(&self) -> Result<(), TrialError> {
+        self.clear_staged_index()?;
         let list = serde_json::to_vec(&self.index).map_err(io::Error::from)?;
         let path = self.dir.join(INDEX_FILE);
         let sealed = self.seal(&Record::index(), &list, next_generation(&path)?)?;
@@ -298,48 +347,46 @@ fn next_generation(path: &Path) -> Result<u64, TrialError> {
     let bytes = read_own(path)?;
     let envelope = parse_envelope(&bytes).map_err(|_| damaged(&path.to_string_lossy()))?;
     check_schema(&envelope)?;
-    Ok(envelope.header().record_generation.saturating_add(1))
+    let next = envelope.header().record_generation.checked_add(1);
+    next.ok_or_else(|| damaged(INDEX_FILE))
 }
 
-/// Only a staged conversion may have these files. Never recursively remove an unknown directory.
-pub(crate) fn remove_incomplete(dir: &Path) -> Result<(), TrialError> {
-    if !disk::is_dir(dir)? {
-        return Err(TrialError::NotTestData);
-    }
-    let mut files = Vec::new();
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let name = name.to_str().ok_or(TrialError::NotTestData)?;
-        if !entry.file_type()?.is_file() {
-            return Err(TrialError::NotTestData);
-        }
-        check_staged_file(name, &fs::read(entry.path())?)?;
-        files.push(entry.path());
-    }
-    for file in files {
-        fs::remove_file(file)?;
-    }
-    Ok(fs::remove_dir(dir)?)
-}
+#[cfg(test)]
+mod tests {
+    use worldscript_secure_storage::secure_store::MemorySecretStore;
 
-/// Ours by its name and its first bytes. The process may have ended while the file was written, so it
-/// may stop anywhere, also before the first byte.
-fn check_staged_file(name: &str, bytes: &[u8]) -> Result<(), TrialError> {
-    let numbered = name
-        .strip_suffix(".wsr")
-        .is_some_and(|n| n.parse::<u64>().is_ok());
-    let start = match name {
-        RECOVERY_FILE => RECOVERY_START,
-        INDEX_FILE | WRAPPED_KEY_FILE | "index.part" => RECORD_START,
-        _ if numbered => RECORD_START,
-        _ => return Err(TrialError::NotTestData),
-    };
-    if !bytes.starts_with(start) && !start.starts_with(bytes) {
-        return Err(TrialError::NotTestData);
-    }
-    match parse_envelope(bytes) {
-        Ok(envelope) => check_schema(&envelope),
-        Err(_) => Ok(()),
+    use super::*;
+    use crate::keys::Prepared;
+
+    #[test]
+    fn after_a_failed_save_the_handle_goes_on_with_the_index_on_disk() {
+        let dir = std::env::temp_dir().join(format!("ws-trial-publish-{}", std::process::id()));
+        TrialRoot::create(&dir, "encryption-trial-1", "{}").expect("trial folder");
+        let root = TrialRoot::open(&dir, &MemorySecretStore::new()).expect("open");
+        let prepared = Prepared::new().expect("keys");
+        let shown = prepared.recovery_key().in_groups();
+        let keys = prepared.confirm(&shown).expect("right key");
+        let mut folder = EncryptedFolder::start(&root, &keys).expect("start");
+        folder.commit_original(Vec::new()).expect("index");
+        let failed = Err(TrialError::Io(io::Error::from(io::ErrorKind::Other)));
+
+        // The save failed before the new index took its place.
+        let previous = folder.index.clone();
+        folder
+            .write_content("images/lost", b"lost")
+            .expect("content");
+        folder.settle(previous, &failed);
+        assert_eq!(folder.files().count(), 0);
+
+        // The new index took its place, and only making that durable failed.
+        let previous = folder.index.clone();
+        folder.write_content("images/one", b"one").expect("content");
+        folder.write_index().expect("in its place");
+        folder.settle(previous, &failed);
+        folder.write("images/two", b"two").expect("goes on");
+        let files: Vec<_> = folder.files().collect();
+        assert_eq!(files, ["images/one", "images/two"]);
+        drop((folder, root));
+        fs::remove_dir_all(dir).expect("tidied up");
     }
 }

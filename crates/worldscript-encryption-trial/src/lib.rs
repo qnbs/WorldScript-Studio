@@ -19,6 +19,7 @@ mod folder;
 mod keys;
 mod records;
 mod root;
+mod staged;
 
 pub use convert::{Conversion, Step};
 pub use disk::free_space;

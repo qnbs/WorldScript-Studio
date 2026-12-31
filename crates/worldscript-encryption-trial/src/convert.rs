@@ -6,11 +6,12 @@ use std::path::Path;
 
 use worldscript_secure_storage::secure_store::SecretStore;
 
+use crate::disk::{self, Tree};
 use crate::error::TrialError;
 use crate::folder::EncryptedFolder;
 use crate::keys::Confirmed;
 use crate::records::FOLDERS;
-use crate::root::{files_in, size_of, Form, TrialRoot};
+use crate::root::{size_of, Form, TrialRoot};
 
 /// Kept free beyond the copy itself.
 const RESERVE: u64 = 64 * 1024 * 1024;
@@ -77,13 +78,13 @@ impl<S: SecretStore> Conversion<'_, S> {
         self.root.check_test_projects()?;
         // Held to the end, so no older version can be writing while the data is copied.
         let writers = self.root.hold_writers_lock()?;
-        let files = files_in(self.root.dir())?;
-        self.check_space(&files)?;
+        let original = self.original()?;
+        self.check_space(&original.files)?;
         after(Step::Alone);
 
         let id = &self.keys.folder_id;
         self.root.stage_switch(id)?;
-        self.copy(&files, &mut after)?;
+        self.copy(original, &mut after)?;
         self.compare()?;
         after(Step::Compared);
 
@@ -105,6 +106,10 @@ impl<S: SecretStore> Conversion<'_, S> {
         Ok(())
     }
 
+    fn original(&self) -> Result<Tree, TrialError> {
+        disk::tree(self.root.dir(), &FOLDERS)
+    }
+
     fn check_space(&self, files: &[String]) -> Result<(), TrialError> {
         let size = size_of(self.root.dir(), files)?;
         let needed = size.saturating_add(size / 10).saturating_add(RESERVE);
@@ -115,17 +120,17 @@ impl<S: SecretStore> Conversion<'_, S> {
         Ok(())
     }
 
-    fn copy(&self, files: &[String], after: &mut impl FnMut(Step)) -> Result<(), TrialError> {
+    fn copy(&self, original: Tree, after: &mut impl FnMut(Step)) -> Result<(), TrialError> {
         let mut folder = EncryptedFolder::start(self.root, self.keys)?;
         self.keys.save(self.store)?;
         after(Step::KeyStored);
-        for (at, path) in files.iter().enumerate() {
+        for (at, path) in original.files.iter().enumerate() {
             folder.write_content(path, &fs::read(self.root.dir().join(path))?)?;
             if at == 0 {
                 after(Step::FirstFileCopied);
             }
         }
-        folder.commit_original()?;
+        folder.commit_original(original.directories)?;
         after(Step::Copied);
         Ok(())
     }
@@ -135,8 +140,10 @@ impl<S: SecretStore> Conversion<'_, S> {
         let folder = EncryptedFolder::reopen(self.root, self.keys)?;
         // The key store must know the same key, or the next start could not open the folder.
         self.keys.verify_store(self.store)?;
-        let files = files_in(self.root.dir())?;
-        if !folder.files().eq(files.iter().map(String::as_str)) {
+        let Tree { files, directories } = self.original()?;
+        if !folder.files().eq(files.iter().map(String::as_str))
+            || folder.original_directories() != directories
+        {
             return Err(TrialError::ChangedMeanwhile("the list of files".to_owned()));
         }
         for path in &files {
