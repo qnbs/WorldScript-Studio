@@ -421,7 +421,7 @@
   "settings.collaboration.title": "Paramètres de collaboration",
   "settings.collaboration.webrtcSignalingUrls": "Serveurs de signalisation WebRTC",
   "settings.collaboration.webrtcSignalingUrlsHelp": "Une URL wss:// ou ws:// par ligne. Utilisée pour la découverte de collaboration Yjs. Laissez les valeurs par défaut sauf si vous hébergez votre propre serveur de signalisation.",
-  "settings.collaboration.webrtcSignalingUrlsPlaceholder": "wss://exemple.com\nwss://secours.exemple.com",
+  "settings.collaboration.webrtcSignalingUrlsPlaceholder": "wss://example.com\nwss://backup.example.com",
   "settings.community.description": "Connectez-vous avec d'autres utilisateurs de WorldScript Studio, partagez des modèles d'histoires et parcourez la liste de modèles IA locaux.",
   "settings.community.discussionsHint": "Partagez des modèles, posez des questions, montrez vos projets.",
   "settings.community.discussionsLink": "GitHub Discussions",
