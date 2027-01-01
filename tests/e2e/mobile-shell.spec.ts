@@ -112,5 +112,8 @@ for (const language of ['ru', 'ar']) {
       (heading) => heading.clientWidth > 0 && heading.scrollWidth > heading.clientWidth,
     );
     expect(titleIsTruncated).toBe(true);
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(title).toHaveCSS('overflow-x', 'hidden');
+    await expect(title).toHaveCSS('white-space', 'nowrap');
   });
 }
