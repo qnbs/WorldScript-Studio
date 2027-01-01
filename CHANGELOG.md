@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Desktop dependency security:** The lockfile now uses `zbus` 6.12.0 instead of 6.11.0, removing `RUSTSEC-2026-0752` from the resolved desktop graph. Application behavior, project data and the existing scan and waiver policy are unchanged (PR #1617, refs #1616).
+
 - **Names and examples in every language:** Product names such as Gemini, Llama, Ollama, OpenRouter and Whisper are no longer translated, the command `ollama serve` and the examples for model, key and server can be typed in as shown, and the note about Claude on GitHub Pages is up to date in 14 more languages (PR #1615, part of #1484).
 
 - **Start page in every language:** In Arabic and Hebrew the start page and the overviews of characters and worlds were still mostly English. They are translated now, as are the texts of a world started without AI in ten languages (PR #1613, part of #1484).
