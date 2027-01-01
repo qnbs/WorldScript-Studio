@@ -40,7 +40,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
         transition-all duration-300
     "
     >
-      <div className="flex min-w-0 items-center gap-4 sm:flex-shrink-0">
+      <div className="flex min-w-0 items-center gap-4">
         <button
           type="button"
           onClick={() => setIsSidebarOpen(true)}
@@ -55,7 +55,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
         </button>
         <div className="flex min-w-0 items-center gap-3">
           {/* QNBS-v3: dynamic section icon — derives from APP_SECTIONS SSOT per currentView */}
-          <span className="hidden sm:flex">
+          <span className="hidden shrink-0 sm:flex">
             <SectionIcon section={currentView} size="sm" />
           </span>
           <h1 className="truncate text-lg font-bold tracking-tight text-[var(--sc-text-primary)]">
