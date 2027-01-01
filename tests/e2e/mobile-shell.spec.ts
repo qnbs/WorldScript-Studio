@@ -115,5 +115,22 @@ for (const language of ['ru', 'ar']) {
     await expect(title).toHaveCSS('text-overflow', 'ellipsis');
     await expect(title).toHaveCSS('overflow-x', 'hidden');
     await expect(title).toHaveCSS('white-space', 'nowrap');
+
+    const paletteButton = header.locator('[data-tour="command-palette-trigger"]');
+    const paletteLabel = paletteButton.locator('span');
+    await expect(paletteLabel).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(paletteLabel).toHaveCSS('white-space', 'nowrap');
+    await expect(paletteButton).toHaveAccessibleName((await paletteLabel.textContent()) ?? '');
+    const labelFits = await paletteLabel.evaluate((label) => {
+      const bounds = label.getBoundingClientRect();
+      const buttonBounds = label.closest('button')?.getBoundingClientRect();
+      return (
+        !!buttonBounds &&
+        bounds.width > 0 &&
+        bounds.top >= buttonBounds.top &&
+        bounds.bottom <= buttonBounds.bottom
+      );
+    });
+    expect(labelFits).toBe(true);
   });
 }

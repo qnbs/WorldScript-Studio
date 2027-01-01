@@ -64,7 +64,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex-grow max-w-xl px-4 hidden sm:block">
+      <div className="flex-grow min-w-40 max-w-xl px-4 hidden sm:block">
         <Tooltip label={t('tooltip.commandPalette')} shortcut={t('tooltip.commandPaletteShortcut')}>
           <button
             type="button"
@@ -77,10 +77,10 @@ const HeaderBar: React.FC<HeaderProps> = ({
             <Icon
               name="search"
               size="sm"
-              className="me-3 group-hover:text-[var(--sc-text-primary)] transition-colors"
+              className="me-3 shrink-0 group-hover:text-[var(--sc-text-primary)] transition-colors"
               aria-hidden="true"
             />
-            <span className="flex-grow text-start group-hover:text-[var(--sc-text-secondary)] transition-colors">
+            <span className="flex-grow truncate text-start group-hover:text-[var(--sc-text-secondary)] transition-colors">
               {t('palette.placeholder')}
             </span>
             <div className="flex gap-1 items-center">
