@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Claude proxy edge hardening:** The Cloudflare Pages Claude relay now derives its per-client rate-limit key exclusively from `CF-Connecting-IP` (failing closed to `unknown` when absent instead of reading spoofable `X-Forwarded-For`), Vercel retains Vercel-overwritten `X-Forwarded-For`, both local error and relayed responses emit `X-Content-Type-Options: nosniff` alongside `Cache-Control: no-store`, and body-size checks enforce the 256 KiB cap on UTF-8 byte length (PR #1634, refs #1418).
+
 - **Desktop dependency security:** The lockfile now uses `zbus` 6.12.0 instead of 6.11.0, removing `RUSTSEC-2026-0752` from the resolved desktop graph. Application behavior, project data and the existing scan and waiver policy are unchanged (PR #1617, refs #1616).
 
 - **Names and examples in every language:** Product names such as Gemini, Llama, Ollama, OpenRouter and Whisper are no longer translated, the command `ollama serve` and the examples for model, key and server can be typed in as shown, and the note about Claude on GitHub Pages is up to date in 14 more languages (PR #1615, part of #1484).
