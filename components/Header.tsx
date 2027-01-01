@@ -65,7 +65,11 @@ const HeaderBar: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex-grow min-w-40 max-w-xl px-4 hidden sm:block">
-        <Tooltip label={t('tooltip.commandPalette')} shortcut={t('tooltip.commandPaletteShortcut')}>
+        <Tooltip
+          label={t('tooltip.commandPalette')}
+          shortcut={t('tooltip.commandPaletteShortcut')}
+          constrainWidth
+        >
           <button
             type="button"
             data-tour="command-palette-trigger"

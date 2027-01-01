@@ -45,6 +45,17 @@ async function expectHeaderButtonsInViewport(header: Locator): Promise<void> {
   for (const button of await buttons.all()) {
     await expect(button).toBeInViewport({ ratio: 1 });
   }
+  const overlap = await buttons.evaluateAll((elements) => {
+    const bounds = elements
+      .map((element) => element.getBoundingClientRect())
+      .sort((first, second) => first.left - second.left);
+    return bounds.reduce(
+      (largest, current, index) =>
+        Math.max(largest, (bounds[index - 1]?.right ?? current.left) - current.left),
+      0,
+    );
+  });
+  expect(overlap).toBe(0);
 }
 
 async function cardWidthErrors(main: Locator): Promise<number[]> {
