@@ -31,24 +31,29 @@ test.describe('Mobile shell', () => {
   });
 });
 
-/** Goes to a view and checks that every button of the header is on the screen. */
-async function openView(page: Page, view: string): Promise<Locator> {
+async function openView(page: Page, view: string, title: Locator, expectedTitle: string) {
   await page.evaluate((name) => {
     location.hash = `#/${name}`;
   }, view);
-  const buttons = page.locator('header[data-tour="app-header"]').getByRole('button');
-  for (const button of await buttons.filter({ visible: true }).all()) {
-    await expect(button).toBeInViewport({ ratio: 1 });
-  }
+  await expect(title).toHaveText(expectedTitle);
   return page.locator('main');
 }
 
-/** How much of the cell beside each card for something new stays empty, in pixels. */
-async function emptyBesideCards(main: Locator): Promise<number[]> {
+async function expectHeaderButtonsInViewport(header: Locator): Promise<void> {
+  const buttons = header.getByRole('button').filter({ visible: true });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+}
+
+async function cardWidthErrors(main: Locator): Promise<number[]> {
   const cards = main.locator('button.border-dashed');
   await expect(cards).toHaveCount(2);
   return cards.evaluateAll((all) =>
-    all.map((card) => (card.parentElement?.clientWidth ?? 0) - card.getBoundingClientRect().width),
+    all.map((card) =>
+      Math.abs((card.parentElement?.clientWidth ?? 0) - card.getBoundingClientRect().width),
+    ),
   );
 }
 
@@ -57,8 +62,13 @@ for (const language of ['ru', 'ar']) {
   const texts: Record<string, string> = JSON.parse(
     readFileSync(path.resolve('locales', language, 'portal.json'), 'utf8'),
   );
+  const viewTitles: Record<string, string> = JSON.parse(
+    readFileSync(path.resolve('locales', language, 'sidebar.json'), 'utf8'),
+  );
 
-  test(`the first screens fit a narrow phone in ${language}`, async ({ page }) => {
+  test(`the first screens fit a phone and the header fits a narrow tablet in ${language}`, async ({
+    page,
+  }) => {
     test.skip(!isCI, 'CI-only E2E suite');
     const press = (key: string) =>
       page
@@ -75,17 +85,35 @@ for (const language of ['ru', 'ar']) {
     await press('portal.new.blank.title');
     await waitForMainChrome(page);
 
-    const tips = (await openView(page, 'dashboard')).locator('ul.list-disc').first();
+    const header = page.locator('header[data-tour="app-header"]');
+    const title = header.getByRole('heading', { level: 1 });
+    const open = (view: string) => openView(page, view, title, viewTitles[`sidebar.${view}`] ?? '');
+    const tips = (await open('dashboard')).locator('ul.list-disc').first();
     const room = await tips.evaluate((list) =>
       Number.parseFloat(getComputedStyle(list).paddingInlineStart),
     );
     expect(room).toBeGreaterThanOrEqual(16);
+    await expectHeaderButtonsInViewport(header);
 
     for (const view of ['characters', 'world']) {
-      const empty = await emptyBesideCards(await openView(page, view));
-      expect(Math.max(...empty), view).toBeLessThanOrEqual(1);
-      // Once more, now that the title of this view is surely there.
-      await openView(page, view);
+      const widthErrors = await cardWidthErrors(await open(view));
+      expect(Math.max(...widthErrors), view).toBeLessThanOrEqual(1);
+      await expectHeaderButtonsInViewport(header);
     }
+
+    await page.setViewportSize({ width: 640, height: 800 });
+    // Lengthen the localized title so the regression stays covered when translations change.
+    const longTitle = `${(await title.textContent()) ?? ''} `.repeat(8).trimEnd();
+    await title.evaluate((heading, text) => {
+      heading.textContent = text;
+    }, longTitle);
+    await expectHeaderButtonsInViewport(header);
+    const titleIsTruncated = await title.evaluate(
+      (heading) => heading.clientWidth > 0 && heading.scrollWidth > heading.clientWidth,
+    );
+    expect(titleIsTruncated).toBe(true);
+    await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(title).toHaveCSS('overflow-x', 'hidden');
+    await expect(title).toHaveCSS('white-space', 'nowrap');
   });
 }
