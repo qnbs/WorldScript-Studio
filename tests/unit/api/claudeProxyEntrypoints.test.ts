@@ -101,26 +101,27 @@ describe('functions/api/claude-proxy.ts (Cloudflare Pages Function entry point)'
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('pins Cloudflare Pages rate limiting to CF-Connecting-IP and ignores spoofed X-Forwarded-For', async () => {
-    await assertPinnedRateLimitAndHeaders({
-      url: 'https://worldscript-studio.pages.dev/api/claude-proxy',
-      origin: 'https://worldscript-studio.pages.dev',
-      invoke: (req) => onRequest({ request: req }),
-      headersForAttempt: (i) => ({
+  it.each([
+    {
+      label:
+        'pins Cloudflare Pages rate limiting to CF-Connecting-IP and ignores spoofed X-Forwarded-For',
+      headersForAttempt: (i: number) => ({
         'cf-connecting-ip': '198.51.100.242',
         'x-forwarded-for': `203.0.113.${(i % 200) + 1}`,
       }),
-    });
-  });
-
-  it('falls back to unknown when CF-Connecting-IP is missing on Cloudflare Pages', async () => {
+    },
+    {
+      label: 'falls back to unknown when CF-Connecting-IP is missing on Cloudflare Pages',
+      headersForAttempt: (i: number) => ({
+        'x-forwarded-for': `192.0.2.${(i % 200) + 1}`,
+      }),
+    },
+  ])('$label', async ({ headersForAttempt }) => {
     await assertPinnedRateLimitAndHeaders({
       url: 'https://worldscript-studio.pages.dev/api/claude-proxy',
       origin: 'https://worldscript-studio.pages.dev',
       invoke: (req) => onRequest({ request: req }),
-      headersForAttempt: (i) => ({
-        'x-forwarded-for': `192.0.2.${(i % 200) + 1}`,
-      }),
+      headersForAttempt,
     });
   });
 });
