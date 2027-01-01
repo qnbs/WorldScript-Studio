@@ -16,7 +16,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "lib0": "^0.2.120",
+    "lib0": "^0.2.121",
     "simple-peer": "^9.11.0",
     "y-protocols": "^1.0.6"
   },
