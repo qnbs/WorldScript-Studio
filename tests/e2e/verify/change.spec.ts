@@ -51,4 +51,9 @@ test('first screens keep header controls and full-width cards within the viewpor
       ),
     )
     .toBe(true);
+
+  const search = header.locator('[data-tour="command-palette-trigger"]');
+  const searchLabel = walk.t('palette.placeholder');
+  await expect(search).toHaveAccessibleName(searchLabel);
+  await expect(search.getByText(searchLabel, { exact: true })).toHaveCSS('white-space', 'nowrap');
 });
