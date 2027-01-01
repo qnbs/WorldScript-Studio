@@ -121,16 +121,21 @@ for (const language of ['ru', 'ar']) {
     await expect(paletteLabel).toHaveCSS('text-overflow', 'ellipsis');
     await expect(paletteLabel).toHaveCSS('white-space', 'nowrap');
     await expect(paletteButton).toHaveAccessibleName((await paletteLabel.textContent()) ?? '');
-    const labelFits = await paletteLabel.evaluate((label) => {
+    const containment = await paletteLabel.evaluate((label) => {
       const bounds = label.getBoundingClientRect();
       const buttonBounds = label.closest('button')?.getBoundingClientRect();
-      return (
-        !!buttonBounds &&
-        bounds.width > 0 &&
-        bounds.top >= buttonBounds.top &&
-        bounds.bottom <= buttonBounds.bottom
-      );
+      if (!buttonBounds) throw new Error('The search label must be inside its button.');
+      return {
+        width: bounds.width,
+        overflow: Math.max(
+          buttonBounds.left - bounds.left,
+          bounds.right - buttonBounds.right,
+          buttonBounds.top - bounds.top,
+          bounds.bottom - buttonBounds.bottom,
+        ),
+      };
     });
-    expect(labelFits).toBe(true);
+    expect(containment.width).toBeGreaterThan(0);
+    expect(containment.overflow).toBeLessThanOrEqual(0);
   });
 }
