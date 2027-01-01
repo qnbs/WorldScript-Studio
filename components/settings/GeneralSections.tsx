@@ -284,7 +284,7 @@ const AppHealthPanel: FC = () => {
       </CardHeader>
       <CardContent className="space-y-4 text-sm text-[var(--sc-text-secondary)]">
         <p>{t('settings.health.description')}</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 ps-5">
           <li>
             <span className="font-medium text-[var(--sc-text-primary)]">
               {t('settings.health.locale')}:

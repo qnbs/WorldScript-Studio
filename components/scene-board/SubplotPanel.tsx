@@ -337,7 +337,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
 
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center py-2 px-1 gap-2 border-r border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] rounded-l-lg">
+      <div className="flex flex-col items-center py-2 px-1 gap-2 border-e border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] rounded-s-lg">
         <button
           type="button"
           onClick={() => setCollapsed(false)}
@@ -345,7 +345,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
           aria-label={t('sceneboard.subplot.expandPanel')}
           title={t('sceneboard.subplot.expandPanel')}
         >
-          <Icon name="chevron-right" size="sm" aria-hidden="true" />
+          <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" aria-hidden="true" />
         </button>
         {subplots.map((sp) => (
           <div
@@ -361,7 +361,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
 
   return (
     <aside
-      className="flex flex-col w-44 flex-shrink-0 border-r border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] rounded-l-lg overflow-hidden"
+      className="flex flex-col w-44 flex-shrink-0 border-e border-[var(--sc-border-subtle)] bg-[var(--sc-surface-raised)] rounded-s-lg overflow-hidden"
       aria-label={t('sceneboard.subplot.panelLabel')}
     >
       {/* Header */}
@@ -375,7 +375,7 @@ export const SubplotPanel: FC<SubplotPanelProps> = ({ sections, t }) => {
           className="text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] text-xs"
           aria-label={t('sceneboard.subplot.collapsePanel')}
         >
-          <Icon name="chevron-left" size="sm" aria-hidden="true" />
+          <Icon name="chevron-left" size="sm" className="rtl:-scale-x-100" aria-hidden="true" />
         </button>
       </div>
 

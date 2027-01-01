@@ -40,11 +40,11 @@ const HeaderBar: React.FC<HeaderProps> = ({
         transition-all duration-300
     "
     >
-      <div className="flex items-center gap-4 flex-shrink-0">
+      <div className="flex min-w-0 items-center gap-4">
         <button
           type="button"
           onClick={() => setIsSidebarOpen(true)}
-          className="md:hidden p-2 -ml-2 text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] transition-colors"
+          className="md:hidden flex-shrink-0 p-2 -ms-2 text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)] transition-colors"
           aria-label={t('header.openMenu')}
           aria-controls="sidebar"
           aria-expanded={isSidebarOpen}
@@ -53,19 +53,23 @@ const HeaderBar: React.FC<HeaderProps> = ({
             {ICONS.MENU}
           </CustomIcon>
         </button>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {/* QNBS-v3: dynamic section icon — derives from APP_SECTIONS SSOT per currentView */}
-          <span className="hidden sm:flex">
+          <span className="hidden shrink-0 sm:flex">
             <SectionIcon section={currentView} size="sm" />
           </span>
-          <h1 className="text-lg font-bold tracking-tight text-[var(--sc-text-primary)]">
+          <h1 className="truncate text-lg font-bold tracking-tight text-[var(--sc-text-primary)]">
             {pageTitle}
           </h1>
         </div>
       </div>
 
-      <div className="flex-grow max-w-xl px-4 hidden sm:block">
-        <Tooltip label={t('tooltip.commandPalette')} shortcut={t('tooltip.commandPaletteShortcut')}>
+      <div className="flex-grow min-w-40 max-w-xl px-4 hidden sm:block">
+        <Tooltip
+          label={t('tooltip.commandPalette')}
+          shortcut={t('tooltip.commandPaletteShortcut')}
+          constrainWidth
+        >
           <button
             type="button"
             data-tour="command-palette-trigger"
@@ -77,10 +81,10 @@ const HeaderBar: React.FC<HeaderProps> = ({
             <Icon
               name="search"
               size="sm"
-              className="me-3 group-hover:text-[var(--sc-text-primary)] transition-colors"
+              className="me-3 shrink-0 group-hover:text-[var(--sc-text-primary)] transition-colors"
               aria-hidden="true"
             />
-            <span className="flex-grow text-left group-hover:text-[var(--sc-text-secondary)] transition-colors">
+            <span className="flex-grow truncate text-start group-hover:text-[var(--sc-text-secondary)] transition-colors">
               {t('palette.placeholder')}
             </span>
             <div className="flex gap-1 items-center">
@@ -92,7 +96,7 @@ const HeaderBar: React.FC<HeaderProps> = ({
         </Tooltip>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex flex-shrink-0 items-center gap-2 sm:gap-4">
         <button
           type="button"
           onClick={onOpenPalette}

@@ -6,15 +6,23 @@ interface TooltipProps {
   /** Accessible label (also shown in tooltip) */
   label: string;
   shortcut?: string;
+  constrainWidth?: boolean;
 }
 
-export const Tooltip: FC<TooltipProps> = ({ children, label, shortcut }) => {
+export const Tooltip: FC<TooltipProps> = ({
+  children,
+  label,
+  shortcut,
+  constrainWidth = false,
+}) => {
   const hint = shortcut ? `${label} (${shortcut})` : label;
   const tooltipId = useId();
 
   return (
-    <span className="group relative inline-flex">
-      <span aria-describedby={tooltipId}>{children}</span>
+    <span className={`group relative inline-flex${constrainWidth ? ' max-w-full' : ''}`}>
+      <span aria-describedby={tooltipId} className={constrainWidth ? 'min-w-0' : undefined}>
+        {children}
+      </span>
       {/* QNBS-v3: reveal on group-focus-WITHIN, not group-focus-visible. The .group wrapper is a
           non-focusable <span>, so focus lands on a focusable child (e.g. a button), which never
           puts :focus-visible on the wrapper itself — group-focus-visible would leave the tooltip
