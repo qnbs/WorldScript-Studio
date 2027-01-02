@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Dependency security update (`open`):** Converged all development tooling consumers (`@lhci/cli`, `lighthouse`, `storybook`, `rollup-plugin-visualizer`) onto `open` 11.0.4 via a bounded `>=11.0.4 <12` override with a compatibility patch for `@lhci/cli`, removing vulnerable `open` 8.4.2 and 10.2.0 copies covered by `CVE-2026-119025` and retiring `SNYK-JS-OPEN-22112123` from `.snyk`. Development tooling only; production bundles are unchanged (PR #1635).
+
 - **Claude proxy edge hardening:** The Cloudflare Pages Claude relay now derives its per-client rate-limit key exclusively from `CF-Connecting-IP` (failing closed to `unknown` when absent instead of reading spoofable `X-Forwarded-For`), Vercel retains Vercel-overwritten `X-Forwarded-For`, both local error and relayed responses emit `X-Content-Type-Options: nosniff` alongside `Cache-Control: no-store`, and body-size checks enforce the 256 KiB cap on UTF-8 byte length (PR #1634, refs #1418).
 
 - **Desktop dependency security:** The lockfile now uses `zbus` 6.12.0 instead of 6.11.0, removing `RUSTSEC-2026-0752` from the resolved desktop graph. Application behavior, project data and the existing scan and waiver policy are unchanged (PR #1617, refs #1616).

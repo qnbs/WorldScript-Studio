@@ -1,5 +1,26 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2027-01-02 Snyk dependency remediation: `open` converged to 11.0.4 (`CVE-2026-119025`).** `open`
+8.4.2 (`@lhci/cli` 0.16.1 and `lighthouse` 13.4.1) and 10.2.0 (`storybook` 10.6.9) fell inside
+`CVE-2026-119025` (`>=7.2.0 <11.0.0`, PowerShell command injection on Windows/WSL). All paths are
+development tooling only; no production bundle imports `open`. Adding `open: ">=11.0.4 <12"` in
+`pnpm-workspace.yaml` converges every consumer onto `open@11.0.4`, which was already resolved via
+`rollup-plugin-visualizer@7.3.0` and published 2026-09-14 (outside the 7-day `minimumReleaseAge`
+floor; no cooldown exclusion required).
+
+- **Compatibility:** `storybook` and `lighthouse` import ESM `open` via default import. `@lhci/cli`'s
+  CommonJS `src/open/open.js` is patched via `patches/@lhci__cli@0.16.1.patch` to unwrap
+  `openModule.default` when Node 22+ `require(esm)` returns an ESM namespace object, so `lhci open`,
+  `lhci autorun`, `collect`, and `assert` all work cleanly with `open@11.0.4`.
+- **Policy & guard:** `SNYK-JS-OPEN-22112123` is retired from `.snyk`, and
+  `osvNpmDependencyFloors.test.ts` pins `open >= 11.0.4 < 12`, verifies the `.snyk` waiver stays
+  retired, and verifies the `@lhci/cli` compatibility patch is active.
+- **Deferred companion (`adm-zip` / `CVE-2026-144590`):** `adm-zip@0.6.2`/`0.6.3` were published
+  2026-12-28 (inside the 7-day `minimumReleaseAge` floor until 2027-01-04T13:00Z). Because
+  `allowBuilds: { 'onnxruntime-node': false }` blocks its postinstall script and `vite.config.ts`
+  aliases `@huggingface/transformers` to the web build, `adm-zip` is scheduled in a clean follow-up
+  once the 7-day release-age floor clears without needing a `minimumReleaseAgeExclude` exception.
+
 **2026-12-23 owner decision on the last five OSV waivers (#1163, #1164).** The owner chose to remove
 `@codecov/vite-plugin` and to extend the other four waivers to 2027-04-30.
 
@@ -2106,8 +2127,9 @@ IDs below were re-verified against the GitHub Advisory Database on 2026-06-13, e
 `@xmldom/xmldom`, `fast-uri`, and `qs` rows, re-verified 2026-09-02 (Dependabot alert #79
 and two `pnpm audit` sweeps) after all three floors were found to no longer exclude the
 then-currently-resolved vulnerable version, and the `fflate` row, added 2026-09-03 the same
-day its advisory was elevated to GitHub-reviewed status, and the `adm-zip` row, added
-2026-09-19 after `adm-zip@0.6.1` became the qualified transitive floor. Floors are intentionally conservative
+day its advisory was elevated to GitHub-reviewed status, the `adm-zip` row, added
+2026-09-19 after `adm-zip@0.6.1` became the qualified transitive floor, and the `open` row,
+added 2027-01-02 for `CVE-2026-119025` / `SNYK-JS-OPEN-22112123`. Floors are intentionally conservative
 (set at or above the patched version) as preventive supply-chain pins; several apply only to
 dev/test transitive deps and are never shipped to users.
 
@@ -2133,6 +2155,7 @@ dev/test transitive deps and are never shipped to users.
 | joi (transitive via the root devDependency `wait-on@9.1.0`, and via `wait-on@7.2.0` ← `jest-process-manager` ← `@storybook/test-runner`) | >=18.2.6 <19   | transitive hardening (dev-only)                                                                                                        | `wait-on@7.2.0` originally pulled an older `joi`; the lockfile resolves `joi@18.2.9` for both `wait-on@7.2.0` and `wait-on@9.1.0`. Floor 18.2.6 = GHSA-6h2x-m376-mqjq fix (PR #909). Dev/test toolchain only, never shipped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | fflate                                                                                                                                   | >=0.8.4 <1     | GHSA-px8p-9vwx-vf98 / CVE-2026-45820                                                                                                   | `unzipSync()` infinite loop on a crafted ZIP64 archive missing its required extra field (≤0.8.2; fixed at or above 0.8.3); CVE-2026-142183, an unchecked ZIP64 entry count in `unzip`/`unzipSync` (≤0.8.3; fixed 0.8.4), found by Snyk on 2026-12-22 while OSV had no npm package mapping for it. Neither unzip function is called here. Transitive via `jspdf@4.2.1` (PDF export), whose own `^0.8.1` range already permits the patched version. Advisory elevated to GitHub-reviewed status 2026-09-03, discovered via a routine Security Audit CI failure the same day.                                                                                                                                                                                                                                                              |
 | lighthouse                                                                                                                               | 13.4.1 (exact) | GHSA-jmr9-qjv8-65gv + GHSA-7pqw-9j4j-h8q3 (extract-zip, no fixed version exists)                                                       | `@lhci/cli@0.15.1` (latest published release) hard-pins `lighthouse@12.6.1`, whose `puppeteer-core` → `@puppeteer/browsers@2.x` chain pulls the vulnerable `extract-zip`. Lighthouse 13.4.1's `puppeteer-core` (^25.x) moves to `@puppeteer/browsers@3.x`, which replaced `extract-zip` with `modern-tar`, eliminating it from the graph. Exact-pinned rather than a `>=` floor because `@lhci/cli@0.15.1` is untested against later Lighthouse majors — only 13.4.1's CLI-subprocess bridge has been compatibility-verified (`lhci healthcheck` + a real end-to-end Lighthouse audit). Dev-only transitive (Lighthouse CI), never shipped. Remove this override (or raise it) if `@lhci/cli` publishes a release with a non-exact `lighthouse` range, or if `extract-zip` is otherwise fully retired from the ecosystem.               |
+| open                                                                                                                                     | >=11.0.4 <12   | CVE-2026-119025 / SNYK-JS-OPEN-22112123                                                                                                | PowerShell OS command injection on Windows/WSL in `open` >=7.2.0 <11.0.0 (`8.4.2` via `@lhci/cli` / `lighthouse`, `10.2.0` via `storybook`). Converges all development tooling consumers onto `open@11.0.4` (already resolved via `rollup-plugin-visualizer@7.3.0`, published 2026-09-14 outside the 7-day release-age floor). `@lhci/cli@0.16.1` receives a small `patchedDependencies` wrapper (`patches/@lhci__cli@0.16.1.patch`) to unwrap `require('open').default` under Node 22+ `require(esm)`. Retires `SNYK-JS-OPEN-22112123` from `.snyk`. Dev-only, never shipped.                                                                                                                                                                                                                                                          |
 
 **Dependency hygiene status (2026-06-13):**
 

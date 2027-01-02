@@ -94,6 +94,8 @@ const fixedFloors = [
   // 2026-12-30: GHSA-rx28-c24h-x234 / -w7p6-25gg-jppr (ws, above -37g9-w4hg-h9qr) and -2xrw-5p2q-h55j.
   { name: 'ws', minimumVersion: '8.23.2', major: '8', override: '>=8.23.2 <9' },
   { name: 'js-yaml', minimumVersion: '4.3.3', major: '4', override: '>=4.3.3 <5' },
+  // 2027-01-02: CVE-2026-119025 (PowerShell command injection in open >=7.2.0 <11.0.0; dev-only via @lhci/cli, lighthouse, storybook).
+  { name: 'open', minimumVersion: '11.0.4', major: '11', override: '>=11.0.4 <12' },
 ];
 
 // Reviewed 2026-11-05 (#1146). OSV filters an IgnoredVulns entry for the whole advisory, not per
@@ -239,6 +241,16 @@ describe('OSV npm dependency floors', () => {
 
   it('does not patch Zod locally', () => {
     expect(workspace.patchedDependencies ?? {}).not.toHaveProperty('zod@4.4.3');
+  });
+
+  it('retires the SNYK-JS-OPEN-22112123 waiver and unwraps ESM open in @lhci/cli', () => {
+    const snykPolicy = readFileSync(resolve(projectRoot, '.snyk'), 'utf8');
+    expect(snykPolicy).not.toContain('SNYK-JS-OPEN-22112123');
+    const lhciOpenSource = readFileSync(
+      resolve(projectRoot, 'node_modules/@lhci/cli/src/open/open.js'),
+      'utf8',
+    );
+    expect(lhciOpenSource).toContain('openModule.default');
   });
 
   it('keeps Lighthouse on its supported Puppeteer range with a Zod 4 BiDi parent', () => {

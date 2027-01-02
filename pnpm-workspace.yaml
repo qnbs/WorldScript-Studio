@@ -86,6 +86,9 @@ minimumReleaseAgeExclude:
 #     types break the typecheck in tests/e2e/a11y.spec.ts (TS2322). Pin both to the exact
 #     @playwright/test version and move all three together (1.65.1 since PR #1329).
 # - @reduxjs/toolkit: hold the known-safe 2.12.0 behavior until the 2.13.0 prototype-named ID regressions are resolved; recharts@3.10.1 accepts the 2.x line.
+# - open: CVE-2026-119025 (OS command injection via PowerShell on Windows/WSL in open >=7.2.0 <11.0.0);
+#     dev-only via @lhci/cli, lighthouse and storybook; floor >=11.0.4 <12 converges on the 11.0.4 copy
+#     rollup-plugin-visualizer already resolves (published 2026-09-14, outside the 7-day release-age floor).
 overrides:
   "@reduxjs/toolkit": "2.12.0"
   playwright: "1.65.1"
@@ -157,6 +160,11 @@ overrides:
   # Exact-pinned, not >=: @lhci/cli@0.15.1 is old and untested against newer Lighthouse majors —
   # only 13.4.1's CLI-subprocess bridge has actually been compatibility-verified here.
   lighthouse: "13.4.1"
+  open: ">=11.0.4 <12" # CVE-2026-119025 (PowerShell command injection on Windows/WSL, fixed 11.0.0); dev-only via @lhci/cli, lighthouse, storybook
+
+# @lhci/cli@0.16.1 CJS src/open/open.js calls require('open') directly; unwrap .default for ESM open@11.x.
+patchedDependencies:
+  "@lhci/cli@0.16.1": patches/@lhci__cli@0.16.1.patch
 
 peerDependencyRules:
   allowedVersions:

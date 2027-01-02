@@ -53,6 +53,10 @@ overrides:
   proxy-addr: '>=2.0.8 <3'
   source-map-js: '>=1.2.2 <2'
   lighthouse: 13.4.1
+  open: '>=11.0.4 <12'
+
+patchedDependencies:
+  '@lhci/cli@0.16.1': 6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c
 
 importers:
 
@@ -229,7 +233,7 @@ importers:
         version: 2.6.9
       '@lhci/cli':
         specifier: ^0.16.1
-        version: 0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)
+        version: 0.16.1(patch_hash=6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c)(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -4592,10 +4596,6 @@ packages:
     resolution: {integrity: sha512-rBMvIzlpA8v6E+SJZoo++HAYqsLrkg7MSfIinMPFhmkorw7X+dOXVJQs+QT69zGkzMyfDnIMN2Wid1+NbL3T+A==}
     engines: {node: '>= 0.4'}
 
-  define-lazy-prop@2.0.0:
-    resolution: {integrity: sha512-Ds09qNh8yw3khSjiJjiUInaGX9xlqZDY7JVryGxdxV7NPeuqQfplOpQ66yJFZut3jLa5zOwkXw1g9EI2uKh4Og==}
-    engines: {node: '>=8'}
-
   define-lazy-prop@3.0.0:
     resolution: {integrity: sha512-N+MeXYoqr3pOgn8xfyRPREN7gHakLYjhsHhWGT3fWAiL4IkAt0iDw14QiiEm2bE30c5XX5q0FtAA3CK5f9/BUg==}
     engines: {node: '>=12'}
@@ -6301,17 +6301,9 @@ packages:
   onnxruntime-web@1.31.1:
     resolution: {integrity: sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw==}
 
-  open@10.2.0:
-    resolution: {integrity: sha512-YgBpdJHPyQ2UE5x+hlSXcnejzAvD0b22U2OuAP+8OnlJT+PjWPxtgmGqKKc+RgTM63U9gN0YzrYc71R2WT/hTA==}
-    engines: {node: '>=18'}
-
   open@11.0.4:
     resolution: {integrity: sha512-++Zlftm0kVLPmzC06t6epuWmcRMDbI4z5P3NNX979WA/k23+NtSOynEGzsVfZwguKw2mi5umVgnBlJQMwRz4Pg==}
     engines: {node: '>=20'}
-
-  open@8.4.2:
-    resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
-    engines: {node: '>=12'}
 
   opener@1.5.2:
     resolution: {integrity: sha512-ur5UIdyw5Y7yEj9wLzhqXiy6GZ3Mwx0yGI+5sMn2r0N0v3cKJvUmFH5yPP+WXh9e0xfyzyJX95D8l088DNFj7A==}
@@ -7806,10 +7798,6 @@ packages:
         optional: true
       utf-8-validate:
         optional: true
-
-  wsl-utils@0.1.0:
-    resolution: {integrity: sha512-h3Fbisa2nKGPxCpm89Hk33lBLsnaGBvctQopaBSOW/uIs6FTe1ATyAnKFJrzVs9vpGdsTe73WF3V4lIsk4Gacw==}
-    engines: {node: '>=18'}
 
   wsl-utils@1.0.0:
     resolution: {integrity: sha512-Hl0ZOAs672vg+06kfujwRhoS6/jehvULrlFkuF2dRu6pHgA8U06h3xqNIqNNU1LTXPcedxByAR4GS6pwQK0mgA==}
@@ -9839,7 +9827,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lhci/cli@0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)':
+  '@lhci/cli@0.16.1(patch_hash=6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c)(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)':
     dependencies:
       '@lhci/utils': 0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(proxy-agent@8.0.3(supports-color@10.2.2))(supports-color@10.2.2)(yauzl@2.10.0)
       chrome-launcher: 1.2.1(supports-color@10.2.2)
@@ -9850,7 +9838,7 @@ snapshots:
       isomorphic-fetch: 3.0.0
       lighthouse: 13.4.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(proxy-agent@8.0.3(supports-color@10.2.2))(supports-color@10.2.2)(yauzl@2.10.0)
       lighthouse-logger: 1.2.0(supports-color@10.2.2)
-      open: 8.4.2
+      open: 11.0.4
       proxy-agent: 8.0.3(supports-color@10.2.2)
       uuid: 14.0.3
       yargs: 15.4.1
@@ -12010,8 +11998,6 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  define-lazy-prop@2.0.0: {}
-
   define-lazy-prop@3.0.0: {}
 
   define-properties@1.2.1:
@@ -13688,7 +13674,7 @@ snapshots:
       lighthouse-stack-packs: 1.12.3
       lodash-es: 4.18.1
       lookup-closest-locale: 6.2.0
-      open: 8.4.2
+      open: 11.0.4
       puppeteer-core: 25.16.0(proxy-agent@8.0.3(supports-color@10.2.2))(yauzl@2.10.0)
       robots-parser: 3.0.1
       speedline-core: 1.4.3
@@ -14092,13 +14078,6 @@ snapshots:
       protobufjs: 8.8.1
     optional: true
 
-  open@10.2.0:
-    dependencies:
-      default-browser: 5.5.1
-      define-lazy-prop: 3.0.0
-      is-inside-container: 1.0.0
-      wsl-utils: 0.1.0
-
   open@11.0.4:
     dependencies:
       default-browser: 5.5.1
@@ -14107,12 +14086,6 @@ snapshots:
       is-inside-container: 1.0.0
       powershell-utils: 0.2.1
       wsl-utils: 1.0.0
-
-  open@8.4.2:
-    dependencies:
-      define-lazy-prop: 2.0.0
-      is-docker: 2.2.1
-      is-wsl: 2.2.0
 
   opener@1.5.2: {}
 
@@ -14999,7 +14972,7 @@ snapshots:
       '@webcontainer/env': 1.1.1
       esbuild: 0.28.2
       jsonc-parser: 3.3.1
-      open: 10.2.0
+      open: 11.0.4
       oxc-parser: 0.127.0
       oxc-resolver: 11.21.2
       recast: 0.23.21
@@ -15859,10 +15832,6 @@ snapshots:
       signal-exit: 4.1.0
 
   ws@8.23.4: {}
-
-  wsl-utils@0.1.0:
-    dependencies:
-      is-wsl: 3.1.1
 
   wsl-utils@1.0.0:
     dependencies:
