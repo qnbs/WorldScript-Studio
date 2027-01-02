@@ -45,10 +45,13 @@ type ValidatedClaudeRequest = z.infer<typeof claudeProxyRequestSchema>;
 type BodyParseResult =
   | { ok: true; data: ValidatedClaudeRequest }
   | { ok: false; response: Response };
+type StreamReadResult =
+  | { ok: true; text: string }
+  | { ok: false; status: 400 | 413; error: string };
 
 // QNBS-v3: best-effort per-instance limiter; distributed enforcement belongs to platform edge WAF.
 const rateLimitLog = new Map<string, number[]>();
-const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
 
 function evictStaleClients(now: number, currentKey: string): void {
   for (const [id, stamps] of rateLimitLog) {
@@ -70,6 +73,11 @@ function isRateLimited(rateLimitKey: string): boolean {
   const recent = (rateLimitLog.get(rateLimitKey) ?? []).filter(
     (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS,
   );
+  // QNBS-v3: cap per-client timestamps at RATE_LIMIT_MAX_REQUESTS so 429 bursts stay O(1) in memory.
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    rateLimitLog.set(rateLimitKey, recent);
+    return true;
+  }
   recent.push(now);
   rateLimitLog.set(rateLimitKey, recent);
   // QNBS-v3: evict stale then oldest keys instead of .clear() so bursts cannot reset active callers (CWE-770).
@@ -77,7 +85,7 @@ function isRateLimited(rateLimitKey: string): boolean {
     evictStaleClients(now, rateLimitKey);
     evictOldestClients(rateLimitKey);
   }
-  return recent.length > RATE_LIMIT_MAX_REQUESTS;
+  return false;
 }
 
 function normalizeClientToken(raw: string | null): string {
@@ -96,10 +104,11 @@ function resolveClientId(request: Request, clientIpSource: ClientIpSource): stri
 }
 
 function isSameOriginRequest(request: Request): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) return false;
+  const originHeader = request.headers.get('origin');
+  if (!originHeader) return false;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const parsedOrigin = new URL(originHeader).origin;
+    return parsedOrigin !== 'null' && parsedOrigin === new URL(request.url).origin;
   } catch {
     return false;
   }
@@ -139,20 +148,58 @@ function checkRequestEnvelope(request: Request, clientIpSource: ClientIpSource):
   return null;
 }
 
-async function parseAndValidateBody(request: Request): Promise<BodyParseResult> {
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
-    return { ok: false, response: jsonResponse(400, { error: 'Could not read request body' }) };
+function concatChunks(chunks: Uint8Array[], totalBytes: number): Uint8Array {
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
   }
-  if (utf8Encoder.encode(rawBody).byteLength > MAX_BODY_BYTES) {
-    return { ok: false, response: jsonResponse(413, { error: 'Request body too large' }) };
+  return combined;
+}
+
+async function readStreamChunks(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): Promise<StreamReadResult> {
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  // QNBS-v3: stream and cancel incrementally so spoofed-small Content-Length cannot exhaust edge memory.
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      return { ok: false, status: 413, error: 'Request body too large' };
+    }
+    chunks.push(value);
+  }
+  return { ok: true, text: utf8Decoder.decode(concatChunks(chunks, totalBytes)) };
+}
+
+async function readBoundedBody(request: Request): Promise<StreamReadResult> {
+  if (!request.body) {
+    return { ok: true, text: '' };
+  }
+  const reader = request.body.getReader();
+  try {
+    return await readStreamChunks(reader);
+  } catch {
+    return { ok: false, status: 400, error: 'Could not read request body' };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function parseAndValidateBody(request: Request): Promise<BodyParseResult> {
+  const bodyResult = await readBoundedBody(request);
+  if (!bodyResult.ok) {
+    return { ok: false, response: jsonResponse(bodyResult.status, { error: bodyResult.error }) };
   }
 
   let parsedBody: unknown;
   try {
-    parsedBody = JSON.parse(rawBody);
+    parsedBody = JSON.parse(bodyResult.text);
   } catch {
     return { ok: false, response: jsonResponse(400, { error: 'Invalid JSON body' }) };
   }

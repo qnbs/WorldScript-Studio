@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handleClaudeProxyRequest } from '../../../api/_shared/claudeProxyCore';
+import {
+  type ClientIpSource,
+  handleClaudeProxyRequest,
+} from '../../../api/_shared/claudeProxyCore';
 
-const PROXY_URL = 'https://worldscript-studio.vercel.app/api/claude-proxy';
-const VALID_ORIGIN = 'https://worldscript-studio.vercel.app';
+const PROXY_URL = 'https://proxy.example.test/api/claude-proxy';
+const VALID_ORIGIN = 'https://proxy.example.test';
 const VALID_API_KEY = 'sk-ant-api03-'.padEnd(30, 'x');
 
 function makeRequest(
@@ -38,9 +41,9 @@ function validBody(overrides: Record<string, unknown> = {}) {
 
 // QNBS-v3: distinct test IPs isolate the module-level rate-limit map across unrelated cases.
 let ipCounter = 0;
-function uniqueIp(): string {
+function uniqueIp(prefix = '203.0.113'): string {
   ipCounter += 1;
-  return `203.0.113.${ipCounter % 255}`;
+  return `${prefix}.${ipCounter % 255}`;
 }
 
 function mockOkFetch() {
@@ -57,12 +60,46 @@ function expectSecurityHeaders(res: Response): void {
   expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 }
 
+async function exhaustAndVerifyWindow(params: {
+  clientIpSource: ClientIpSource;
+  headersForAttempt: (attempt: number) => Record<string, string>;
+  isolatedPeerHeaders?: Record<string, string>;
+}): Promise<void> {
+  const fetchImpl = mockOkFetch();
+  for (let i = 0; i < 20; i++) {
+    const req = makeRequest(validBody(), { headers: params.headersForAttempt(i) });
+    const res = await handleClaudeProxyRequest(req, {
+      fetchImpl,
+      clientIpSource: params.clientIpSource,
+    });
+    expect(res.status).toBe(200);
+    expectSecurityHeaders(res);
+  }
+  const blocked = await handleClaudeProxyRequest(
+    makeRequest(validBody(), { headers: params.headersForAttempt(20) }),
+    { fetchImpl, clientIpSource: params.clientIpSource },
+  );
+  expect(blocked.status).toBe(429);
+  expectSecurityHeaders(blocked);
+
+  if (params.isolatedPeerHeaders) {
+    const peer = await handleClaudeProxyRequest(
+      makeRequest(validBody(), { headers: params.isolatedPeerHeaders }),
+      { fetchImpl, clientIpSource: params.clientIpSource },
+    );
+    expect(peer.status).toBe(200);
+    expectSecurityHeaders(peer);
+  }
+}
+
 describe('handleClaudeProxyRequest', () => {
   let consoleLogSpy: ReturnType<typeof vi.spyOn>;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-02T00:00:00Z'));
     consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -73,6 +110,7 @@ describe('handleClaudeProxyRequest', () => {
     expect(consoleLogSpy).not.toHaveBeenCalled();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
     expect(consoleWarnSpy).not.toHaveBeenCalled();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -96,14 +134,16 @@ describe('handleClaudeProxyRequest', () => {
     expectSecurityHeaders(res);
   });
 
-  it('rejects a cross-origin request with 403 and nosniff', async () => {
-    const req = makeRequest(validBody(), {
-      origin: 'https://evil.example.com',
-      headers: { 'x-forwarded-for': uniqueIp() },
-    });
-    const res = await handleClaudeProxyRequest(req);
-    expect(res.status).toBe(403);
-    expectSecurityHeaders(res);
+  it('rejects cross-origin and scheme-mismatched origins with 403 and nosniff', async () => {
+    for (const badOrigin of ['https://evil.example.test', 'http://proxy.example.test', 'null']) {
+      const req = makeRequest(validBody(), {
+        origin: badOrigin,
+        headers: { 'x-forwarded-for': uniqueIp() },
+      });
+      const res = await handleClaudeProxyRequest(req);
+      expect(res.status).toBe(403);
+      expectSecurityHeaders(res);
+    }
   });
 
   it('rejects a body over the declared content-length limit with 413 and nosniff', async () => {
@@ -114,20 +154,38 @@ describe('handleClaudeProxyRequest', () => {
     expectSecurityHeaders(res);
   });
 
-  it('rejects a spoofed content-length by re-checking the actual UTF-8 byte length', async () => {
-    const oversizedText = JSON.stringify(
-      validBody({ messages: [{ role: 'user', content: 'x'.repeat(300_000) }] }),
-    );
-    const req = makeRequest(oversizedText, {
-      headers: { 'x-forwarded-for': uniqueIp(), 'content-length': '10' },
+  it('stops streaming an oversized body with a spoofed content-length before buffering the rest', async () => {
+    let chunksPulled = 0;
+    let streamCancelled = false;
+    const chunk = new Uint8Array(64 * 1024).fill(97);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksPulled += 1;
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        streamCancelled = true;
+      },
+    });
+    const req = new Request(PROXY_URL, {
+      method: 'POST',
+      headers: {
+        origin: VALID_ORIGIN,
+        'x-forwarded-for': uniqueIp(),
+        'content-length': '10',
+      },
+      body: stream,
+      // @ts-expect-error Node/undici requires duplex when constructing a streaming Request body.
+      duplex: 'half',
     });
     const res = await handleClaudeProxyRequest(req);
     expect(res.status).toBe(413);
     expectSecurityHeaders(res);
+    expect(streamCancelled).toBe(true);
+    expect(chunksPulled).toBeLessThanOrEqual(6);
   });
 
   it('rejects multi-byte UTF-8 payloads exceeding 256 KiB even when UTF-16 length is lower', async () => {
-    // 90,000 3-byte UTF-8 characters = 270,000 bytes (> 262,144) but only 90,000 JS code units.
     const multibyteText = JSON.stringify(
       validBody({ messages: [{ role: 'user', content: '€'.repeat(90_000) }] }),
     );
@@ -165,75 +223,72 @@ describe('handleClaudeProxyRequest', () => {
     expectSecurityHeaders(res);
   });
 
-  it('rate-limits a client after exceeding the per-window request count with nosniff', async () => {
+  it('rate-limits a client after 20 requests and recovers after the 60s window expires', async () => {
     const ip = uniqueIp();
-    const fetchImpl = mockOkFetch();
-    let lastRes: Response | undefined;
-    for (let i = 0; i < 21; i++) {
-      const req = makeRequest(validBody(), { headers: { 'x-forwarded-for': ip } });
-      lastRes = await handleClaudeProxyRequest(req, { fetchImpl });
-    }
-    expect(lastRes?.status).toBe(429);
-    if (lastRes) expectSecurityHeaders(lastRes);
+    const peerIp = uniqueIp();
+    await exhaustAndVerifyWindow({
+      clientIpSource: 'x-forwarded-for',
+      headersForAttempt: () => ({ 'x-forwarded-for': ip }),
+      isolatedPeerHeaders: { 'x-forwarded-for': peerIp },
+    });
+
+    // Repeated blocked calls do not extend lockout past the original 60s window.
+    vi.advanceTimersByTime(30_000);
+    const stillBlocked = await handleClaudeProxyRequest(
+      makeRequest(validBody(), { headers: { 'x-forwarded-for': ip } }),
+      { fetchImpl: mockOkFetch() },
+    );
+    expect(stillBlocked.status).toBe(429);
+
+    vi.advanceTimersByTime(30_001);
+    const recovered = await handleClaudeProxyRequest(
+      makeRequest(validBody(), { headers: { 'x-forwarded-for': ip } }),
+      { fetchImpl: mockOkFetch() },
+    );
+    expect(recovered.status).toBe(200);
+    expectSecurityHeaders(recovered);
   });
 
-  it('uses CF-Connecting-IP exclusively at the Cloudflare Pages edge and ignores rotating X-Forwarded-For', async () => {
-    ipCounter += 1;
-    const cfIp = `198.51.100.${ipCounter % 255}`;
-    const fetchImpl = mockOkFetch();
-    let lastRes: Response | undefined;
-    for (let i = 0; i < 21; i++) {
-      const req = makeRequest(validBody(), {
-        headers: {
-          'cf-connecting-ip': cfIp,
-          'x-forwarded-for': `203.0.113.${(i % 200) + 1}`,
-        },
-      });
-      lastRes = await handleClaudeProxyRequest(req, {
-        fetchImpl,
-        clientIpSource: 'cf-connecting-ip',
-      });
-    }
-    expect(lastRes?.status).toBe(429);
-    if (lastRes) expectSecurityHeaders(lastRes);
+  it('uses CF-Connecting-IP exclusively on Cloudflare Pages, ignoring rotating X-Forwarded-For while isolating distinct peers', async () => {
+    const cfIp = uniqueIp('198.51.100');
+    const otherCfIp = uniqueIp('198.51.100');
+    await exhaustAndVerifyWindow({
+      clientIpSource: 'cf-connecting-ip',
+      headersForAttempt: (i) => ({
+        'cf-connecting-ip': cfIp,
+        'x-forwarded-for': `203.0.113.${(i % 200) + 1}`,
+      }),
+      isolatedPeerHeaders: {
+        'cf-connecting-ip': otherCfIp,
+        'x-forwarded-for': '203.0.113.1',
+      },
+    });
   });
 
-  it('falls back to the shared unknown bucket on Cloudflare Pages when CF-Connecting-IP is absent, never X-Forwarded-For', async () => {
-    const fetchImpl = mockOkFetch();
-    let lastRes: Response | undefined;
-    for (let i = 0; i < 21; i++) {
-      const req = makeRequest(validBody(), {
-        headers: {
-          'x-forwarded-for': `192.0.2.${(i % 200) + 1}`,
-        },
-      });
-      lastRes = await handleClaudeProxyRequest(req, {
-        fetchImpl,
-        clientIpSource: 'cf-connecting-ip',
-      });
-    }
-    expect(lastRes?.status).toBe(429);
-    if (lastRes) expectSecurityHeaders(lastRes);
+  it('maps missing and whitespace-only CF-Connecting-IP headers to the shared unknown bucket, never X-Forwarded-For', async () => {
+    await exhaustAndVerifyWindow({
+      clientIpSource: 'cf-connecting-ip',
+      headersForAttempt: (i) =>
+        i % 2 === 0
+          ? { 'x-forwarded-for': `192.0.2.${(i % 200) + 1}` }
+          : { 'cf-connecting-ip': '   ', 'x-forwarded-for': `192.0.2.${(i % 200) + 1}` },
+    });
   });
 
-  it('retains X-Forwarded-For on Vercel and ignores an injected CF-Connecting-IP header', async () => {
+  it('retains first-hop X-Forwarded-For on Vercel even when trailing hops and CF-Connecting-IP rotate', async () => {
     const vercelIp = uniqueIp();
-    const fetchImpl = mockOkFetch();
-    let lastRes: Response | undefined;
-    for (let i = 0; i < 21; i++) {
-      const req = makeRequest(validBody(), {
-        headers: {
-          'x-forwarded-for': `${vercelIp}, 10.0.0.1`,
-          'cf-connecting-ip': `198.51.100.${(i % 200) + 1}`,
-        },
-      });
-      lastRes = await handleClaudeProxyRequest(req, {
-        fetchImpl,
-        clientIpSource: 'x-forwarded-for',
-      });
-    }
-    expect(lastRes?.status).toBe(429);
-    if (lastRes) expectSecurityHeaders(lastRes);
+    const peerVercelIp = uniqueIp();
+    await exhaustAndVerifyWindow({
+      clientIpSource: 'x-forwarded-for',
+      headersForAttempt: (i) => ({
+        'x-forwarded-for': `${vercelIp}, 10.0.0.${i + 1}`,
+        'cf-connecting-ip': `198.51.100.${(i % 200) + 1}`,
+      }),
+      isolatedPeerHeaders: {
+        'x-forwarded-for': `${peerVercelIp}, 10.0.0.1`,
+        'cf-connecting-ip': '198.51.100.1',
+      },
+    });
   });
 
   it('relays a valid request to Anthropic and attaches no-store and nosniff to the response', async () => {

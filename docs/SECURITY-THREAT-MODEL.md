@@ -215,13 +215,14 @@ response to any log, database, or cache — `tests/unit/api/claudeProxyCore.test
 `console.log`/`.warn`/`.error` are never called on any code path (success, validation failure, rate
 limit, upstream error). **Abuse controls** (the endpoint is public and unauthenticated by
 necessity — it exists so _any_ user's own browser can reach it): Zod schema validation, a 256 KiB
-body-size cap enforced against both the declared `Content-Length` header and the actual received
-UTF-8 byte length (defeats a spoofed header and multi-byte expansion), a same-origin check
-(`Origin` header must match the deployment's own host — rejects third-party browser pages driving
-traffic through the proxy with a stolen or attacker-supplied key), a best-effort per-client-IP
-rate limit (20 requests/60s, in-memory — genuinely per-instance, not distributed; see the code
-comment for why a platform KV/rate-limit product was judged out of scope), `Cache-Control: no-store`
-and `X-Content-Type-Options: nosniff` on both local error responses and passed-through upstream
+body-size cap enforced against both the declared `Content-Length` header and incremental stream
+reading of received UTF-8 bytes (defeats a spoofed header and multi-byte expansion without buffering
+unbounded payloads), a same-origin check (`Origin` header's exact scheme + host + port `URL.origin`
+must match the deployment's own `URL.origin` — rejects cross-origin and scheme-mismatched browser
+pages), a best-effort per-client-IP rate limit (20 requests/60s, in-memory with bounded per-client
+history — genuinely per-instance, not distributed; see the code comment for why a platform
+KV/rate-limit product was judged out of scope), `Cache-Control: no-store` and
+`X-Content-Type-Options: nosniff` on both local error responses and passed-through upstream
 responses, and a 20s timeout on the outbound call to Anthropic so a hung upstream can't tie up
 function instances indefinitely.
 
@@ -240,12 +241,13 @@ edge rather than trusting a generic header chain across platforms:
   throttling at the Pages edge.
 - **Residual boundaries:** (1) the `Origin` check is a browser-enforced cross-origin barrier, not
   cryptographic client authentication — a non-browser script can supply any `Origin` header, so
-  non-browser abuse is bounded by schema/model allowlisting, body-size and token ceilings, timeout,
-  in-memory throttling, and platform-level edge rate limiting; (2) the in-memory limiter is
-  per-isolate, not globally distributed across edge PoPs; (3) requests arriving without the
-  platform's edge IP header share the `'unknown'` bucket (fail-closed throttling rather than
-  bypassing the limiter). This edge-hardening slice is separate from the broader provider
-  exposure qualification tracked in #1418.
+  non-browser abuse is bounded in repository code only by schema/model allowlisting, streaming
+  body-size and token ceilings, timeout, and the single-instance in-memory limiter (any distributed
+  hosting-provider WAF or edge rate-limit rule is configured separately outside repository code,
+  tracked under #1364); (2) the in-memory limiter is per-isolate, not globally distributed across
+  edge PoPs; (3) requests arriving without the platform's edge IP header share the `'unknown'`
+  bucket (fail-closed throttling rather than bypassing the limiter). This edge-hardening slice is
+  separate from the broader provider exposure qualification tracked in #1418.
 
 **What this does _not_ change:** the proxy never sees the user's manuscript content in a way it
 didn't already see as the request body — it is a transit point, not a new data store. It also
