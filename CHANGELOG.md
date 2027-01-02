@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Cosmic Indigo brand sources & style guide:** Added the verified Cosmic Indigo raw source artwork under `docs/assets/brand/raw/` and the permanent brand reference in `docs/BRAND.md`, keeping raw plates excluded from production bundles and Service Worker precache while preserving the Atlas application UI (PR #1638, part of #1039).
+
 - **Dependencies (CI):** Update the `github/codeql-action` group from 4.39.5 to 4.39.7 (`init`, `autobuild`, `analyze`, `upload-sarif`) in `codeql.yml` and `scorecard.yml` (PR #1637; Dependabot source PR #1619). Patch release; all four subpaths move atomically to the same pinned commit.
 
 - **Dependency security update (`open`):** Converged all development tooling consumers (`@lhci/cli`, `lighthouse`, `storybook`, `rollup-plugin-visualizer`) onto `open` 11.0.4 via a bounded `>=11.0.4 <12` override with a compatibility patch for `@lhci/cli`, removing vulnerable `open` 8.4.2 and 10.2.0 copies covered by `CVE-2026-119025` and retiring `SNYK-JS-OPEN-22112123` from `.snyk`. Development tooling only; production bundles are unchanged (PR #1635).
