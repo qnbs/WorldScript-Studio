@@ -71,17 +71,15 @@ describe('Cosmic Indigo raw brand sources and packaging boundaries (#1039)', () 
     expect(publicFiles.length).toBeGreaterThan(0);
 
     for (const filePath of publicFiles) {
-      const basename = filePath.split(/[\\/]/).at(-1) ?? '';
+      const basename = (filePath.split(/[\\/]/).at(-1) ?? '').toLowerCase();
       expect(
         rawNames.has(basename),
         `unexpected raw plate filename under public/: ${filePath}`,
       ).toBe(false);
-      if (basename.endsWith('.png')) {
-        expect(
-          rawHashes.has(sha256Hex(readFileSync(filePath))),
-          `unexpected raw plate bytes under public/: ${filePath}`,
-        ).toBe(false);
-      }
+      expect(
+        rawHashes.has(sha256Hex(readFileSync(filePath))),
+        `unexpected raw plate bytes under public/: ${filePath}`,
+      ).toBe(false);
     }
   });
 
