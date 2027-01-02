@@ -1,5 +1,25 @@
 # WorldScript Studio — Codebase Audit Report
 
+**2027-01-02 Snyk dependency remediation: `open` converged to 11.0.4 (`CVE-2026-119025`).** `open`
+8.4.2 (`@lhci/cli` 0.16.1 and `lighthouse` 13.4.1) and 10.2.0 (`storybook` 10.6.9) fell inside
+`CVE-2026-119025` (`>=7.2.0 <11.0.0`, PowerShell command injection on Windows/WSL). All paths are
+development tooling only; no production bundle imports `open`. Adding `open: ">=11.0.4 <12"` in
+`pnpm-workspace.yaml` converges every consumer onto `open@11.0.4`, which was already resolved via
+`rollup-plugin-visualizer@7.3.0` and published 2026-09-14 (outside the 7-day `minimumReleaseAge`
+floor; no cooldown exclusion required).
+
+- **Compatibility:** `storybook` and `lighthouse` import ESM `open` via default import. `@lhci/cli`'s
+  `src/cli.js` eagerly loads `src/open/open.js` (`require('open')`), which succeeds on Node 22+
+  `require(esm)` for `lhci autorun`, `collect`, and `assert`; the unused interactive `lhci open`
+  subcommand is not invoked by CI or repository scripts and would receive the ESM namespace object.
+- **Guard:** `osvNpmDependencyFloors.test.ts` pins `open >= 11.0.4 < 12` and fails if any older copy
+  returns to `pnpm-lock.yaml`.
+- **Deferred companion (`adm-zip` / `CVE-2026-144590`):** `adm-zip@0.6.2`/`0.6.3` were published
+  2026-12-28 (inside the 7-day `minimumReleaseAge` floor until 2027-01-04T13:00Z). Because
+  `allowBuilds: { 'onnxruntime-node': false }` blocks its postinstall script and `vite.config.ts`
+  aliases `@huggingface/transformers` to the web build, `adm-zip` is scheduled in a clean follow-up
+  once the 7-day release-age floor clears without needing a `minimumReleaseAgeExclude` exception.
+
 **2026-12-23 owner decision on the last five OSV waivers (#1163, #1164).** The owner chose to remove
 `@codecov/vite-plugin` and to extend the other four waivers to 2027-04-30.
 
