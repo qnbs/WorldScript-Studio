@@ -205,6 +205,24 @@ describe('handleClaudeProxyRequest', () => {
     expectSecurityHeaders(res);
   });
 
+  it('returns 400 with nosniff when the request body stream is locked or already consumed', async () => {
+    const lockedReq = makeRequest(validBody(), { headers: { 'x-forwarded-for': uniqueIp() } });
+    const heldReader = lockedReq.body?.getReader();
+    try {
+      const lockedRes = await handleClaudeProxyRequest(lockedReq);
+      expect(lockedRes.status).toBe(400);
+      expectSecurityHeaders(lockedRes);
+    } finally {
+      heldReader?.releaseLock();
+    }
+
+    const consumedReq = makeRequest(validBody(), { headers: { 'x-forwarded-for': uniqueIp() } });
+    await consumedReq.text();
+    const consumedRes = await handleClaudeProxyRequest(consumedReq);
+    expect(consumedRes.status).toBe(400);
+    expectSecurityHeaders(consumedRes);
+  });
+
   it('rejects a body that fails schema validation (missing apiKey) with 400 and nosniff', async () => {
     const invalidBody: Record<string, unknown> = validBody();
     delete invalidBody['apiKey'];

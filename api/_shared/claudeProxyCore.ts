@@ -181,13 +181,14 @@ async function readBoundedBody(request: Request): Promise<StreamReadResult> {
   if (!request.body) {
     return { ok: true, text: '' };
   }
-  const reader = request.body.getReader();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
+    reader = request.body.getReader();
     return await readStreamChunks(reader);
   } catch {
     return { ok: false, status: 400, error: 'Could not read request body' };
   } finally {
-    reader.releaseLock();
+    reader?.releaseLock();
   }
 }
 
