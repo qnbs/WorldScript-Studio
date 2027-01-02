@@ -55,6 +55,9 @@ overrides:
   lighthouse: 13.4.1
   open: '>=11.0.4 <12'
 
+patchedDependencies:
+  '@lhci/cli@0.16.1': 6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c
+
 importers:
 
   .:
@@ -230,7 +233,7 @@ importers:
         version: 2.6.9
       '@lhci/cli':
         specifier: ^0.16.1
-        version: 0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)
+        version: 0.16.1(patch_hash=6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c)(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -9824,7 +9827,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lhci/cli@0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)':
+  '@lhci/cli@0.16.1(patch_hash=6b46b99d2de276ee68a8ba047043080757a63fadda24719e9e2c38a949aec29c)(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(@types/node@26.6.11)(supports-color@10.2.2)(yauzl@2.10.0)':
     dependencies:
       '@lhci/utils': 0.16.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(proxy-agent@8.0.3(supports-color@10.2.2))(supports-color@10.2.2)(yauzl@2.10.0)
       chrome-launcher: 1.2.1(supports-color@10.2.2)

@@ -162,6 +162,10 @@ overrides:
   lighthouse: "13.4.1"
   open: ">=11.0.4 <12" # CVE-2026-119025 (PowerShell command injection on Windows/WSL, fixed 11.0.0); dev-only via @lhci/cli, lighthouse, storybook
 
+# @lhci/cli@0.16.1 CJS src/open/open.js calls require('open') directly; unwrap .default for ESM open@11.x.
+patchedDependencies:
+  "@lhci/cli@0.16.1": patches/@lhci__cli@0.16.1.patch
+
 peerDependencyRules:
   allowedVersions:
     vite-plugin-pwa>vite: "8"
