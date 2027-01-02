@@ -24,6 +24,19 @@ pub(crate) fn class_of(path: &str) -> Option<RecordClass> {
     )
 }
 
+/// What the encryption binds a record to, beside its folder.
+#[derive(Clone, Copy)]
+pub(crate) struct Binding<'a> {
+    pub(crate) class: RecordClass,
+    pub(crate) id: &'a str,
+}
+
+impl<'a> Binding<'a> {
+    pub(crate) fn of_file(path: &'a str) -> Option<Self> {
+        class_of(path).map(|class| Binding { class, id: path })
+    }
+}
+
 /// A key bound to one trial. The raw bytes never cross this interface.
 pub struct TrialKey {
     folder_id: String,
@@ -41,17 +54,32 @@ impl TrialKey {
         Ok(Self::new(folder_id.to_owned(), key.cipher_key()))
     }
 
-    fn context<'a>(&'a self, path: &'a str) -> Result<RecordContext<'a>, TrialError> {
-        Ok(RecordContext {
-            record_class: class_of(path).ok_or(TrialError::InvalidRecord)?,
-            logical_record_id: path,
-            project_id: Some(&self.folder_id),
-        })
+    pub fn seal(&self, path: &str, generation: u64, content: &[u8]) -> Result<Vec<u8>, TrialError> {
+        let binding = Binding::of_file(path).ok_or(TrialError::InvalidRecord)?;
+        self.seal_as(binding, generation, content)
     }
 
-    pub fn seal(&self, path: &str, generation: u64, content: &[u8]) -> Result<Vec<u8>, TrialError> {
+    pub fn open(&self, path: &str, generation: u64, bytes: &[u8]) -> Result<Vec<u8>, TrialError> {
+        let binding = Binding::of_file(path).ok_or(TrialError::InvalidRecord)?;
+        self.open_as(binding, Some(generation), bytes)
+    }
+
+    fn context<'a>(&'a self, binding: Binding<'a>) -> RecordContext<'a> {
+        RecordContext {
+            record_class: binding.class,
+            logical_record_id: binding.id,
+            project_id: Some(&self.folder_id),
+        }
+    }
+
+    pub(crate) fn seal_as(
+        &self,
+        binding: Binding<'_>,
+        generation: u64,
+        content: &[u8],
+    ) -> Result<Vec<u8>, TrialError> {
         let target = SealTarget {
-            context: self.context(path)?,
+            context: self.context(binding),
             meta: RecordMeta {
                 record_generation: generation,
                 ..FIRST
@@ -60,12 +88,18 @@ impl TrialKey {
         Ok(seal(&self.key, &target, content)?)
     }
 
-    pub fn open(&self, path: &str, generation: u64, bytes: &[u8]) -> Result<Vec<u8>, TrialError> {
+    /// Without a `generation` the caller has nothing to compare with: only the index is read so.
+    pub(crate) fn open_as(
+        &self,
+        binding: Binding<'_>,
+        generation: Option<u64>,
+        bytes: &[u8],
+    ) -> Result<Vec<u8>, TrialError> {
         let envelope = parse_envelope(bytes)?;
         check_schema(&envelope)?;
-        if envelope.header().record_generation != generation {
+        if generation.is_some_and(|known| known != envelope.header().record_generation) {
             return Err(TrialError::Damaged("record generation".to_owned()));
         }
-        Ok(open(&self.key, &self.context(path)?, &envelope)?)
+        Ok(open(&self.key, &self.context(binding), &envelope)?)
     }
 }

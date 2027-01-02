@@ -85,10 +85,34 @@ The first Rust change tests keys and encrypted records in memory. The Core works
 `worldscript-encryption-trial`. Its default tests use an in-memory store. Hosted jobs use a separate test service.
 The desktop app has no dependency on either the trial or secure storage. Nothing here opens a data directory.
 
-The second Rust change will test conversion and interrupted writes in a marked synthetic directory.
-Loss of the state file after switching must preserve both copies and the key. An older complete authenticated
-copy is an accepted limitation. Mixing individual records from different saves must fail. Process termination
+The second Rust change tests conversion and interrupted writes in a marked synthetic directory.
+Loss of the state file after switching preserves both copies and the key. An older complete authenticated
+copy is an accepted limitation. Mixing individual records from different saves fails. Process termination
 tests cannot establish safety under power loss. The desktop command and settings control follow separately.
+
+### What the second change does
+
+`crates/worldscript-encryption-trial` converts a folder laid out like the app data and opens it again. It refuses any
+folder that does not carry its test marker. Two choices the paper had left open:
+
+- **How an older version is kept out.** From 1.29.7 on, the app opens the lock file `writers.lock` when it starts, creates it when it is
+  missing, and stops when neither works. Just before the switch, a folder takes the place of that file, so these versions refuse with their own message and touch
+  nothing. After the switch, a file takes the place of `projects/`, `snapshots/` and `images/`. Even older versions can then
+  neither find nor create a project there. Tried with the published Linux packages
+  ([run 51832876384](https://github.com/qnbs/WorldScript-Studio/actions/runs/51832876384)): 1.29.12 and 1.29.7 say that the
+  project cannot be read and stop. 1.29.6 starts as if there were no project, and a new one begun there is not stored. All
+  three left every file of the encrypted folder as it was.
+- **What the encrypted folder shows without the key:** how many files there are and how large they are, but no names.
+
+If the file that names the current folder is lost after the switch, the crate stops and removes nothing, also when the
+process ended before the first readable folder was moved aside. Only one handle can write at a time, a save counts once the
+index names it, and deleting checks every file first: a file nobody encrypted, or a readable copy that no longer equals the
+encrypted one, stops it. What was checked is set aside with one rename before it is deleted, so a removal that a key store
+or a disk interrupted goes on the next time. An unfinished file is removed only when its beginning is one this version
+writes; a newer format is refused and kept.
+
+A save that was cut off can leave one unreadable record behind. It is never read and never overwritten, but because nobody can
+say what it is, the trial folder can then only be deleted by hand.
 
 ## Decided on 2026-12-24
 

@@ -131,6 +131,10 @@ impl FileKey {
             .map_err(|_| TrialError::KeyMissing)
     }
 
+    pub(crate) fn forget(store: &impl SecretStore, folder_id: &str) -> Result<(), TrialError> {
+        Ok(store.delete(&Self::account(folder_id))?)
+    }
+
     fn test_record(&self, id: &str) -> Result<Vec<u8>, TrialError> {
         let target = SealTarget {
             context: test_context(id),
@@ -276,6 +280,7 @@ impl Prepared {
 /// Keys whose recovery key the writer has typed back.
 pub struct Confirmed {
     pub(crate) folder_id: String,
+    pub(crate) recovery_key: RecoveryKey,
     package: KeyPackage,
     pub(crate) file_key: FileKey,
 }
@@ -310,6 +315,7 @@ impl KeyPackage {
         let file_key = self.open(&recovery_key, folder_id)?;
         Ok(Confirmed {
             folder_id: folder_id.to_owned(),
+            recovery_key,
             package: self.clone(),
             file_key,
         })
