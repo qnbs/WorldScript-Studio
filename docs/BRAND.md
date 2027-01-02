@@ -10,8 +10,8 @@
 
 A vertical golden fountain pen nib centered on deep indigo, pointing upward with a clearly cut slit and circular breather hole, finished with a narrow gold collar and a deep violet-indigo stem.
 
-- **Standard / large mark (`> 32 px`):** Nib with two tilted orbital rings, concentric guides, and subtle star points.
-- **Small / optical mark (`<= 32 px`):** Simplified single bold orbit, stronger stroke weights, and enlarged nib slit/hole for legibility in browser tabs, taskbars, and native file lists.
+- **Standard / large mark (`> 32 px` target in Slice B/C):** Nib with two tilted orbital rings, concentric guides, and subtle star points.
+- **Small / optical mark (`<= 32 px` target in Slice B/C; legacy W generator currently uses `<= 24 px` until Slice B lands):** Simplified single bold orbit, stronger stroke weights, and enlarged nib slit/hole for legibility in browser tabs, taskbars, and native file lists.
 - **Monochrome mark:** Alpha-channel silhouette (transparent background, slit, and breather hole) so launchers and operating systems can tint the icon cleanly without collapsing into a solid tile.
 - **Maskable / full-bleed mark:** Square opaque background with no baked-in rounded corners; all essential geometry stays inside the centered W3C safe circle (radius `<= 40%` of edge length, i.e. `<= 204.8 px` on a `512 px` canvas) so circular, squircle, and rounded-square OS masks never clip the mark.
 
@@ -26,32 +26,23 @@ A vertical golden fountain pen nib centered on deep indigo, pointing upward with
 | Light canvas & primary ink           | `#F8F7FC` · `#141532`             | Use `#141532` for text on light surfaces; never use gold for body copy |
 | Secondary text (dark / light)        | `#D0D5F6` · `#474D67`             | Verify WCAG AA contrast against the rendered background                |
 
-## Repository Paths & Reproduction
+## Repository Paths & Rollout Status (#1039)
 
-Every generated vector and raster brand asset derives from a single source:
+Cosmic Indigo is rolled out across sequential PR slices so each change stays independently verifiable:
 
-- **Vector & card source:** `scripts/pwa-assets/logo.mjs`
-- **Chromium renderer:** `node scripts/pwa-assets/render-icons.mjs [path-to-chromium]`
-- **Raw source artwork (build/design inputs only, never shipped in app bundles):**
-  - `docs/assets/brand/raw/brand-lockup-dark.png` (`1536 × 864`) — canonical dark wordmark lockup used by the renderer to build social previews
-  - `docs/assets/brand/raw/hero-dark.png` (`1536 × 864`) — dark editorial hero illustration source
-  - `docs/assets/brand/raw/hero-light.png` (`1536 × 864`) — light editorial hero illustration source
-  - `docs/assets/brand/raw/poster-overview.png` (`1152 × 1536`) — 3:4 overview poster template source
-- **Generated Web & PWA outputs:**
-  - `public/brand/logo-mark.svg` (full-bleed vector master)
-  - `public/brand/icon-monochrome.svg` (monochrome vector master)
-  - `public/favicon.svg` (adaptive vector switching to optical small form at `<= 32 px`)
-  - `public/icon-192.png`, `public/icon-512.png` (`purpose: "any"`)
-  - `public/icon-maskable-512.png` (`purpose: "maskable"`, opaque RGB, no baked OS corners)
-  - `public/icon-monochrome-512.png` (`purpose: "monochrome"`, RGBA with transparent slit/hole)
-  - `public/apple-touch-icon.png` (`180 × 180`, opaque RGB)
-  - `public/og-image.png` (`1200 × 630`, Open Graph / Twitter card)
-- **Generated GitHub social preview:**
-  - `docs/assets/brand/github-social-preview.png` (`1280 × 640`, `< 1 MB`) — uploaded manually by the maintainer under _Settings → General → Social preview_
-- **Generated Tauri desktop outputs:**
-  - `src-tauri/icons/*.png` (15 PNG sizes including Windows Square tiles & StoreLogo)
-  - `src-tauri/icons/icon.ico` (16, 24, 32, 48, 64, 256 px PNG entries)
-  - `src-tauri/icons/icon.icns` (12 blocks including 8 embedded PNG sizes and legacy 16/32-px masks)
+- **Checked in now (Slice A — PR #1638):**
+  - `docs/BRAND.md` (this style reference)
+  - Raw source artwork under `docs/assets/brand/raw/` (build/design inputs only, never shipped in app bundles):
+    - `docs/assets/brand/raw/brand-lockup-dark.png` (`1536 × 864`) — canonical dark wordmark lockup for social previews
+    - `docs/assets/brand/raw/hero-dark.png` (`1536 × 864`) — dark editorial hero illustration source
+    - `docs/assets/brand/raw/hero-light.png` (`1536 × 864`) — light editorial hero illustration source
+    - `docs/assets/brand/raw/poster-overview.png` (`1152 × 1536`) — 3:4 overview poster template source
+  - Until Slice B lands, `scripts/pwa-assets/logo.mjs` and `scripts/pwa-assets/render-icons.mjs` still contain the previous W-monogram generator (with its `<= 24 px` optical cutoff and SVG-only `linkPreview`) and do not yet read `docs/assets/brand/raw/brand-lockup-dark.png` or emit `public/brand/*.svg` / `docs/assets/brand/github-social-preview.png`.
+- **Planned in Slice B (Generator, Web, PWA & Social):**
+  - Update `scripts/pwa-assets/logo.mjs` (Cosmic Indigo vector geometry, `<= 32 px` optical cutoff, `brand-lockup-dark.png` social cards) and `scripts/pwa-assets/render-icons.mjs` (`node scripts/pwa-assets/render-icons.mjs [path-to-chromium]`).
+  - Generate `public/brand/logo-mark.svg` (full-bleed vector master), `public/brand/icon-monochrome.svg` (monochrome vector master), `public/favicon.svg` (adaptive vector switching at `<= 32 px`), `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png` (opaque RGB), `public/icon-monochrome-512.png` (RGBA alpha mask), `public/apple-touch-icon.png` (`180 × 180` opaque RGB), `public/og-image.png` (`1200 × 630`), and `docs/assets/brand/github-social-preview.png` (`1280 × 640`, `< 1 MB`, uploaded manually under _Settings → General → Social preview_).
+- **Planned in Slice C (Tauri Desktop):**
+  - Regenerate `src-tauri/icons/*.png` (15 PNG sizes including Windows Square tiles & StoreLogo), `src-tauri/icons/icon.ico` (16, 24, 32, 48, 64, 256 px PNG entries), and `src-tauri/icons/icon.icns` (12 blocks including 8 embedded PNG sizes and legacy 16/32-px masks) from the same updated generator.
 
 ## Format & Usage Rules
 
